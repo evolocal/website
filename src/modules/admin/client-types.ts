@@ -6,6 +6,7 @@ import type {
   SubmissionVisibility,
   UserTrustLevel,
 } from "@/modules/community/contracts";
+import type { FeedbackStatusCounts } from "@/modules/community/feedback-contracts";
 import type {
   FeedItemStatus,
   FeedItemType,
@@ -187,6 +188,7 @@ export interface AdminGithubAccountRow {
 export interface DashboardResponse {
   queueCounts: Record<FeedItemStatus, number>;
   benchmarkCounts: Record<SubmissionStatus, number>;
+  feedbackCounts?: FeedbackStatusCounts;
   pendingPreview: AdminQueueItemRow[];
   latestRun: AdminIngestRunRow | null;
   workflowConfigured: boolean;

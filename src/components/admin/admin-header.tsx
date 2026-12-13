@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin", label: "概览", exact: true },
   { href: "/admin/queue", label: "待审池" },
   { href: "/admin/benchmarks", label: "测评审核" },
+  { href: "/admin/feedback", label: "反馈" },
   { href: "/admin/tools", label: "工具" },
   { href: "/admin/topics", label: "专题" },
   { href: "/admin/sources", label: "来源" },

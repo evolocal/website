@@ -29,6 +29,7 @@ const FOOTER_COLUMNS = [
     heading: "关于",
     links: [
       { href: "/about", label: "关于本站" },
+      { href: "/feedback", label: "问题反馈" },
       { href: "/search", label: "站内搜索" },
       { href: "/blog/feed.xml", label: "博客 RSS", external: true },
       { href: "/sitemap.xml", label: "站点地图", external: true },

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderGit2, MessageSquareWarning, Rss } from "lucide-react";
+import { ArrowUpRight, FolderGit2, MessageSquarePlus, MessageSquareWarning, Rss } from "lucide-react";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 
@@ -121,25 +121,32 @@ const REFUSALS = [
 
 const EXIT_CHANNELS = [
   {
+    href: "/feedback",
+    name: "站内反馈",
+    desc: "登录后提交问题反馈、功能建议或模型需求并跟踪处理进展",
+    icon: MessageSquarePlus,
+    kind: "internal",
+  },
+  {
     href: "/feed.xml",
     name: "RSS 订阅",
     desc: "订阅站内已发布的全部动态",
     icon: Rss,
-    external: false,
+    kind: "rss",
   },
   {
     href: SITE.issuesUrl,
     name: "GitHub Issues",
     desc: "提交条目勘误、硬件实测或专题建议",
     icon: MessageSquareWarning,
-    external: true,
+    kind: "external",
   },
   {
     href: SITE.repoUrl,
     name: "开源仓库",
     desc: "查看站点源码与维护记录",
     icon: FolderGit2,
-    external: true,
+    kind: "external",
   },
 ] as const;
 
@@ -263,28 +270,39 @@ export default function AboutPage() {
           <ul className="ab-close__list">
             {EXIT_CHANNELS.map((channel, idx) => {
               const Icon = channel.icon;
+              const inner = (
+                <>
+                  <Icon size={15} strokeWidth={1.5} aria-hidden="true" className="ab-close__icon" />
+                  <span className="ab-close__name">{channel.name}</span>
+                  <span className="ab-close__desc">{channel.desc}</span>
+                  <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" className="ab-close__ext" />
+                  {channel.kind === "external" ? (
+                    <span className="sr-only">（在新标签页打开）</span>
+                  ) : channel.kind === "rss" ? (
+                    <span className="sr-only">（RSS XML 订阅源）</span>
+                  ) : null}
+                </>
+              );
               return (
                 <li
                   key={channel.href}
                   data-reveal="stagger"
                   style={{ "--stagger": idx } as CSSProperties}
                 >
-                  <a
-                    href={channel.href}
-                    target={channel.external ? "_blank" : undefined}
-                    rel={channel.external ? "noopener noreferrer" : undefined}
-                    className="ab-close__link"
-                  >
-                    <Icon size={15} strokeWidth={1.5} aria-hidden="true" className="ab-close__icon" />
-                    <span className="ab-close__name">{channel.name}</span>
-                    <span className="ab-close__desc">{channel.desc}</span>
-                    <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" className="ab-close__ext" />
-                    {channel.external ? (
-                      <span className="sr-only">（在新标签页打开）</span>
-                    ) : (
-                      <span className="sr-only">（RSS XML 订阅源）</span>
-                    )}
-                  </a>
+                  {channel.kind === "internal" ? (
+                    <Link href={asRoute(channel.href)} className="ab-close__link">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <a
+                      href={channel.href}
+                      target={channel.kind === "external" ? "_blank" : undefined}
+                      rel={channel.kind === "external" ? "noopener noreferrer" : undefined}
+                      className="ab-close__link"
+                    >
+                      {inner}
+                    </a>
+                  )}
                 </li>
               );
             })}

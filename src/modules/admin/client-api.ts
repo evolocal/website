@@ -47,7 +47,7 @@ export class AdminApiError extends Error {
   }
 }
 
-async function callAdminApi<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+export async function callAdminApi<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
   const client = getSupabaseBrowserClient();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
