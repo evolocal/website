@@ -39,7 +39,7 @@
       "slug": "invoke",
       "name": "Invoke",
       "tagline": "以画布为中心的本地生成应用，重绘和扩图直接在画布上完成",
-      "summary": "Invoke 是在自己电脑上运行、用浏览器访问的生成应用，核心是 Unified Canvas（统一画布）：文生图、图生图、选区内重绘、向画面外补全都可在同一张画布上完成，另带节点式工作流。与 ComfyUI 相比，它把常用操作收进画布工具，不必先理解节点。官网写明托管平台已关闭、创始团队加入 Adobe，项目改由社区维护，只余免费开源版；稳定版 v6.14.4，v7 为 beta。",
+      "summary": "Invoke 是在自己电脑上运行、用浏览器访问的生成应用，核心是 Unified Canvas（统一画布）：文生图、图生图、选区内重绘、向画面外补全都可在同一张画布上完成，另带节点式工作流。与 ComfyUI 相比，它把常用操作收进画布工具，不必先理解节点。官网写明托管平台已关闭、创始团队加入 Adobe，项目改由社区维护，只余免费开源版；v7.0.0 正式版已于 2026 年 12 月发布。",
       "bestFor": "习惯在画布上反复调整构图的插画师和设计师",
       "highlights": [
         "支持 SD 1.5、SDXL、SD 3.5、Qwen Image 与 FLUX 系列",
@@ -64,7 +64,7 @@
       "topicSlugs": [],
       "featured": true,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://invoke.ai/",
         "https://invoke.ai/start-here/system-requirements/",
@@ -109,9 +109,9 @@
     },
     {
       "slug": "sd-webui-forge",
-      "name": "Stable Diffusion WebUI Forge",
+      "name": "Stable Diffusion WebUI Forge（Forge Neo）",
       "tagline": "A1111 WebUI 的改进版，现由社区分支 Forge Neo 继续维护",
-      "summary": "在 AUTOMATIC1111 WebUI 的代码上改造而来，Forge 沿用了 A1111 的界面和操作习惯。原作者的仓库从 2025 年 6 月起就没再提交，现在维护它的是 Haoming02 分支里的 Forge Neo，已跟进 Qwen-Image 等较新的图像与视频模型，2.33 版发布于 2026 年 11 月。AGPL-3.0 许可，以 Windows 为主，但移除了部分旧特性。",
+      "summary": "在 AUTOMATIC1111 WebUI 的代码上改造而来，Forge 沿用了 A1111 的界面和操作习惯。原作者的仓库从 2025 年 6 月起就没再提交，现在维护它的是 Haoming02 分支里的 Forge Neo，已跟进 Qwen-Image 等较新的图像与视频模型，2.34 版发布于 2026 年 12 月。AGPL-3.0 许可，以 Windows 为主，但移除了部分旧特性。",
       "bestFor": "用过 A1111、想沿用旧界面和已有使用习惯的人",
       "highlights": [
         "Forge Neo 移除了 SD2、SD3、DirectML 和 bitsandbytes",
@@ -136,7 +136,7 @@
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/Haoming02/sd-webui-forge-classic",
         "https://github.com/Haoming02/sd-webui-forge-classic/releases",

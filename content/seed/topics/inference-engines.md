@@ -3,7 +3,7 @@ slug: inference-engines
 name: 本地大模型推理方案怎么选
 kicker: 技术方案
 summary: llama.cpp、Ollama、LM Studio、vLLM、SGLang 与 MLX 并不在同一抽象层。本文拆解推理引擎的核心职责，按单机交互与并发服务、硬件后端与模型格式梳理各自定位，并给出分场景选型建议。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -75,7 +75,7 @@ updatedAt: "2026-11-27"
 
 ### 模型格式支持矩阵
 
-模型格式是选型的前置硬约束：引擎必须支持手头的权重封装格式才能加载。[[tool:gguf]] 属于 `llama.cpp` 生态格式；`GPTQ`、`AWQ`、`FP8` 的原理与差异见 [[topic:quantization-formats]]。各方案对主流格式的官方支持状态如下：
+模型格式是选型的前置硬约束：引擎必须支持手头的权重封装格式才能加载。`GGUF` 属于 `llama.cpp` 生态格式；`GPTQ`、`AWQ`、`FP8` 的原理与差异见 [[topic:quantization-formats]]。各方案对主流格式的官方支持状态如下：
 
 | 方案 | GGUF | GPTQ | AWQ | FP8 |
 |---|---|---|---|---|

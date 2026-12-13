@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="LLM Stats" width="128" height="128">
-  <rect width="128" height="128" rx="24" fill="#2563EB"/>
-  <g fill="#fff">
-    <rect x="24" y="76" width="20" height="24" rx="3"/>
-    <rect x="54" y="52" width="20" height="48" rx="3"/>
-    <rect x="84" y="28" width="20" height="72" rx="3"/>
-  </g>
-</svg>

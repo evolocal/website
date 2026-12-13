@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 
+import { COMMUNITY_SPOTLIGHT_SLUG } from "@/components/site/community-tool-spotlight";
 import { FeedRow } from "@/components/site/feed-row";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ToolRow } from "@/components/site/tool-row";
-import { ButtonAnchor } from "@/components/ui/button";
+import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { JsonLd } from "@/components/ui/json-ld";
 import { ListRow } from "@/components/ui/list-row";
@@ -127,11 +128,18 @@ async function ToolBody({ params }: Pick<Props, "params">) {
           className="pointer-events-none absolute -top-9 -right-2 h-24 w-24 sm:-top-11 sm:-right-11 sm:h-[132px] sm:w-[132px]"
         />
         {getToolLogo(tool.slug) ? (
-          <div className="tool-logo-trigger flex items-center gap-4">
+          <div className="tool-logo-trigger flex flex-wrap items-center gap-4">
             <ToolLogo slug={tool.slug} name={tool.name} size="lg" eager />
-            <h1 className="font-display text-[36px] leading-[1.1] tracking-[-0.02em] text-balance sm:text-[44px]">
-              {tool.name}
-            </h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-[36px] leading-[1.1] tracking-[-0.02em] text-balance sm:text-[44px]">
+                {tool.name}
+              </h1>
+              {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
+                <span className="bg-ink px-2 py-0.5 font-mono text-xs leading-5 tracking-[0.08em] text-paper">
+                  社区出品
+                </span>
+              )}
+            </div>
           </div>
         ) : (
           <h1 className="font-display text-[36px] leading-[1.1] tracking-[-0.02em] text-balance sm:text-[44px]">
@@ -144,6 +152,9 @@ async function ToolBody({ params }: Pick<Props, "params">) {
             访问官网
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} aria-hidden />
           </ButtonAnchor>
+          {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
+            <ButtonLink href="/benchmarks">社区测评榜</ButtonLink>
+          )}
           {tool.repoUrl && <ButtonAnchor href={tool.repoUrl}>源码仓库</ButtonAnchor>}
           {tool.docsUrl && <ButtonAnchor href={tool.docsUrl}>文档</ButtonAnchor>}
         </div>

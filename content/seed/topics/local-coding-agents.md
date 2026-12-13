@@ -3,7 +3,7 @@ slug: local-coding-agents
 name: 本地编程 Agent 选型与安全放权
 kicker: 技术方案
 summary: 区分行内补全、对话式改代码与自主编程 Agent 三类工具，说明通过 OpenAI 兼容接口接入本地模型的条件，并给出向 Agent 放权前的四项安全隔离准则。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -16,17 +16,13 @@ updatedAt: "2026-11-27"
 
 ### 三类编程辅助形态
 
-- **行内代码补全**：随打字实时给出灰色续写建议，按 `Tab` 采纳。[[tool:tabby]] 专注于自托管补全；[[tool:kilo-code]] 等部分编辑器插件也附带行内补全功能。
-- **编辑器或终端内对话式改代码**：用自然语言下达修改意图，工具读取上下文文件、生成差异补丁并按需执行测试命令。终端代表有 [[tool:aider]] 与 [[tool:opencode]]；编辑器扩展代表有 [[tool:cline]]、[[tool:kilo-code]] 与 [[tool:zoo-code]]。
+- **行内代码补全**：随打字实时给出灰色续写建议，按 `Tab` 采纳。[[tool:kilo-code]] 等部分编辑器插件附带行内补全功能；早期专做自托管补全的 Tabby 仓库已于 2026 年 12 月归档。
+- **编辑器或终端内对话式改代码**：用自然语言下达修改意图，工具读取上下文文件、生成差异补丁并按需执行测试命令。终端代表有 [[tool:opencode]]；编辑器扩展代表有 [[tool:cline]]、[[tool:kilo-code]] 与 [[tool:zoo-code]]。
 - **独立自主代理（Agent）**：脱离编辑器独立运行，给定任务目标后自主规划并连续执行多步终端与文件操作，代表项目有 [[tool:openhands]]、[[tool:goose]] 与 [[tool:open-interpreter]]。
 
 ### OpenAI 兼容接口与本地模型门槛
 
-绝大多数编程工具通过 **OpenAI 兼容接口** 连接本地推理服务：由 [[tool:ollama]] 或 [[tool:lm-studio]] 在本机暴露与 OpenAI 格式一致的 HTTP 端点，工具端填入服务地址与模型标识即可工作。不同工具对地址格式的要求略有差异——例如 [[tool:lm-studio]] 完整前缀为 `http://localhost:1234/v1`，部分工具要求只填主机根地址并由自身拼接路径；也有工具将后端类型与模型名合并传参，如 [[tool:aider]] 连接 [[tool:ollama]] 的写法：
-
-```bash
-aider --model ollama_chat/<MODEL_ID>
-```
+绝大多数编程工具通过 **OpenAI 兼容接口** 连接本地推理服务：由 [[tool:ollama]] 或 [[tool:lm-studio]] 在本机暴露与 OpenAI 格式一致的 HTTP 端点，工具端填入服务地址与模型标识即可工作。不同工具对地址格式的要求略有差异——例如 [[tool:lm-studio]] 完整前缀为 `http://localhost:1234/v1`，部分工具要求只填主机根地址并由自身拼接路径；部分终端工具（如 [[tool:opencode]]）还支持直接自动发现本机已加载的本地模型。
 
 工具并不感知接口背后是云端还是本机，但多步改码对本地模型提出了三道硬门槛：
 
@@ -38,13 +34,11 @@ aider --model ollama_chat/<MODEL_ID>
 
 ## 方案对比
 
-### 十一款本地编程工具对照
+### 九款本地编程工具对照
 
 | 工具 | 形态 | 本地模型接入方式 | 审批与隔离机制 | 本地模型适配度 | 适用人群 |
 |---|---|---|---|---|---|
-| [[tool:tabby]] | 自托管服务端 + VS Code / Vim / JetBrains 插件 | 服务端直接加载本地模型 | 以补全与问答为主；沙箱机制未核实 | 专为本地与团队内网自托管设计 | 需要私有化行内代码补全的个人或团队 |
 | [[tool:continue]] | VS Code / JetBrains 插件、CLI（已停更） | 配置文件声明 `provider: ollama` | 工具调用默认需逐次许可，可按工具放行；Plan 模式仅限只读 | 含 [[tool:ollama]] 专页，需手动声明工具调用能力 | 仓库已归档只读，新用户建议改看 [[tool:cline]] 或 [[tool:kilo-code]] |
-| [[tool:aider]] | 终端命令行 | `ollama_chat/<模型名>` 或兼容接口环境变量 | 每次修改自动生成 Git 提交便于回退；沙箱未核实 | 提供 [[tool:ollama]] 专页并专门提示上下文截断风险 | 熟悉终端与 Git 工作流的开发者 |
 | [[tool:opencode]] | 终端命令行、桌面版（Beta） | 自动发现 [[tool:ollama]]、[[tool:lm-studio]]、[[tool:vllm]] 已加载模型，或配兼容接口 | `build` 模式可读写文件，`plan` 模式仅只读；沙箱未核实 | 自动列出已加载模型；注意 vLLM 自动发现项默认不启用工具调用 | 偏好终端交互、希望省去手动配地址的用户 |
 | [[tool:cline]] | VS Code / JetBrains 插件、CLI、桌面版 | 内置 [[tool:ollama]]、[[tool:lm-studio]] 与通用兼容接口选项 | 改文件与跑命令默认逐条审批（可开自动批准），带快照回退 | 官方明确支持主流本地推理后端 | 希望逐条审阅 Diff 后再放行的开发者 |
 | [[tool:roo-code]] | VS Code 插件（已停运） | 未核实 | 未核实 | 未核实 | 项目已关闭，新用户请转向 [[tool:cline]] 或 [[tool:zoo-code]] |
@@ -56,8 +50,9 @@ aider --model ollama_chat/<MODEL_ID>
 
 ### 项目维护与版本演进说明
 
-选型时需留意三项近期生态变化：
+选型时需留意以下生态变化：
 
+- **Tabby 归档、Aider 停更**：自托管补全服务端 Tabby 仓库已于 2026 年 12 月正式归档；终端工具 Aider 也已长期未再更新，新用户建议改选仍活跃的 [[tool:opencode]] 或编辑器插件方案。
 - **Roo Code 停运**：[[tool:roo-code]] 官方仓库声明扩展已于 5 月 15 日关闭，并引导存量用户迁移至社区分支 [[tool:zoo-code]] 或 [[tool:cline]]。
 - **Continue 停止维护**：[[tool:continue]] 代码仓库已归档为只读状态，不再接收更新。
 - **Open Interpreter 架构重写**：当前 [[tool:open-interpreter]] 主线已切换为基于 OpenAI Codex 架构重写的 Rust 版本，检索社区旧教程时需注意区分早期 Python 版本的配置写法。
@@ -66,9 +61,8 @@ aider --model ollama_chat/<MODEL_ID>
 
 ### 按协作方式选工具
 
-- **只需要行内补全，不希望工具直接改动文件或执行命令**：选 [[tool:tabby]]，在个人机器或团队内网部署服务端，补全与问答模型全程本地可控。
-- **在编辑器里对话改码，每一步改动都由人工审阅**：选 [[tool:cline]]（默认逐次审批，支持 checkpoint 快照回退）或 [[tool:kilo-code]]（`Ask` 模式屏蔽全部写操作，`Plan` 模式仅允许编辑计划文档）；VS Code 用户若习惯原 Roo Code 交互，可选社区续作 [[tool:zoo-code]]。
-- **习惯纯终端与 Git 节奏**：选 [[tool:aider]]，所有改动自动生成清晰的 Git Commit，随时用标准 Git 命令检视与回滚；若希望自动识别 [[tool:ollama]] 和 [[tool:lm-studio]] 中已加载的模型而免去手填地址，可选 [[tool:opencode]]。
+- **在编辑器里对话改码或只做轻度补全，每一步改动都由人工审阅**：选 [[tool:cline]]（默认逐次审批，支持 checkpoint 快照回退）或 [[tool:kilo-code]]（附带行内补全，`Ask` 模式屏蔽全部写操作，`Plan` 模式仅允许编辑计划文档）；VS Code 用户若习惯原 Roo Code 交互，可选社区续作 [[tool:zoo-code]]。
+- **习惯纯终端协作**：选 [[tool:opencode]]，可自动识别 [[tool:ollama]]、[[tool:lm-studio]] 与 [[tool:vllm]] 中已加载的模型并支持只读 `plan` 模式，免去反复手填地址。
 - **希望把长任务交给 Agent，且严禁触碰宿主机真实环境**：选 [[tool:openhands]]，将每次会话关进独立的 Docker 容器内运行。
 - **需要跨系统操作的通用终端 Agent**：选 [[tool:goose]] 或 [[tool:open-interpreter]]，首次启动务必先检查并将权限策略收紧为逐项确认。
 
@@ -85,7 +79,7 @@ aider --model ollama_chat/<MODEL_ID>
 
 ## 常见误区
 
-**以为接口连通了，本地小模型就能跑出云端旗舰模型的 Agent 效果**：接口连通只代表协议兼容。多文件 Agent 对上下文容量极为敏感——[[tool:kilo-code]] 文档建议上下文窗口至少设为 32k token 才能正常工作，[[tool:aider]] 文档也专门提醒 [[tool:ollama]] 默认 4k 上下文会在不报错的情况下静默截断超出部分的提示词。
+**以为接口连通了，本地小模型就能跑出云端旗舰模型的 Agent 效果**：接口连通只代表协议兼容。多文件 Agent 对上下文容量极为敏感——[[tool:kilo-code]] 文档建议上下文窗口至少设为 32k token 才能正常工作，而 [[tool:ollama]] 在默认小上下文配置下会在不报错的情况下静默截断超出部分的提示词，接入前务必手动调大上下文长度。
 
 **以为开了 checkpoint 快照就高枕无忧**：快照本质是工作区文件备份，既不能撤销外部命令副作用，也无法挽回已被读取或外发的环境变量密钥。
 

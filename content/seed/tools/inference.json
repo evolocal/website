@@ -144,7 +144,7 @@
       "slug": "sglang",
       "name": "SGLang",
       "tagline": "LMSYS 维护的推理框架，服务 LLM、多模态与扩散模型",
-      "summary": "SGLang 由非营利组织 LMSYS 托管，是面向 agent 负载和大规模服务的推理框架。标志性设计是 RadixAttention：把 KV 缓存按前缀存进基数树跨请求复用，多轮对话时能少算很多 token。和 vLLM 相比，仓库还内置了生成图像、视频的 SGLang Diffusion。Apache-2.0 许可，2026 年 11 月发布 v0.5.23。",
+      "summary": "SGLang 由非营利组织 LMSYS 托管，是面向 agent 负载和大规模服务的推理框架。标志性设计是 RadixAttention：把 KV 缓存按前缀存进基数树跨请求复用，多轮对话时能少算很多 token。和 vLLM 相比，仓库还内置了生成图像、视频的 SGLang Diffusion。Apache-2.0 许可，2026 年 12 月发布 v1.0.0 正式版。",
       "bestFor": "有大量重复前缀请求、想提高 GPU 吞吐的自托管服务",
       "highlights": [
         "RadixAttention 把 KV 缓存按前缀存成基数树，跨请求复用",
@@ -168,7 +168,7 @@
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/sgl-project/sglang",
         "https://github.com/sgl-project/sglang/releases",
@@ -283,12 +283,12 @@
       "slug": "onnx-runtime",
       "name": "ONNX Runtime",
       "tagline": "微软的跨平台推理引擎，通过执行提供者适配 CPU、GPU、NPU",
-      "summary": "ONNX Runtime 是微软的推理引擎，运行 ONNX 格式（跨框架交换模型的开放格式）的模型，从传统机器学习到大语言模型都能承载。它用「执行提供者」对接硬件：CUDA、DirectML、QNN、WebGPU 等按优先级排列，不支持时回落到 CPU。核实时（2026-11-27）官方 GitHub 仓库无法访问，官网和 PyPI 上的 1.32.0 仍可获取，原因未见官方说明。",
+      "summary": "ONNX Runtime 是微软的跨平台推理引擎，运行 ONNX 格式（跨框架交换模型的开放格式）的模型，从传统机器学习到大语言模型都能承载。它用「执行提供者」对接硬件：CUDA、DirectML、QNN、WebGPU 等按优先级排列，不支持时回落到 CPU。MIT 许可，v1.32.0 发布于 2026 年 11 月。",
       "bestFor": "要把模型嵌进桌面、移动端应用，或想调用 NPU 加速的开发者",
       "highlights": [
         "官网写明可运行于 Linux、Windows、macOS、iOS、Android 和浏览器",
         "靠执行提供者适配 CUDA、DirectML、QNN、CoreML、WebGPU，默认走 CPU",
-        "官方 GitHub 仓库自 2026-11-17 起无法访问，PyPI 包与官网仍可用"
+        "MIT 许可开源，覆盖桌面、移动端与浏览器，最新版 v1.32.0"
       ],
       "category": "inference",
       "platforms": [
@@ -305,15 +305,17 @@
       "hardware": "cpu",
       "hardwareNote": "默认 CPU 即可；GPU、NPU 加速取决于所选的执行提供者和驱动",
       "websiteUrl": "https://onnxruntime.ai/",
+      "repoUrl": "https://github.com/microsoft/onnxruntime",
       "docsUrl": "https://onnxruntime.ai/docs/",
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://onnxruntime.ai/",
-        "https://pypi.org/project/onnxruntime/",
-        "https://github.com/onnx/onnx/issues/8842"
+        "https://github.com/microsoft/onnxruntime",
+        "https://github.com/microsoft/onnxruntime/releases",
+        "https://pypi.org/project/onnxruntime/"
       ]
     },
     {
@@ -375,12 +377,12 @@
       "pricing": "open",
       "hardware": "cpu",
       "hardwareNote": "面向手机与嵌入式设备，不要求独立显卡；算力上限取决于目标设备",
-      "websiteUrl": "https://pytorch.org/executorch/",
+      "websiteUrl": "https://docs.pytorch.org/executorch/",
       "repoUrl": "https://github.com/pytorch/executorch",
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/pytorch/executorch",
         "https://github.com/pytorch/executorch/releases"

@@ -3,6 +3,10 @@ import { X } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import {
+  COMMUNITY_SPOTLIGHT_SLUG,
+  CommunityToolSpotlight,
+} from "@/components/site/community-tool-spotlight";
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
@@ -21,7 +25,7 @@ import {
   totalPages,
   type Params,
 } from "@/modules/content/filters";
-import { PAGE_SIZE, getToolFacets, listTools, listTopics } from "@/modules/content/queries";
+import { PAGE_SIZE, getTool, getToolFacets, listTools, listTopics } from "@/modules/content/queries";
 import type { StaticToolRecord } from "@/modules/static/types";
 import { SITE_URL } from "@/lib/site";
 
@@ -49,10 +53,11 @@ type FilterKey = keyof typeof FILTER_TITLES;
 
 async function DirectoryBody({ searchParams }: Pick<Props, "searchParams">) {
   const filters = parseToolFilters(await searchParams);
-  const [{ items, total }, facets, topicList] = await Promise.all([
+  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
     listTools(filters),
     getToolFacets(),
     listTopics(),
+    getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
 
   const base = toolFiltersToParams(filters);
@@ -99,6 +104,8 @@ async function DirectoryBody({ searchParams }: Pick<Props, "searchParams">) {
 
   return (
     <>
+      <CommunityToolSpotlight tool={spotlightTool} />
+
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
         <SearchForm
           action="/directory"
@@ -166,10 +173,11 @@ async function DirectoryBody({ searchParams }: Pick<Props, "searchParams">) {
 
 async function StaticDirectoryBody() {
   const defaultFilters = parseToolFilters({});
-  const [{ items, total }, facets, topicList] = await Promise.all([
+  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
     listTools(defaultFilters),
     getToolFacets(),
     listTopics(),
+    getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
   const initialItems: StaticToolRecord[] = items.map((tool) => ({
     ...tool,
@@ -180,12 +188,15 @@ async function StaticDirectoryBody() {
   const initialTopics = topicList.map((topic) => ({ slug: topic.slug, name: topic.name }));
 
   return (
-    <StaticDirectoryView
-      initialItems={initialItems}
-      initialTotal={total}
-      initialFacets={facets}
-      initialTopics={initialTopics}
-    />
+    <>
+      <CommunityToolSpotlight tool={spotlightTool} />
+      <StaticDirectoryView
+        initialItems={initialItems}
+        initialTotal={total}
+        initialFacets={facets}
+        initialTopics={initialTopics}
+      />
+    </>
   );
 }
 
