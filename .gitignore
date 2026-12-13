@@ -41,8 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# 本地嵌入式 Postgres 与 Wrangler 临时目录
+# 本地嵌入式 Postgres 与 Cloudflare CLI 临时目录
 /.pgdata/
+/.cloudflare/
 /.wrangler/
 
 .impeccable/

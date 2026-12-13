@@ -5,6 +5,7 @@ out
 .git
 .github
 .pgdata
+.cloudflare
 .wrangler
 .impeccable
 .zcode
@@ -24,7 +25,7 @@ scripts
 tests
 Dockerfile
 docker-compose.yml
-wrangler.jsonc
+cloudflare.config.ts
 mise.toml
 vitest.config.mts
 drizzle.config.ts

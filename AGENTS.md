@@ -21,7 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 The repository runs in **two modes** from the same codebase:
 
 1. **Dynamic mode (`npm run dev`, `npm run build` / `standalone`)**: Next.js 16 Cache Components (`cacheComponents: true`), PostgreSQL full-text search, and `/admin` management console.
-2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` for Cloudflare Workers Static Assets (`wrangler.jsonc`), without `/admin` or `/api`.
+2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` for Cloudflare Workers Static Assets (`cloudflare.config.ts`), without `/admin` or `/api`.
 
 ## Architecture Invariants
 
@@ -67,7 +67,7 @@ The repository runs in **two modes** from the same codebase:
 | Unlisted / archived tool labels | `src/modules/content/unlisted-names.ts` | Used when rendering `[[tool:slug]]` for tools not in directory |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
-| Deployment & toolchain | `wrangler.jsonc`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `wrangler.jsonc` |
+| Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
 
 ## UI & Code Conventions
 
@@ -88,4 +88,4 @@ Run checks matching the scope of your changes before finishing:
 - **Route, layout, cache, or Next.js config changes**: also run `npm run build` (requires no database).
 - **Static export, client static views, or Cloudflare config changes**: run `npm run build:static` when a local Postgres/Supabase database is available, or report clearly if skipped.
 
-Never perform irreversible or external operations without explicit user confirmation: production `wrangler deploy`, mutating or resetting a remote production database, force-pushing shared branches, or modifying live secrets.
+Never perform irreversible or external operations without explicit user confirmation: production `cf deploy`, mutating or resetting a remote production database, force-pushing shared branches, or modifying live secrets.
