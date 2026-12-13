@@ -40,6 +40,16 @@ The repository runs in **two modes** from the same codebase:
 - **Respect Supabase connection & session-lock limits**: `src/db/client.ts` defaults to `max: 5` (dynamic) / `max: 1` (`STATIC_EXPORT=1`, paired with `experimental.cpus: 3` and `staticGenerationMaxConcurrency: 2` in `next.config.ts`) plus `connectionTimeoutMillis`, `statement_timeout`, `lock_timeout`, and `idle_in_transaction_session_timeout` — avoid overriding `DB_POOL_MAX` upward during static builds to stay within Supabase free-tier Session Pooler limits (15 connections). Always use the IPv4 Session Pooler (`5432`), never the `6543` Transaction Pooler, because `src/db/migrate.ts` and `src/modules/ingest/lock.ts` rely on Postgres session-level advisory locks.
 - **Keep `useSearchParams()` isolated**: In static client views, read query params via `src/components/ui/search-params-sync.tsx` (wrapped in its own `<Suspense fallback={null}>`) so the prerendered HTML preserves default content instead of falling back to a skeleton.
 
+### Database Operations & Supabase Best Practices
+
+- **No ad-hoc production delete/update scripts**: Never sync or prune seed data with one-off `psql` commands or raw `new Client()` snippets that bypass `src/db/client.ts` timeouts. Always use `npm run db:seed`:
+  1. Preview first (read-only, zero locks): `npm run db:seed -- --update --prune --dry-run`
+  2. Verify the listed `added` / `pruned` slugs (ensure no manual `/admin`-only tools are accidentally pruned), then execute atomically: `npm run db:seed -- --update --prune`
+- **Keep transactions short and pure-SQL**: Perform all file I/O, network requests, and Zod validation before opening `db.transaction(...)`; never hold a Supabase Session Pooler connection open while reading disk or calling external APIs.
+- **Verify after every database mutation**: Every CLI sync or schema migration must finish with a read-only verification query confirming row counts and expected state (built into `src/modules/content/seed-runner.ts`).
+- **Separate DML from DDL**: Seed content updates use idempotent `npm run db:seed` (`INSERT ... ON CONFLICT DO UPDATE` + optional `--prune`), never schema migration files. Schema changes (DDL) live in `src/db/schema.ts`, generated via `npm run db:generate` into `drizzle/`, and applied via `npm run db:migrate`.
+- **RLS & privilege hygiene**: Every table in `public` must enable `.enableRLS()` and follow least privilege — revoke `anon`/`authenticated` table & sequence grants for server-only tables; for client-accessible tables use explicit `TO authenticated` / `TO anon` with ownership predicates in both `USING` and `WITH CHECK` (never `auth.role()` or `user_metadata` for authorization); use `security_invoker = true` on views and avoid `SECURITY DEFINER` in `public` unless strictly justified and guarded.
+
 ## Single Sources of Truth
 
 | Concern | Authoritative File(s) | Follow-up After Editing |
@@ -47,7 +57,7 @@ The repository runs in **two modes** from the same codebase:
 | Site name & public URL | `src/lib/site.ts` | Rebuild static/standalone bundle if `SITE_URL` changes |
 | Database schema | `src/db/schema.ts` | Run `npm run db:generate` and verify migration |
 | Content contracts & schemas | `src/modules/content/contracts.ts`, `schemas.ts`, `seed-schema.ts` | Keep seed files and admin forms aligned |
-| Seed content | `content/seed/tools/*.json`, `topics/*.md`, `sources.json` | Run `npm run db:seed -- --update` (overwrites seeded DB rows) |
+| Seed content | `content/seed/tools/*.json`, `topics/*.md`, `sources.json` | Preview with `npm run db:seed -- --update --prune --dry-run`, then run `npm run db:seed -- --update --prune` (or `--update` without pruning) |
 | Unlisted / archived tool labels | `src/modules/content/unlisted-names.ts` | Used when rendering `[[tool:slug]]` for tools not in directory |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
