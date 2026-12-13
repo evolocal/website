@@ -89,14 +89,14 @@
       "isOpenSource": true,
       "pricing": "open",
       "hardware": "gpu",
-      "hardwareNote": "工具本身不跑模型，算力取决于所接的本地模型。官方提示 goose 大量使用工具调用，选模型时要看它的函数调用表现。",
+      "hardwareNote": "支持在进程内直接加载受支持的本地模型，也可外接 Ollama、LM Studio 等本地服务；重度依赖工具调用，选型时需关注函数调用表现。",
       "websiteUrl": "https://goose-docs.ai",
       "repoUrl": "https://github.com/aaif-goose/goose",
       "docsUrl": "https://goose-docs.ai/docs/getting-started/providers",
       "topicSlugs": [],
       "featured": true,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/aaif-goose/goose",
         "https://goose-docs.ai/docs/getting-started/providers"
@@ -173,42 +173,6 @@
       ]
     },
     {
-      "slug": "aider",
-      "name": "Aider",
-      "tagline": "终端里的 AI 结对编程工具，改动自动提交到 Git",
-      "summary": "Aider 是命令行里的结对编程工具：你用自然语言提需求，它直接改项目文件并自动生成 Git 提交。它为整个代码库建一张地图，帮助它在较大项目里找到该改的位置。它可连接几乎所有 LLM，含本地模型，文档有 Ollama、LM Studio 和 OpenAI 兼容接口的页面。要留意：v0.86.2 发布于 2026 年 2 月，主分支在 2026 年 5 月后没有新提交。",
-      "bestFor": "习惯命令行和 Git、想让本地模型直接在现有项目里改代码的开发者",
-      "highlights": [
-        "自动为每次修改生成 Git 提交，可随时 diff 和回退",
-        "为整个代码库建立地图，在较大项目里也能正常工作",
-        "官方文档有 Ollama、LM Studio、OpenAI 兼容接口的专门页面"
-      ],
-      "category": "agent",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "Apache-2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "工具本身不跑模型，需要 Python 3.10–3.12。算力取决于你接入的本地模型，模型越大、上下文越长，对显卡或统一内存的要求越高。",
-      "websiteUrl": "https://aider.chat",
-      "repoUrl": "https://github.com/Aider-AI/aider",
-      "docsUrl": "https://aider.chat/docs/llms/ollama.html",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/Aider-AI/aider",
-        "https://pypi.org/project/aider-chat/",
-        "https://aider.chat/docs/llms/ollama.html"
-      ]
-    },
-    {
       "slug": "open-interpreter",
       "name": "Open Interpreter",
       "tagline": "为低成本模型优化的终端编程代理，基于 Codex 分叉",
@@ -240,40 +204,6 @@
       "evidence": [
         "https://github.com/openinterpreter/openinterpreter",
         "https://www.openinterpreter.com/docs/terminal/providers"
-      ]
-    },
-    {
-      "slug": "codex-cli",
-      "name": "Codex CLI",
-      "tagline": "OpenAI 开源的终端编程代理，可切换到本地模型",
-      "summary": "Codex CLI 是 OpenAI 开源的终端编程代理，另有编辑器扩展。除了 OpenAI 自家模型，它也有本地模式：加上 --oss 参数后可在 Ollama 与 LM Studio 之间选择，也能在 config.toml 的 model_providers 里写任意 OpenAI 兼容地址。仓库以 Apache-2.0 开源，发版频繁。",
-      "bestFor": "已经在用 Codex、想在不换工具的前提下把模型换成本地 Ollama 的人",
-      "highlights": [
-        "--oss 开启本地模式，可在 Ollama 与 LM Studio 间选择",
-        "可在 config.toml 用 model_providers 配置任意 OpenAI 兼容地址",
-        "提供 macOS、Linux、Windows 安装脚本，也可经 npm、Homebrew 安装"
-      ],
-      "category": "agent",
-      "platforms": [
-        "macos",
-        "linux",
-        "windows"
-      ],
-      "license": "Apache-2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "工具本身不跑模型，算力取决于所接的本地模型。--oss 模式下若既没指定供应商也没设默认值，交互界面会要求你选择，codex exec 则直接报错退出。",
-      "websiteUrl": "https://openai.com/codex/",
-      "repoUrl": "https://github.com/openai/codex",
-      "docsUrl": "https://developers.openai.com/codex/config-advanced",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/openai/codex",
-        "https://developers.openai.com/codex/config-advanced"
       ]
     },
     {
@@ -313,75 +243,6 @@
       ]
     },
     {
-      "slug": "zed",
-      "name": "Zed",
-      "tagline": "Rust 编写的开源编辑器，代理面板可接本地模型",
-      "summary": "Zed 是用 Rust 编写的开源编辑器，出自 Atom 与 Tree-sitter 的作者，支持 macOS、Linux、Windows。它把 AI 做进编辑器：代理面板、行内改写、生成提交信息都能在设置里指向本地模型，文档给出 llama.cpp、Ollama、LM Studio 与 OpenAI 兼容服务器四种接法。行内补全预测（Edit Prediction）另有配置，与对话模型分开。",
-      "bestFor": "本来就想换个编辑器、并希望代理面板直接用本机模型的人",
-      "highlights": [
-        "可接 llama.cpp、Ollama、LM Studio 和任意 OpenAI 兼容服务器",
-        "Ollama 默认只带 4096 token 上下文，需要时在设置里调大",
-        "许可证为 GPL-3.0-or-later，标注出的部分组件为 Apache-2.0"
-      ],
-      "category": "agent",
-      "platforms": [
-        "macos",
-        "linux",
-        "windows"
-      ],
-      "license": "GPL-3.0-or-later（部分为 Apache-2.0）",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "编辑器本身不跑模型，算力取决于所接的本地模型。Ollama 接入时默认按 4096 token 的上下文发送请求，可通过 context_window 调整。",
-      "websiteUrl": "https://zed.dev",
-      "repoUrl": "https://github.com/zed-industries/zed",
-      "docsUrl": "https://zed.dev/docs/ai/use-a-local-model",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/zed-industries/zed",
-        "https://zed.dev/docs/ai/use-a-local-model"
-      ]
-    },
-    {
-      "slug": "tabby",
-      "name": "Tabby",
-      "tagline": "可自托管的代码补全服务器，附带 IDE 插件与问答",
-      "summary": "Tabby 是自托管的代码补全服务器，定位是 GitHub Copilot 的本地替代：团队自己起一个服务，成员通过 VS Code、Vim、JetBrains 等插件连接。它自带基于 llama.cpp 的推理，对话模型可指向任意 OpenAI 兼容接口，另有面向内部文档的 Answer Engine。节奏要留意：正式版 v0.32.0 发布于 2026 年 1 月，此后只有零星提交。",
-      "bestFor": "想给团队架一台不依赖外部服务的补全服务器、并有显卡机器可用的工程负责人",
-      "highlights": [
-        "自带基于 llama.cpp 的推理，补全模型无需另起模型服务器",
-        "对话模型可指向 openai/chat 类型的任意 OpenAI 兼容接口",
-        "主体 Apache-2.0，ee/ 目录为企业版许可，生产使用需订阅"
-      ],
-      "category": "agent",
-      "platforms": [
-        "macos",
-        "linux",
-        "windows",
-        "docker"
-      ],
-      "license": "Apache-2.0；ee/ 目录为企业版许可",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "官方 FAQ：CUDA 下默认以 int8 运行，CodeLlama-7B 约需 8GB 显存；单个实例只能用一块 GPU。Apple Silicon 可用 Metal 运行小模型，官方说明只适合个人使用。",
-      "websiteUrl": "https://github.com/TabbyML/tabby",
-      "repoUrl": "https://github.com/TabbyML/tabby",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/TabbyML/tabby",
-        "https://github.com/TabbyML/tabby/blob/main/website/docs/faq.mdx",
-        "https://github.com/TabbyML/tabby/blob/main/crates/tabby-common/src/config.rs"
-      ]
-    },
-    {
       "slug": "agent-zero",
       "name": "Agent Zero",
       "tagline": "自带 Linux 工作区的开源通用代理，在沙箱里干活",
@@ -415,40 +276,6 @@
       "evidence": [
         "https://github.com/agent0ai/agent-zero",
         "https://github.com/agent0ai/agent-zero/blob/main/docs/guides/local-model-tool-use.md"
-      ]
-    },
-    {
-      "slug": "browser-use",
-      "name": "browser-use",
-      "tagline": "让模型操作真实浏览器的开源 Python 代理库",
-      "summary": "browser-use 是开源的浏览器代理：给它一个任务，模型写 Python 驱动真实的 Chrome 完成填表、点击、下载，经 CDP（Chrome 的调试控制接口）操作页面。它有 Python 库、CLI 和 MCP 服务器三种形态。默认连它家的云端浏览器与模型，用自己的模型需指定“本地浏览器加自带模型”，文档给了 Ollama、LM Studio、vLLM 的写法。",
-      "bestFor": "想把网页操作脚本化、并愿意写一点 Python 来定义任务的开发者",
-      "highlights": [
-        "用 ChatOpenAI 加 base_url 接 Ollama、LM Studio、vLLM",
-        "可驱动本地 Chromium、已打开的 Chrome 或任意 CDP 端点",
-        "提供 Python 库、CLI 和 MCP 服务器三种用法，需 Python 3.11 以上"
-      ],
-      "category": "agent",
-      "platforms": [
-        "macos",
-        "linux",
-        "windows"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "库本身不跑模型，算力取决于所接的本地模型。官方要求先拉取支持工具调用的模型（示例为 qwen2.5:7b）；默认会把截图一并发给模型，可用 use_vision=false 关闭。",
-      "websiteUrl": "https://browser-use.com",
-      "repoUrl": "https://github.com/browser-use/browser-use",
-      "docsUrl": "https://docs.browser-use.com",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/browser-use/browser-use",
-        "https://docs.browser-use.com/open-source/models.md"
       ]
     }
   ]

@@ -38,7 +38,7 @@
       "slug": "faster-whisper",
       "name": "faster-whisper",
       "tagline": "基于 CTranslate2 的 Whisper 重写实现，更快更省显存",
-      "summary": "faster-whisper 是 SYSTRAN 用 CTranslate2 重写的 Whisper 推理库，接口和原版基本对齐。它支持 CPU 和 GPU 上的 int8 量化，显存占用更低，还带批量推理管线。自带 Silero VAD 过滤静音，靠 PyAV 解码音频，不用另装 ffmpeg。中文效果取决于所选的 Whisper 模型。维护活跃，2026 年 10 月发布 v1.2.1。",
+      "summary": "faster-whisper 是 SYSTRAN 用 CTranslate2 重写的 Whisper 推理库，接口和原版基本对齐。它支持 CPU 和 GPU 上的 int8 量化，显存占用更低，还带批量推理管线。自带 Silero VAD 过滤静音，靠 PyAV 解码音频，不用另装 ffmpeg。中文效果取决于所选的 Whisper 模型。v1.2.1 发布于 2025 年 10 月，此后主分支保持零星修复，暂未发新版。",
       "bestFor": "想在 Python 服务里转写长音频、显存或算力有限的开发者和研究者",
       "highlights": [
         "README 基准：large-v2 int8 占用 2926 MB 显存",
@@ -61,7 +61,7 @@
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/SYSTRAN/faster-whisper",
         "https://github.com/SYSTRAN/faster-whisper/releases",
@@ -217,7 +217,7 @@
       "slug": "cosyvoice",
       "name": "CosyVoice",
       "tagline": "阿里通义实验室的多语言语音合成模型，支持中文方言",
-      "summary": "CosyVoice 是阿里通义实验室的语音合成模型，主力版本 Fun-CosyVoice3-0.5B，训练和推理脚本都在仓库里，支持零样本音色克隆、指令控制和双向流式输出。最有辨识度的是中文覆盖，官方称支持 9 种语言和 18 种以上中文方言与口音。2026 年仓库迁到 QwenAudio 名下，更新放缓，最近一次提交在 2026 年 5 月，安装说明只覆盖 Linux 和 Docker。",
+      "summary": "CosyVoice 是阿里通义实验室的语音合成模型，主力版本 Fun-CosyVoice3-0.5B，训练和推理脚本都在仓库里，支持零样本音色克隆、指令控制和双向流式输出。最有辨识度的是中文覆盖，官方称支持 9 种语言和 18 种以上中文方言与口音。2026 年仓库迁到 QwenAudio 名下，更新放缓，实质代码维护自 2026 年 5 月起放缓，安装说明只覆盖 Linux 和 Docker。",
       "bestFor": "需要中文多方言配音、又要自己训练或加速部署的团队",
       "highlights": [
         "官方称覆盖 9 种语言和 18 种以上中文方言与口音",
@@ -239,7 +239,7 @@
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://github.com/QwenAudio/CosyVoice",
         "https://github.com/QwenAudio/CosyVoice/commits/main",
@@ -383,38 +383,6 @@
       ]
     },
     {
-      "slug": "qwen3-asr",
-      "name": "Qwen3-ASR",
-      "tagline": "通义千问开源的语音识别模型，覆盖 22 种中文方言",
-      "summary": "Qwen3-ASR 是阿里 Qwen 团队 2026 年 1 月开源的语音识别模型系列，基于 Qwen3-Omni，有 1.7B 和 0.6B 两个尺寸。官方称支持 30 种语言和 22 种中文方言，可处理人声、歌声和带配乐的歌曲，支持流式识别。仓库只放模型卡和推理示例，部署靠 Transformers 或 vLLM，Apache-2.0 授权。提交很少，最近一次在 2026 年 6 月。",
-      "bestFor": "重视中文方言识别、愿意自己搭 vLLM 推理服务的开发者",
-      "highlights": [
-        "官方称支持 30 种语言和 22 种中文方言",
-        "提供 1.7B、0.6B 两个模型和一个 0.6B 强制对齐模型",
-        "支持 Transformers 与 vLLM 两种后端，含流式识别"
-      ],
-      "category": "av",
-      "platforms": [
-        "linux",
-        "docker"
-      ],
-      "license": "Apache-2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "README 未给出显存数字；推荐 fp16/bf16 配合 FlashAttention 2，Docker 镜像需要 NVIDIA 驱动",
-      "websiteUrl": "https://github.com/QwenLM/Qwen3-ASR",
-      "repoUrl": "https://github.com/QwenLM/Qwen3-ASR",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/QwenLM/Qwen3-ASR",
-        "https://github.com/QwenLM/Qwen3-ASR/commits/main"
-      ]
-    },
-    {
       "slug": "wangp",
       "name": "WanGP",
       "tagline": "DeepBeepMeep 的本地视频生成启动器，低显存可跑",
@@ -448,40 +416,6 @@
         "https://github.com/deepbeepmeep/WanGP",
         "https://github.com/deepbeepmeep/WanGP/blob/main/LICENSE.txt",
         "https://wangp.ai/"
-      ]
-    },
-    {
-      "slug": "wan2-2",
-      "name": "Wan2.2",
-      "tagline": "Wan 系列开源视频生成模型的 2.2 版，Apache-2.0 授权",
-      "summary": "Wan2.2 是 Wan 系列开源视频生成模型的 2.2 版，2025 年 7 月发布，含文生视频、图生视频、语音驱动视频和角色动画，代码和权重都是 Apache-2.0。官方称 TI2V-5B 需 24 GB 显存，A14B 系列单卡需 80 GB。已集成进 ComfyUI 和 Diffusers。2026 年的提交以 README 和社区链接为主，最近一次在 2026 年 9 月。",
-      "bestFor": "有 24 GB 以上显存、想用 Apache 许可视频模型做二次开发的团队",
-      "highlights": [
-        "代码与模型权重均按 Apache-2.0 发布",
-        "官方说明 TI2V-5B 需 24 GB 显存（如 RTX 4090），A14B 需 80 GB",
-        "已集成进 ComfyUI 与 Hugging Face Diffusers"
-      ],
-      "category": "av",
-      "platforms": [
-        "linux",
-        "windows",
-        "macos"
-      ],
-      "license": "Apache-2.0（代码与模型权重）",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "high-end",
-      "hardwareNote": "官方说明：TI2V-5B 至少 24 GB 显存（如 RTX 4090），A14B 系列单卡 80 GB，可开卸载选项降低占用",
-      "websiteUrl": "https://github.com/Wan-Video/Wan2.2",
-      "repoUrl": "https://github.com/Wan-Video/Wan2.2",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/Wan-Video/Wan2.2",
-        "https://github.com/Wan-Video/Wan2.2/commits/main",
-        "https://github.com/Wan-Video/Wan2.2/blob/main/README.md"
       ]
     }
   ]

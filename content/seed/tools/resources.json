@@ -1,6 +1,44 @@
 {
   "tools": [
     {
+      "slug": "inferyard",
+      "name": "InferYard",
+      "tagline": "本社区开源的本地大模型评测与推理管理工作台，纯 Go 原生跨平台",
+      "summary": "InferYard 是 Local AI Club 社区出品的纯 Go 开源本地大模型评测与管理工作台，含 Studio 桌面应用、inferyard CLI 与 inferyardd 远端代理，控制面零 Python 依赖。支持按本机硬件推荐模型与引擎、一键装管推理引擎，用人工审核的冻结中文题集与长上下文测速进行确定性评测，实时记录资源曲线、封存原始证据，并可选分享至社区测评榜。MIT 许可。",
+      "bestFor": "想在自己电脑上实测本地模型质量与速度、按硬件挑引擎和参数的人",
+      "highlights": [
+        "纯 Go 零 Python 依赖，提供原生 Studio 桌面应用与独立 CLI",
+        "冻结中文题集规则评分，记录吞吐、内存与温度曲线并封存证据",
+        "按硬件推荐模型与引擎组合，支持多机远端管理及分享至社区榜单"
+      ],
+      "category": "resources",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "Studio 与 CLI 本身为轻量纯 Go 原生二进制；实际内存与显存需求取决于所启动或评测的本地模型与引擎。",
+      "websiteUrl": "https://github.com/sunny0826/inferyard",
+      "repoUrl": "https://github.com/sunny0826/inferyard",
+      "docsUrl": "https://github.com/sunny0826/inferyard/blob/main/README.zh-CN.md",
+      "topicSlugs": [
+        "hardware-guide",
+        "inference-engines"
+      ],
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/sunny0826/inferyard",
+        "https://github.com/sunny0826/inferyard/releases",
+        "https://github.com/sunny0826/inferyard/blob/main/README.zh-CN.md"
+      ]
+    },
+    {
       "slug": "hugging-face",
       "name": "Hugging Face",
       "tagline": "托管开源模型与数据集的 Hub，按格式筛出能在本地跑的模型",
@@ -96,68 +134,6 @@
         "https://leaderboard.mteb.org/",
         "https://github.com/embeddings-benchmark/mteb",
         "https://github.com/embeddings-benchmark/mteb/commits/main"
-      ]
-    },
-    {
-      "slug": "lmarena",
-      "name": "Arena（原 LMArena）",
-      "tagline": "靠真人盲测投票给模型排名的评测平台，2026 年由 LMArena 改名而来",
-      "summary": "Arena 就是之前的 LMArena，更早叫 Chatbot Arena。榜单来自对战：提一个问题，拿到两个匿名模型的回答，投票后揭晓身份。跑分榜看的是题库正确率，这里反映的是真人偏好，另有 Style Control 分析，把回答长度和 markdown 格式纳入回归，以校正排版的影响。2026 年 1 月 28 日改名并迁到 arena.ai，旧域名仍会跳转。浏览和投票免费。",
-      "bestFor": "想知道真实用户更偏好哪个模型，尤其是写代码和生成网页这类任务",
-      "highlights": [
-        "对战时两个模型匿名，投票后才揭晓身份，排名用 Bradley-Terry 回归计算",
-        "榜单分文本、WebDev、Vision、文生图、文生视频、Search 等类目",
-        "2026-01-28 由 LMArena 改名，旧域名 lmarena.ai 至今 301 跳转"
-      ],
-      "category": "resources",
-      "platforms": [
-        "web"
-      ],
-      "license": "专有软件",
-      "isOpenSource": false,
-      "pricing": "free",
-      "hardware": "none",
-      "websiteUrl": "https://arena.ai/leaderboard",
-      "docsUrl": "https://arena.ai/how-it-works",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://arena.ai/leaderboard",
-        "https://arena.ai/blog/lmarena-is-now-arena",
-        "https://arena.ai/blog/style-control/"
-      ]
-    },
-    {
-      "slug": "llm-stats",
-      "name": "LLM Stats",
-      "tagline": "汇总公开 benchmark 成绩的模型排行，可只看开放权重模型",
-      "summary": "LLM Stats 是一个模型排行站，把 GPQA、SWE-Bench Verified 等公开成绩和 API 实测的速度、价格并进一张表，折算成综合分。分数主要汇总厂商公布和第三方评测的结果，并标注来源。站点单独有一张开放权重模型榜，但表里的速度和价格都是托管 API 的口径，不反映本地推理。榜单持续更新、免费，另有面向企业的数据 API 和定制评测服务。",
-      "bestFor": "想快速查某个开放权重模型的公开成绩、上下文长度和 API 价格的人",
-      "highlights": [
-        "单独的 Open LLM Leaderboard 只列公开权重、可自托管的模型",
-        "综合分聚合 GPQA、SWE-Bench Verified 等成绩，方法论页注明来源与分级",
-        "速度和价格列取自托管 API，页面不含本地硬件或显存信息"
-      ],
-      "category": "resources",
-      "platforms": [
-        "web"
-      ],
-      "license": "专有软件",
-      "isOpenSource": false,
-      "pricing": "free",
-      "hardware": "none",
-      "websiteUrl": "https://llm-stats.com/",
-      "docsUrl": "https://llm-stats.com/methodology/llm-stats-score",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://llm-stats.com/",
-        "https://llm-stats.com/leaderboards/open-llm-leaderboard",
-        "https://llm-stats.com/methodology/llm-stats-score"
       ]
     },
     {

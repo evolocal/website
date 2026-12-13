@@ -3,7 +3,7 @@ slug: local-rag
 name: 本地知识库与 RAG 方案怎么选
 kicker: 技术方案
 summary: 拆解本地 RAG 从文档解析、切分、嵌入到重排生成的七个环节，对比个人桌面问答、团队知识库平台与开发框架三类方案，并给出回答失准时的四步排查顺序。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -34,18 +34,17 @@ RAG（检索增强生成）专门解决这一问题：先从文档库中检索�
 
 按封装程度，常见方案分为三层：
 
-- **个人桌面文档问答**：[[tool:anythingllm]]、[[tool:khoj]]、[[tool:surfsense]]，以及带知识库模块的 [[tool:open-webui]]。
+- **个人桌面文档问答**：[[tool:anythingllm]]、[[tool:surfsense]]，以及带知识库模块的 [[tool:open-webui]]。
 - **团队与工作流平台**：[[tool:dify]]、[[tool:ragflow]]、[[tool:fastgpt]]、[[tool:maxkb]]、[[tool:onyx]]，通常以 Docker 容器组部署为内网服务。
-- **代码开发框架**：[[tool:llamaindex]]、[[tool:langchain]]、[[tool:txtai]]，七个环节均由开发者通过代码自由拼装与调优。
+- **代码开发库**：[[tool:txtai]]、[[tool:lightrag]] 等面向本地嵌入与图谱检索的开源库，七个环节均可由开发者通过代码自由拼装与调优。
 
 ## 方案对比
 
-### 十二款本地知识库与框架对照
+### 九款本地知识库与开发库对照
 
 | 工具 | 定位 | 部署方式 | 全本地离线能力 | 适用规模与权限 | 上手门槛 | 许可证 |
 |---|---|---|---|---|---|---|
 | [[tool:anythingllm]] | 按工作区隔离的桌面文档问答 | 桌面安装包、Docker | 支持：自带本地推理、本地嵌入与内置向量库 | 个人为主；多用户管理仅限 Docker 版 | 低，桌面版安装即用 | MIT |
-| [[tool:khoj]] | 个人知识助手，检索本地文档与网页 | Docker、`pip`、桌面客户端 | 支持：可断网离线运行 | 个人；官方托管云已停服，仅限自托管 | 需命令行配置 | AGPL-3.0 |
 | [[tool:surfsense]] | 桌面文档研究工作台，内置本地模型 | 桌面安装包（Windows / macOS / Linux）、Docker | 支持：内置 `llama.cpp`，模型与索引均驻留本机 | 个人 | 低，安装包直接启动 | Apache-2.0 |
 | [[tool:open-webui]] | 带知识库模块的本地对话前端 | `pip`、Docker、桌面版 | 支持：可完全离线部署 | 个人或团队，支持按知识库分配权限 | 低，`pip` 或单容器启动 | 自定义许可（含品牌保留条款） |
 | [[tool:dify]] | 工作流、知识库与 Agent 应用平台 | Docker Compose | 支持：通过 OpenAI 兼容接口或 [[tool:ollama]] 插件接入 | 团队；SSO 与 RBAC 仅限企业版 | 需维护 Docker Compose | Apache-2.0 附加商业限制 |
@@ -53,14 +52,12 @@ RAG（检索增强生成）专门解决这一问题：先从文档库中检索�
 | [[tool:fastgpt]] | 知识库问答与可视化工作流平台 | Docker Compose | 支持：经 AI Proxy 接入 [[tool:ollama]] | 团队权限细节未核实 | 需维护 Docker Compose | Apache-2.0 附加商业限制 |
 | [[tool:maxkb]] | 企业知识库与 Agent 平台 | 单 Docker 容器 | 支持：可接入本地大模型服务 | 团队；社区版不含细粒度角色管理 | 较低，单容器启动 | GPL-3.0 |
 | [[tool:onyx]] | 连接多种内部系统的团队检索问答平台 | Docker、Kubernetes、Helm | 支持：可接 [[tool:ollama]] / [[tool:vllm]] 与本地嵌入 | 团队，支持同步上游系统文档权限 | 标准版最低 4 核 10 GB | MIT（社区版） |
-| [[tool:llamaindex]] | 以数据接入与检索为核心的开发框架 | Python 库 | 支持：内置 [[tool:ollama]] 等本地集成 | 开发者自建应用 | 需编写代码 | MIT |
-| [[tool:langchain]] | 面向 LLM 与 Agent 编排的通用框架 | Python、JS / TS 库 | 支持：内置 [[tool:ollama]] 等本地集成 | 开发者自建应用 | 需编写代码 | MIT |
 | [[tool:txtai]] | 内置嵌入数据库的轻量检索开发库 | Python 库（可启动 API 服务） | 支持：可在本地独立运行 | 开发者自建应用 | 需编写代码 | Apache-2.0 |
 
 补充说明：
 
 - **商业附加条款**：[[tool:dify]] 与 [[tool:fastgpt]] 在 Apache-2.0 基础上附加限制——未经官方商业授权不得对外提供多租户 SaaS 服务，且不得移除界面 LOGO 与版权标识。
-- **项目变动**：[[tool:khoj]] 官方云服务已于 2026 年 4 月 15 日停服，开源仓库继续维护但仅支持自托管；[[tool:gpt4all]] 因版本停留在 2025 年 2 月未再更新，未列入上表。
+- **项目变动**：Khoj 官方云服务已于 2026 年 4 月 15 日停服且团队转向新项目，开源仓库维护停滞；[[tool:gpt4all]] 版本停留在 2025 年 2 月未再更新，均未列入上表。
 
 ### 隐私链路、重排缺口与团队权限
 
@@ -76,7 +73,7 @@ RAG（检索增强生成）专门解决这一问题：先从文档库中检索�
 - **已在运行 [[tool:ollama]] 或 [[tool:lm-studio]]，只想顺带挂载文档库**：选 [[tool:open-webui]]，在工作区的 Knowledge 页面导入资料即可开启“关键词 + 向量”混合检索。
 - **在一台内网机器上给非技术同事共用**：无需复杂角色管控时选单容器部署的 [[tool:maxkb]]；需要串联多步业务工作流时看 [[tool:fastgpt]] 或 [[tool:dify]]；要求检索结果严格继承原系统部门权限（如仅销售组可搜出销售合同）时选 [[tool:onyx]]。
 - **文档包含大量复杂表格、财报、合同或扫描件**：若服务器内存充裕（官方建议 16 GB 起步），优先选 [[tool:ragflow]]，其核心优势在于版面分析、模板化切分与切片可视化校对。
-- **将知识检索嵌入自有业务系统**：使用 [[tool:llamaindex]]、[[tool:langchain]] 或 [[tool:txtai]] 编写代码定制，自行把控切分、召回与重排逻辑。
+- **将知识检索嵌入自有业务系统**：使用 [[tool:txtai]] 或 [[tool:lightrag]] 编写代码定制，自行把控切分、召回与重排逻辑。
 
 ### 回答不准时的四步排查法
 

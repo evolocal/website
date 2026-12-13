@@ -4,12 +4,12 @@
       "slug": "qwen",
       "name": "Qwen",
       "tagline": "阿里巴巴的开放权重多模态模型家族，从 0.8B 到千亿级都有对应尺寸",
-      "summary": "阿里巴巴的开放权重模型家族。截至 2026 年 11 月，最新一代是 2026 年 8 月的 Qwen3.8，含 27B 稠密版和更大的 MoE（混合专家）版；2 月的 Qwen3.5 从 0.8B 到 397B-A17B 共八档。可用 vLLM、SGLang 或 Ollama 部署。多数型号为 Apache 2.0，Qwen3.8 的两个大型号改用 Qwen 自有许可，另含模型服务商授权条款。",
+      "summary": "阿里巴巴通义团队的开放权重模型家族。截至 2026 年 12 月，最新一代为 Qwen4（首批开源 Qwen4-35B-A3B，Apache 2.0）；上一代 Qwen3.8（2026 年 8 月）含 27B 稠密版和更大 MoE 版，Qwen3.5 从 0.8B 到 397B-A17B 共八档。可用 vLLM、SGLang 或 Ollama 部署；多数型号为 Apache 2.0，Qwen3.8 两个大型号采用自有许可。",
       "bestFor": "想要面向中文场景、尺寸选择多，从笔记本到多卡服务器都用同一家族的人",
       "highlights": [
         "Qwen3.5 从 0.8B 到 397B-A17B 共八档，原生支持图文输入",
         "原生上下文 262,144 token，官方称可外推到约 100 万",
-        "Qwen3.5、Qwen3.6 和 Qwen3.8-27B 均为 Apache 2.0"
+        "Qwen4-35B-A3B 与 Qwen3.5、Qwen3.8-27B 为 Apache 2.0"
       ],
       "category": "models",
       "platforms": [
@@ -24,12 +24,13 @@
       "hardware": "cpu",
       "hardwareNote": "397B-A17B 这类写法表示总参数 397B、每个 token 激活 17B。0.8B 到 4B 适合内存较小的机器，27B 及以上建议用独立显卡或大统一内存。",
       "websiteUrl": "https://huggingface.co/Qwen",
-      "docsUrl": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "docsUrl": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
       "topicSlugs": [],
       "featured": true,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
+        "https://huggingface.co/Qwen/Qwen4-35B-A3B",
         "https://huggingface.co/Qwen/Qwen3.8-27B",
         "https://huggingface.co/Qwen/Qwen3.5-397B-A17B",
         "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B"
@@ -70,78 +71,6 @@
         "https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/",
         "https://huggingface.co/google/gemma-4-31B-it",
         "https://gemma.ai/models/gemma-4/"
-      ]
-    },
-    {
-      "slug": "gguf",
-      "name": "GGUF",
-      "tagline": "llama.cpp 生态的模型文件格式，本地量化模型的通用载体",
-      "summary": "GGUF 不是模型，而是 llama.cpp 及其生态保存模型的二进制文件格式。权重、词表和超参数都装在一个文件里，可用内存映射加载，元数据可扩展。文件名里的 Q4_K_M、F16 后缀表示量化（降低权重精度以缩小体积和内存占用）。格式规范随 ggml 仓库以 MIT 发布，llama.cpp 也是 MIT（截至 2026 年 11 月为 v1.1.0）；GGUF 文件的许可证跟随原模型。",
-      "bestFor": "刚开始接触本地模型，想看懂模型文件名、量化后缀和内存占用关系的初学者",
-      "highlights": [
-        "单个文件打包权重、词表和元数据，支持内存映射加载",
-        "文件名后缀标明量化类型，例如 Q4_K_M、F16",
-        "规范在 ggml 仓库的 docs/gguf.md，llama.cpp 与 ggml 均为 MIT"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker",
-        "ios",
-        "android"
-      ],
-      "license": "MIT（llama.cpp 与 ggml 实现；格式规范同库）",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "量化位数越低，文件和内存占用越小，精度损失也越大；某个 GGUF 能否跑得动，取决于原模型大小和所选的量化档位。",
-      "websiteUrl": "https://github.com/ggml-org/llama.cpp",
-      "repoUrl": "https://github.com/ggml-org/llama.cpp",
-      "docsUrl": "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md",
-      "topicSlugs": [],
-      "featured": true,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/ggml-org/llama.cpp",
-        "https://github.com/ggml-org/ggml/blob/master/docs/gguf.md"
-      ]
-    },
-    {
-      "slug": "llama",
-      "name": "Llama",
-      "tagline": "Meta 的开放权重模型家族，许多本地微调模型沿用它的底座",
-      "summary": "Meta 自 2023 年起的开放权重系列。截至 2026 年 11 月，最新一代仍是 2025 年 4 月的 Llama 4，此后的新模型改叫 Muse。许可证是 Meta 自有的 Llama 4 Community License，月活超 7 亿需另行授权、衍生模型名须以 Llama 开头，不算 OSI 定义的开源。本地可用 llama.cpp、Ollama、LM Studio。",
-      "bestFor": "想研究微调底座，或要复用社区里大量 Llama 衍生模型的人",
-      "highlights": [
-        "Llama 4 Scout 总参数 109B、激活 17B，Maverick 为 400B、17B",
-        "最小的官方版本是 2024 年 9 月的 Llama 3.2 1B 和 3B",
-        "Llama 4 官方列出 12 种支持语言，其中不含中文"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "Llama 4 Community License（月活超 7 亿需单独授权）",
-      "isOpenSource": false,
-      "pricing": "open",
-      "hardware": "cpu",
-      "hardwareNote": "1B、3B 的 Llama 3.2 没有显卡也能运行；Llama 4 Scout 总参数 109B，需要大显存或大统一内存的机器。",
-      "websiteUrl": "https://huggingface.co/meta-llama",
-      "repoUrl": "https://github.com/meta-llama/llama-models",
-      "docsUrl": "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E",
-        "https://dev.meta.ai/"
       ]
     },
     {
@@ -215,7 +144,7 @@
       "slug": "phi",
       "name": "Phi",
       "tagline": "微软的小参数语言模型系列，用筛选过的数据训练更小的模型",
-      "summary": "微软研究院的小参数系列，思路是用筛选过的数据训练更小的模型。截至 2026 年 11 月，主线仍是 2024 年 12 月开始的 Phi-4 这一代，最新成员是 2026 年 3 月的 Phi-4-reasoning-vision-15B，没有 Phi-5。全部型号采用 MIT 许可，但以英文训练为主，其他语言表现会下降。微软发布了官方 ONNX 版本和 phi-4 的 GGUF。",
+      "summary": "微软研究院的小参数系列，思路是用筛选过的数据训练更小的模型。截至 2026 年 12 月，主线仍是 2024 年 12 月开始的 Phi-4 这一代，最新成员是 2026 年 3 月的 Phi-4-reasoning-vision-15B，没有 Phi-5。全部型号采用 MIT 许可，但以英文训练为主，其他语言表现会下降。微软发布了官方 ONNX 版本和 phi-4 的 GGUF。",
       "bestFor": "显存或内存有限、以英文为主，想在 CPU 或入门显卡上做推理和视觉理解的开发者",
       "highlights": [
         "Phi-4 全系 MIT 许可，3.8B 的 Phi-4-mini 支持 128K 上下文",
@@ -234,12 +163,11 @@
       "hardware": "cpu",
       "hardwareNote": "微软为 phi-4、Phi-4-mini 和 Phi-4-multimodal 都发布了官方 ONNX 版本和 phi-4-gguf；15B 的视觉推理模型建议用独立显卡。",
       "websiteUrl": "https://huggingface.co/microsoft/phi-4",
-      "repoUrl": "https://github.com/microsoft/phi-4-reasoning-vision-15B",
       "docsUrl": "https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B",
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
         "https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B",
         "https://huggingface.co/microsoft/Phi-4-mini-instruct"
@@ -249,10 +177,10 @@
       "slug": "minicpm",
       "name": "MiniCPM",
       "tagline": "面壁智能的端侧小模型家族，专注手机和笔记本上的离线推理",
-      "summary": "面壁智能（OpenBMB）专做端侧的小模型家族。截至 2026 年 11 月，文本线是 2026 年 8 到 9 月的 MiniCPM5（1B、2B），视觉线是 10 月的 MiniCPM-V 4.7（1B、35B-A3B），全部采用 Apache 2.0。官方提供 GGUF、MLX、LiteRT-LM 版本，并附 llama.cpp、Ollama、LM Studio 的部署说明。",
+      "summary": "面壁智能（OpenBMB）专做端侧的小模型家族。截至 2026 年 12 月，文本线为 MiniCPM5（1B、2B 及 15B-A2.5B MoE 版），视觉线为 MiniCPM-V 4.7（1B、35B-A3B），均采用 Apache 2.0。官方提供 GGUF、MLX、LiteRT-LM 版本，并附 llama.cpp、Ollama、LM Studio 部署说明。",
       "bestFor": "想在手机、平板或没有独显的笔记本上离线运行小模型，或需要国产芯片适配方案的人",
       "highlights": [
-        "MiniCPM5-2B 为 2.5B 参数，上下文 131,072 token",
+        "MiniCPM5 覆盖 1B、2B 与 15B-A2.5B，提供官方 GGUF",
         "MiniCPM-V 4.7 有 1B 和 35B-A3B 两档，可理解图像和视频",
         "官方发布 GGUF、MLX 和 LiteRT-LM 版本，覆盖桌面与手机"
       ],
@@ -268,15 +196,16 @@
       "isOpenSource": true,
       "pricing": "open",
       "hardware": "cpu",
-      "hardwareNote": "1B 和 2B 型号面向 CPU 与端侧设备；MiniCPM-V 4.7 的 35B-A3B 是 MoE，更适合有独立显卡或大统一内存的机器。",
+      "hardwareNote": "1B 和 2B 面向 CPU 与端侧设备；MiniCPM5-15B-A2.5B 与 MiniCPM-V 4.7 的 35B-A3B 为 MoE，建议独显或大统一内存。",
       "websiteUrl": "https://huggingface.co/openbmb",
       "repoUrl": "https://github.com/OpenBMB/MiniCPM",
       "docsUrl": "https://huggingface.co/openbmb/MiniCPM5-2B",
       "topicSlugs": [],
       "featured": false,
       "published": true,
-      "verifiedAt": "2026-11-27",
+      "verifiedAt": "2026-12-13",
       "evidence": [
+        "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B",
         "https://huggingface.co/openbmb/MiniCPM5-2B",
         "https://huggingface.co/openbmb/MiniCPM-V-4.7-1B"
       ]

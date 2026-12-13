@@ -3,7 +3,7 @@ slug: local-image-generation
 name: 本地图像生成：工具链与模型选择
 kicker: 技术方案
 summary: 讲清本地文生图的三大核心部件与显存开销来源，梳理 SDXL、FLUX 与 Qwen-Image 各版本的商用许可边界，对比 ComfyUI、Invoke、Draw Things 等工具并给出选型起点。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -68,7 +68,7 @@ updatedAt: "2026-11-27"
 
 ### 量化在图像模型上同样有效
 
-[[topic:quantization-formats]] 介绍的低位宽压缩思路同样适用于生图模型，常见形态包括 `FP8` 权重以及通过社区节点加载的 [[tool:gguf]] 权重。在 ComfyUI 官方 FLUX 示例中，改用 `FP8` 可令权重显存占用约减半，仅伴随轻微画质折损；`ComfyUI-GGUF` 扩展则将多档位 GGUF 量化引入图像管线，更契合以 Transformer 为主干的新一代模型，对早期卷积 U-Net 模型收益有限。
+[[topic:quantization-formats]] 介绍的低位宽压缩思路同样适用于生图模型，常见形态包括 `FP8` 权重以及通过社区节点加载的 `GGUF` 权重。在 ComfyUI 官方 FLUX 示例中，改用 `FP8` 可令权重显存占用约减半，仅伴随轻微画质折损；`ComfyUI-GGUF` 扩展则将多档位 GGUF 量化引入图像管线，更契合以 Transformer 为主干的新一代模型，对早期卷积 U-Net 模型收益有限。
 
 ## 方案对比
 

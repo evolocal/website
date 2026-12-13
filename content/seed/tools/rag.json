@@ -218,43 +218,6 @@
       ]
     },
     {
-      "slug": "khoj",
-      "name": "Khoj",
-      "tagline": "可自托管的个人 AI 第二大脑，用自然语言检索笔记，也能联网作答",
-      "summary": "Khoj 是 AGPL-3.0 许可的个人 AI 应用，把 PDF、Markdown、org-mode 文件和 Notion 里的笔记接给模型，既能查文档也能联网搜索。它采用服务器加多端客户端的结构，可部署在家用机器上供多台设备访问。托管云服务已关停（2026 年 4 月），团队转向 Open Paper 和 Pipali 两个新产品；官方表示 Khoj 仍保持开源并可继续自托管，仓库在 2026 年 8 月仍有提交。",
-      "bestFor": "适合想把个人笔记库接给模型、并且愿意自己维护服务的爱好者",
-      "highlights": [
-        "AGPL-3.0 许可，最新发布停在 2026 年 3 月的 2.0.0-beta.28",
-        "自托管支持 Docker 或 pip，宿主可为 Linux、macOS、Windows（WSL 2）",
-        "文档写明离线对话最低 8 GB 内存、建议 16 GB 显存，可用 Ollama 提供模型"
-      ],
-      "category": "rag",
-      "platforms": [
-        "web",
-        "docker",
-        "linux",
-        "macos",
-        "windows"
-      ],
-      "license": "AGPL-3.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "cpu",
-      "hardwareNote": "官方文档：离线对话最低 8 GB 内存、建议 16 GB 显存、5 GB 可用磁盘；改用外部模型服务则不需要显卡",
-      "websiteUrl": "https://khoj.dev/",
-      "repoUrl": "https://github.com/khoj-ai/khoj",
-      "docsUrl": "https://docs.khoj.dev/",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/khoj-ai/khoj",
-        "https://app.khoj.dev/",
-        "https://docs.khoj.dev/get-started/setup"
-      ]
-    },
-    {
       "slug": "surfsense",
       "name": "SurfSense",
       "tagline": "在本机运行的 NotebookLM 替代品，离线研究文档并生成播客、闪卡",
@@ -395,75 +358,6 @@
         "https://github.com/HKUDS/LightRAG",
         "https://github.com/HKUDS/LightRAG/releases",
         "https://github.com/microsoft/graphrag"
-      ]
-    },
-    {
-      "slug": "llamaindex",
-      "name": "LlamaIndex",
-      "tagline": "把文档加载、切分、建索引和检索串成 RAG 流程的 Python 框架",
-      "summary": "LlamaIndex 是 MIT 许可 Python 框架，用来搭建 RAG 和 Agent 应用。它的集成包拆得细：核心是 llama-index-core，再按需加装，例如 llama-index-llms-ollama 对应本地对话模型。官方 README 写明重心已转向文档解析产品 LlamaParse，开源框架作为开放工具包继续提供。框架仍可搭配 Ollama 等本地模型，2026 年 11 月仍在发版。",
-      "bestFor": "适合愿意写 Python、想自己控制检索每一步的开发者",
-      "highlights": [
-        "MIT 许可，2026 年 11 月仍在发版，核心包之外有 300 多个集成包",
-        "官方 README 写明公司重心已转向 LlamaParse，框架作为开放工具包继续提供",
-        "官方示例用 Ollama 跑对话模型、Hugging Face 跑嵌入模型，可完全本地"
-      ],
-      "category": "rag",
-      "platforms": [
-        "linux",
-        "macos",
-        "windows"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "框架本身不占用算力；搭配 Ollama 或 Hugging Face 本地模型时，需求取决于所选模型",
-      "websiteUrl": "https://www.llamaindex.ai/",
-      "repoUrl": "https://github.com/run-llama/llama_index",
-      "docsUrl": "https://developers.llamaindex.ai/",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/run-llama/llama_index",
-        "https://github.com/run-llama/llama_index/releases",
-        "https://developers.llamaindex.ai/python/framework/getting_started/installation/"
-      ]
-    },
-    {
-      "slug": "langchain",
-      "name": "LangChain",
-      "tagline": "MIT 许可的 Python 框架，含文档切分与检索组件，重心在 Agent",
-      "summary": "LangChain 是 MIT 许可的 Python 框架，1.x 的官方定位是 Agent 工程平台，核心是 create_agent 这个可配置的 Agent 框架；检索相关组件仍然齐全，文档切分、嵌入、向量库和检索器各有独立集成包，文档保留了语义搜索、检索质量优化和 Agent 式 RAG 的教程。和重心转向文档解析的 LlamaIndex 相比，LangChain 把重心放在 Agent 上，RAG 更像其中一个应用场景。",
-      "bestFor": "适合已在用 LangChain 生态、想把知识库检索接进 Agent 的开发团队",
-      "highlights": [
-        "MIT 许可，langchain-core 1.x 系列在 2026 年 11 月下旬仍频繁发版",
-        "要求 Python 3.11 以上；Ollama 有对应的 langchain-ollama 集成包",
-        "文档含语义搜索、检索质量优化与 LangGraph Agent 式 RAG 教程"
-      ],
-      "category": "rag",
-      "platforms": [
-        "linux",
-        "macos",
-        "windows"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "框架本身不占用算力；算力取决于为它配置的本地或云端模型",
-      "websiteUrl": "https://docs.langchain.com/oss/python/langchain/overview",
-      "repoUrl": "https://github.com/langchain-ai/langchain",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/langchain-ai/langchain",
-        "https://github.com/langchain-ai/langchain/releases",
-        "https://docs.langchain.com/oss/python/langchain/overview"
       ]
     }
   ]

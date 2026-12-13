@@ -3,7 +3,7 @@ slug: hardware-guide
 name: 按硬件选型：Mac、NVIDIA、AMD 与纯 CPU
 kicker: 技术方案
 summary: 本地模型能不能装下取决于可用内存容量，生成快不快取决于内存带宽。本文按 Apple Silicon、NVIDIA、AMD、Intel、各家 NPU 与纯 CPU 六条硬件路线，梳理内存算法、软件后端与平台边界。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -50,7 +50,7 @@ updatedAt: "2026-11-27"
   - **ONNX Runtime 路线**：骁龙平台走 QNN 执行提供方（Execution Provider，仅支持已量化模型）；Intel 走 OpenVINO 执行提供方；AMD Ryzen AI 软件栈采用 ONNX Runtime 搭配 VitisAI 执行提供方（其文档注明 `llama.cpp` 路径仅调用核显）。
   - **Apple 神经网络引擎（ANE）**：不在 `llama.cpp` 与 MLX 的设备列表内（Mac 跑大模型主力仍是 GPU）；ONNX Runtime 的 CoreML 执行提供方虽可调度 ANE，但文档注明不保证整张计算图都在 ANE 上执行。
   - **llama.cpp 原生 NPU 后端**：Intel 走 OpenVINO（在 NPU 上存在不支持并行序列、不支持 embedding 等限制），骁龙走 Hexagon（仍标为实验性）。
-- **纯 CPU 与浏览器端替代**：无显卡设备同样能跑模型（LM Studio 要求 x64 处理器支持 AVX2 指令集），`llama.cpp` 性能指南建议将推理线程数设为物理核心数而非超线程逻辑核心数。若不想在本地安装推理引擎，除运行 [[tool:gguf]] 小模型外，还可在支持 WebGPU 的现代浏览器中通过 [[tool:transformers-js]] 运行（底层基于 ONNX Runtime，默认以 WASM 跑在 CPU 上，传入 `device: 'webgpu'` 可启用 GPU 加速）。
+- **纯 CPU 与浏览器端替代**：无显卡设备同样能跑模型（LM Studio 要求 x64 处理器支持 AVX2 指令集），`llama.cpp` 性能指南建议将推理线程数设为物理核心数而非超线程逻辑核心数。若不想在本地安装推理引擎，除运行 `GGUF` 小模型外，还可在支持 WebGPU 的现代浏览器中通过 [[tool:transformers-js]] 运行（底层基于 ONNX Runtime，默认以 WASM 跑在 CPU 上，传入 `device: 'webgpu'` 可启用 GPU 加速）。
 
 ## 怎么选
 

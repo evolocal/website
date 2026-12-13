@@ -37,9 +37,9 @@ export const TOOL_CATEGORIES = [
   },
   {
     id: "models",
-    label: "模型与格式",
-    en: "Models & formats",
-    summary: "适合本地部署的开源模型家族，以及 GGUF 等部署格式。",
+    label: "开源模型",
+    en: "Open models",
+    summary: "适合本地部署的开源与开放权重模型家族。",
   },
   {
     id: "resources",

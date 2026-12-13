@@ -3,7 +3,7 @@ slug: quantization-formats
 name: 量化与模型格式入门：GGUF、GPTQ、FP8、MLX
 kicker: 技术方案
 summary: 模型装不装得下看内存容量，跑得快不快看内存带宽，两者都直接受权重位宽影响。本文讲清各精度位宽的内存算法、GGUF 与 GPTQ/AWQ/FP8/MLX 的引擎归属，以及按内存挑档位的方法。
-updatedAt: "2026-11-27"
+updatedAt: "2026-12-13"
 ---
 
 ## 这篇解决什么问题
@@ -64,7 +64,7 @@ updatedAt: "2026-11-27"
 
 ### 各格式机制与兼容细节
 
-- **GGUF（llama.cpp 生态格式）**：[[tool:gguf]] 是专为 GGML 及衍生执行器设计的单文件容器，将权重、分词器（Tokenizer）与模型元数据打包在同一文件中，支持通过 `mmap` 直接映射加载。原生支持它的包括 [[tool:llama-cpp]]、[[tool:ollama]]（支持通过 Modelfile 导入本地 GGUF）、[[tool:lm-studio]] 与 [[tool:koboldcpp]]；[[tool:vllm]] 虽提供独立插件加载 GGUF，但官方明确标注为“高度实验性、未经充分优化”。GGUF 内部的量化编码主要分三代：
+- **GGUF（llama.cpp 生态格式）**：GGUF 是专为 GGML 及衍生执行器设计的单文件容器，将权重、分词器（Tokenizer）与模型元数据打包在同一文件中，支持通过 `mmap` 直接映射加载。原生支持它的包括 [[tool:llama-cpp]]、[[tool:ollama]]（支持通过 Modelfile 导入本地 GGUF）、[[tool:lm-studio]] 与 [[tool:koboldcpp]]；[[tool:vllm]] 虽提供独立插件加载 GGUF，但官方明确标注为“高度实验性、未经充分优化”。GGUF 内部的量化编码主要分三代：
   - **传统类型（Legacy）**：如 `Q4_0`、`Q5_1`、`Q8_0`。
   - **k-quant 系列**：`Q2_K` 至 `Q8_K`。以 `Q4_K` 为例，每 256 个权重组成一个超级块、内分 8 个带独立缩放参数的子块，实际平均位宽约为 4.5 bit/权重。
   - **i-quant 系列**：`IQ1_S` 至 `IQ4_XS`，采用非线性向量量化，专为 2–4 bit 低位宽区间设计（如 `IQ4_XS` 约为 4.25 bit/权重）。
