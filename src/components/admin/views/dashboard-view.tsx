@@ -132,7 +132,7 @@ export function DashboardView() {
 
       {data && (
         <>
-          <section aria-label="状态统计" className="grid grid-cols-2 gap-px border border-rule-strong bg-rule-strong sm:grid-cols-5">
+          <section aria-label="状态统计" className="grid grid-cols-2 gap-px border border-rule-strong bg-rule-strong sm:grid-cols-3 lg:grid-cols-6">
             {FEED_ITEM_STATUSES.map((status) => (
               <Link
                 key={status}
@@ -151,6 +151,13 @@ export function DashboardView() {
             >
               <p className="font-mono text-xs tracking-[0.08em] text-seal uppercase">测评 · 待核实</p>
               <p className="mt-2 font-mono text-3xl text-ink">{data.benchmarkCounts.pending ?? 0}</p>
+            </Link>
+            <Link
+              href={asRoute("/admin/feedback?status=open")}
+              className="block bg-paper p-5 no-underline transition-colors hover:bg-seal-tint"
+            >
+              <p className="font-mono text-xs tracking-[0.08em] text-amber uppercase">反馈 · 待排查</p>
+              <p className="mt-2 font-mono text-3xl text-ink">{data.feedbackCounts?.open ?? 0}</p>
             </Link>
           </section>
 

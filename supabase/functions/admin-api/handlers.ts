@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 import { handleCatalogAction, type HandlerResponse } from "./handlers-catalog.ts";
+import { handleFeedbackAction } from "./handlers-feedback.ts";
 import {
   FEED_ITEM_STATUSES,
   FEED_ITEM_TYPES,
@@ -85,12 +86,19 @@ export async function dispatchAdminAction(
   const catalogResult = await handleCatalogAction(db, action, payload);
   if (catalogResult !== null) return catalogResult;
 
+  const feedbackResult = await handleFeedbackAction(db, admin, action, payload, {
+    GITHUB_ISSUES_TOKEN: Deno.env.get("GITHUB_ISSUES_TOKEN") ?? undefined,
+    SITE_URL: Deno.env.get("SITE_URL") ?? undefined,
+  });
+  if (feedbackResult !== null) return feedbackResult;
+
   switch (action) {
     case "dashboard.get": {
-      const [queueCountsRes, pendingRes, benchmarkCountsRes, runsRes] = await Promise.all([
+      const [queueCountsRes, pendingRes, benchmarkCountsRes, feedbackCountsRes, runsRes] = await Promise.all([
         db.rpc("admin_queue_counts"),
         db.rpc("admin_list_queue_items", { p_status: "pending", p_page: 1, p_page_size: 8 }),
         db.rpc("admin_benchmark_counts"),
+        db.rpc("admin_feedback_counts"),
         db.from("ingest_runs").select("*").order("id", { ascending: false }).limit(1),
       ]);
       if (queueCountsRes.error) return fail(queueCountsRes.error.message, 500);
@@ -102,6 +110,10 @@ export async function dispatchAdminAction(
       return ok({
         queueCounts: queueCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, archived: 0 },
         benchmarkCounts: benchmarkCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
+        feedbackCounts:
+          !feedbackCountsRes.error && feedbackCountsRes.data
+            ? feedbackCountsRes.data
+            : { open: 0, investigating: 0, resolved: 0, closed: 0 },
         pendingPreview: Array.isArray(pendingData.items) ? pendingData.items : [],
         latestRun: runsRes.data?.[0] ?? null,
         workflowConfigured,

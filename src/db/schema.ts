@@ -24,6 +24,11 @@ import type {
   SubmissionVisibility,
   UserTrustLevel,
 } from "@/modules/community/contracts";
+import type {
+  FeedbackCategory,
+  FeedbackSource,
+  FeedbackStatus,
+} from "@/modules/community/feedback-contracts";
 
 import type {
   FeedItemStatus,
@@ -359,5 +364,59 @@ export const benchmarkSubmissions = pgTable(
       "benchmark_submissions_metrics_nonneg_check",
       sql`coalesce(${t.peakGpuMemBytes}, 0) >= 0 and coalesce(${t.decodeTps}, 0) >= 0 and coalesce(${t.outputTps}, 0) >= 0 and coalesce(${t.latencyP50Ms}, 0) >= 0 and coalesce(${t.latencyP95Ms}, 0) >= 0 and coalesce(${t.contextSize}, 1) >= 1`,
     ),
+  ],
+).enableRLS();
+
+export const feedbackTickets = pgTable(
+  "feedback_tickets",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.userId, { onDelete: "cascade" }),
+    schemaVersion: text("schema_version").notNull().default("feedback-ticket.v1"),
+    source: text("source").$type<FeedbackSource>().notNull(),
+    category: text("category").$type<FeedbackCategory>().notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    status: text("status").$type<FeedbackStatus>().notNull().default("open"),
+    errorCode: text("error_code").notNull().default(""),
+    appVersion: text("app_version").notNull().default(""),
+    osPlatform: text("os_platform").notNull().default(""),
+    hardwareLabel: text("hardware_label").notNull().default(""),
+    hardwareClass: text("hardware_class").notNull().default(""),
+    diagnostics: jsonb("diagnostics").$type<Record<string, unknown> | null>(),
+    adminReply: text("admin_reply").notNull().default(""),
+    adminRepliedAt: timestamp("admin_replied_at", { withTimezone: true }),
+    adminRepliedBy: text("admin_replied_by"),
+    githubIssueRepo: text("github_issue_repo"),
+    githubIssueNumber: integer("github_issue_number"),
+    githubIssueUrl: text("github_issue_url"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    index("feedback_tickets_user_created_idx").on(t.userId, t.createdAt.desc(), t.id.desc()),
+    index("feedback_tickets_status_created_idx").on(t.status, t.createdAt.desc(), t.id.desc()),
+    index("feedback_tickets_error_code_created_idx")
+      .on(t.errorCode, t.createdAt.desc())
+      .where(sql`${t.errorCode} <> ''`),
+    check("feedback_tickets_source_check", sql`${t.source} in ('studio', 'cli', 'web')`),
+    check(
+      "feedback_tickets_category_check",
+      sql`${t.category} in ('bug', 'feature', 'model_request', 'other')`,
+    ),
+    check(
+      "feedback_tickets_status_check",
+      sql`${t.status} in ('open', 'investigating', 'resolved', 'closed')`,
+    ),
+    check("feedback_tickets_title_len_check", sql`char_length(trim(${t.title})) between 1 and 140`),
+    check("feedback_tickets_description_len_check", sql`char_length(${t.description}) <= 4000`),
+    check("feedback_tickets_error_code_len_check", sql`char_length(${t.errorCode}) <= 120`),
+    check("feedback_tickets_app_version_len_check", sql`char_length(${t.appVersion}) <= 64`),
+    check("feedback_tickets_os_platform_len_check", sql`char_length(${t.osPlatform}) <= 64`),
+    check("feedback_tickets_hardware_label_len_check", sql`char_length(${t.hardwareLabel}) <= 160`),
+    check("feedback_tickets_hardware_class_len_check", sql`char_length(${t.hardwareClass}) <= 120`),
+    check("feedback_tickets_admin_reply_len_check", sql`char_length(${t.adminReply}) <= 2000`),
   ],
 ).enableRLS();
