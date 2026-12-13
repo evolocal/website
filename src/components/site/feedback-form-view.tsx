@@ -22,6 +22,9 @@ import {
   FEEDBACK_STATUS_LABEL,
   FEEDBACK_TICKET_SCHEMA_VERSION,
   FEEDBACK_TITLE_MAX_LEN,
+  codePointLength,
+  sanitizeMultilineText,
+  sanitizeSingleLineText,
   type FeedbackCategory,
   type FeedbackSubmitResult,
 } from "@/modules/community/feedback-contracts";
@@ -179,12 +182,38 @@ export function FeedbackFormView() {
     );
   }
 
-  const trimmedTitle = title.trim();
+  const trimmedTitle = sanitizeSingleLineText(title);
+  const titleLen = codePointLength(title);
+  const descriptionLen = codePointLength(description);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trimmedTitle) {
       setError("请填写反馈标题。");
+      return;
+    }
+    if (codePointLength(trimmedTitle) > FEEDBACK_TITLE_MAX_LEN) {
+      setError(`标题不能超过 ${FEEDBACK_TITLE_MAX_LEN} 字。`);
+      return;
+    }
+    if (codePointLength(sanitizeMultilineText(description)) > FEEDBACK_DESCRIPTION_MAX_LEN) {
+      setError(`详细说明不能超过 ${FEEDBACK_DESCRIPTION_MAX_LEN} 字。`);
+      return;
+    }
+    if (codePointLength(sanitizeSingleLineText(errorCode)) > FEEDBACK_ERROR_CODE_MAX_LEN) {
+      setError(`错误码不能超过 ${FEEDBACK_ERROR_CODE_MAX_LEN} 字。`);
+      return;
+    }
+    if (codePointLength(sanitizeSingleLineText(appVersion)) > FEEDBACK_APP_VERSION_MAX_LEN) {
+      setError(`客户端 / CLI 版本不能超过 ${FEEDBACK_APP_VERSION_MAX_LEN} 字。`);
+      return;
+    }
+    if (codePointLength(sanitizeSingleLineText(osPlatform)) > FEEDBACK_OS_PLATFORM_MAX_LEN) {
+      setError(`操作系统不能超过 ${FEEDBACK_OS_PLATFORM_MAX_LEN} 字。`);
+      return;
+    }
+    if (codePointLength(sanitizeSingleLineText(hardwareLabel)) > FEEDBACK_HARDWARE_LABEL_MAX_LEN) {
+      setError(`硬件配置不能超过 ${FEEDBACK_HARDWARE_LABEL_MAX_LEN} 字。`);
       return;
     }
     setSubmitting(true);
@@ -255,8 +284,12 @@ export function FeedbackFormView() {
           label={
             <span className="flex items-baseline justify-between gap-2">
               <span>标题（必填）</span>
-              <span className="font-mono text-xs text-ink-3">
-                {title.length} / {FEEDBACK_TITLE_MAX_LEN}
+              <span
+                className={`font-mono text-xs ${
+                  titleLen > FEEDBACK_TITLE_MAX_LEN ? "text-red" : "text-ink-3"
+                }`}
+              >
+                {titleLen} / {FEEDBACK_TITLE_MAX_LEN}
               </span>
             </span>
           }
@@ -264,7 +297,6 @@ export function FeedbackFormView() {
           <Input
             id="feedback-title"
             required
-            maxLength={FEEDBACK_TITLE_MAX_LEN}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="用一句话概括问题或建议，例如：Studio 拉取 Qwen3 GGUF 时提示连接超时"
@@ -277,8 +309,12 @@ export function FeedbackFormView() {
           label={
             <span className="flex items-baseline justify-between gap-2">
               <span>详细说明（可选）</span>
-              <span className="font-mono text-xs text-ink-3">
-                {description.length} / {FEEDBACK_DESCRIPTION_MAX_LEN}
+              <span
+                className={`font-mono text-xs ${
+                  descriptionLen > FEEDBACK_DESCRIPTION_MAX_LEN ? "text-red" : "text-ink-3"
+                }`}
+              >
+                {descriptionLen} / {FEEDBACK_DESCRIPTION_MAX_LEN}
               </span>
             </span>
           }
@@ -286,7 +322,6 @@ export function FeedbackFormView() {
           <Textarea
             id="feedback-description"
             rows={6}
-            maxLength={FEEDBACK_DESCRIPTION_MAX_LEN}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={descriptionPlaceholder(category)}
@@ -315,7 +350,6 @@ export function FeedbackFormView() {
               <Field htmlFor="feedback-error-code" label="错误码">
                 <Input
                   id="feedback-error-code"
-                  maxLength={FEEDBACK_ERROR_CODE_MAX_LEN}
                   value={errorCode}
                   onChange={(e) => setErrorCode(e.target.value)}
                   placeholder="例如：ERR_ENGINE_START_FAILED"
@@ -325,7 +359,6 @@ export function FeedbackFormView() {
               <Field htmlFor="feedback-app-version" label="客户端 / CLI 版本">
                 <Input
                   id="feedback-app-version"
-                  maxLength={FEEDBACK_APP_VERSION_MAX_LEN}
                   value={appVersion}
                   onChange={(e) => setAppVersion(e.target.value)}
                   placeholder="例如：inferyard 0.4.2"
@@ -335,7 +368,6 @@ export function FeedbackFormView() {
               <Field htmlFor="feedback-os" label="操作系统">
                 <Input
                   id="feedback-os"
-                  maxLength={FEEDBACK_OS_PLATFORM_MAX_LEN}
                   value={osPlatform}
                   onChange={(e) => setOsPlatform(e.target.value)}
                   placeholder="例如：macOS 15.3 / Windows 11 / Ubuntu 24.04"
@@ -345,7 +377,6 @@ export function FeedbackFormView() {
               <Field htmlFor="feedback-hardware" label="硬件配置">
                 <Input
                   id="feedback-hardware"
-                  maxLength={FEEDBACK_HARDWARE_LABEL_MAX_LEN}
                   value={hardwareLabel}
                   onChange={(e) => setHardwareLabel(e.target.value)}
                   placeholder="例如：Apple M4 Max 64GB / RTX 4090 24GB"

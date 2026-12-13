@@ -97,11 +97,16 @@ export function sanitizeDiagnostics(raw: unknown): Record<string, unknown> | nul
   return sanitizeDiagnosticsNode(raw, 0) as Record<string, unknown>;
 }
 
+function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
 function reqSingleLine(obj: Record<string, unknown>, key: string, maxLen: number): string {
   const val = obj[key];
   if (typeof val !== "string") throw new Error(`invalid_${key}`);
   const cleaned = sanitizeSingleLine(val);
-  if (cleaned.length === 0 || cleaned.length > maxLen) throw new Error(`invalid_${key}`);
+  const len = codePointLength(cleaned);
+  if (len === 0 || len > maxLen) throw new Error(`invalid_${key}`);
   return cleaned;
 }
 
@@ -110,7 +115,7 @@ function optSingleLine(obj: Record<string, unknown>, key: string, maxLen: number
   if (val === undefined) return "";
   if (typeof val !== "string") throw new Error(`invalid_${key}`);
   const cleaned = sanitizeSingleLine(val);
-  if (cleaned.length > maxLen) throw new Error(`invalid_${key}`);
+  if (codePointLength(cleaned) > maxLen) throw new Error(`invalid_${key}`);
   return cleaned;
 }
 
@@ -119,7 +124,7 @@ function optMultiline(obj: Record<string, unknown>, key: string, maxLen: number)
   if (val === undefined) return "";
   if (typeof val !== "string") throw new Error(`invalid_${key}`);
   const cleaned = sanitizeMultiline(val);
-  if (cleaned.length > maxLen) throw new Error(`invalid_${key}`);
+  if (codePointLength(cleaned) > maxLen) throw new Error(`invalid_${key}`);
   return cleaned;
 }
 

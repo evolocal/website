@@ -17,6 +17,8 @@ import {
   FEEDBACK_SOURCE_LABEL,
   FEEDBACK_STATUSES,
   FEEDBACK_STATUS_LABEL,
+  buildAdminFeedbackPatch,
+  codePointLength,
   defaultGitHubRepoForSource,
   type AdminFeedbackTicket,
   type FeedbackGitHubRepo,
@@ -51,9 +53,9 @@ export function FeedbackTicketCard({
   githubIssuesConfigured: boolean;
   onMutated: (nextTicket: AdminFeedbackTicket | null, state: ActionState) => void;
 }) {
-  const [status, setStatus] = useState<FeedbackStatus>(item.status);
-  const [adminReply, setAdminReply] = useState(item.admin_reply);
-  const [issueUrl, setIssueUrl] = useState(item.github_issue_url ?? "");
+  const [statusDraft, setStatusDraft] = useState<FeedbackStatus | null>(null);
+  const [replyDraft, setReplyDraft] = useState<string | null>(null);
+  const [issueUrlDraft, setIssueUrlDraft] = useState<string | null>(null);
   const [repo, setRepo] = useState<FeedbackGitHubRepo>(() => defaultGitHubRepoForSource(item.source));
   const [saving, setSaving] = useState(false);
   const [creatingIssue, setCreatingIssue] = useState(false);
@@ -61,14 +63,22 @@ export function FeedbackTicketCard({
   const [copied, setCopied] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
+  const serverIssueUrl = item.github_issue_url ?? "";
+  const status = statusDraft ?? item.status;
+  const adminReply = replyDraft ?? item.admin_reply;
+  const issueUrl = issueUrlDraft ?? serverIssueUrl;
+  const replyLen = codePointLength(adminReply);
+
   const hasDiagnostics = item.diagnostics !== null && Object.keys(item.diagnostics).length > 0;
   const hasEnvMeta = Boolean(
     item.app_version || item.os_platform || item.hardware_label || item.hardware_class || item.error_code,
   );
-  const dirty =
-    status !== item.status ||
-    adminReply.trim() !== item.admin_reply ||
-    issueUrl.trim() !== (item.github_issue_url ?? "");
+  const updatePatch = buildAdminFeedbackPatch(item, {
+    status,
+    adminReply,
+    githubIssueUrl: issueUrl,
+  });
+  const dirty = updatePatch !== null;
 
   const handleCopyDiagnostics = async () => {
     if (!item.diagnostics) return;
@@ -82,17 +92,23 @@ export function FeedbackTicketCard({
   };
 
   const handleSave = async () => {
+    if (!updatePatch) return;
+    if (
+      updatePatch.adminReply !== undefined &&
+      codePointLength(updatePatch.adminReply) > FEEDBACK_ADMIN_REPLY_MAX_LEN
+    ) {
+      onMutated(
+        null,
+        errorToActionState(new Error(`管理员回复不能超过 ${FEEDBACK_ADMIN_REPLY_MAX_LEN} 字`)),
+      );
+      return;
+    }
     setSaving(true);
     try {
-      const res = await updateAdminFeedback({
-        id: item.id,
-        status,
-        adminReply,
-        githubIssueUrl: issueUrl.trim(),
-      });
-      setStatus(res.ticket.status);
-      setAdminReply(res.ticket.admin_reply);
-      setIssueUrl(res.ticket.github_issue_url ?? "");
+      const res = await updateAdminFeedback(updatePatch);
+      if (updatePatch.status !== undefined) setStatusDraft(null);
+      if (updatePatch.adminReply !== undefined) setReplyDraft(null);
+      if (updatePatch.githubIssueUrl !== undefined) setIssueUrlDraft(null);
       if (res.ticket.github_issue_url) setFallbackUrl(null);
       onMutated(res.ticket, okActionState(`#${item.id} ${res.message}`));
     } catch (err) {
@@ -107,11 +123,11 @@ export function FeedbackTicketCard({
     try {
       const res = await createAdminFeedbackGitHubIssue(item.id, repo);
       if (res.created) {
-        setIssueUrl(res.ticket.github_issue_url ?? "");
+        setIssueUrlDraft(null);
         setFallbackUrl(null);
         onMutated(res.ticket, okActionState(res.message));
       } else if ("alreadyLinked" in res) {
-        setIssueUrl(res.ticket.github_issue_url ?? "");
+        setIssueUrlDraft(null);
         onMutated(res.ticket, okActionState(res.message));
       } else {
         setFallbackUrl(res.fallbackUrl);
@@ -231,7 +247,10 @@ export function FeedbackTicketCard({
             <Select
               id={`fb-status-${item.id}`}
               value={status}
-              onChange={(e) => setStatus(e.target.value as FeedbackStatus)}
+              onChange={(e) => {
+                const next = e.target.value as FeedbackStatus;
+                setStatusDraft(next === item.status ? null : next);
+              }}
               className="mt-1 h-9 text-xs"
             >
               {FEEDBACK_STATUSES.map((s) => (
@@ -252,7 +271,9 @@ export function FeedbackTicketCard({
             <Input
               id={`fb-issue-url-${item.id}`}
               value={issueUrl}
-              onChange={(e) => setIssueUrl(e.target.value)}
+              onChange={(e) =>
+                setIssueUrlDraft(e.target.value === serverIssueUrl ? null : e.target.value)
+              }
               placeholder="https://github.com/sunny0826/inferyard/issues/12"
               className="mt-1 h-9 font-mono text-xs"
             />
@@ -262,20 +283,26 @@ export function FeedbackTicketCard({
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor={`fb-reply-${item.id}`} className="font-mono text-xs text-ink-3">
-              管理员回复（用户可在 /me 查看，≤ {FEEDBACK_ADMIN_REPLY_MAX_LEN} 字）
+              管理员回复（用户可在 /me 查看）
             </label>
-            {item.admin_replied_by && (
-              <span className="font-mono text-xs text-ink-3">
-                上次回复：@{item.admin_replied_by} · {formatDateTime(item.admin_replied_at)}
+            <div className="flex flex-wrap items-baseline gap-3 font-mono text-xs">
+              <span className={replyLen > FEEDBACK_ADMIN_REPLY_MAX_LEN ? "text-red" : "text-ink-3"}>
+                {replyLen} / {FEEDBACK_ADMIN_REPLY_MAX_LEN}
               </span>
-            )}
+              {item.admin_replied_by && (
+                <span className="text-ink-3">
+                  上次回复：@{item.admin_replied_by} · {formatDateTime(item.admin_replied_at)}
+                </span>
+              )}
+            </div>
           </div>
           <Textarea
             id={`fb-reply-${item.id}`}
             rows={3}
-            maxLength={FEEDBACK_ADMIN_REPLY_MAX_LEN}
             value={adminReply}
-            onChange={(e) => setAdminReply(e.target.value)}
+            onChange={(e) =>
+              setReplyDraft(e.target.value === item.admin_reply ? null : e.target.value)
+            }
             placeholder="记录排查结论、版本修复计划或需要用户补充的信息..."
             className="mt-1 text-sm"
           />

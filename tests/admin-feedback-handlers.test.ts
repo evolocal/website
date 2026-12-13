@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { buildAdminFeedbackPatch } from "@/modules/community/feedback-contracts";
 import {
   buildGitHubIssueFallbackUrl,
   createGitHubIssueForTicket,
@@ -26,7 +27,12 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
     os_platform: "darwin-arm64",
     hardware_label: "Apple M4 Max 64GB",
     hardware_class: "apple-m4-max-64g",
-    diagnostics: { exit_code: 134, engine: "llama-cpp" },
+    diagnostics: {
+      exit_code: 134,
+      engine: "llama-cpp",
+      log_tail: "PRIVATE_LOG_TAIL_DO_NOT_LEAK",
+      error_details: "PRIVATE_ERROR_DETAILS_DO_NOT_LEAK",
+    },
     admin_reply: "",
     admin_replied_at: null,
     admin_replied_by: null,
@@ -56,15 +62,22 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(md).toContain("| 来源 | Studio (studio) |");
     expect(md).toContain("| 提交者 | @alice |");
     expect(md).toContain("`ERR_METAL_ABORT`");
-    expect(md).toContain("```json");
+    expect(md).toContain("详细脱敏诊断包请在管理后台工单 #42 查看，未自动公开。");
     expect(md).toContain("https://local-ai.guoxudong.io/admin/feedback?q=%2342");
+    expect(md).not.toContain("```json");
+    expect(md).not.toContain("log_tail");
+    expect(md).not.toContain("PRIVATE_LOG_TAIL_DO_NOT_LEAK");
+    expect(md).not.toContain("error_details");
+    expect(md).not.toContain("PRIVATE_ERROR_DETAILS_DO_NOT_LEAK");
   });
 
-  it("validates feedback.update status, adminReply, and githubIssueUrl", () => {
+  it("validates feedback.update status, adminReply (by code points), and githubIssueUrl", () => {
     expect(validateFeedbackUpdate({ id: 0, status: "open" }).ok).toBe(false);
     expect(validateFeedbackUpdate({ id: 42 }).ok).toBe(false);
     expect(validateFeedbackUpdate({ id: 42, status: "invalid" }).ok).toBe(false);
     expect(validateFeedbackUpdate({ id: 42, adminReply: "x".repeat(2001) }).ok).toBe(false);
+    expect(validateFeedbackUpdate({ id: 42, adminReply: "测".repeat(1999) + "\u{20000}" }).ok).toBe(true);
+    expect(validateFeedbackUpdate({ id: 42, adminReply: "测".repeat(2000) + "\u{20000}" }).ok).toBe(false);
     expect(
       validateFeedbackUpdate({ id: 42, githubIssueUrl: "https://github.com/sunny0826/inferyard/pull/9" }).ok,
     ).toBe(false);
@@ -135,8 +148,29 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
         buildGitHubIssueFallbackUrl("sunny0826/inferyard", makeTicket()),
       );
       expect(fallback.fallbackUrl).toContain("https://github.com/sunny0826/inferyard/issues/new?");
+      expect(fallback.fallbackUrl).not.toContain("PRIVATE_LOG_TAIL_DO_NOT_LEAK");
+      expect(fallback.fallbackUrl).not.toContain("PRIVATE_ERROR_DETAILS_DO_NOT_LEAK");
     } else {
       throw new Error("expected fallbackUrl outcome");
+    }
+
+    const hugeFallback = await createGitHubIssueForTicket(
+      makeTicket({ description: "测试描述".repeat(1000) }),
+      "sunny0826/inferyard",
+      {},
+      async () => {
+        throw new Error("fetch should not be called without token");
+      },
+    );
+    expect(hugeFallback.ok).toBe(true);
+    if (hugeFallback.ok && !hugeFallback.created && "fallbackUrl" in hugeFallback) {
+      expect(Buffer.byteLength(hugeFallback.fallbackUrl, "utf8")).toBeLessThanOrEqual(6000);
+      const parsedBody = new URL(hugeFallback.fallbackUrl).searchParams.get("body") ?? "";
+      expect(parsedBody).toContain("…（完整内容请查看管理后台）");
+      expect(parsedBody).not.toContain("log_tail");
+      expect(parsedBody).not.toContain("error_details");
+    } else {
+      throw new Error("expected huge fallbackUrl outcome");
     }
   });
 
@@ -242,10 +276,17 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
     expect(capturedUrl).toBe("https://api.github.com/repos/sunny0826/inferyard/issues");
     expect(capturedAuth).toBe("Bearer ghp_test_token");
-    expect(JSON.parse(capturedBody)).toMatchObject({
+    const parsedRequest = JSON.parse(capturedBody) as { title: string; body: string; labels: string[] };
+    expect(parsedRequest).toMatchObject({
       title: "[Bug 反馈] Metal 推理偶发崩溃",
       labels: ["bug"],
     });
+    expect(parsedRequest.body).toContain("详细脱敏诊断包请在管理后台工单 #42 查看，未自动公开。");
+    expect(parsedRequest.body).not.toContain("log_tail");
+    expect(parsedRequest.body).not.toContain("PRIVATE_LOG_TAIL_DO_NOT_LEAK");
+    expect(parsedRequest.body).not.toContain("error_details");
+    expect(parsedRequest.body).not.toContain("PRIVATE_ERROR_DETAILS_DO_NOT_LEAK");
+    expect(parsedRequest.body).not.toContain("```json");
     expect(createRes?.status).toBe(200);
     expect(createRes?.body).toMatchObject({
       ok: true,
@@ -256,6 +297,107 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
         github_issue_number: 123,
         github_issue_url: "https://github.com/sunny0826/inferyard/issues/123",
       },
+    });
+  });
+
+  it("builds minimal admin update patches so replying alone preserves a concurrent user-closed status", async () => {
+    const staleOpenView = {
+      id: 42,
+      status: "open" as const,
+      admin_reply: "",
+      github_issue_url: null,
+    };
+
+    expect(
+      buildAdminFeedbackPatch(staleOpenView, {
+        status: "open",
+        adminReply: "   ",
+        githubIssueUrl: "",
+      }),
+    ).toBeNull();
+
+    const replyOnlyPatch = buildAdminFeedbackPatch(staleOpenView, {
+      status: "open",
+      adminReply: "  已确认根因，下个版本修复  ",
+      githubIssueUrl: "",
+    });
+    expect(replyOnlyPatch).toEqual({
+      id: 42,
+      adminReply: "已确认根因，下个版本修复",
+    });
+    expect(replyOnlyPatch && "status" in replyOnlyPatch).toBe(false);
+    expect(replyOnlyPatch && "githubIssueUrl" in replyOnlyPatch).toBe(false);
+
+    // Server row was already closed by the user while the admin card still displayed "open"
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ status: "closed" }) };
+    const patches: Array<Record<string, unknown>> = [];
+    const fakeDb = {
+      from(table: string) {
+        if (table === "feedback_tickets") {
+          return {
+            select() {
+              return {
+                eq() {
+                  return {
+                    async maybeSingle() {
+                      return { data: { ...storedRow }, error: null };
+                    },
+                  };
+                },
+              };
+            },
+            update(patch: Record<string, unknown>) {
+              patches.push(patch);
+              Object.assign(storedRow, patch);
+              return {
+                eq() {
+                  return {
+                    select() {
+                      return {
+                        async single() {
+                          return { data: { ...storedRow }, error: null };
+                        },
+                      };
+                    },
+                  };
+                },
+              };
+            },
+          };
+        }
+        return {
+          select() {
+            return {
+              async in() {
+                return {
+                  data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }],
+                  error: null,
+                };
+              },
+            };
+          },
+        };
+      },
+      async rpc() {
+        return { data: null, error: null };
+      },
+    };
+
+    const res = await handleFeedbackAction(
+      fakeDb,
+      { githubLogin: "sunny0826" },
+      "feedback.update",
+      replyOnlyPatch as unknown as Record<string, unknown>,
+      {},
+    );
+    expect(res?.status).toBe(200);
+    expect(patches[0]).not.toHaveProperty("status");
+    expect(patches[0]).not.toHaveProperty("github_issue_url");
+    expect(res?.body.ticket).toMatchObject({
+      id: 42,
+      status: "closed",
+      admin_reply: "已确认根因，下个版本修复",
+      admin_replied_by: "sunny0826",
     });
   });
 

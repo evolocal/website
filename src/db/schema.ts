@@ -420,3 +420,15 @@ export const feedbackTickets = pgTable(
     check("feedback_tickets_admin_reply_len_check", sql`char_length(${t.adminReply}) <= 2000`),
   ],
 ).enableRLS();
+
+export const feedbackRateEvents = pgTable(
+  "feedback_rate_events",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.userId, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [index("feedback_rate_events_user_created_idx").on(t.userId, t.createdAt.desc())],
+).enableRLS();

@@ -48,8 +48,15 @@ export const FEEDBACK_SOURCE_LABEL: Record<FeedbackSource, string> = {
 
 const SINGLE_LINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const MULTILINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
-const GITHUB_ISSUE_URL_RE =
-  /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9]\d*)\/?$/;
+const ME_FEEDBACK_HASH_RE = /^#feedback-\d+$/;
+
+export function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
+export function resolveMeSignInNextPath(hash: string): string {
+  return ME_FEEDBACK_HASH_RE.test(hash) ? `/me${hash}` : "/me";
+}
 
 export function sanitizeSingleLineText(value: string): string {
   return value.replace(/[\r\n\t]+/g, " ").replace(SINGLE_LINE_CTRL_RE, "").trim();
@@ -148,129 +155,42 @@ export function defaultGitHubRepoForSource(source: FeedbackSource): FeedbackGitH
   }
 }
 
-export interface ParsedGitHubIssueUrl {
-  repo: string;
-  issueNumber: number;
-  url: string;
+export interface AdminFeedbackDraft {
+  status: FeedbackStatus;
+  adminReply: string;
+  githubIssueUrl: string;
 }
 
-export function parseGitHubIssueUrl(raw: string): ParsedGitHubIssueUrl | null {
-  const trimmed = raw.trim();
-  const match = GITHUB_ISSUE_URL_RE.exec(trimmed);
-  if (!match) return null;
-  const repo = `${match[1]}/${match[2]}`;
-  const issueNumber = Number(match[3]);
-  if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0) return null;
-  return {
-    repo,
-    issueNumber,
-    url: `https://github.com/${repo}/issues/${issueNumber}`,
-  };
-}
-
-export interface FeedbackIssueSummaryInput {
+export interface AdminFeedbackUpdatePatch {
   id: number;
-  category: FeedbackCategory;
-  source: FeedbackSource;
-  title: string;
-  description: string;
-  error_code?: string;
-  app_version?: string;
-  os_platform?: string;
-  hardware_label?: string;
-  hardware_class?: string;
-  github_login?: string;
-  diagnostics?: Record<string, unknown> | null;
+  status?: FeedbackStatus;
+  adminReply?: string;
+  githubIssueUrl?: string;
 }
 
-function defaultGitHubLabelForCategory(category: FeedbackCategory): string | null {
-  switch (category) {
-    case "bug":
-      return "bug";
-    case "feature":
-    case "model_request":
-      return "enhancement";
-    case "other":
-      return null;
-    default: {
-      const _exhaustive: never = category;
-      return _exhaustive;
-    }
-  }
-}
+export function buildAdminFeedbackPatch(
+  item: Pick<AdminFeedbackTicket, "id" | "status" | "admin_reply" | "github_issue_url">,
+  draft: AdminFeedbackDraft,
+): AdminFeedbackUpdatePatch | null {
+  const patch: AdminFeedbackUpdatePatch = { id: item.id };
+  let changed = false;
 
-function escapeTableCell(value: string): string {
-  return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-}
-
-export function buildFeedbackIssueMarkdown(
-  ticket: FeedbackIssueSummaryInput,
-  options?: { siteUrl?: string; maxDiagnosticsChars?: number },
-): string {
-  const siteUrl = (options?.siteUrl ?? "https://local-ai.guoxudong.io").replace(/\/+$/, "");
-  const maxDiagChars = options?.maxDiagnosticsChars ?? 16_000;
-  const rows: Array<[string, string]> = [
-    ["反馈编号", `#${ticket.id}`],
-    ["分类", `${FEEDBACK_CATEGORY_LABEL[ticket.category]} (${ticket.category})`],
-    ["来源", `${FEEDBACK_SOURCE_LABEL[ticket.source]} (${ticket.source})`],
-  ];
-  if (ticket.github_login) rows.push(["提交者", `@${ticket.github_login}`]);
-  if (ticket.error_code) rows.push(["错误码", `\`${ticket.error_code}\``]);
-  if (ticket.app_version) rows.push(["应用版本", ticket.app_version]);
-  if (ticket.os_platform) rows.push(["操作系统", ticket.os_platform]);
-  if (ticket.hardware_label || ticket.hardware_class) {
-    const hw = [ticket.hardware_label, ticket.hardware_class ? `(${ticket.hardware_class})` : ""]
-      .filter(Boolean)
-      .join(" ");
-    rows.push(["硬件环境", hw]);
+  if (draft.status !== item.status) {
+    patch.status = draft.status;
+    changed = true;
   }
 
-  const lines: string[] = [
-    "| 字段 | 值 |",
-    "| --- | --- |",
-    ...rows.map(([k, v]) => `| ${k} | ${escapeTableCell(v)} |`),
-    "",
-  ];
-
-  if (ticket.description.trim()) {
-    lines.push("## 详细说明", "", ticket.description.trim(), "");
+  const normalizedReply = draft.adminReply.replace(/\r\n?/g, "\n").trim();
+  if (normalizedReply !== item.admin_reply) {
+    patch.adminReply = normalizedReply;
+    changed = true;
   }
 
-  if (ticket.diagnostics && Object.keys(ticket.diagnostics).length > 0) {
-    const rawJson = JSON.stringify(ticket.diagnostics, null, 2);
-    const truncated =
-      rawJson.length > maxDiagChars
-        ? `${rawJson.slice(0, maxDiagChars)}\n... [truncated, see admin console]`
-        : rawJson;
-    lines.push(
-      "<details>",
-      "<summary>诊断信息（已脱敏）</summary>",
-      "",
-      "```json",
-      truncated,
-      "```",
-      "",
-      "</details>",
-      "",
-    );
+  const normalizedIssueUrl = draft.githubIssueUrl.trim();
+  if (normalizedIssueUrl !== (item.github_issue_url ?? "")) {
+    patch.githubIssueUrl = normalizedIssueUrl;
+    changed = true;
   }
 
-  lines.push(`---`, `来源后台：${siteUrl}/admin/feedback?q=%23${ticket.id}`);
-  return lines.join("\n");
-}
-
-export function buildPrefilledGitHubIssueUrl(
-  repo: FeedbackGitHubRepo,
-  ticket: FeedbackIssueSummaryInput,
-  siteUrl = "https://local-ai.guoxudong.io",
-): string {
-  const title = `[${FEEDBACK_CATEGORY_LABEL[ticket.category]}] ${ticket.title}`;
-  // Bound query payload so the prefilled URL stays within browser/GitHub limits (~8 KiB).
-  const body = buildFeedbackIssueMarkdown(ticket, { siteUrl, maxDiagnosticsChars: 1800 });
-  const params = new URLSearchParams({ title, body });
-  const label = defaultGitHubLabelForCategory(ticket.category);
-  if (label) {
-    params.set("labels", label);
-  }
-  return `https://github.com/${repo}/issues/new?${params.toString()}`;
+  return changed ? patch : null;
 }

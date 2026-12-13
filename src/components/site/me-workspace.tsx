@@ -17,7 +17,10 @@ import {
 } from "@/modules/community/client-api";
 import type { MyBenchmarkSubmission, UserProfileRecord } from "@/modules/community/contracts";
 import { fetchMyFeedbackTickets } from "@/modules/community/feedback-client-api";
-import type { MyFeedbackTicket } from "@/modules/community/feedback-contracts";
+import {
+  resolveMeSignInNextPath,
+  type MyFeedbackTicket,
+} from "@/modules/community/feedback-contracts";
 
 export function MeWorkspace() {
   const configured = isSupabaseBrowserConfigured();
@@ -149,7 +152,11 @@ export function MeWorkspace() {
         </p>
         <button
           type="button"
-          onClick={() => void signInWithGitHub("/me")}
+          onClick={() =>
+            void signInWithGitHub(
+              resolveMeSignInNextPath(typeof window !== "undefined" ? window.location.hash : ""),
+            )
+          }
           className="mt-6 inline-flex h-10 cursor-pointer items-center border border-ink bg-ink px-5 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink"
         >
           使用 GitHub 登录

@@ -37,6 +37,8 @@ const ALLOWED_GITHUB_REPO_SET = new Set<string>(ALLOWED_GITHUB_REPOS);
 const GITHUB_ISSUE_URL_RE =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9]\d*)\/?$/;
 const DEFAULT_SITE_URL = "https://local-ai.guoxudong.io";
+const MAX_FALLBACK_URL_BYTES = 6000;
+const URL_TRUNCATED_MARKER = "…（完整内容请查看管理后台）";
 
 const CATEGORY_LABELS: Record<string, string> = {
   bug: "Bug 反馈",
@@ -112,6 +114,7 @@ const ticketsTable = (db: FeedbackDbClient) => db.from("feedback_tickets") as Fe
 const escapeIlike = (v: string): string => v.replace(/[\\%_]/g, "\\$&");
 const quoteFilter = (v: string): string => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const escapeCell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+const codePointLength = (v: string): number => Array.from(v).length;
 
 function parsePosInt(value: unknown): number | null {
   const n = Number(value);
@@ -149,7 +152,7 @@ export function validateFeedbackUpdate(
   if (payload.adminReply !== undefined) {
     if (typeof payload.adminReply !== "string") return { ok: false, error: "管理员回复必须为文本" };
     const trimmed = payload.adminReply.replace(/\r\n?/g, "\n").trim();
-    if (trimmed.length > 2000) return { ok: false, error: "管理员回复不超过 2000 字" };
+    if (codePointLength(trimmed) > 2000) return { ok: false, error: "管理员回复不超过 2000 字" };
     adminReply = trimmed;
   }
 
@@ -189,16 +192,18 @@ function issueTitleFor(ticket: HydratedFeedbackTicket): string {
 
 export function formatGitHubIssueMarkdown(
   ticket: HydratedFeedbackTicket,
-  options?: { siteUrl?: string; maxDiagnosticsChars?: number },
+  options?: { siteUrl?: string },
 ): string {
   const siteUrl = (options?.siteUrl?.trim() || DEFAULT_SITE_URL).replace(/\/+$/, "");
-  const maxDiagChars = options?.maxDiagnosticsChars ?? 20_000;
   const rows: Array<[string, string]> = [
     ["反馈编号", `#${ticket.id}`],
     ["分类", `${CATEGORY_LABELS[ticket.category] ?? ticket.category} (${ticket.category})`],
     ["来源", `${SOURCE_LABELS[ticket.source] ?? ticket.source} (${ticket.source})`],
-    ["提交者", `@${ticket.github_login}`],
   ];
+  const submitterLogin = ticket.github_login.trim();
+  if (submitterLogin && submitterLogin !== "unknown") {
+    rows.push(["提交者", `@${submitterLogin}`]);
+  }
   if (ticket.error_code) rows.push(["错误码", `\`${ticket.error_code}\``]);
   if (ticket.app_version) rows.push(["应用版本", ticket.app_version]);
   if (ticket.os_platform) rows.push(["操作系统", ticket.os_platform]);
@@ -216,16 +221,24 @@ export function formatGitHubIssueMarkdown(
     "",
   ];
   if (ticket.description.trim()) lines.push("## 详细说明", "", ticket.description.trim(), "");
-  if (ticket.diagnostics && Object.keys(ticket.diagnostics).length > 0) {
-    const rawJson = JSON.stringify(ticket.diagnostics, null, 2);
-    const bodyJson =
-      rawJson.length > maxDiagChars
-        ? `${rawJson.slice(0, maxDiagChars)}\n... [truncated, see admin console]`
-        : rawJson;
-    lines.push("<details>", "<summary>诊断信息（已脱敏）</summary>", "", "```json", bodyJson, "```", "", "</details>", "");
-  }
-  lines.push("---", `来源后台：${siteUrl}/admin/feedback?q=%23${ticket.id}`);
+  lines.push(
+    `> 详细脱敏诊断包请在管理后台工单 #${ticket.id} 查看，未自动公开。`,
+    "",
+    "---",
+    `来源后台：${siteUrl}/admin/feedback?q=%23${ticket.id}`,
+  );
   return lines.join("\n");
+}
+
+function fitWithinUrlCap(maxLen: number, buildUrl: (prefixLen: number) => string): string {
+  let lo = 0;
+  let hi = maxLen;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (buildUrl(mid).length <= MAX_FALLBACK_URL_BYTES) lo = mid;
+    else hi = mid - 1;
+  }
+  return buildUrl(lo);
 }
 
 export function buildGitHubIssueFallbackUrl(
@@ -233,13 +246,32 @@ export function buildGitHubIssueFallbackUrl(
   ticket: HydratedFeedbackTicket,
   siteUrl = DEFAULT_SITE_URL,
 ): string {
-  const params = new URLSearchParams({
-    title: issueTitleFor(ticket),
-    body: formatGitHubIssueMarkdown(ticket, { siteUrl, maxDiagnosticsChars: 1800 }),
-  });
+  const title = issueTitleFor(ticket);
   const label = defaultLabelForCategory(ticket.category);
-  if (label) params.set("labels", label);
-  return `https://github.com/${repo}/issues/new?${params.toString()}`;
+  const makeUrl = (body: string): string => {
+    const params = new URLSearchParams({ title, body });
+    if (label) params.set("labels", label);
+    return `https://github.com/${repo}/issues/new?${params.toString()}`;
+  };
+
+  const fullBody = formatGitHubIssueMarkdown(ticket, { siteUrl });
+  const fullUrl = makeUrl(fullBody);
+  if (fullUrl.length <= MAX_FALLBACK_URL_BYTES) return fullUrl;
+
+  const descChars = Array.from(ticket.description.trim());
+  const buildDescUrl = (n: number) =>
+    makeUrl(
+      formatGitHubIssueMarkdown(
+        { ...ticket, description: `${descChars.slice(0, n).join("")}${URL_TRUNCATED_MARKER}` },
+        { siteUrl },
+      ),
+    );
+  if (descChars.length > 0 && buildDescUrl(0).length <= MAX_FALLBACK_URL_BYTES) {
+    return fitWithinUrlCap(descChars.length, buildDescUrl);
+  }
+
+  const bodyChars = Array.from(fullBody);
+  return fitWithinUrlCap(bodyChars.length, (n) => makeUrl(`${bodyChars.slice(0, n).join("")}${URL_TRUNCATED_MARKER}`));
 }
 
 export async function createGitHubIssueForTicket(

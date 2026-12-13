@@ -235,15 +235,63 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
         http_status: 429,
       });
 
-      // User B ingests 1 ticket
-      const tb = await runAs("service_role", null, (c) =>
-        c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 10) AS r", [USER_B, payload("Bob bug")]),
-      );
-      const idB = tb.rows[0].r.ticket_id as number;
+      // Deleting a ticket removes it physically without resetting the hourly rate limit (limit=10)
+      const userBIds: number[] = [];
+      for (let i = 1; i <= 10; i++) {
+        const res = await runAs("service_role", null, (c) =>
+          c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 10) AS r", [
+            USER_B,
+            payload(i === 1 ? "测".repeat(139) + "\u{20000}" : `Bob bug #${i}`),
+          ]),
+        );
+        expect(res.rows[0].r).toMatchObject({ outcome: "created", status: "open", http_status: 201 });
+        userBIds.push(res.rows[0].r.ticket_id as number);
+      }
+      const idB = userBIds[0];
 
-      // anon has zero privileges on table and functions
+      const overLimitBeforeDel = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 10) AS r", [
+          USER_B,
+          payload("Bob bug #11 before delete"),
+        ]),
+      );
+      expect(overLimitBeforeDel.rows[0].r).toMatchObject({
+        outcome: "error",
+        error: "rate_limit_exceeded",
+        limit_per_hour: 10,
+        http_status: 429,
+      });
+
+      const delBobOwn = await runAs("authenticated", USER_B, (c) =>
+        c.query("SELECT public.delete_my_feedback_ticket($1) AS ok", [userBIds[9]]),
+      );
+      expect(delBobOwn.rows[0].ok).toBe(true);
+
+      const deletedRowCheck = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1",
+        [userBIds[9]],
+      );
+      expect(deletedRowCheck.rows[0].c).toBe(0);
+
+      const overLimitAfterDel = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 10) AS r", [
+          USER_B,
+          payload("Bob bug #11 after delete"),
+        ]),
+      );
+      expect(overLimitAfterDel.rows[0].r).toMatchObject({
+        outcome: "error",
+        error: "rate_limit_exceeded",
+        limit_per_hour: 10,
+        http_status: 429,
+      });
+
+      // anon has zero privileges on tables and functions
       await expect(
         runAs("anon", null, (c) => c.query("SELECT * FROM public.feedback_tickets")),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        runAs("anon", null, (c) => c.query("SELECT * FROM public.feedback_rate_events")),
       ).rejects.toThrow(/permission denied/);
       await expect(
         runAs("anon", null, (c) => c.query("SELECT public.close_my_feedback_ticket($1)", [id1])),
@@ -252,7 +300,13 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
         runAs("anon", null, (c) => c.query("SELECT public.delete_my_feedback_ticket($1)", [id1])),
       ).rejects.toThrow(/permission denied/);
 
-      // authenticated sees only own rows and cannot directly INSERT/UPDATE/DELETE
+      // authenticated sees only own rows and has zero access to feedback_rate_events
+      await expect(
+        runAs("authenticated", USER_A, (c) => c.query("SELECT * FROM public.feedback_rate_events")),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        runAs("authenticated", USER_A, (c) => c.query("DELETE FROM public.feedback_rate_events")),
+      ).rejects.toThrow(/permission denied/);
       const aRows = await runAs("authenticated", USER_A, (c) =>
         c.query("SELECT id::int, title FROM public.feedback_tickets ORDER BY id"),
       );
@@ -300,21 +354,44 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
       );
       expect(delOwn.rows[0].ok).toBe(true);
 
-      // service_role counts reflect 1 open (Bob) and 1 closed (Alice #id1)
+      // service_role counts reflect 9 open (Bob, after deleting 1 of 10) and 1 closed (Alice #id1)
       const countsRes = await runAs("service_role", null, (c) =>
         c.query("SELECT public.admin_feedback_counts() AS counts"),
       );
       expect(countsRes.rows[0].counts).toEqual({
-        open: 1,
+        open: 9,
         investigating: 0,
         resolved: 0,
         closed: 1,
       });
 
-      // Deleting auth user cascades feedback_tickets
+      // Expired rate events (> 1h old) are pruned automatically and allow fresh submissions
+      await admin.query(
+        "UPDATE public.feedback_rate_events SET created_at = now() - interval '2 hours' WHERE user_id = $1",
+        [USER_A],
+      );
+      const afterWindow = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 2) AS r", [
+          USER_A,
+          payload("After 1h window"),
+        ]),
+      );
+      expect(afterWindow.rows[0].r).toMatchObject({ outcome: "created", status: "open", http_status: 201 });
+      const rateEventsRemaining = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_rate_events WHERE user_id = $1",
+        [USER_A],
+      );
+      expect(rateEventsRemaining.rows[0].c).toBe(1);
+
+      // Deleting auth user cascades feedback_tickets and feedback_rate_events
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_B]);
       const bobLeft = await admin.query("SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1", [idB]);
       expect(bobLeft.rows[0].c).toBe(0);
+      const bobRateLeft = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_rate_events WHERE user_id = $1",
+        [USER_B],
+      );
+      expect(bobRateLeft.rows[0].c).toBe(0);
     } finally {
       await admin.end();
       await pg.stop();
@@ -341,8 +418,11 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
 
     try {
       await runMigrations(connectionString, path.resolve("drizzle"));
-      const checkTable = await client.query("SELECT to_regclass('public.feedback_tickets') AS tbl");
-      expect(checkTable.rows[0].tbl).toBe("feedback_tickets");
+      const checkTable = await client.query(
+        "SELECT to_regclass('public.feedback_tickets') AS tickets, to_regclass('public.feedback_rate_events') AS rate_events",
+      );
+      expect(checkTable.rows[0].tickets).toBe("feedback_tickets");
+      expect(checkTable.rows[0].rate_events).toBe("feedback_rate_events");
     } finally {
       await client.end();
       await pg.stop();

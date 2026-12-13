@@ -1,3 +1,10 @@
+CREATE TABLE "feedback_rate_events" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "feedback_rate_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"user_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "feedback_rate_events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "feedback_tickets" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "feedback_tickets_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"user_id" uuid NOT NULL,
@@ -35,6 +42,8 @@ CREATE TABLE "feedback_tickets" (
 );
 --> statement-breakpoint
 ALTER TABLE "feedback_tickets" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "feedback_rate_events" ADD CONSTRAINT "feedback_rate_events_user_id_user_profiles_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user_profiles"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "feedback_rate_events_user_created_idx" ON "feedback_rate_events" USING btree ("user_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 ALTER TABLE "feedback_tickets" ADD CONSTRAINT "feedback_tickets_user_id_user_profiles_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user_profiles"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "feedback_tickets_user_created_idx" ON "feedback_tickets" USING btree ("user_id","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "feedback_tickets_status_created_idx" ON "feedback_tickets" USING btree ("status","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
@@ -82,8 +91,12 @@ BEGIN
     RETURN jsonb_build_object('outcome', 'error', 'error', 'account_blocked', 'http_status', 403);
   END IF;
 
+  DELETE FROM "public"."feedback_rate_events"
+  WHERE "user_id" = p_user_id
+    AND "created_at" < now() - interval '1 hour';
+
   SELECT count(*)::int INTO v_recent
-  FROM "public"."feedback_tickets"
+  FROM "public"."feedback_rate_events"
   WHERE "user_id" = p_user_id
     AND "created_at" >= now() - interval '1 hour';
 
@@ -132,6 +145,9 @@ BEGIN
   )
   RETURNING "id", "status" INTO v_inserted;
 
+  INSERT INTO "public"."feedback_rate_events" ("user_id")
+  VALUES (p_user_id);
+
   RETURN jsonb_build_object(
     'outcome', 'created',
     'ticket_id', v_inserted."id",
@@ -157,6 +173,8 @@ AS $$
 $$;--> statement-breakpoint
 DO $$
 BEGIN
+  REVOKE ALL ON TABLE "public"."feedback_rate_events" FROM PUBLIC;
+  REVOKE ALL ON SEQUENCE "public"."feedback_rate_events_id_seq" FROM PUBLIC;
   REVOKE ALL ON TABLE "public"."feedback_tickets" FROM PUBLIC;
   REVOKE ALL ON SEQUENCE "public"."feedback_tickets_id_seq" FROM PUBLIC;
   REVOKE ALL ON FUNCTION "public"."touch_feedback_updated_at"() FROM PUBLIC;
@@ -164,6 +182,8 @@ BEGIN
   REVOKE ALL ON FUNCTION "public"."admin_feedback_counts"() FROM PUBLIC;
 
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE "public"."feedback_rate_events" FROM anon;
+    REVOKE ALL ON SEQUENCE "public"."feedback_rate_events_id_seq" FROM anon;
     REVOKE ALL ON TABLE "public"."feedback_tickets" FROM anon;
     REVOKE ALL ON SEQUENCE "public"."feedback_tickets_id_seq" FROM anon;
     REVOKE ALL ON FUNCTION "public"."touch_feedback_updated_at"() FROM anon;
@@ -172,6 +192,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE "public"."feedback_rate_events" FROM authenticated;
+    REVOKE ALL ON SEQUENCE "public"."feedback_rate_events_id_seq" FROM authenticated;
     REVOKE ALL ON TABLE "public"."feedback_tickets" FROM authenticated;
     REVOKE ALL ON SEQUENCE "public"."feedback_tickets_id_seq" FROM authenticated;
     REVOKE ALL ON FUNCTION "public"."touch_feedback_updated_at"() FROM authenticated;
@@ -181,6 +203,8 @@ BEGIN
   END IF;
 
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."feedback_rate_events" TO service_role;
+    GRANT USAGE, SELECT ON SEQUENCE "public"."feedback_rate_events_id_seq" TO service_role;
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."feedback_tickets" TO service_role;
     GRANT USAGE, SELECT ON SEQUENCE "public"."feedback_tickets_id_seq" TO service_role;
     GRANT EXECUTE ON FUNCTION "public"."ingest_feedback_ticket"(uuid, jsonb, integer) TO service_role;
