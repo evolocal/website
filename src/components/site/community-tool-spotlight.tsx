@@ -24,7 +24,7 @@ export interface CommunitySpotlightTool {
 export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = {
   slug: COMMUNITY_SPOTLIGHT_SLUG,
   name: "InferYard",
-  tagline: "本社区开源的本地大模型评测与推理管理工作台，纯 Go 原生跨平台",
+  tagline: "本社区开源的本地大模型评测与推理管理工作台，实测质量与速度",
   license: "MIT",
   platforms: ["macos", "windows", "linux"],
   websiteUrl: "https://github.com/sunny0826/inferyard",
@@ -33,7 +33,7 @@ export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = {
 };
 
 const SPOTLIGHT_PILLARS = [
-  "纯 Go 零 Python 依赖",
+  "桌面工作台与独立 CLI",
   "冻结中文题集规则评分",
   "硬件推荐与社区测评榜联动",
 ] as const;
