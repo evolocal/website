@@ -1,6 +1,7 @@
 const rawUrl = process.env.SITE_URL ?? "http://localhost:3000";
 
 export const SITE_URL = rawUrl.replace(/\/+$/, "");
+export const INFERYARD_REPO_URL = "https://github.com/sunny0826/inferyard";
 
 export const SITE = {
   name: "Local AI Club",

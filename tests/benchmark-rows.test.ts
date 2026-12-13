@@ -1,5 +1,9 @@
+import { load } from "cheerio";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import {
   aggregateToRow,
   buildHardwareIndex,
@@ -11,6 +15,8 @@ import {
   submissionToRow,
   summarize,
   type BenchmarkFilters,
+  type BenchmarkRow,
+  type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
@@ -126,6 +132,50 @@ const NO_FILTERS: BenchmarkFilters = {
   quant: "all",
   suite: "all",
 };
+
+describe("榜单的桌面表格与手机列表", () => {
+  const hw = buildHardwareIndex([], [], []);
+
+  function renderTable(kind: BenchmarkTab, row: BenchmarkRow) {
+    return load(renderToStaticMarkup(createElement(BenchmarkTable, {
+      kind,
+      groups: groupRows([row], "none"),
+      groupBy: "none",
+      showRank: false,
+      sort: { key: "pass_rate", dir: "desc" },
+      onSort: () => {},
+      unit: "条",
+    })));
+  }
+
+  it("突出模型作者和推理引擎，题集仍可筛选，无需在每条成绩展示版本", () => {
+    const row = officialToRow(official({}), hw);
+    const $ = renderTable("official", row);
+    for (const view of [$("tbody"), $("ul").first()]) {
+      expect(view.find("strong").map((_, node) => $(node).text()).get()).toEqual(["acme", "llama.cpp"]);
+      expect(view.text()).not.toMatch(/zh-core|3\.1\.0/);
+    }
+    expect(filterRows([row], { ...NO_FILTERS, suite: "zh-core" })).toEqual([row]);
+  });
+
+  it("署名用户的头像和名字一起链接至公开空间", () => {
+    const avatar = "https://avatars.githubusercontent.com/u/1";
+    const row = submissionToRow(submission({ submitter_avatar_url: avatar }), undefined, hw);
+    const $ = renderTable("submissions", row);
+    const links = $('a[href="/u?login=alice"]');
+    expect(links).toHaveLength(2);
+    expect(links.find(`img[src="${avatar}"]`)).toHaveLength(2);
+    expect(links.first().text()).toContain("@alice");
+  });
+
+  it("匿名记录只展示匿名署名和日期", () => {
+    const row = submissionToRow(submission({ visibility: "anonymous", submitter_login: null }), undefined, hw);
+    const $ = renderTable("submissions", row);
+    expect($('a[href^="/u?login="], img')).toHaveLength(0);
+    expect($("tbody").text()).toContain("匿名贡献者");
+    expect($("ul").text()).toContain("2026-11-05");
+  });
+});
 
 describe("buildHardwareIndex", () => {
   it("maps community hardware classes onto the same key as official labels", () => {

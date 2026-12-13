@@ -284,7 +284,7 @@ export function MeWorkspace() {
 
         {submissions.length === 0 ? (
           <div className="border-b border-rule py-10 text-sm text-ink-2">
-            暂无测评记录。在 InferYard Studio 跑完测评后点击「分享到社区」，或通过 CLI 执行上传即可在此管理。
+            暂无测评记录。在 InferYard Studio 的测评报告中点击「推送到社区」，或通过 CLI 上传后，即可在这里管理提交。
           </div>
         ) : (
           <div>

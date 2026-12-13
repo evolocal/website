@@ -58,7 +58,7 @@ function DesktopTable({
   const dimension = isDimensionGroup(groupBy);
   const columnCount = (rankColumn ? 1 : 0) + 7;
   return (
-    <div className="hidden overflow-x-auto @min-[52rem]:block">
+    <div className="hidden overflow-x-auto @min-[64rem]:block">
       <table className="w-full border-collapse border-y border-ink text-left text-sm">
         <thead>
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
@@ -66,12 +66,18 @@ function DesktopTable({
             <th className={`whitespace-nowrap py-2.5 pr-4 font-normal ${rankColumn ? "" : "pl-1"}`}>
               模型 / 作者
             </th>
-            <th className="whitespace-nowrap py-2.5 pr-4 font-normal">硬件与运行环境</th>
+            <th className="whitespace-nowrap py-2.5 pr-4 font-normal">硬件 / 引擎</th>
             <SortHeader label={labels.pass} sortKey="pass_rate" sort={sort} onSort={onSort} className="w-32 pr-4" />
             <SortHeader label={labels.speed} sortKey="speed" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.memory} sortKey="memory" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.latency} sortKey="latency" sort={sort} onSort={onSort} className="w-28 pr-4" />
-            <SortHeader label={labels.trailing} sortKey="date" sort={sort} onSort={onSort} className="w-28 pr-1" />
+            <SortHeader
+              label={labels.trailing}
+              sortKey="date"
+              sort={sort}
+              onSort={onSort}
+              className={kind === "submissions" ? "w-44 pr-1" : "w-28 pr-1"}
+            />
           </tr>
         </thead>
         <tbody>
@@ -138,7 +144,7 @@ function DesktopTable({
                       <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
                         <LatencyBlock row={row} />
                       </td>
-                      <td className="w-28 whitespace-nowrap py-3.5 pr-1 align-top">
+                      <td className="whitespace-nowrap py-3.5 pr-1 align-top">
                         <TrailingBlock row={row} kind={kind} />
                       </td>
                     </tr>

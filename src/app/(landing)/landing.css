@@ -355,22 +355,7 @@
   }
 }
 
-@media (max-width: 32rem) {
-  .vantage-root .v-nav__end > a {
-    max-width: 8.5rem;
-  }
-
-  .vantage-root .v-nav__inner:has(.v-nav__end > :nth-child(3)) .font-brand {
-    display: none;
-  }
-}
-
 @media (max-width: 22rem) {
-  .vantage-root .v-nav__brand {
-    font-size: 1rem;
-    gap: 6px;
-  }
-
   .v-btn {
     font-size: 0.875rem;
     padding-inline: 12px;

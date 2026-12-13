@@ -60,6 +60,7 @@ export interface BenchmarkRow {
   contextSize: number | null;
   date: string;
   submitter: string | null;
+  submitterAvatarUrl: string | null;
   sampleCount: number | null;
   contributorCount: number | null;
 }
@@ -172,6 +173,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     contextSize: row.context_size,
     date: row.measured_at,
     submitter: null,
+    submitterAvatarUrl: null,
     sampleCount: null,
     contributorCount: null,
   };
@@ -224,6 +226,7 @@ export function aggregateToRow(
     contextSize: null,
     date: row.updated_at,
     submitter: null,
+    submitterAvatarUrl: null,
     sampleCount: row.sample_count,
     contributorCount: row.contributor_count,
   };
@@ -286,6 +289,7 @@ export function submissionToRow(
     contextSize: row.context_size ?? null,
     date: row.verified_at || row.created_at,
     submitter: row.submitter_login,
+    submitterAvatarUrl: row.submitter_avatar_url,
     sampleCount: null,
     contributorCount: null,
   };

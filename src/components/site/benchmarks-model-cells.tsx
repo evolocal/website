@@ -121,8 +121,17 @@ export function ModelIdentity({
         >
           {authors.primary ? (
             <span>
-              <span className="text-ink-2">{authors.primary}</span>
-              {authors.secondary ? <span> · 量化 {authors.secondary}</span> : null}
+              {compact ? (
+                <span className="text-ink-2">{authors.primary}</span>
+              ) : (
+                <strong className="text-[13px] break-all text-seal">{authors.primary}</strong>
+              )}
+              {authors.secondary && (
+                <span>
+                  {" · 量化 "}
+                  {compact ? authors.secondary : <strong className="text-xs break-all text-ink">{authors.secondary}</strong>}
+                </span>
+              )}
             </span>
           ) : hasTitle ? (
             <span className="break-all">{artifactId}</span>
