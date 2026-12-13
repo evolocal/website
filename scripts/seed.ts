@@ -1,5 +1,6 @@
 import "./load-env";
 
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
@@ -10,6 +11,7 @@ import {
   runSeed,
   type SeedExecutionReport,
 } from "../src/modules/content/seed-runner";
+import { renderSeedApplySql, renderSeedPreviewSql } from "../src/modules/content/seed-sql";
 
 const SEED_DIR = resolve("content/seed");
 
@@ -46,6 +48,21 @@ async function main() {
   const bundle = loadSeedBundle(SEED_DIR);
   for (const warning of bundle.warnings) {
     console.warn(`  ! ${warning}`);
+  }
+
+  if (options.emitSql) {
+    const sqlText = options.dryRun
+      ? renderSeedPreviewSql(bundle, options)
+      : renderSeedApplySql(bundle, options);
+    if (options.sqlOut) {
+      const target = resolve(options.sqlOut);
+      writeFileSync(target, sqlText, "utf8");
+      const mode = options.dryRun ? "只读预演" : "单事务同步";
+      console.log(`已生成${mode} SQL：${target}`);
+      return;
+    }
+    process.stdout.write(sqlText);
+    return;
   }
 
   const db = getDatabase();

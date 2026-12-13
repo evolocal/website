@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import { runMigrations } from "@/db/migrate";
 import { loadSeedBundle, parseSeedArgs, runSeed } from "@/modules/content/seed-runner";
+import { renderSeedApplySql, renderSeedPreviewSql } from "@/modules/content/seed-sql";
 
 const SEED_DIR = path.join(process.cwd(), "content/seed");
 const MIGRATIONS_DIR = path.join(process.cwd(), "drizzle");
@@ -20,10 +21,21 @@ describe("seed-runner CLI 参数与离线校验", () => {
       update: true,
       prune: true,
       dryRun: true,
+      emitSql: false,
+      sqlOut: null,
+      help: false,
+    });
+    expect(parseSeedArgs(["--update", "--prune", "--out=/tmp/seed-sync.sql"])).toEqual({
+      update: true,
+      prune: true,
+      dryRun: false,
+      emitSql: true,
+      sqlOut: "/tmp/seed-sync.sql",
       help: false,
     });
     expect(() => parseSeedArgs(["--dryrun"])).toThrow(/未知参数/);
     expect(() => parseSeedArgs(["--update", "--force"])).toThrow(/未知参数/);
+    expect(() => parseSeedArgs(["--out"])).toThrow(/必须跟/);
   });
 
   it("在开启数据库连接前校验全量种子内容与专题内链", () => {
@@ -141,6 +153,40 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
 
         const [feedCount] = await db.select({ n: count() }).from(schema.feedItems);
         expect(feedCount?.n).toBe(1);
+
+        // 验证通过 --out / --emit-sql 生成的只读预演 SQL 与单事务同步 SQL 在真实 Postgres 中完全可执行。
+        await db.insert(schema.tools).values({
+          slug: "legacy-tool",
+          name: "Legacy Tool",
+          tagline: "验证生成的 SQL 预演与清理",
+          summary: "用于验证供 npx supabase db query 执行的预演 SQL 与单事务同步 SQL。",
+          bestFor: "测试",
+          category: "agent",
+          license: "MIT",
+          isOpenSource: true,
+          pricing: "open",
+          hardware: "cpu",
+          websiteUrl: "https://example.com/legacy",
+        });
+
+        const previewSql = renderSeedPreviewSql(bundle, { prune: true });
+        const previewRows = await pool.query<{ target: string; action: string; slug: string }>(previewSql);
+        expect(previewRows.rows).toContainEqual({
+          target: "tools",
+          action: "prune",
+          slug: "legacy-tool",
+        });
+
+        const applySql = renderSeedApplySql(bundle, { update: true, prune: true });
+        await pool.query(applySql);
+
+        const [afterSqlToolCount] = await db.select({ n: count() }).from(schema.tools);
+        expect(afterSqlToolCount?.n).toBe(bundle.tools.length);
+        const remainingLegacy = await db
+          .select({ slug: schema.tools.slug })
+          .from(schema.tools)
+          .where(eq(schema.tools.slug, "legacy-tool"));
+        expect(remainingLegacy).toEqual([]);
       } finally {
         await pool.end();
         await pg.stop();

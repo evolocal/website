@@ -15,6 +15,8 @@ export interface SeedOptions {
   update: boolean;
   prune: boolean;
   dryRun: boolean;
+  emitSql: boolean;
+  sqlOut: string | null;
   help: boolean;
 }
 
@@ -42,18 +44,49 @@ export interface SeedExecutionReport {
   } | null;
 }
 
-const KNOWN_FLAGS = new Set(["--update", "--prune", "--dry-run", "--help", "-h"]);
+const KNOWN_FLAGS = new Set(["--update", "--prune", "--dry-run", "--emit-sql", "--help", "-h"]);
 
 export function parseSeedArgs(argv: readonly string[]): SeedOptions {
-  const unknown = argv.filter((arg) => arg !== "--" && !KNOWN_FLAGS.has(arg));
-  if (unknown.length > 0) {
-    throw new Error(`未知参数：${unknown.join(" ")}。可用参数：--update、--prune、--dry-run、--help`);
+  let sqlOut: string | null = null;
+  const flags = new Set<string>();
+  const unknown: string[] = [];
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (arg === "--") continue;
+    if (arg === "--out") {
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-")) {
+        throw new Error("--out 后面必须跟 SQL 输出文件路径，例如 --out=/tmp/seed-sync.sql");
+      }
+      sqlOut = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("--out=")) {
+      const value = arg.slice("--out=".length).trim();
+      if (!value) throw new Error("--out= 不能为空");
+      sqlOut = value;
+      continue;
+    }
+    if (KNOWN_FLAGS.has(arg)) {
+      flags.add(arg);
+      continue;
+    }
+    unknown.push(arg);
   }
-  const flags = new Set(argv);
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `未知参数：${unknown.join(" ")}。可用参数：--update、--prune、--dry-run、--emit-sql、--out=<file>、--help`,
+    );
+  }
   return {
     update: flags.has("--update"),
     prune: flags.has("--prune"),
     dryRun: flags.has("--dry-run"),
+    emitSql: flags.has("--emit-sql") || sqlOut !== null,
+    sqlOut,
     help: flags.has("--help") || flags.has("-h"),
   };
 }
@@ -62,14 +95,23 @@ export const SEED_USAGE = [
   "用法：npm run db:seed -- [选项]",
   "",
   "选项：",
-  "  --update   覆盖更新数据库中已存在的种子工具与专题（默认仅插入新条目）",
-  "  --prune    在同一事务中删除数据库中不在当前种子目录里的旧工具条目",
-  "  --dry-run  只读预演：列出待新增、更新、删除的条目，不写入数据库",
-  "  --help     显示此帮助信息",
+  "  --update      覆盖更新数据库中已存在的种子工具与专题（默认仅插入新条目）",
+  "  --prune       在同一事务中删除数据库中不在当前种子目录里的旧工具条目",
+  "  --dry-run     只读预演：列出待新增、更新、删除的条目，不写入数据库",
+  "  --out=<file>  离线生成标准 SQL 文件（搭配 --dry-run 生成只读预演 SQL），供 npx supabase db query 执行",
+  "  --emit-sql    离线输出标准 SQL 到 stdout（推荐配合 npm run -s）",
+  "  --help        显示此帮助信息",
   "",
-  "推荐流程：",
+  "推荐流程（通过 npx supabase 操作托管 Supabase 库）：",
+  "  1. npm run db:seed -- --update --prune --dry-run --out=/tmp/seed-preview.sql",
+  "  2. npx supabase db query --remote --read-only -f /tmp/seed-preview.sql",
+  "  3. npm run db:seed -- --update --prune --out=/tmp/seed-sync.sql",
+  "  4. npx supabase db query --remote -f /tmp/seed-sync.sql",
+  "  5. npx supabase db advisors --remote",
+  "",
+  "本地嵌入式库直连流程：",
   "  1. npm run db:seed -- --update --prune --dry-run",
-  "  2. 核对待删除 slug 列表确认无误后执行：npm run db:seed -- --update --prune",
+  "  2. npm run db:seed -- --update --prune",
 ].join("\n");
 
 function readJson<T>(filePath: string): T {
