@@ -24,7 +24,7 @@ import type { BenchmarkGroup, BenchmarkRow, BenchmarkTab } from "@/modules/commu
 function MetricsRow({ row, kind }: { row: BenchmarkRow; kind: BenchmarkTab }) {
   const labels = COLUMN_LABELS[kind];
   return (
-    <dl className="mt-3 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3">
+    <dl className="mt-3 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 @min-[46rem]:grid-cols-[repeat(4,minmax(0,1fr))_11rem]">
       {(
         [
           [labels.pass, <PassRateBlock key="p" row={row} />],
@@ -34,7 +34,14 @@ function MetricsRow({ row, kind }: { row: BenchmarkRow; kind: BenchmarkTab }) {
           [labels.trailing, <TrailingBlock key="t" row={row} kind={kind} />],
         ] as const
       ).map(([label, value]) => (
-        <div key={label} className="min-w-0">
+        <div
+          key={label}
+          className={
+            kind === "submissions" && label === labels.trailing
+              ? "col-span-2 min-w-0 @min-[46rem]:col-span-1"
+              : "min-w-0"
+          }
+        >
           <dt className="mb-1 font-mono text-[11px] tracking-[0.08em] text-ink-3">{label}</dt>
           <dd>{value}</dd>
         </div>
@@ -60,7 +67,7 @@ export function MobileCards({
 }) {
   const dimension = isDimensionGroup(groupBy);
   return (
-    <ul className="border-y border-ink @min-[52rem]:hidden">
+    <ul className="border-y border-ink @min-[64rem]:hidden">
       {groups.map((group, groupIdx) => {
         const open = expanded.has(group.key);
         const hidden = hiddenCount(group, groupBy);

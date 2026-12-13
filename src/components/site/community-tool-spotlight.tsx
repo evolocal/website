@@ -6,6 +6,7 @@ import { platformSummary, shortLicense } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { asRoute } from "@/lib/routes";
+import { INFERYARD_REPO_URL } from "@/lib/site";
 import type { Platform } from "@/modules/content/contracts";
 
 export const COMMUNITY_SPOTLIGHT_SLUG = "inferyard";
@@ -27,8 +28,8 @@ export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = {
   tagline: "本社区开源的本地大模型评测与推理管理工作台，实测质量与速度",
   license: "MIT",
   platforms: ["macos", "windows", "linux"],
-  websiteUrl: "https://github.com/sunny0826/inferyard",
-  repoUrl: "https://github.com/sunny0826/inferyard",
+  websiteUrl: INFERYARD_REPO_URL,
+  repoUrl: INFERYARD_REPO_URL,
   stars: null,
 };
 

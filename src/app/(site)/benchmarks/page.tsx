@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
 import { BenchmarksView } from "@/components/site/benchmarks-view";
 import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
 
@@ -14,19 +15,25 @@ export default async function BenchmarksPage() {
   const { benchmarks: officialBenchmarks, artifactMeta } = await fetchOfficialCatalogData();
 
   return (
-    <section className="page-container py-10 lg:py-14">
-      <header className="mb-8 flex flex-col gap-3 border-b border-rule-strong pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-ink sm:text-[36px] text-balance">
-            本地 AI 实测榜单
-          </h1>
-          <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-ink-2 text-pretty">
-            汇总 InferYard 官方基线实测与社区成员提交的实测记录。模型文件、硬件、推理引擎与推理模式都相同的结果才会放在一起比较。
+    <section className="page-container pt-4 pb-10 sm:pt-8 lg:pt-10 lg:pb-14">
+      <header className="@container mb-3 grid gap-2 sm:mb-5 sm:gap-4 lg:grid-cols-2 lg:gap-0">
+        <div className="self-start lg:border-r lg:border-rule-strong lg:py-4 lg:pr-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 sm:justify-start sm:gap-x-5">
+            <h1 className="text-[28px] leading-[1.2] font-normal tracking-[-0.02em] text-balance text-ink sm:text-[36px]">
+              本地 AI 实测榜单
+            </h1>
+            <Link
+              href="/benchmarks/pelican"
+              className="shrink-0 font-mono text-xs text-ink-3 hover:text-seal hover:underline"
+            >
+              鹈鹕画廊 →
+            </Link>
+          </div>
+          <p className="mt-1 max-w-[60ch] text-sm leading-5 text-pretty text-ink-2 sm:mt-2 sm:leading-relaxed">
+            汇总 InferYard 官方基线与社区实测。
           </p>
         </div>
-        <Link href="/benchmarks/pelican" className="shrink-0 font-mono text-xs text-ink-3 hover:text-seal">
-          鹈鹕画廊 →
-        </Link>
+        <InferYardGuide />
       </header>
       <BenchmarksView officialBenchmarks={officialBenchmarks} artifactMeta={artifactMeta} />
     </section>

@@ -83,19 +83,15 @@ export function ResourceBlock({ row }: { row: BenchmarkRow }) {
 }
 
 export function HardwareBlock({ row }: { row: BenchmarkRow }) {
+  const context = formatContext(row.contextSize);
   return (
     <div className="min-w-0">
-      <div className="text-[13px] leading-snug text-ink-2">{row.hardwareLabel}</div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-ink-3">
-        <span>
-          {row.engine} · {row.backend}
-        </span>
-        <span aria-hidden="true">/</span>
-        <span>
-          {row.suite} {row.bundleVersion}
-        </span>
-        {formatContext(row.contextSize) && <span>· {formatContext(row.contextSize)}</span>}
-        {row.reasoningMode === "on" && <span className="text-seal">· 推理 ON</span>}
+      <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs text-ink-2">
+        <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
+        <span>{row.backend}</span>
+        {context && <span>{context}</span>}
+        {row.reasoningMode === "on" && <span>推理 ON</span>}
       </div>
     </div>
   );
@@ -105,6 +101,39 @@ export function TrailingBlock({ row, kind }: { row: BenchmarkRow; kind: Benchmar
   if (kind === "official") {
     return <span className="font-mono text-xs tabular-nums text-ink-3">{formatDateCell(row.date)}</span>;
   }
+  if (kind === "submissions" && row.submitter) {
+    return (
+      <Link
+        href={`/u?login=${encodeURIComponent(row.submitter)}` as "/u"}
+        className="group inline-flex max-w-full items-center gap-2 font-mono whitespace-normal text-seal no-underline"
+      >
+        <span
+          aria-hidden
+          className="relative grid size-8 shrink-0 place-items-center border border-rule bg-seal-tint text-sm group-hover:border-seal"
+        >
+          {row.submitter[0].toUpperCase()}
+          {row.submitterAvatarUrl && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={row.submitterAvatarUrl}
+              alt=""
+              width={32}
+              height={32}
+              loading="lazy"
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
+              className="absolute inset-0 size-full object-cover"
+            />
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] break-all group-hover:underline">@{row.submitter}</span>
+          <span className="block text-[11px] whitespace-nowrap text-ink-3">{formatDateCell(row.date)}</span>
+        </span>
+      </Link>
+    );
+  }
   return (
     <div className="font-mono tabular-nums">
       <div className="text-xs">
@@ -112,13 +141,6 @@ export function TrailingBlock({ row, kind }: { row: BenchmarkRow; kind: Benchmar
           <span className="text-seal">
             n={row.sampleCount ?? 0} · {row.contributorCount ?? 0} 人
           </span>
-        ) : row.submitter ? (
-          <Link
-            href={`/u?login=${encodeURIComponent(row.submitter)}` as "/u"}
-            className="text-seal no-underline hover:underline"
-          >
-            @{row.submitter}
-          </Link>
         ) : (
           <span className="text-ink-3">匿名贡献者</span>
         )}

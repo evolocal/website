@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
 import {
   COMMUNITY_SPOTLIGHT_FALLBACK,
   COMMUNITY_SPOTLIGHT_SLUG,
@@ -46,4 +48,21 @@ describe("CommunityToolSpotlight (InferYard)", () => {
     expect(htmlFallback).not.toContain('href="/tools/inferyard"');
     expect(htmlFallback).toContain('href="https://github.com/sunny0826/inferyard"');
   });
+});
+
+it("实测榜单直接提供 Studio 下载与 Star 入口，展开后可按 Studio 实际操作推送摘要并查看进度", () => {
+  const $ = load(renderToStaticMarkup(createElement(InferYardGuide)));
+  const repo = "https://github.com/sunny0826/inferyard";
+  const actions = $("a").not("details a");
+  expect($('img[src="/images/tools/inferyard.svg"]')).toHaveLength(1);
+  expect(actions.filter(`[href="${repo}/releases/latest"]`).text()).toContain("Studio");
+  expect(actions.filter(`[href="${repo}"]`).text()).toContain("github.com/sunny0826/inferyard");
+  expect(actions.filter(`[href="${repo}"]`).text()).toContain("Star");
+
+  const guide = $("details");
+  expect(guide.is("[open]")).toBe(false);
+  expect(guide.find("summary").text()).toContain("上传");
+  expect(guide.text()).toContain("新建测评");
+  expect(guide.text()).toContain("推送到社区");
+  expect(guide.find('a[href="/me"]')).toHaveLength(1);
 });

@@ -163,12 +163,6 @@ export function BenchmarksView({
   const loadedCount = tab === "aggregates" ? community.aggregates.length : community.submissions.length;
 
   const groupUnit = GROUP_UNIT[groupBy] ?? TAB_META[tab].unit;
-  const noteParts = [`${filtered[tab].length} ${TAB_META[tab].rowUnit}`];
-  if (groupBy !== "none") noteParts.push(`${groups[tab].length} ${groupUnit}`);
-  if (tab !== "submissions" && !showRank && groupBy !== "hardware") {
-    noteParts.push("跨硬件不排名，选择硬件或按硬件分组后显示名次");
-  }
-  if (tab === "official") noteParts.push("同步自 R2 官方目录");
 
   const tableKey = [tab, query, hardware, platform, reasoning, engine, quant, suite, group, sortKey, dir].join("|");
 
@@ -203,7 +197,10 @@ export function BenchmarksView({
           <h2 className="text-[22px] font-normal leading-[28px] tracking-[-0.02em] text-ink">
             {TAB_META[tab].title}
           </h2>
-          <span className="font-mono text-xs tracking-[0.08em] text-ink-3">{noteParts.join(" · ")}</span>
+          <span className="font-mono text-xs tracking-[0.08em] text-ink-3">
+            {filtered[tab].length} {TAB_META[tab].rowUnit}
+            {groupBy !== "none" && ` · ${groups[tab].length} ${groupUnit}`}
+          </span>
         </div>
 
         {isCommunityTab && !communityReady ? (
