@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import { ImageLightbox } from "@/components/ui/article-image";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";
-import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
+import {
+  fetchOfficialCatalogBrowser,
+  type CatalogArtifactMeta,
+} from "@/modules/community/official-catalog";
 import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
 import { svgDataUri } from "@/modules/community/svg-thumb";
 
@@ -27,42 +32,51 @@ function artworkKey(row: PublicBenchmarkSvg): string {
   return `${row.submission_id}:${row.case_id}`;
 }
 
-function artworkCaption(row: PublicBenchmarkSvg, title: string): string {
-  return `${title} · ${row.hardware_label} · ${row.engine}`;
+function artworkCaption(row: PublicBenchmarkSvg, meta?: CatalogArtifactMeta): string {
+  const title = meta?.title || row.artifact_id;
+  const label = meta?.quantization ? `${title} (${meta.quantization})` : title;
+  return `${label} · ${row.hardware_label} · ${row.engine}`;
 }
 
 function GalleryCard({
   row,
-  title,
+  meta,
   onOpen,
 }: {
   row: PublicBenchmarkSvg;
-  title: string;
+  meta?: CatalogArtifactMeta;
   onOpen: (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => void;
 }) {
   const src = svgDataUri(row.svg);
+  const caption = artworkCaption(row, meta);
   return (
     <li className="flex flex-col border-b border-r border-rule">
       <button
         type="button"
         onClick={(event) => onOpen(row, event.currentTarget)}
         aria-haspopup="dialog"
-        aria-label={`放大查看：${artworkCaption(row, title)}`}
+        aria-label={`放大查看：${caption}`}
         className="group block aspect-square w-full cursor-zoom-in bg-canvas p-3 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
-          alt={artworkCaption(row, title)}
+          alt={caption}
           loading="lazy"
           decoding="async"
           className="h-full w-full object-contain"
         />
       </button>
-      <div className="flex flex-1 flex-col gap-1 border-t border-rule px-3 py-2.5">
-        <p className="line-clamp-2 text-[13px] leading-snug text-ink text-pretty" title={row.artifact_id}>
-          {title}
-        </p>
+      <div className="flex flex-1 flex-col gap-2 border-t border-rule px-3 py-2.5">
+        <ModelIdentity
+          artifactId={row.artifact_id}
+          title={meta?.title}
+          quantization={meta?.quantization}
+          modelPublisher={meta?.model_publisher}
+          artifactPublisher={meta?.artifact_publisher}
+          sources={meta?.sources}
+          compact
+        />
         <p className="font-mono text-[11px] leading-relaxed text-ink-3">
           {row.hardware_label}
           <br />
@@ -106,12 +120,23 @@ function GallerySkeleton() {
 
 export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
   const configured = isSupabaseBrowserConfigured();
+  const [refreshedMeta, setRefreshedMeta] = useState<Record<string, CatalogArtifactMeta> | null>(null);
   const [gallery, setGallery] = useState<GalleryState<PublicBenchmarkSvg>>(EMPTY_GALLERY);
   const [status, setStatus] = useState<Status>(configured ? "loading" : "unconfigured");
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [active, setActive] = useState<PublicBenchmarkSvg | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchOfficialCatalogBrowser().then((fresh) => {
+      if (alive && fresh) setRefreshedMeta(fresh.artifactMeta);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!configured) return;
@@ -142,8 +167,8 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
   };
 
   const { rows, total, done } = gallery;
-
-  const titleOf = (row: PublicBenchmarkSvg) => artifactMeta[row.artifact_id]?.title || row.artifact_id;
+  const effectiveMeta = refreshedMeta ?? artifactMeta;
+  const metaOf = (row: PublicBenchmarkSvg) => resolveSubmissionMeta(row, effectiveMeta[row.artifact_id]);
 
   const openArtwork = (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
@@ -190,7 +215,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
         <CropMarks />
         <ul className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((row) => (
-            <GalleryCard key={artworkKey(row)} row={row} title={titleOf(row)} onOpen={openArtwork} />
+            <GalleryCard key={artworkKey(row)} row={row} meta={metaOf(row)} onOpen={openArtwork} />
           ))}
         </ul>
       </div>
@@ -210,7 +235,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
       {active && (
         <ImageLightbox
           src={svgDataUri(active.svg)}
-          alt={artworkCaption(active, titleOf(active))}
+          alt={artworkCaption(active, metaOf(active))}
           canvas
           onClose={closeArtwork}
         />

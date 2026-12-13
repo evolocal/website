@@ -229,13 +229,26 @@ export function aggregateToRow(
   };
 }
 
-function submittedModelMeta(row: PublicBenchmarkSubmission): CatalogArtifactMeta | undefined {
-  const title = row.model_title?.trim();
-  if (!title) return undefined;
+export interface SubmittedModelIdentity {
+  artifact_id: string;
+  model_title?: string | null;
+  model_quantization?: string | null;
+  model_publisher?: string | null;
+}
+
+export function resolveSubmissionMeta(
+  row: SubmittedModelIdentity,
+  catalogMeta?: CatalogArtifactMeta,
+): CatalogArtifactMeta | undefined {
+  if (catalogMeta) return catalogMeta;
+  const title = row.model_title?.trim() ?? "";
+  const quantization = row.model_quantization?.trim() ?? "";
+  const publisher = row.model_publisher?.trim() ?? "";
+  if (!title && !quantization && !publisher) return undefined;
   return {
-    title,
-    quantization: row.model_quantization?.trim() ?? "",
-    model_publisher: row.model_publisher?.trim() ?? "",
+    title: title || row.artifact_id,
+    quantization,
+    model_publisher: publisher,
     artifact_publisher: "",
     sources: [],
   };
@@ -250,7 +263,7 @@ export function submissionToRow(
   return {
     key: `submission:${row.id}`,
     artifactId: row.artifact_id,
-    meta: meta ?? submittedModelMeta(row),
+    meta: resolveSubmissionMeta(row, meta),
     hardwareKey,
     hardwareLabel: row.hardware_label || hw.label(hardwareKey),
     engine: row.engine,

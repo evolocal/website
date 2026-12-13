@@ -80,6 +80,7 @@ export function ModelIdentity({
   modelPublisher,
   artifactPublisher,
   sources = [],
+  compact = false,
 }: {
   artifactId: string;
   title?: string;
@@ -87,19 +88,24 @@ export function ModelIdentity({
   modelPublisher?: string;
   artifactPublisher?: string;
   sources?: readonly ModelHostLink[];
+  compact?: boolean;
 }) {
   const displayTitle = title && title !== artifactId ? title : artifactId;
   const hasTitle = displayTitle !== artifactId;
   const authors = resolveArtifactAuthors(modelPublisher, artifactPublisher, sources);
+  const showMetaRow = Boolean(authors.primary || hasTitle || sources.length > 0);
+  const titleClass = hasTitle
+    ? compact
+      ? "break-words text-sm leading-snug text-ink"
+      : "break-words text-[15px] leading-snug text-ink"
+    : compact
+      ? "break-words font-mono text-[13px] leading-snug text-ink"
+      : "break-words font-mono text-sm leading-snug text-ink";
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span
-          className={
-            hasTitle ? "text-[15px] leading-snug text-ink" : "font-mono text-sm leading-snug text-ink"
-          }
-        >
+      <div className={`flex flex-wrap items-baseline ${compact ? "gap-1.5" : "gap-2"}`}>
+        <span className={titleClass} title={artifactId}>
           {displayTitle}
         </span>
         {quantization ? (
@@ -108,20 +114,22 @@ export function ModelIdentity({
           </span>
         ) : null}
       </div>
-      <div
-        className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3"
-        title={artifactId}
-      >
-        {authors.primary ? (
-          <span>
-            <span className="text-ink-2">{authors.primary}</span>
-            {authors.secondary ? <span> · 量化 {authors.secondary}</span> : null}
-          </span>
-        ) : hasTitle ? (
-          <span>{artifactId}</span>
-        ) : null}
-        <PlatformLinks sources={sources} />
-      </div>
+      {showMetaRow ? (
+        <div
+          className={`${compact ? "mt-1" : "mt-1.5"} flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3`}
+          title={artifactId}
+        >
+          {authors.primary ? (
+            <span>
+              <span className="text-ink-2">{authors.primary}</span>
+              {authors.secondary ? <span> · 量化 {authors.secondary}</span> : null}
+            </span>
+          ) : hasTitle ? (
+            <span className="break-all">{artifactId}</span>
+          ) : null}
+          <PlatformLinks sources={sources} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -249,8 +249,12 @@ export async function fetchPublicBenchmarks(): Promise<PublicBenchmarksResult> {
   };
 }
 
-const SVG_GALLERY_COLUMNS =
+const LEGACY_SVG_GALLERY_COLUMNS =
   "submission_id, case_id, svg, artifact_id, engine, backend, bundle_version, reasoning_mode, speed_metric, speed_tps, hardware_label, hardware_class, submitter_login, submitter_avatar_url, verified_at";
+const SVG_GALLERY_PROJECTIONS = [
+  `${LEGACY_SVG_GALLERY_COLUMNS}, model_title, model_quantization, model_publisher`,
+  LEGACY_SVG_GALLERY_COLUMNS,
+] as const;
 
 export async function fetchPublicBenchmarkSvgs(
   from: number,
@@ -258,13 +262,15 @@ export async function fetchPublicBenchmarkSvgs(
 ): Promise<{ rows: PublicBenchmarkSvg[]; total: number | null }> {
   const client = getSupabaseBrowserClient();
   if (!client) return { rows: [], total: 0 };
-  const { data, error, count } = await client
-    .from("public_benchmark_svgs")
-    .select(SVG_GALLERY_COLUMNS, from === 0 ? { count: "exact" } : undefined)
-    .order("verified_at", { ascending: false })
-    .order("submission_id", { ascending: false })
-    .order("case_id")
-    .range(from, to);
-  if (error) throw new Error(error.message);
-  return { rows: (data ?? []) as unknown as PublicBenchmarkSvg[], total: count };
+  return withColumnFallbacks(SVG_GALLERY_PROJECTIONS, async (columns) => {
+    const { data, error, count } = await client
+      .from("public_benchmark_svgs")
+      .select(columns, from === 0 ? { count: "exact" } : undefined)
+      .order("verified_at", { ascending: false })
+      .order("submission_id", { ascending: false })
+      .order("case_id")
+      .range(from, to);
+    if (error) throw new Error(error.message);
+    return { rows: (data ?? []) as unknown as PublicBenchmarkSvg[], total: count };
+  });
 }

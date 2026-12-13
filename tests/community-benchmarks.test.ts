@@ -318,7 +318,7 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(agg.rows[0].median_peak_mem_bytes).toBe(5_000_000_000);
       expect(agg.rows[0].median_latency_p50_ms).toBe(1200);
 
-      // Pelican SVG gallery exposes only approved zh-svg-pelican artworks
+      // Pelican SVG gallery exposes only approved zh-svg-pelican artworks with submitted model identity
       const pelicanSvg = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
       const makePelican = (sha: string) =>
         JSON.stringify({
@@ -328,6 +328,9 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
           passed: null,
           total: null,
           pass_rate: null,
+          model_title: " Qwen4-35B-A3B ",
+          model_quantization: "UD-IQ4_XS",
+          model_publisher: "Qwen",
           svg_outputs: [{ case_id: "svg-pelican-01", svg: pelicanSvg }],
         });
       const pelicanApproved = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20) AS r", [
@@ -348,6 +351,9 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
         case_id: "svg-pelican-01",
         svg: pelicanSvg,
         submitter_login: "bob",
+        model_title: "Qwen4-35B-A3B",
+        model_quantization: "UD-IQ4_XS",
+        model_publisher: "Qwen",
       });
       const galleryCols = gallery.fields.map((f) => f.name);
       expect(galleryCols).not.toContain("user_id");
