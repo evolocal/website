@@ -36,3 +36,27 @@ it("keeps pelican submissions in the gallery and owner history, outside public b
   expect(await fetchPublicBenchmarkSvgs(0, 23)).toEqual({ rows: [artwork], total: 1 });
   expect(await fetchMySubmissions()).toEqual([core, pelican]);
 });
+
+it("falls back to legacy SVG gallery columns when model identity columns are not yet migrated", async () => {
+  const artwork = { submission_id: 2, case_id: "svg-pelican-01", svg: "<svg/>", artifact_id: "trunk40" };
+  const selects: string[] = [];
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://supabase.example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "test-key");
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const select = url.searchParams.get("select") ?? "";
+    selects.push(select);
+    if (select.includes("model_title")) {
+      return Response.json(
+        { code: "42703", message: 'column public_benchmark_svgs.model_title does not exist' },
+        { status: 400 },
+      );
+    }
+    return Response.json([artwork], { headers: { "Content-Range": "0-0/1" } });
+  });
+
+  expect(await fetchPublicBenchmarkSvgs(0, 23)).toEqual({ rows: [artwork], total: 1 });
+  expect(selects).toHaveLength(2);
+  expect(selects[0]).toContain("model_title");
+  expect(selects[1]).not.toContain("model_title");
+});

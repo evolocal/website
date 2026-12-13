@@ -232,4 +232,7 @@ export interface PublicBenchmarkSvg {
   submitter_login: string | null;
   submitter_avatar_url: string | null;
   verified_at: string;
+  model_title?: string | null;
+  model_quantization?: string | null;
+  model_publisher?: string | null;
 }

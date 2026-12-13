@@ -6,6 +6,7 @@ import {
   filterRows,
   hardwareOptions,
   officialToRow,
+  resolveSubmissionMeta,
   sortRows,
   submissionToRow,
   summarize,
@@ -283,6 +284,20 @@ describe("dimension grouping, facets and resource metrics", () => {
     };
     expect(submissionToRow(unmatched, catalogMeta, hw).meta).toBe(catalogMeta);
     expect(submissionToRow(submission({ model_title: "  " }), undefined, hw).meta).toBeUndefined();
+    expect(
+      resolveSubmissionMeta({
+        artifact_id: "trunk40-UD-IQ4_XS",
+        model_title: null,
+        model_quantization: "UD-IQ4_XS",
+        model_publisher: "Qwen",
+      }),
+    ).toEqual({
+      title: "trunk40-UD-IQ4_XS",
+      quantization: "UD-IQ4_XS",
+      model_publisher: "Qwen",
+      artifact_publisher: "",
+      sources: [],
+    });
   });
 });
 

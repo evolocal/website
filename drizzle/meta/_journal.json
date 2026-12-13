@@ -64,6 +64,13 @@
       "when": 1797080237609,
       "tag": "0008_delete_withdrawn_submission",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797140487946,
+      "tag": "0009_pelican_svg_model_identity",
+      "breakpoints": true
     }
   ]
 }
