@@ -6,6 +6,10 @@
   "preview_urls": true,
   "routes": [
     {
+      "pattern": "local-ai.club",
+      "custom_domain": true
+    },
+    {
       "pattern": "local-ai.guoxudong.io",
       "custom_domain": true
     }
