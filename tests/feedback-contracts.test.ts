@@ -166,8 +166,8 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
   });
 
   it("maps sources to default repos, validates GitHub issue URLs, and preserves safe /me feedback hashes", () => {
-    expect(defaultGitHubRepoForSource("studio")).toBe("sunny0826/inferyard");
-    expect(defaultGitHubRepoForSource("cli")).toBe("sunny0826/inferyard");
+    expect(defaultGitHubRepoForSource("studio")).toBe("evolocal/inferyard");
+    expect(defaultGitHubRepoForSource("cli")).toBe("evolocal/inferyard");
     expect(defaultGitHubRepoForSource("web")).toBe("evolocal/website");
 
     expect(resolveMeSignInNextPath("")).toBe("/me");
@@ -177,20 +177,20 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
     expect(resolveMeSignInNextPath("#feedback-42?x=1")).toBe("/me");
     expect(resolveMeSignInNextPath("#feedback-abc")).toBe("/me");
 
-    expect(parseGitHubIssueUrl("https://github.com/sunny0826/inferyard/issues/42")).toEqual({
-      repo: "sunny0826/inferyard",
+    expect(parseGitHubIssueUrl("https://github.com/evolocal/inferyard/issues/42")).toEqual({
+      repo: "evolocal/inferyard",
       issueNumber: 42,
-      url: "https://github.com/sunny0826/inferyard/issues/42",
+      url: "https://github.com/evolocal/inferyard/issues/42",
     });
     expect(parseGitHubIssueUrl("https://github.com/evolocal/website/issues/7/")).toEqual({
       repo: "evolocal/website",
       issueNumber: 7,
       url: "https://github.com/evolocal/website/issues/7",
     });
-    expect(parseGitHubIssueUrl("https://github.com/sunny0826/inferyard/pull/42")).toBeNull();
-    expect(parseGitHubIssueUrl("http://github.com/sunny0826/inferyard/issues/42")).toBeNull();
-    expect(parseGitHubIssueUrl("https://evil.example/sunny0826/inferyard/issues/42")).toBeNull();
-    expect(parseGitHubIssueUrl("https://github.com/sunny0826/inferyard/issues/0")).toBeNull();
+    expect(parseGitHubIssueUrl("https://github.com/evolocal/inferyard/pull/42")).toBeNull();
+    expect(parseGitHubIssueUrl("http://github.com/evolocal/inferyard/issues/42")).toBeNull();
+    expect(parseGitHubIssueUrl("https://evil.example/evolocal/inferyard/issues/42")).toBeNull();
+    expect(parseGitHubIssueUrl("https://github.com/evolocal/inferyard/issues/0")).toBeNull();
   });
 
   it("builds public GitHub Issue Markdown without leaking diagnostics and bounds prefilled URL length", () => {
@@ -214,14 +214,14 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
       description: "中文测试".repeat(1000),
     });
     expect(codePointLength(longCjkTicket.description)).toBe(4000);
-    const url = buildGitHubIssueFallbackUrl("sunny0826/inferyard", longCjkTicket);
+    const url = buildGitHubIssueFallbackUrl("evolocal/inferyard", longCjkTicket);
     expect(Buffer.byteLength(url, "utf8")).toBeLessThanOrEqual(6000);
     expect(url).not.toContain("SECRET_LOCAL_LOG_LINE");
     expect(url).not.toContain("PRIVATE_STACK_TRACE");
 
     const parsed = new URL(url);
     expect(parsed.origin).toBe("https://github.com");
-    expect(parsed.pathname).toBe("/sunny0826/inferyard/issues/new");
+    expect(parsed.pathname).toBe("/evolocal/inferyard/issues/new");
     expect(parsed.searchParams.get("title")).toBe("[Bug 反馈] Metal 后端 OOM");
     expect(parsed.searchParams.get("labels")).toBe("bug");
     const body = parsed.searchParams.get("body") ?? "";

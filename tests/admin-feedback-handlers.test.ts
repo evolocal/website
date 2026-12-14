@@ -49,8 +49,9 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
 
 describe("admin feedback handlers: formatting, validation & GitHub issue creation", () => {
   it("enforces allowed repo whitelist and formats structured issue markdown", () => {
-    expect(isAllowedGitHubRepo("sunny0826/inferyard")).toBe(true);
+    expect(isAllowedGitHubRepo("evolocal/inferyard")).toBe(true);
     expect(isAllowedGitHubRepo("evolocal/website")).toBe(true);
+    expect(isAllowedGitHubRepo("sunny0826/inferyard")).toBe(false);
     expect(isAllowedGitHubRepo("evil/repo")).toBe(false);
     expect(isAllowedGitHubRepo("")).toBe(false);
 
@@ -79,14 +80,14 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(validateFeedbackUpdate({ id: 42, adminReply: "测".repeat(1999) + "\u{20000}" }).ok).toBe(true);
     expect(validateFeedbackUpdate({ id: 42, adminReply: "测".repeat(2000) + "\u{20000}" }).ok).toBe(false);
     expect(
-      validateFeedbackUpdate({ id: 42, githubIssueUrl: "https://github.com/sunny0826/inferyard/pull/9" }).ok,
+      validateFeedbackUpdate({ id: 42, githubIssueUrl: "https://github.com/evolocal/inferyard/pull/9" }).ok,
     ).toBe(false);
 
     const validUpdate = validateFeedbackUpdate({
       id: 42,
       status: "investigating",
       adminReply: "  正在复现 Metal OOM  ",
-      githubIssueUrl: "https://github.com/sunny0826/inferyard/issues/19",
+      githubIssueUrl: "https://github.com/evolocal/inferyard/issues/19",
     });
     expect(validUpdate).toEqual({
       ok: true,
@@ -96,9 +97,9 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
         adminReply: "正在复现 Metal OOM",
         hasGitHubIssueUrl: true,
         githubIssue: {
-          repo: "sunny0826/inferyard",
+          repo: "evolocal/inferyard",
           issueNumber: 19,
-          url: "https://github.com/sunny0826/inferyard/issues/19",
+          url: "https://github.com/evolocal/inferyard/issues/19",
         },
       },
     });
@@ -122,11 +123,11 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
     const alreadyLinked = await createGitHubIssueForTicket(
       makeTicket({
-        github_issue_repo: "sunny0826/inferyard",
+        github_issue_repo: "evolocal/inferyard",
         github_issue_number: 8,
-        github_issue_url: "https://github.com/sunny0826/inferyard/issues/8",
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/8",
       }),
-      "sunny0826/inferyard",
+      "evolocal/inferyard",
       { GITHUB_ISSUES_TOKEN: "ghp_secret" },
       async () => {
         throw new Error("fetch should not be called when already linked");
@@ -136,7 +137,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
     const fallback = await createGitHubIssueForTicket(
       makeTicket(),
-      "sunny0826/inferyard",
+      "evolocal/inferyard",
       {},
       async () => {
         throw new Error("fetch should not be called without token");
@@ -145,9 +146,9 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(fallback.ok).toBe(true);
     if (fallback.ok && !fallback.created && "fallbackUrl" in fallback) {
       expect(fallback.fallbackUrl).toBe(
-        buildGitHubIssueFallbackUrl("sunny0826/inferyard", makeTicket()),
+        buildGitHubIssueFallbackUrl("evolocal/inferyard", makeTicket()),
       );
-      expect(fallback.fallbackUrl).toContain("https://github.com/sunny0826/inferyard/issues/new?");
+      expect(fallback.fallbackUrl).toContain("https://github.com/evolocal/inferyard/issues/new?");
       expect(fallback.fallbackUrl).not.toContain("PRIVATE_LOG_TAIL_DO_NOT_LEAK");
       expect(fallback.fallbackUrl).not.toContain("PRIVATE_ERROR_DETAILS_DO_NOT_LEAK");
     } else {
@@ -156,7 +157,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
     const hugeFallback = await createGitHubIssueForTicket(
       makeTicket({ description: "测试描述".repeat(1000) }),
-      "sunny0826/inferyard",
+      "evolocal/inferyard",
       {},
       async () => {
         throw new Error("fetch should not be called without token");
@@ -260,7 +261,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       fakeDb,
       { githubLogin: "sunny0826" },
       "feedback.create_github_issue",
-      { id: 42, repo: "sunny0826/inferyard" },
+      { id: 42, repo: "evolocal/inferyard" },
       { GITHUB_ISSUES_TOKEN: "ghp_test_token", SITE_URL: "https://evolocal.ai" },
       async (input, init) => {
         capturedUrl = String(input);
@@ -268,13 +269,13 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
         capturedAuth = headers.authorization;
         capturedBody = String(init?.body ?? "");
         return new Response(
-          JSON.stringify({ number: 123, html_url: "https://github.com/sunny0826/inferyard/issues/123" }),
+          JSON.stringify({ number: 123, html_url: "https://github.com/evolocal/inferyard/issues/123" }),
           { status: 201, headers: { "Content-Type": "application/json" } },
         );
       },
     );
 
-    expect(capturedUrl).toBe("https://api.github.com/repos/sunny0826/inferyard/issues");
+    expect(capturedUrl).toBe("https://api.github.com/repos/evolocal/inferyard/issues");
     expect(capturedAuth).toBe("Bearer ghp_test_token");
     const parsedRequest = JSON.parse(capturedBody) as { title: string; body: string; labels: string[] };
     expect(parsedRequest).toMatchObject({
@@ -293,9 +294,9 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       created: true,
       ticket: {
         id: 42,
-        github_issue_repo: "sunny0826/inferyard",
+        github_issue_repo: "evolocal/inferyard",
         github_issue_number: 123,
-        github_issue_url: "https://github.com/sunny0826/inferyard/issues/123",
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/123",
       },
     });
   });
