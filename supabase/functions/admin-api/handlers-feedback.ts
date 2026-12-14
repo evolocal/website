@@ -26,7 +26,7 @@ export interface FeedbackDbClient {
   rpc(fn: string, params?: Record<string, unknown>): PromiseLike<QueryResult<unknown>>;
 }
 
-export const ALLOWED_GITHUB_REPOS = ["sunny0826/inferyard", "local-ai-club/website"] as const;
+export const ALLOWED_GITHUB_REPOS = ["sunny0826/inferyard", "evolocal/website"] as const;
 export type AllowedGitHubRepo = (typeof ALLOWED_GITHUB_REPOS)[number];
 
 export const FEEDBACK_STATUSES = new Set(["open", "investigating", "resolved", "closed"]);
@@ -36,7 +36,7 @@ export const FEEDBACK_CATEGORIES = new Set(["bug", "feature", "model_request", "
 const ALLOWED_GITHUB_REPO_SET = new Set<string>(ALLOWED_GITHUB_REPOS);
 const GITHUB_ISSUE_URL_RE =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9]\d*)\/?$/;
-const DEFAULT_SITE_URL = "https://local-ai.guoxudong.io";
+const DEFAULT_SITE_URL = "https://evolocal.ai";
 const MAX_FALLBACK_URL_BYTES = 6000;
 const URL_TRUNCATED_MARKER = "…（完整内容请查看管理后台）";
 

@@ -10,7 +10,7 @@ import { SITE, SITE_URL } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const description =
-    "Local AI Club 是面向中文实践者的本地 AI 社区，共享开源工具目录、技术方案拆解与一线版本动态。";
+    "EvoLocal Lab 是面向中文实践者的本地 AI 社区，共享开源工具目录、技术方案拆解与一线版本动态。";
 
   return {
     metadataBase: new URL(SITE_URL),

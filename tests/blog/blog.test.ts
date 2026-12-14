@@ -95,11 +95,11 @@ ${"正文内容测试。".repeat(25)}
 
   it("生成独立博客 RSS 订阅源 /blog/feed.xml", async () => {
     const posts = await readAllBlogPosts();
-    const xml = renderBlogRssXml(posts, "https://local-ai.guoxudong.io");
+    const xml = renderBlogRssXml(posts, "https://evolocal.ai");
 
     expect(xml).toContain('<rss version="2.0"');
-    expect(xml).toContain("https://local-ai.guoxudong.io/blog/feed.xml");
-    expect(xml).toContain("https://local-ai.guoxudong.io/blog/local-ai-hardware-math");
+    expect(xml).toContain("https://evolocal.ai/blog/feed.xml");
+    expect(xml).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
     expect(xml).toContain("<dc:creator>guoxudong</dc:creator>");
     expect(xml).toContain("<category>KV Cache</category>");
   });

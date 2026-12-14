@@ -8,7 +8,7 @@ describe("admin static deploy trigger", () => {
     const result = await triggerStaticDeploy(
       {
         GITHUB_DEPLOY_TOKEN: "ghp_test",
-        GITHUB_DEPLOY_REPO: "local-ai-club/website",
+        GITHUB_DEPLOY_REPO: "evolocal/website",
         GITHUB_DEPLOY_REF: "feat/experiment",
       },
       mockFetch as unknown as typeof fetch,
@@ -23,14 +23,14 @@ describe("admin static deploy trigger", () => {
     const result = await triggerStaticDeploy(
       {
         GITHUB_DEPLOY_TOKEN: "ghp_test",
-        GITHUB_DEPLOY_REPO: "local-ai-club/website",
+        GITHUB_DEPLOY_REPO: "evolocal/website",
       },
       mockFetch as unknown as typeof fetch,
     );
     expect(result.ok).toBe(true);
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0]!;
-    expect(url).toBe("https://api.github.com/repos/local-ai-club/website/actions/workflows/deploy-static.yml/dispatches");
+    expect(url).toBe("https://api.github.com/repos/evolocal/website/actions/workflows/deploy-static.yml/dispatches");
     expect((init as RequestInit).method).toBe("POST");
   });
 });

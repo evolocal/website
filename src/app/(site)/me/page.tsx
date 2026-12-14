@@ -4,7 +4,7 @@ import { MeWorkspace } from "@/components/site/me-workspace";
 
 export const metadata: Metadata = {
   title: "我的空间",
-  description: "管理你的 Local AI Club 个人资料与 InferYard 测评提交记录。",
+  description: "管理你的 EvoLocal Lab 个人资料与 InferYard 测评提交记录。",
   robots: { index: false, follow: false },
 };
 

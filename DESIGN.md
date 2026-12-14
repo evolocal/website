@@ -1,5 +1,5 @@
 ---
-name: "Local AI Club"
+name: "EvoLocal Lab"
 description: "设计年鉴的图版页：一张未涂布的近白纸，靠发丝线分区，唯一的强调色是一枚长春花蓝的骑缝章"
 # 颜色键沿用 src/app/globals.css 里的变量名：浅色主题（:root）用原名，深色主题（.dark）带 dark- 前缀。
 # 角色对应：Primary = seal 一族，Neutral = paper / ink / rule 一族，状态 = amber / red。
@@ -175,9 +175,9 @@ components:
     padding: "28px 24px 12px"
 ---
 
-# 设计系统：Local AI Club
+# 设计系统：EvoLocal Lab
 
-> 本文记录的是已经建成的系统，每个数值都来自 `src/app/globals.css` 和 `src/components/` 里的实际代码。范围是公开站（首页、目录、条目详情、技术方案、动态、搜索、关于、404 与出错页）。后台 `/admin` 用的是同一套变量和基础控件，只在它有独有做法的地方提到。站名 Local AI Club 集中在 `src/lib/site.ts` 一处。
+> 本文记录的是已经建成的系统，每个数值都来自 `src/app/globals.css` 和 `src/components/` 里的实际代码。范围是公开站（首页、目录、条目详情、技术方案、动态、搜索、关于、404 与出错页）。后台 `/admin` 用的是同一套变量和基础控件，只在它有独有做法的地方提到。站名 EvoLocal Lab 集中在 `src/lib/site.ts` 一处。
 
 ## Overview
 

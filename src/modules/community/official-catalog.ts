@@ -15,9 +15,9 @@ export {
 } from "@/modules/community/catalog-sources";
 
 export const DEFAULT_CATALOG_BUNDLE_URL =
-  "https://updates.guoxudong.io/catalog/v1/catalog.bundle.json";
+  "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json";
 export const DEFAULT_CATALOG_META_URL =
-  "https://updates.guoxudong.io/catalog/v1/catalog-meta.json";
+  "https://updates.evolocal.ai/catalog/v1/catalog-meta.json";
 
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 

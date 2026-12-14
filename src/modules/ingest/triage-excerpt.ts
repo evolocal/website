@@ -9,7 +9,7 @@ const CHALLENGE_TITLES = ["just a moment", "attention required", "access denied"
 function githubHeaders(githubToken?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/vnd.github+json",
-    "user-agent": "LocalAIClubBot/1.0 (+https://local-ai.guoxudong.io)",
+    "user-agent": "EvoLocalLabBot/1.0 (+https://evolocal.ai)",
     "x-github-api-version": "2022-11-28",
   };
   if (githubToken) headers.authorization = `Bearer ${githubToken}`;
@@ -65,7 +65,7 @@ export async function fetchSupplementExcerpt(
     const res = await fetchImpl(url, {
       headers: {
         accept: "text/html,application/xhtml+xml;q=0.9",
-        "user-agent": "LocalAIClubBot/1.0 (+https://local-ai.guoxudong.io)",
+        "user-agent": "EvoLocalLabBot/1.0 (+https://evolocal.ai)",
       },
       signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
     });

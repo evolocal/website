@@ -11,7 +11,7 @@ import {
   type ValidFeedbackTicket,
 } from "./validate.ts";
 
-const DEFAULT_SITE_URL = "https://local-ai.guoxudong.io";
+const DEFAULT_SITE_URL = "https://evolocal.ai";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",

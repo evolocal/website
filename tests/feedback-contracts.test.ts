@@ -168,7 +168,7 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
   it("maps sources to default repos, validates GitHub issue URLs, and preserves safe /me feedback hashes", () => {
     expect(defaultGitHubRepoForSource("studio")).toBe("sunny0826/inferyard");
     expect(defaultGitHubRepoForSource("cli")).toBe("sunny0826/inferyard");
-    expect(defaultGitHubRepoForSource("web")).toBe("local-ai-club/website");
+    expect(defaultGitHubRepoForSource("web")).toBe("evolocal/website");
 
     expect(resolveMeSignInNextPath("")).toBe("/me");
     expect(resolveMeSignInNextPath("#feedback-42")).toBe("/me#feedback-42");
@@ -182,10 +182,10 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
       issueNumber: 42,
       url: "https://github.com/sunny0826/inferyard/issues/42",
     });
-    expect(parseGitHubIssueUrl("https://github.com/local-ai-club/website/issues/7/")).toEqual({
-      repo: "local-ai-club/website",
+    expect(parseGitHubIssueUrl("https://github.com/evolocal/website/issues/7/")).toEqual({
+      repo: "evolocal/website",
       issueNumber: 7,
-      url: "https://github.com/local-ai-club/website/issues/7",
+      url: "https://github.com/evolocal/website/issues/7",
     });
     expect(parseGitHubIssueUrl("https://github.com/sunny0826/inferyard/pull/42")).toBeNull();
     expect(parseGitHubIssueUrl("http://github.com/sunny0826/inferyard/issues/42")).toBeNull();
@@ -196,14 +196,14 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
   it("builds public GitHub Issue Markdown without leaking diagnostics and bounds prefilled URL length", () => {
     const ticket = makeHydratedTicket();
     const markdown = formatGitHubIssueMarkdown(ticket, {
-      siteUrl: "https://local-ai.guoxudong.io/",
+      siteUrl: "https://evolocal.ai/",
     });
     expect(markdown).toContain("| 反馈编号 | #42 |");
     expect(markdown).toContain("| 提交者 | @alice |");
     expect(markdown).toContain("| 错误码 | `ERR_METAL_OOM` |");
     expect(markdown).toContain("加载 70B 模型时崩溃");
     expect(markdown).toContain("详细脱敏诊断包请在管理后台工单 #42 查看，未自动公开。");
-    expect(markdown).toContain("https://local-ai.guoxudong.io/admin/feedback?q=%2342");
+    expect(markdown).toContain("https://evolocal.ai/admin/feedback?q=%2342");
     expect(markdown).not.toContain("log_tail");
     expect(markdown).not.toContain("SECRET_LOCAL_LOG_LINE");
     expect(markdown).not.toContain("error_details");

@@ -50,12 +50,12 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
 describe("admin feedback handlers: formatting, validation & GitHub issue creation", () => {
   it("enforces allowed repo whitelist and formats structured issue markdown", () => {
     expect(isAllowedGitHubRepo("sunny0826/inferyard")).toBe(true);
-    expect(isAllowedGitHubRepo("local-ai-club/website")).toBe(true);
+    expect(isAllowedGitHubRepo("evolocal/website")).toBe(true);
     expect(isAllowedGitHubRepo("evil/repo")).toBe(false);
     expect(isAllowedGitHubRepo("")).toBe(false);
 
     const md = formatGitHubIssueMarkdown(makeTicket(), {
-      siteUrl: "https://local-ai.guoxudong.io",
+      siteUrl: "https://evolocal.ai",
     });
     expect(md).toContain("| 反馈编号 | #42 |");
     expect(md).toContain("| 分类 | Bug 反馈 (bug) |");
@@ -63,7 +63,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(md).toContain("| 提交者 | @alice |");
     expect(md).toContain("`ERR_METAL_ABORT`");
     expect(md).toContain("详细脱敏诊断包请在管理后台工单 #42 查看，未自动公开。");
-    expect(md).toContain("https://local-ai.guoxudong.io/admin/feedback?q=%2342");
+    expect(md).toContain("https://evolocal.ai/admin/feedback?q=%2342");
     expect(md).not.toContain("```json");
     expect(md).not.toContain("log_tail");
     expect(md).not.toContain("PRIVATE_LOG_TAIL_DO_NOT_LEAK");
@@ -261,7 +261,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       { githubLogin: "sunny0826" },
       "feedback.create_github_issue",
       { id: 42, repo: "sunny0826/inferyard" },
-      { GITHUB_ISSUES_TOKEN: "ghp_test_token", SITE_URL: "https://local-ai.guoxudong.io" },
+      { GITHUB_ISSUES_TOKEN: "ghp_test_token", SITE_URL: "https://evolocal.ai" },
       async (input, init) => {
         capturedUrl = String(input);
         const headers = init?.headers as Record<string, string>;
@@ -404,7 +404,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
   it("surfaces 502 error cleanly if GitHub API returns an error", async () => {
     const errOutcome = await createGitHubIssueForTicket(
       makeTicket(),
-      "local-ai-club/website",
+      "evolocal/website",
       { GITHUB_ISSUES_TOKEN: "ghp_bad" },
       async () => new Response("Bad credentials", { status: 401 }),
     );

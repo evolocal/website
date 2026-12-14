@@ -16,7 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Project Snapshot
 
-**Local AI Club** is a Chinese-language Local AI vertical site built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL, Drizzle ORM, Zod, and Vitest.
+**EvoLocal Lab** is a Chinese-language Local AI vertical site built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, PostgreSQL, Drizzle ORM, Zod, and Vitest.
 
 The repository runs in **two modes** from the same codebase:
 

@@ -152,7 +152,7 @@ export function parseBlogPostSource(source: string, fallbackSlug: string): Parse
   const publishedAt = new Date(parsed.data.date);
   const updatedRaw = parsed.data.updatedAt ?? parsed.data.lastmod ?? parsed.data.date;
   const updatedAt = new Date(updatedRaw);
-  const author = parsed.data.author ?? parsed.data.authors?.[0] ?? "Local AI Club";
+  const author = parsed.data.author ?? parsed.data.authors?.[0] ?? "EvoLocal Lab";
   const plainBody = stripMarkdownForMetrics(body);
 
   return {

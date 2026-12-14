@@ -11,7 +11,7 @@ export function AboutSeal({ className }: { className?: string }) {
       width={180}
       height={180}
       role="img"
-      aria-label="Local AI Club 编纂志印记"
+      aria-label="EvoLocal Lab 编纂志印记"
       className={className}
     >
       <circle
@@ -44,7 +44,7 @@ export function AboutSeal({ className }: { className?: string }) {
       <g className="ab-seal__ring">
         <path id={ringId} d="M90,19a71,71 0 1,1 -0.01,0" fill="none" />
         <text fill="currentColor" fontFamily="var(--font-mono)" fontSize="9.2" letterSpacing="3.4">
-          <textPath href={`#${ringId}`}>LOCAL AI CLUB · RUN LOCALLY · SOURCES CHECKED · </textPath>
+          <textPath href={`#${ringId}`}>EVOLOCAL LAB · RUN LOCALLY · SOURCES CHECKED · </textPath>
         </text>
       </g>
 
