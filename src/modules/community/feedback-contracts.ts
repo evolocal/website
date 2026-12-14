@@ -11,7 +11,7 @@ export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 export const FEEDBACK_STATUSES = ["open", "investigating", "resolved", "closed"] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
-export const FEEDBACK_GITHUB_REPOS = ["sunny0826/inferyard", "evolocal/website"] as const;
+export const FEEDBACK_GITHUB_REPOS = ["evolocal/inferyard", "evolocal/website"] as const;
 export type FeedbackGitHubRepo = (typeof FEEDBACK_GITHUB_REPOS)[number];
 
 export const FEEDBACK_MAX_BODY_BYTES = 64 * 1024;
@@ -147,7 +147,7 @@ export function defaultGitHubRepoForSource(source: FeedbackSource): FeedbackGitH
       return "evolocal/website";
     case "studio":
     case "cli":
-      return "sunny0826/inferyard";
+      return "evolocal/inferyard";
     default: {
       const _exhaustive: never = source;
       return _exhaustive;

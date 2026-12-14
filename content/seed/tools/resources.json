@@ -22,9 +22,9 @@
       "pricing": "open",
       "hardware": "cpu",
       "hardwareNote": "Studio 与 CLI 本身资源占用轻量；实际内存与显存需求取决于所启动或评测的本地模型与引擎。",
-      "websiteUrl": "https://github.com/sunny0826/inferyard",
-      "repoUrl": "https://github.com/sunny0826/inferyard",
-      "docsUrl": "https://github.com/sunny0826/inferyard/blob/main/README.zh-CN.md",
+      "websiteUrl": "https://github.com/evolocal/inferyard",
+      "repoUrl": "https://github.com/evolocal/inferyard",
+      "docsUrl": "https://github.com/evolocal/inferyard/blob/main/README.zh-CN.md",
       "topicSlugs": [
         "hardware-guide",
         "inference-engines"
@@ -33,9 +33,9 @@
       "published": true,
       "verifiedAt": "2026-12-13",
       "evidence": [
-        "https://github.com/sunny0826/inferyard",
-        "https://github.com/sunny0826/inferyard/releases",
-        "https://github.com/sunny0826/inferyard/blob/main/README.zh-CN.md"
+        "https://github.com/evolocal/inferyard",
+        "https://github.com/evolocal/inferyard/releases",
+        "https://github.com/evolocal/inferyard/blob/main/README.zh-CN.md"
       ]
     },
     {

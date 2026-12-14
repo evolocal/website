@@ -274,7 +274,7 @@ export function FeedbackTicketCard({
               onChange={(e) =>
                 setIssueUrlDraft(e.target.value === serverIssueUrl ? null : e.target.value)
               }
-              placeholder="https://github.com/sunny0826/inferyard/issues/12"
+              placeholder="https://github.com/evolocal/inferyard/issues/12"
               className="mt-1 h-9 font-mono text-xs"
             />
           </div>
