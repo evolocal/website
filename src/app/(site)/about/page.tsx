@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(SITE_URL),
     title: "关于本站",
-    description: "Local AI Club 关注本地与自托管 AI：这里收录什么、如何核实事实，以及明确不做什么。",
+    description: "EvoLocal Lab 关注本地与自托管 AI：这里收录什么、如何核实事实，以及明确不做什么。",
     alternates: { canonical: "/about" },
   };
 }

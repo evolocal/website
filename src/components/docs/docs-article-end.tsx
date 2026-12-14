@@ -14,7 +14,7 @@ const HELP_CHANNELS = [
   },
   {
     href: SITE.communityUrl,
-    title: "访问 Local AI Club 社区",
+    title: "访问 EvoLocal Lab 社区",
     description: "查看开源仓库、数据源码与后续更新。",
     icon: FolderGit2,
   },

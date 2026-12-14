@@ -304,7 +304,7 @@ describe("parseOfficialCatalogBundle", () => {
 
 describe("official catalog meta sha256 & browser live refresh", () => {
   it("resolves catalog-meta.json URL from bundle URL, explicit override, or disabled values", () => {
-    expect(resolveCatalogMetaUrl("https://updates.guoxudong.io/catalog/v1/catalog.bundle.json", "")).toBe(
+    expect(resolveCatalogMetaUrl("https://updates.evolocal.ai/catalog/v1/catalog.bundle.json", "")).toBe(
       DEFAULT_CATALOG_META_URL,
     );
     expect(resolveCatalogMetaUrl("https://cdn.example.com/v2/catalog.bundle.json", "")).toBe(
@@ -318,7 +318,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
     ).toBe("https://alt.example.com/meta.json");
     expect(resolveCatalogMetaUrl("off", "")).toBeNull();
     expect(
-      resolveCatalogMetaUrl("https://updates.guoxudong.io/catalog/v1/catalog.bundle.json", "disabled"),
+      resolveCatalogMetaUrl("https://updates.evolocal.ai/catalog/v1/catalog.bundle.json", "disabled"),
     ).toBeNull();
   });
 
@@ -407,7 +407,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
     });
 
     const fresh = await fetchOfficialCatalogBrowser({
-      bundleUrl: "https://updates.guoxudong.io/catalog/v1/catalog.bundle.json",
+      bundleUrl: "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
       fetchImpl: okFetch as unknown as typeof fetch,
     });
     expect(fresh?.benchmarks).toHaveLength(1);
@@ -420,7 +420,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
     });
     await expect(
       fetchOfficialCatalogBrowser({
-        bundleUrl: "https://updates.guoxudong.io/catalog/v1/catalog.bundle.json",
+        bundleUrl: "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
         fetchImpl: corsErrorFetch as unknown as typeof fetch,
       }),
     ).resolves.toBeNull();
@@ -430,7 +430,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
     );
     await expect(
       fetchOfficialCatalogBrowser({
-        bundleUrl: "https://updates.guoxudong.io/catalog/v1/catalog.bundle.json",
+        bundleUrl: "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
         fetchImpl: emptyFetch as unknown as typeof fetch,
       }),
     ).resolves.toBeNull();

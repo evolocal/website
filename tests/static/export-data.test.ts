@@ -35,11 +35,11 @@ describe("static SEO & headers renderers", () => {
   it("生成合法的 feed.xml、sitemap.xml、robots.txt 与 Cloudflare _headers", () => {
     const rss = renderStaticFeedXml(
       [...SAMPLE_FEED, { ...SAMPLE_FEED[0]!, id: 3, url: "https://example.com/no-date", publishedAt: null }],
-      "https://local-ai.guoxudong.io",
+      "https://evolocal.ai",
     );
     expect(rss).toContain("<rss version=\"2.0\"");
     expect(rss).toContain("Ollama 发布 v0.40.20");
-    expect(rss).toContain("https://local-ai.guoxudong.io/feed.xml");
+    expect(rss).toContain("https://evolocal.ai/feed.xml");
     expect(rss).not.toContain("<pubDate></pubDate>");
 
     const blogSample: StaticBlogRecord[] = [
@@ -58,9 +58,9 @@ describe("static SEO & headers renderers", () => {
         searchBody: "",
       },
     ];
-    const blogRss = renderStaticBlogFeedXml(blogSample, "https://local-ai.guoxudong.io");
-    expect(blogRss).toContain("https://local-ai.guoxudong.io/blog/feed.xml");
-    expect(blogRss).toContain("https://local-ai.guoxudong.io/blog/local-ai-hardware-math");
+    const blogRss = renderStaticBlogFeedXml(blogSample, "https://evolocal.ai");
+    expect(blogRss).toContain("https://evolocal.ai/blog/feed.xml");
+    expect(blogRss).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
 
     const sitemap = renderStaticSitemapXml(
       {
@@ -68,18 +68,18 @@ describe("static SEO & headers renderers", () => {
         topics: [{ slug: "quantization-formats", updatedAt: new Date("2026-11-10T00:00:00.000Z") }],
         posts: [{ slug: "local-ai-hardware-math", updatedAt: new Date("2026-12-01T09:36:00.000Z") }],
       },
-      "https://local-ai.guoxudong.io",
+      "https://evolocal.ai",
     );
-    expect(sitemap).toContain("https://local-ai.guoxudong.io/tools/ollama");
-    expect(sitemap).toContain("https://local-ai.guoxudong.io/topics/quantization-formats");
-    expect(sitemap).toContain("https://local-ai.guoxudong.io/blog");
-    expect(sitemap).toContain("https://local-ai.guoxudong.io/blog/local-ai-hardware-math");
+    expect(sitemap).toContain("https://evolocal.ai/tools/ollama");
+    expect(sitemap).toContain("https://evolocal.ai/topics/quantization-formats");
+    expect(sitemap).toContain("https://evolocal.ai/blog");
+    expect(sitemap).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
 
-    const robots = renderStaticRobotsTxt("https://local-ai.guoxudong.io");
+    const robots = renderStaticRobotsTxt("https://evolocal.ai");
     expect(robots).toContain("Disallow: /admin");
-    expect(robots).toContain("Sitemap: https://local-ai.guoxudong.io/sitemap.xml");
+    expect(robots).toContain("Sitemap: https://evolocal.ai/sitemap.xml");
 
-    const previewRobots = renderStaticRobotsTxt("https://local-ai.guoxudong.io", true);
+    const previewRobots = renderStaticRobotsTxt("https://evolocal.ai", true);
     expect(previewRobots).toContain("Disallow: /");
     expect(previewRobots).not.toContain("Sitemap:");
 

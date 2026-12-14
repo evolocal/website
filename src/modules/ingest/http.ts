@@ -1,7 +1,7 @@
 import { SITE_URL } from "@/lib/site";
 
 // 保留 Mozilla/5.0 前缀，避免被拦截非浏览器 UA 的 WAF 拒绝。
-export const USER_AGENT = `Mozilla/5.0 (compatible; LocalAIClub/0.1; +${SITE_URL})`;
+export const USER_AGENT = `Mozilla/5.0 (compatible; EvoLocalLab/0.1; +${SITE_URL})`;
 
 const DEFAULT_ACCEPT =
   "application/rss+xml, application/atom+xml, application/xml;q=0.9, application/json;q=0.8, text/html;q=0.7, */*;q=0.5";

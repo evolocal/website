@@ -7,7 +7,7 @@ export default defineConfig({
     // 生产禁用 workers.dev 避免重复收录，单独开启 previewUrls 供 PR 预览
     workersDev: false,
     previewUrls: true,
-    domains: ["local-ai.club", "local-ai.guoxudong.io"],
+    domains: ["evolocal.ai"],
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",

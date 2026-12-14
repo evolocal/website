@@ -1,6 +1,6 @@
-# Local AI Club
+# EvoLocal Lab
 
-面向中文读者的 Local AI（在本地设备上运行 AI 模型）垂直网站，在线访问：[local-ai.guoxudong.io](https://local-ai.guoxudong.io)。
+面向中文读者的 Local AI（在本地设备上运行 AI 模型）垂直网站，在线访问：[evolocal.ai](https://evolocal.ai)。
 
 站内只做中文导览、路线梳理与工具对比，原文与项目信息始终保留在官方出处。
 

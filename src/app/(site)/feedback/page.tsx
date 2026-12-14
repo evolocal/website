@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "问题反馈",
-  description: "向 InferYard 与 Local AI Club 提交 Bug 反馈、功能建议或模型与推理引擎支持需求。",
+  description: "向 InferYard 与 EvoLocal Lab 提交 Bug 反馈、功能建议或模型与推理引擎支持需求。",
   alternates: { canonical: "/feedback" },
 };
 
