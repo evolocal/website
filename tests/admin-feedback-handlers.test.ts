@@ -50,7 +50,7 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
 describe("admin feedback handlers: formatting, validation & GitHub issue creation", () => {
   it("enforces allowed repo whitelist and formats structured issue markdown", () => {
     expect(isAllowedGitHubRepo("sunny0826/inferyard")).toBe(true);
-    expect(isAllowedGitHubRepo("local-ai-club/website")).toBe(true);
+    expect(isAllowedGitHubRepo("evolocal/website")).toBe(true);
     expect(isAllowedGitHubRepo("evil/repo")).toBe(false);
     expect(isAllowedGitHubRepo("")).toBe(false);
 
@@ -404,7 +404,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
   it("surfaces 502 error cleanly if GitHub API returns an error", async () => {
     const errOutcome = await createGitHubIssueForTicket(
       makeTicket(),
-      "local-ai-club/website",
+      "evolocal/website",
       { GITHUB_ISSUES_TOKEN: "ghp_bad" },
       async () => new Response("Bad credentials", { status: 401 }),
     );

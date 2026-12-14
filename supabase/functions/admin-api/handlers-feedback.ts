@@ -26,7 +26,7 @@ export interface FeedbackDbClient {
   rpc(fn: string, params?: Record<string, unknown>): PromiseLike<QueryResult<unknown>>;
 }
 
-export const ALLOWED_GITHUB_REPOS = ["sunny0826/inferyard", "local-ai-club/website"] as const;
+export const ALLOWED_GITHUB_REPOS = ["sunny0826/inferyard", "evolocal/website"] as const;
 export type AllowedGitHubRepo = (typeof ALLOWED_GITHUB_REPOS)[number];
 
 export const FEEDBACK_STATUSES = new Set(["open", "investigating", "resolved", "closed"]);
