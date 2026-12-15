@@ -117,9 +117,10 @@ ${"正文内容测试。".repeat(25)}
       updatedAt: post.updatedAt.toISOString(),
     }));
     const staticResult = searchStaticSite(
-      { tools: [], topics: [], posts: staticRecords, feed: [] },
+      { tools: [], posts: staticRecords, feed: [] },
       { q: "显存", page: 1 },
     );
+    expect(staticResult).not.toHaveProperty("topics");
     expect(staticResult.posts.some((item) => item.slug === "local-ai-hardware-math")).toBe(true);
   });
 

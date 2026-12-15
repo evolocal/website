@@ -14,7 +14,6 @@ import { SITE } from "@/lib/site";
 const NAV_ITEMS = [
   { href: "/directory", label: "工具目录" },
   { href: "/benchmarks", label: "实测榜单" },
-  { href: "/topics", label: "技术方案" },
   { href: "/blog", label: "博客" },
   { href: "/feed", label: "最新动态" },
   { href: "/about", label: "关于" },

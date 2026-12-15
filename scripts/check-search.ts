@@ -1,13 +1,13 @@
 import "./load-env";
 
 import { closeDatabase, getDatabase } from "../src/db";
+import { matchBlogPosts, readAllBlogPosts } from "../src/modules/blog/store";
 import { parseQuery } from "../src/modules/search/relevance";
 import {
   countSearchFeedItems,
   listToolsPage,
   searchFeedItems,
   searchTools,
-  searchTopics,
 } from "../src/modules/search/search-queries";
 
 const TERMS = ["量化", "ollama", "RAG"];
@@ -22,6 +22,7 @@ async function main() {
   let failed = false;
 
   try {
+    const posts = await readAllBlogPosts();
     for (const term of TERMS) {
       const query = parseQuery(term);
       if (!query) {
@@ -30,17 +31,17 @@ async function main() {
         continue;
       }
       try {
-        const [tools, topics, items, total, page] = await Promise.all([
+        const blogs = matchBlogPosts(posts, term, 5);
+        const [tools, items, total, page] = await Promise.all([
           searchTools(db, query, 5),
-          searchTopics(db, query, 5),
           searchFeedItems(db, query, 5, 0),
           countSearchFeedItems(db, query),
           listToolsPage(db, { q: term, sort: "recommended", page: 1 }, query, 5, 0),
         ]);
         console.log(`“${term}”（${query.tsquery}）`);
-        console.log(`  全站搜索：工具 ${describe(tools)}；专题 ${describe(topics)}；动态 ${describe(items)}（共 ${total} 条）`);
+        console.log(`  全站搜索：工具 ${describe(tools)}；博客 ${describe(blogs)}；动态 ${describe(items)}（共 ${total} 条）`);
         console.log(`  目录内搜索：共 ${page.total} 个工具 ${describe(page.items)}`);
-        if (tools.length + topics.length + items.length === 0) {
+        if (tools.length + blogs.length + items.length === 0) {
           console.error("  ! 三类内容都没有命中，检查分词或数据");
           failed = true;
         }

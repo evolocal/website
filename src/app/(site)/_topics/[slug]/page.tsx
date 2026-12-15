@@ -16,6 +16,7 @@ import { ArticleSkeleton } from "@/components/ui/skeleton";
 import { Tag } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { atRequestTime } from "@/lib/request-time";
+import { asRoute } from "@/lib/routes";
 import { SITE, SITE_URL } from "@/lib/site";
 import { extractHeadings, extractRefs, resolveRefs } from "@/modules/content/markdown";
 import {
@@ -27,7 +28,7 @@ import {
   listTopics,
 } from "@/modules/content/queries";
 
-type Props = PageProps<"/topics/[slug]">;
+type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -110,7 +111,7 @@ async function TopicBody({ params }: Pick<Props, "params">) {
             <nav aria-label="面包屑">
               <ol className="flex flex-wrap items-center gap-1.5 font-mono text-xs leading-5 text-ink-3">
                 <li>
-                  <Link href="/topics" className="hover:text-ink">
+                  <Link href={asRoute("/topics")} className="hover:text-ink">
                     技术方案
                   </Link>
                 </li>

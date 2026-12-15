@@ -15,7 +15,6 @@ import {
   publishedTool,
   searchFeedItems,
   searchTools,
-  searchTopics,
   starsFirst,
   toolListColumns,
   topicListColumns,
@@ -102,7 +101,6 @@ export interface FeedFacets {
 export interface SearchResults {
   query: string;
   tools: ToolListItem[];
-  topics: TopicListItem[];
   posts: BlogPostSummary[];
   items: FeedItemListItem[];
   itemTotal: number;
@@ -282,17 +280,16 @@ export async function searchAll(filters: SearchFilters): Promise<SearchResults> 
   cacheLife("minutes");
   cacheTag(CONTENT_TAG, FEED_TAG);
   const query = parseQuery(filters.q);
-  if (!query) return { query: filters.q, tools: [], topics: [], posts: [], items: [], itemTotal: 0 };
+  if (!query) return { query: filters.q, tools: [], posts: [], items: [], itemTotal: 0 };
 
   const db = getDatabase();
-  const [toolRows, topicRows, postRows, items, itemTotal] = await Promise.all([
+  const [toolRows, postRows, items, itemTotal] = await Promise.all([
     searchTools(db, query, SEARCH_LIMITS.tools),
-    searchTopics(db, query, SEARCH_LIMITS.topics),
     searchBlogPosts(filters.q, SEARCH_LIMITS.posts),
     searchFeedItems(db, query, PAGE_SIZE.searchItems, (filters.page - 1) * PAGE_SIZE.searchItems),
     countSearchFeedItems(db, query),
   ]);
-  return { query: filters.q, tools: toolRows, topics: topicRows, posts: postRows, items, itemTotal };
+  return { query: filters.q, tools: toolRows, posts: postRows, items, itemTotal };
 }
 
 export async function listFeaturedTools(limit = 4): Promise<ToolListItem[]> {
@@ -337,27 +334,15 @@ export async function getSiteCounts(): Promise<{ tools: number; topics: number; 
   };
 }
 
-export async function getPublicSlugs(): Promise<{
-  tools: Array<{ slug: string; updatedAt: Date }>;
-  topics: Array<{ slug: string; updatedAt: Date }>;
-}> {
+export async function listToolSlugs(): Promise<Array<{ slug: string; updatedAt: Date }>> {
   "use cache";
   cacheLife("hours");
   cacheTag(CONTENT_TAG);
-  const db = getDatabase();
-  const [toolRows, topicRows] = await Promise.all([
-    db
-      .select({ slug: tools.slug, updatedAt: tools.updatedAt })
-      .from(tools)
-      .where(publishedTool)
-      .orderBy(desc(tools.featured), starsFirst, verifiedFirst, asc(tools.slug)),
-    db
-      .select({ slug: topics.slug, updatedAt: topics.updatedAt })
-      .from(topics)
-      .where(eq(topics.published, true))
-      .orderBy(asc(topics.sortOrder), asc(topics.id)),
-  ]);
-  return { tools: toolRows, topics: topicRows };
+  return getDatabase()
+    .select({ slug: tools.slug, updatedAt: tools.updatedAt })
+    .from(tools)
+    .where(publishedTool)
+    .orderBy(desc(tools.featured), starsFirst, verifiedFirst, asc(tools.slug));
 }
 
 export async function getRssItems(limit = RSS_LIMIT): Promise<FeedItemListItem[]> {

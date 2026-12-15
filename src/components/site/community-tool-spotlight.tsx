@@ -34,9 +34,9 @@ export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = {
 };
 
 const SPOTLIGHT_PILLARS = [
-  "桌面工作台与独立 CLI",
-  "冻结中文题集规则评分",
-  "硬件推荐与社区测评榜联动",
+  "按硬件推荐模型",
+  "支持多种推理引擎",
+  "通过插件接入 Magpie",
 ] as const;
 
 export function CommunityToolSpotlight({ tool }: { tool: CommunitySpotlightTool | null }) {

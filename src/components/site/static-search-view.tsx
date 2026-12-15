@@ -21,11 +21,10 @@ import {
   loadStaticBlog,
   loadStaticFeed,
   loadStaticTools,
-  loadStaticTopics,
   searchParamsToRecord,
 } from "@/modules/static/client-loader";
 import { STATIC_PAGE_SIZE, searchStaticSite } from "@/modules/static/client-query";
-import type { StaticBlogRecord, StaticFeedRecord, StaticToolRecord, StaticTopicRecord } from "@/modules/static/types";
+import type { StaticBlogRecord, StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
 
 const SUGGESTIONS = ["量化", "ollama", "RAG", "图像生成", "语音", "硬件"];
 
@@ -51,7 +50,6 @@ function Suggestions({ title }: { title: string }) {
 
 interface SearchBundle {
   tools: StaticToolRecord[];
-  topics: StaticTopicRecord[];
   posts: StaticBlogRecord[];
   feed: StaticFeedRecord[];
 }
@@ -75,12 +73,11 @@ export function StaticSearchView() {
   useEffect(() => {
     if (!q || bundle) return;
     let active = true;
-    Promise.all([loadStaticTools(), loadStaticTopics(), loadStaticBlog(), loadStaticFeed()])
-      .then(([toolsData, topicsData, blogData, feedData]) => {
+    Promise.all([loadStaticTools(), loadStaticBlog(), loadStaticFeed()])
+      .then(([toolsData, blogData, feedData]) => {
         if (active) {
           setBundle({
             tools: toolsData.tools,
-            topics: topicsData.topics,
             posts: blogData.posts,
             feed: feedData.items,
           });
@@ -103,7 +100,6 @@ export function StaticSearchView() {
   const nothingFound =
     result !== null &&
     result.tools.length === 0 &&
-    result.topics.length === 0 &&
     result.posts.length === 0 &&
     result.items.length === 0;
   const pages = totalPages(result?.itemTotal ?? 0, STATIC_PAGE_SIZE.searchItems);
@@ -168,19 +164,6 @@ export function StaticSearchView() {
               <ul className="border-t border-rule">
                 {result.tools.map((tool) => (
                   <ToolRow key={tool.slug} tool={tool} />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {result.topics.length > 0 && (
-            <section>
-              <SectionHeading title="技术方案" note={`${result.topics.length} 篇`} />
-              <ul className="border-t border-rule">
-                {result.topics.map((topic) => (
-                  <ListRow key={topic.slug} href={`/topics/${topic.slug}`} title={topic.name}>
-                    {topic.summary}
-                  </ListRow>
                 ))}
               </ul>
             </section>

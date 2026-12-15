@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ButtonAnchor } from "@/components/ui/button";
-import { INFERYARD_REPO_URL } from "@/lib/site";
+import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
 
 export function InferYardGuide() {
   return (
@@ -31,7 +31,7 @@ export function InferYardGuide() {
         </div>
         <ButtonAnchor
           href={INFERYARD_REPO_URL}
-          title="前往 GitHub 给 InferYard 点 Star"
+          title="Star InferYard on GitHub"
           variant="ghost"
           size="sm"
           className="h-11 shrink-0 gap-1.5 px-0 text-xs tracking-normal text-ink-2 normal-case hover:bg-transparent hover:underline lg:h-8"
@@ -48,7 +48,7 @@ export function InferYardGuide() {
       </p>
       <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 sm:mt-3">
         <ButtonAnchor
-          href={`${INFERYARD_REPO_URL}/releases/latest`}
+          href={INFERYARD_DOWNLOAD_URL}
           size="sm"
           variant="solid"
           className="h-11 gap-1.5 tracking-normal normal-case lg:h-9"

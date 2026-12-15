@@ -64,8 +64,8 @@ export default async function BlogIndexPage() {
           <p className="font-display text-xl leading-snug">暂时还没有已发布的博客文章</p>
           <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-ink-2">
             可以先浏览{" "}
-            <Link href="/topics" className="text-seal hover:underline">
-              技术方案
+            <Link href="/benchmarks" className="text-seal hover:underline">
+              实测榜单
             </Link>{" "}
             或{" "}
             <Link href="/directory" className="text-seal hover:underline">

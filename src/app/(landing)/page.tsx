@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { LandingEntries } from "@/components/landing/landing-entries";
 import { LandingHero } from "@/components/landing/landing-hero";
+import { LandingInferYard } from "@/components/landing/landing-inferyard";
 import { HardwareComparison } from "@/components/landing/landing-sections";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
@@ -9,8 +10,7 @@ import { JsonLd } from "@/components/ui/json-ld";
 import { SITE, SITE_URL } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const description =
-    "EvoLocal Lab 是面向中文实践者的本地 AI 社区，共享开源工具目录、技术方案拆解与一线版本动态。";
+  const description = SITE.description;
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -54,6 +54,7 @@ export default function HomePage() {
       <main id="landing-main">
         <LandingHero />
         <LandingEntries />
+        <LandingInferYard />
         <HardwareComparison />
       </main>
 

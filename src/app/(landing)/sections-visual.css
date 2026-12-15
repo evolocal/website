@@ -60,12 +60,15 @@
   color: var(--seal);
 }
 
+.v-entries__link[href^="#"]:is(:hover, :focus-visible) .v-entries__arrow {
+  transform: translateY(3px);
+}
+
 .v-hardware {
   padding-block: clamp(60px, 7.5vw, 112px) 72px;
 }
 
 .v-section-head,
-.v-section-actions,
 .v-original,
 .v-hw-caption {
   display: flex;
@@ -340,10 +343,6 @@
     align-items: stretch;
     gap: 8px;
     margin-bottom: 12px;
-  }
-
-  .v-section-actions {
-    justify-content: space-between;
   }
 
   .v-hw-plate {

@@ -65,13 +65,13 @@ describe("static SEO & headers renderers", () => {
     const sitemap = renderStaticSitemapXml(
       {
         tools: [{ slug: "ollama", updatedAt: new Date("2026-11-01T00:00:00.000Z") }],
-        topics: [{ slug: "quantization-formats", updatedAt: new Date("2026-11-10T00:00:00.000Z") }],
         posts: [{ slug: "local-ai-hardware-math", updatedAt: new Date("2026-12-01T09:36:00.000Z") }],
       },
       "https://evolocal.ai",
     );
     expect(sitemap).toContain("https://evolocal.ai/tools/ollama");
-    expect(sitemap).toContain("https://evolocal.ai/topics/quantization-formats");
+    expect(sitemap).toContain("https://evolocal.ai/benchmarks");
+    expect(sitemap).not.toContain("/topics");
     expect(sitemap).toContain("https://evolocal.ai/blog");
     expect(sitemap).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
 

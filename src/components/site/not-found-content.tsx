@@ -3,7 +3,7 @@ import Link from "next/link";
 const ENTRIES = [
   { href: "/", label: "首页" },
   { href: "/directory", label: "工具目录" },
-  { href: "/topics", label: "技术方案" },
+  { href: "/benchmarks", label: "实测榜单" },
   { href: "/search", label: "搜索" },
 ] as const;
 
