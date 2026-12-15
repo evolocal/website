@@ -1,4 +1,5 @@
 import { CropMarks } from "@/components/ui/crop-marks";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 export interface MermaidFlowNode {
   id: string;
@@ -300,7 +301,13 @@ function TerminalBar({ node, badge }: { node: MermaidFlowNode; badge: "IN" | "OU
   );
 }
 
-export function MermaidDiagram({ code }: { code: string }) {
+export function MermaidDiagram({
+  code,
+  locale = DEFAULT_LOCALE,
+}: {
+  code: string;
+  locale?: Locale;
+}) {
   const chart = parseMermaidFlowchart(code);
   if (!chart || !isSimpleLinearChain(chart)) {
     return (
@@ -320,7 +327,10 @@ export function MermaidDiagram({ code }: { code: string }) {
     const stages = orderedNodes.slice(1, -1);
 
     return (
-      <figure className="article-diagram" aria-label="推理流程图">
+      <figure
+        className="article-diagram"
+        aria-label={locale === "zh" ? "推理流程图" : "Inference pipeline diagram"}
+      >
         <CropMarks />
         <div className="article-diagram__canvas dot-matrix">
           <div className="article-pipeline">
@@ -348,7 +358,7 @@ export function MermaidDiagram({ code }: { code: string }) {
   }
 
   return (
-    <figure className="article-diagram" aria-label="流程图">
+    <figure className="article-diagram" aria-label={locale === "zh" ? "流程图" : "Flowchart diagram"}>
       <CropMarks />
       <div className="article-diagram__canvas dot-matrix">
         <ol className={horizontal ? "article-flow article-flow--lr" : "article-flow article-flow--td"}>

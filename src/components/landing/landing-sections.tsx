@@ -5,8 +5,11 @@ import {
   HardwareEffectPlate,
   type PartialFilterSettings,
 } from "@/components/landing/hardware-effect-plate";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getLandingMessages } from "@/lib/i18n/messages/landing";
+import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { HARDWARE_SPECIMENS, MEMORY_PRINCIPLES } from "@/modules/landing/data";
+import { getHardwareSpecimens, getMemoryPrinciples } from "@/modules/landing/data";
 
 const PLATE_SETTINGS: {
   light: PartialFilterSettings;
@@ -28,15 +31,19 @@ const PLATE_SETTINGS: {
   },
 };
 
-export function HardwareComparison() {
+export function HardwareComparison({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+  const t = getLandingMessages(locale).hardware;
+  const specimens = getHardwareSpecimens(locale);
+  const principles = getMemoryPrinciples(locale);
+
   return (
     <section className="v-hardware v-container" aria-labelledby="stack-title">
       <div className="v-section-head">
-        <h2 id="stack-title">先看内存，再看带宽</h2>
+        <h2 id="stack-title">{t.sectionTitle}</h2>
       </div>
 
       <div className="v-specimens">
-        {HARDWARE_SPECIMENS.map((item, index) => (
+        {specimens.map((item, index) => (
           <article key={item.id} id={`hw-${item.id}`} className="v-hw-plate">
             <div className="v-hw-caption">
               <span aria-hidden>FIG. {String(index + 1).padStart(2, "0")}</span>
@@ -56,15 +63,15 @@ export function HardwareComparison() {
             <p className="v-hw-summary">{item.summary}</p>
             <dl className="v-hw-specs">
               <div>
-                <dt>主要限制</dt>
+                <dt>{t.bottleneckLabel}</dt>
                 <dd>{item.bottleneck}</dd>
               </div>
               <div>
-                <dt>常用技术</dt>
+                <dt>{t.backendsLabel}</dt>
                 <dd>{item.backends}</dd>
               </div>
             </dl>
-            <Link href={asRoute(item.directoryHref)} className="v-text-link">
+            <Link href={asRoute(localizePath(item.directoryHref, locale))} className="v-text-link">
               {item.directoryLabel} <ArrowRight aria-hidden />
             </Link>
           </article>
@@ -73,13 +80,13 @@ export function HardwareComparison() {
 
       <div className="v-guide">
         <div>
-          <h3>选型前的三个问题</h3>
-          <Link href="/blog/local-ai-hardware-math" className="v-text-link">
-            从 Hugging Face 算清显存与带宽 <ArrowUpRight aria-hidden />
+          <h3>{t.guideTitle}</h3>
+          <Link href={asRoute(localizePath("/blog/local-ai-hardware-math", locale))} className="v-text-link">
+            {t.guideLink} <ArrowUpRight aria-hidden />
           </Link>
         </div>
         <div>
-          {MEMORY_PRINCIPLES.map(({ title, detail }) => (
+          {principles.map(({ title, detail }) => (
             <details key={title}>
               <summary>{title}</summary>
               <p>{detail}</p>

@@ -1,0 +1,128 @@
+{
+  "open-webui": {
+    "tagline": "Self-hostable, offline-capable web chat UI built around Ollama",
+    "summary": "Open WebUI is a self-hosted web chat platform connecting to Ollama by default as well as any OpenAI-compatible API. It packs the broadest feature set in its class—document RAG, side-by-side model comparison, Python tools, and multi-user permissions—at the cost of a heavier footprint, shipping 5 releases in November 2026. Note the license: since v0.6.6 it uses the custom Open WebUI License, requiring branding retention and an enterprise license for white-labeling above 50 users.",
+    "bestFor": "Existing Ollama users who want a full-featured web UI accessible from multiple devices at home",
+    "highlights": [
+      "Available via Docker image, pip package, and macOS/Windows/Linux desktop apps",
+      "Includes document RAG, web search, side-by-side model comparison, and multi-user permissions",
+      "License requires keeping branding; white-label deployments over 50 users need an enterprise license"
+    ],
+    "hardwareNote": "The UI does not run models itself; hardware requirements depend on the connected Ollama or compatible backend.",
+    "license": "Open WebUI License (BSD-3-Clause with branding clause)"
+  },
+  "cherry-studio": {
+    "tagline": "Multi-model desktop client with local knowledge base and agents for Ollama and LM Studio",
+    "summary": "Cherry Studio positions itself as an AI workstation combining multi-model chat, a local knowledge base for querying imported files, agents that can read files and run commands, and MCP tool integration. It bundles no inference engine, connecting to local models through Ollama, LM Studio, or custom compatible endpoints. The Community Edition is open source under AGPL-3.0 alongside a commercial Enterprise edition, covering macOS, Windows, Linux, iOS, and Android; v2.2.8 shipped in December 2026.",
+    "bestFor": "Users mixing cloud and local models in one desktop or mobile app who also need a local knowledge base",
+    "highlights": [
+      "Connects to local models via Ollama, LM Studio, or custom OpenAI-compatible servers",
+      "Local knowledge base supports PDF, DOCX, PPTX, XLSX, TXT, MD, and more",
+      "AGPL-3.0 Community Edition alongside a paid Enterprise tier and iOS/Android apps"
+    ],
+    "hardwareNote": "Bundles no inference engine; local RAM and GPU needs depend on the models served by Ollama or LM Studio.",
+    "license": "AGPL-3.0 (Community Edition); commercial license for Enterprise"
+  },
+  "jan": {
+    "tagline": "Open-source desktop chat app with built-in llama.cpp for fully offline use",
+    "summary": "Jan is an open-source desktop ChatGPT alternative that downloads models like Llama and Qwen in-app and runs them offline via a built-in llama.cpp engine, while also supporting cloud APIs like OpenAI. Unlike self-hosted tools such as Open WebUI, it needs no Docker setup and exposes a local OpenAI-compatible server on port 1337 for other apps. Licensed under Apache-2.0, with v0.8.8 released in October 2026.",
+    "bestFor": "Individuals who want to run models offline on desktop without setting up Docker or servers",
+    "highlights": [
+      "Built-in llama.cpp engine downloads and runs open-weight models directly in the app",
+      "Exposes an OpenAI-compatible local API on port 1337 for other software",
+      "Official RAM guidelines: 8 GB for 3B models, 16 GB for 7B, and 32 GB for 13B"
+    ],
+    "hardwareNote": "Official RAM guidelines: 8 GB for 3B models, 16 GB for 7B, and 32 GB for 13B; NVIDIA, AMD, and Intel Arc GPUs accelerate inference."
+  },
+  "chatbox": {
+    "tagline": "Cross-platform AI chat client across desktop, web, and mobile with local model support",
+    "summary": "Chatbox is a multi-model chat client spanning Windows, macOS, Linux, web, iOS, and Android. Local models connect by adding Ollama or LM Studio as a provider in Settings with the local endpoint URL. The Community Edition is GPL-3.0 open source alongside a parallel closed-source Pro repo; its paid credit-based Chatbox AI subscription is optional and unnecessary for local-only use. v1.24.4 shipped in November 2026.",
+    "bestFor": "Users who want a ready-made client on their existing devices to connect to Ollama or LM Studio",
+    "highlights": [
+      "Connects to local models by adding Ollama in Settings with localhost:11434",
+      "Covers Windows, macOS, Linux, iOS, Android, and web from one product",
+      "Community Edition is GPL-3.0 open source; optional Chatbox AI subscription bills by compute credits"
+    ],
+    "hardwareNote": "The client does not run models itself; local inference and hardware requirements sit with Ollama, LM Studio, or another backend.",
+    "license": "GPL-3.0 (Community Edition); Pro is closed source"
+  },
+  "msty": {
+    "tagline": "Closed-source desktop AI chat app uniting local and cloud models in one place",
+    "summary": "Msty Studio is a closed-source desktop app from CloudStack with a free-forever personal tier. It combines local and cloud models in one interface, offering guided in-app setup for llama.cpp or Apple MLX alongside connections to an existing Ollama server. Unlike open-source Jan, Msty sells an Aurum tier ($149/user/year or $349 one-time) adding a web app plus Azure and Bedrock integrations; v3.0.1 shipped in November 2026.",
+    "bestFor": "Users who want a polished desktop UI mixing local and cloud models and do not mind closed-source software",
+    "highlights": [
+      "Supports macOS 11+, Windows 10/11, and Linux (AppImage, .deb)",
+      "Installs llama.cpp or MLX engines in-app or connects to an existing Ollama instance",
+      "Free tier is free forever; Aurum costs $149/user/year or $349 one-time"
+    ],
+    "hardwareNote": "No local compute requirements when using cloud models only; local RAM and GPU needs scale with model size.",
+    "license": "Proprietary"
+  },
+  "librechat": {
+    "tagline": "Multi-user self-hosted web chat platform supporting Ollama and other local backends",
+    "summary": "LibreChat is a self-hosted web chat platform deployed via Docker Compose, focused on multi-user auth with built-in OAuth2, LDAP, and email login. It connects to local backends like Ollama, koboldcpp, or any OpenAI-compatible API, and includes custom Agents, MCP tools, and a code interpreter. MIT-licensed and still open source after its acquisition by ClickHouse; releases are typically tagged as prereleases, most recently v0.8.9 in November 2026.",
+    "bestFor": "Teams or households deploying a shared multi-user chat server with Docker",
+    "highlights": [
+      "Supports OAuth2, LDAP, and email login with a built-in admin panel",
+      "Connects to Ollama, Apple MLX, koboldcpp, or any OpenAI-compatible local backend",
+      "Includes custom Agents, MCP tool calling, and a code interpreter under the MIT license"
+    ],
+    "hardwareNote": "The server handles only the UI and application logic; model compute requirements sit with Ollama or the connected backend."
+  },
+  "big-agi": {
+    "tagline": "Self-hostable multi-model web chat UI with deep parameter tuning and mid-chat model switching",
+    "summary": "Big-AGI is an open-source web chat UI built around granular control: you can switch models mid-conversation, tune over 40 generation parameters, and compare side-by-side answers with Beam. Local models connect via Ollama, LocalAI, LM Studio, or auto-discovered OpenAI-compatible endpoints. It self-hosts with Docker or deploys to Vercel in one click, while the hosted version offers a free base tier and a Pro plan for cross-device sync; MIT-licensed, with v2.1.3 released in October 2026.",
+    "bestFor": "Power users comparing multiple cloud and local models and fine-tuning generation parameters",
+    "highlights": [
+      "Supports Ollama, LocalAI, LM Studio, and any OpenAI-compatible endpoint",
+      "Switch models mid-conversation with over 40 tunable generation parameters",
+      "Self-host with Docker or one-click deploy to Vercel under the MIT license"
+    ],
+    "hardwareNote": "Does not run models itself; local models are served by Ollama, LM Studio, or another backend."
+  },
+  "reins": {
+    "tagline": "Local LLM chat app for Apple devices connecting to Ollama or LM Studio",
+    "summary": "Reins is an Apple-platform chat client for iPhone, iPad, and Mac that connects to your own Ollama, LM Studio, or OpenAI-compatible server with no login required; version 2.x also runs models directly on-device via MLX. Note that it went closed source starting with 2.0—the GPL-3.0 GitHub source stops at v1.3.4—and while the app is free, the website does not document what the Pro subscription unlocks. Version 2.3.3 shipped in October 2026.",
+    "bestFor": "Apple users already running Ollama on a desktop or server who want to chat from iPhone or iPad",
+    "highlights": [
+      "Connects to Ollama, LM Studio, or any OpenAI-compatible server with no login",
+      "Version 2.x runs models directly on-device via MLX and can share them over LAN",
+      "Closed source from 2.0 onward; GPL-3.0 source on GitHub stops at v1.3.4"
+    ],
+    "hardwareNote": "No GPU needed when used as a remote client; official docs do not specify RAM requirements for on-device MLX models.",
+    "license": "Proprietary (GPL-3.0 for 1.3.4 and earlier)"
+  },
+  "alpaca": {
+    "tagline": "Native Linux, GNOME-styled Ollama chat client",
+    "summary": "Alpaca is a Linux desktop app written in GTK4 and libadwaita to match GNOME, distributed via Flathub. It does not run models itself, acting as an Ollama client that pulls and removes models in-app, lets multiple models reply within one thread, and reads images, documents, and web pages. GPL-3.0 licensed and Linux-only; v9.2.5 shipped in August 2026 with commits continuing in October.",
+    "bestFor": "Linux desktop users who want a native GNOME-styled chat client for local models",
+    "highlights": [
+      "Linux-only via Flathub; requires an Ollama installation",
+      "Lets multiple models respond within the same conversation",
+      "Also connects to online providers like Gemini and ChatGPT using your own API keys"
+    ],
+    "hardwareNote": "Requires a separate Ollama installation for inference; Alpaca provides only the client UI."
+  },
+  "page-assist": {
+    "tagline": "Browser-extension Ollama chat UI that can chat with the active web page",
+    "summary": "Page Assist is a browser extension that talks to a local Ollama instance from a sidebar or full-tab web UI without Docker. Its signature feature lets the model read and answer questions about the current page, and it also works with Chrome's built-in Gemini Nano or OpenAI-compatible local servers like LM Studio. MIT-licensed and much lighter than Open WebUI, it keeps data locally in the browser (aside from optional sharing) and remained actively updated in November 2026.",
+    "bestFor": "Browser-heavy users who want quick access to local Ollama without installing a standalone app",
+    "highlights": [
+      "Supports Chrome, Edge, Firefox, Brave, Vivaldi, and other browsers",
+      "Works with Ollama, Chrome's built-in Gemini Nano, or OpenAI-compatible endpoints",
+      "Offers a sidebar, standalone web UI tab, and chat-with-webpage mode"
+    ],
+    "hardwareNote": "The extension does not run models itself; inference is handled by local Ollama or another backend."
+  },
+  "sillytavern": {
+    "tagline": "Local chat frontend for roleplay and deep sampler tuning across multiple backends",
+    "summary": "SillyTavern is a locally hosted browser frontend built for power users, structuring chats around character cards, multi-character group chats, World Info lorebooks, and sampler presets. It handles no inference itself, connecting directly to Ollama, llama.cpp, KoboldCpp, and others, with extensions for TTS, image generation, and built-in document RAG (Data Bank). AGPL-3.0 licensed and pledged free forever, with v1.19.1 released in November 2026.",
+    "bestFor": "Users running long-form roleplay with local models who want fine-grained prompt and sampler control",
+    "highlights": [
+      "Connects to local backends including Ollama, llama.cpp, KoboldCpp, and TabbyAPI",
+      "Runs on Windows, macOS, Linux, and Docker; requires Node.js 20+",
+      "Includes extensions for TTS, Stable Diffusion, FLUX, DALL-E image generation, and document RAG"
+    ],
+    "hardwareNote": "The frontend only requires Node.js 20+; the README recommends a GPU with at least 6 GB VRAM when running models locally."
+  }
+}

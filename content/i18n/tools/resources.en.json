@@ -1,0 +1,89 @@
+{
+  "inferyard": {
+    "tagline": "EvoLocal Lab's open-source workbench for local LLM benchmarking and inference management",
+    "summary": "InferYard is EvoLocal Lab's open-source workbench for benchmarking and managing local LLMs, offering the Studio desktop app, inferyard CLI, and inferyardd remote agent. It recommends models and engines for your hardware, installs and manages inference engines in one click, runs deterministic evaluations using a human-reviewed frozen Chinese test set and long-context speed benchmarks, records live resource curves, seals raw evidence bundles, and optionally publishes results to the community leaderboard. MIT-licensed.",
+    "bestFor": "Users who want to measure local model quality and speed on their own hardware and pick engines and settings accordingly",
+    "highlights": [
+      "Includes the Studio desktop workbench and standalone CLI across macOS, Windows, and Linux",
+      "Deterministic scoring on a frozen Chinese benchmark set, logging throughput, memory, and thermal curves with sealed evidence",
+      "Hardware-aware model and engine recommendations, multi-machine remote management, and optional community leaderboard sharing"
+    ],
+    "hardwareNote": "Studio and the CLI have a lightweight footprint; actual RAM and VRAM usage depends on the local models and engines being run or benchmarked."
+  },
+  "hugging-face": {
+    "tagline": "Model and dataset hub with format and runtime filters for finding locally runnable weights",
+    "summary": "Hugging Face hosts open models, datasets, and Spaces, including official weights for families like Qwen. For local AI users, its key strength is filtering: model listings filter by library format (GGUF, MLX) and runtime (Ollama, llama.cpp), while GGUF model cards display exact file sizes per quantization tier. Continuously updated; browsing and downloading public models is free, while paid PRO plans mainly add storage and inference quotas.",
+    "bestFor": "Finding GGUF weights, checking licenses, and verifying quantized file sizes before downloading",
+    "highlights": [
+      "Filters models by format (GGUF, MLX) and compatible apps (Ollama, llama.cpp)",
+      "GGUF model cards show per-tier file sizes, such as 5.03 GB for Qwen3-8B Q4_K_M",
+      "Free to browse and download public models; PRO ($9/month) primarily increases storage and inference quotas"
+    ],
+    "license": "Proprietary"
+  },
+  "artificial-analysis": {
+    "tagline": "Independent benchmarking site comparing model quality, speed, pricing, and local hardware performance",
+    "summary": "Artificial Analysis is an independent benchmarking organization that scores language models on its Intelligence Index alongside per-task latency and cost. Unlike crowd-voted arenas, scores come from standardized in-house evaluations. Model tables filter down to open-weight models by parameter size, and its hardware leaderboard tests 4-bit GGUF builds on real laptops, workstations, and phones. Continuously updated; public leaderboards are free, while Pro subscriptions cover API access and data exports.",
+    "bestFor": "Comparing open-weight models or hardware options using standardized benchmark data before downloading or buying",
+    "highlights": [
+      "Intelligence Index is derived from in-house evaluations, with a dedicated filter for open-weight models",
+      "Laptop and workstation leaderboard benchmarks five real machines, including RTX 5090 and M5 Pro MacBook Pro",
+      "Public leaderboards are free; Pro costs $417/month/seat for API access and data exports"
+    ],
+    "license": "Proprietary"
+  },
+  "mteb": {
+    "tagline": "Embedding model benchmark suite and leaderboard for picking RAG vector models",
+    "summary": "MTEB is both a Python benchmarking package for embedding models and its accompanying public leaderboard. Rather than collapsing everything into one score, it breaks out retrieval, reranking, clustering, semantic similarity, and more. Hosted at leaderboard.mteb.org, the homepage ranks top models by parameter tier and includes a dedicated Chinese benchmark, MTEB(cmn, v1). The Apache-2.0 framework sees active commits, installs via pip install mteb for local reproduction, and is completely free.",
+    "bestFor": "Choosing an embedding or reranker model when building a local RAG pipeline",
+    "highlights": [
+      "Homepage ranks top models across >5B, 1B–5B, 500M–1B, and <500M parameter tiers",
+      "Includes the dedicated Chinese leaderboard MTEB(cmn, v1) across 6 task categories including retrieval, reranking, and clustering",
+      "Apache-2.0 benchmark framework—run locally with pip install mteb"
+    ],
+    "hardwareNote": "Browsing the leaderboard uses no local compute; running evaluations with the mteb package loads the target embedding model locally."
+  },
+  "accurate-gguf-vram-calculator": {
+    "tagline": "Paste a GGUF URL to estimate VRAM usage by GPU layers and context length",
+    "summary": "A Hugging Face Spaces utility by oobabooga (author of text-generation-webui). Paste a GGUF file URL and it fetches only the header metadata to estimate VRAM usage from GPU layer count, context length, and KV cache type. Its formula is fitted to nearly 20,000 real llama.cpp measurements with a conservative safety margin added. MIT-licensed with source inside the Space, still updated as of August 2026, and free to use.",
+    "bestFor": "VRAM-constrained users figuring out how many layers of a GGUF model fit on their GPU",
+    "highlights": [
+      "Formula fitted on 19,517 llama.cpp VRAM measurements with a 365 MiB median absolute error",
+      "Reads only ~25 MB of GGUF header metadata without downloading the full model",
+      "Configures GPU layers, context up to 262,144 tokens, and three KV cache types"
+    ],
+    "hardwareNote": "Calculations run in the browser; the underlying formula is fitted on llama.cpp measurements from NVIDIA GPUs."
+  },
+  "willitrun-ai": {
+    "tagline": "Detects your GPU or Mac, lists runnable local models, and estimates token speed",
+    "summary": "Will It Run AI answers one question: what can your machine run? It detects your GPU in-browser via WebGPU or WebGL—or accepts manual hardware selection—then lists compatible LLM, image, and video models with VRAM breakdowns, recommended quants, and estimated tok/s. Numbers are formula-derived from published specs rather than per-model benchmarks, while its Lab section publishes open-source benchmarks on AMD Strix Halo. Launched February 2026, includes a Chinese UI, and is free.",
+    "bestFor": "Browsing candidate models matched to your GPU or RAM before deciding what to download",
+    "highlights": [
+      "Detects GPUs in-browser via WebGPU or WebGL, with manual hardware selection also supported",
+      "Breaks down per-model VRAM across weights, KV cache, runtime overhead, and safety margin",
+      "Lab section publishes open-source AMD Strix Halo benchmarks, last updated October 2026"
+    ],
+    "license": "Proprietary"
+  },
+  "self-llm": {
+    "tagline": "Datawhale's Chinese tutorial repository for locally deploying and fine-tuning open-source LLMs",
+    "summary": "self-llm (\"Open-Source LLM Practical Guide\") is a Chinese tutorial repository maintained by Datawhale covering environment setup, deployment, and fine-tuning step by step. It provides per-model walkthroughs spanning Qwen, GLM, Llama, gpt-oss, and more, plus dedicated hardware tracks for AMD ROCm, Ascend NPU, Moore Threads MUSA, and Apple M-series chips. Apache-2.0 licensed, free, and still merging new guides in 2026.",
+    "bestFor": "Beginners following Chinese step-by-step guides to run Chinese open-source models on their own hardware",
+    "highlights": [
+      "README reports coverage of 50+ models, each with deployment and fine-tuning walkthroughs",
+      "Dedicated hardware sections for AMD ROCm, Ascend NPU, Moore Threads MUSA, and Apple M-series",
+      "Apache-2.0 licensed; continued merging new hardware platform guides through late October 2026"
+    ]
+  },
+  "smol-course": {
+    "tagline": "Hugging Face's free hands-on course on fine-tuning and aligning small models locally",
+    "summary": "smol course is a hands-on Hugging Face curriculum built around SmolLM3 and SmolVLM2, progressing through instruction fine-tuning, evaluation, preference alignment, and vision-language models. The course notes that exercises run on most local machines with no paid services required, and certification is free. Best suited to learners who can already run models locally and want to customize them rather than first-time deployers. Available in English, Spanish, Japanese, Korean, Portuguese, and Vietnamese (no Chinese yet); Apache-2.0 licensed with mostly maintenance commits recently.",
+    "bestFor": "Learners already running local models who want to practice instruction fine-tuning, DPO, and alignment",
+    "highlights": [
+      "Built around SmolLM3 and SmolVLM2 across instruction fine-tuning, evaluation, and preference alignment units",
+      "Designed to run on most local hardware without paid services, with free certification",
+      "Units available in EN, ES, JA, KO, PT, and VI, with no Chinese translation yet"
+    ],
+    "hardwareNote": "Reading the course requires no compute; exercises load compact models like SmolLM3 locally and are designed to run on most machines."
+  }
+}

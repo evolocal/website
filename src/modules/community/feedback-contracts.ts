@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { localizePath } from "@/lib/i18n/routing";
+
 export const FEEDBACK_TICKET_SCHEMA_VERSION = "feedback-ticket.v1" as const;
 
 export const FEEDBACK_SOURCES = ["studio", "cli", "web"] as const;
@@ -33,6 +36,20 @@ export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   other: "其他",
 };
 
+export const FEEDBACK_CATEGORY_LABEL_EN: Record<FeedbackCategory, string> = {
+  bug: "Bug report",
+  feature: "Feature request",
+  model_request: "Model or engine request",
+  other: "Other",
+};
+
+export function getFeedbackCategoryLabel(
+  category: FeedbackCategory,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return locale === "zh" ? FEEDBACK_CATEGORY_LABEL[category] : FEEDBACK_CATEGORY_LABEL_EN[category];
+}
+
 export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = {
   open: "待排查",
   investigating: "排查中",
@@ -40,11 +57,38 @@ export const FEEDBACK_STATUS_LABEL: Record<FeedbackStatus, string> = {
   closed: "已关闭",
 };
 
+export const FEEDBACK_STATUS_LABEL_EN: Record<FeedbackStatus, string> = {
+  open: "Open",
+  investigating: "Investigating",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
+export function getFeedbackStatusLabel(
+  status: FeedbackStatus,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return locale === "zh" ? FEEDBACK_STATUS_LABEL[status] : FEEDBACK_STATUS_LABEL_EN[status];
+}
+
 export const FEEDBACK_SOURCE_LABEL: Record<FeedbackSource, string> = {
   studio: "Studio",
   cli: "CLI",
   web: "网页",
 };
+
+export const FEEDBACK_SOURCE_LABEL_EN: Record<FeedbackSource, string> = {
+  studio: "Studio",
+  cli: "CLI",
+  web: "Web",
+};
+
+export function getFeedbackSourceLabel(
+  source: FeedbackSource,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return locale === "zh" ? FEEDBACK_SOURCE_LABEL[source] : FEEDBACK_SOURCE_LABEL_EN[source];
+}
 
 const SINGLE_LINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const MULTILINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -54,8 +98,9 @@ export function codePointLength(value: string): number {
   return Array.from(value).length;
 }
 
-export function resolveMeSignInNextPath(hash: string): string {
-  return ME_FEEDBACK_HASH_RE.test(hash) ? `/me${hash}` : "/me";
+export function resolveMeSignInNextPath(hash: string, locale: Locale = DEFAULT_LOCALE): string {
+  const basePath = localizePath("/me", locale);
+  return ME_FEEDBACK_HASH_RE.test(hash) ? `${basePath}${hash}` : basePath;
 }
 
 export function sanitizeSingleLineText(value: string): string {

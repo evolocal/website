@@ -2,22 +2,28 @@
 
 import { useState } from "react";
 
-import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
+import { Button } from "@/components/ui/button";
+import { formatFullDate } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import {
   deleteMyWithdrawnSubmission,
   updateMySubmission,
   withdrawMySubmission,
 } from "@/modules/community/client-api";
 import {
-  SUBMISSION_STATUS_LABEL,
-  SUBMISSION_VISIBILITY_LABEL,
+  getSubmissionStatusLabel,
+  getSubmissionVisibilityLabel,
   type MyBenchmarkSubmission,
   type SubmissionVisibility,
 } from "@/modules/community/contracts";
-import { formatLatency, formatResourceSummary } from "@/modules/community/metric-format";
+import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 
-function formatDate(iso: string): string {
-  return iso.slice(0, 10);
+function formatLocalizedDate(iso: string, locale: Locale): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  return formatFullDate(parsed, locale);
 }
 
 function formatRate(rate: number | null, passed: number | null, total: number | null): string {
@@ -27,20 +33,42 @@ function formatRate(rate: number | null, passed: number | null, total: number | 
   return pct;
 }
 
+function formatLocalizedResources(
+  metrics: { peak_mem_bytes?: number | null; peak_gpu_mem_bytes?: number | null },
+  ramLabel: string,
+  vramLabel: string,
+): string {
+  const parts: string[] = [];
+  if (metrics.peak_mem_bytes != null) parts.push(`${ramLabel} ${formatBytes(metrics.peak_mem_bytes)}`);
+  if (metrics.peak_gpu_mem_bytes != null) {
+    parts.push(`${vramLabel} ${formatBytes(metrics.peak_gpu_mem_bytes)}`);
+  }
+  return parts.join(" · ") || "—";
+}
+
 export function SubmissionCard({
   item,
   onUpdated,
   onDeleted,
+  locale: explicitLocale,
 }: {
   item: MyBenchmarkSubmission;
   onUpdated: (next: MyBenchmarkSubmission) => void;
   onDeleted: () => void;
+  locale?: Locale;
 }) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommunityMessages(locale).submissionCard;
+
   const [visibility, setVisibility] = useState<SubmissionVisibility>(item.visibility);
   const [note, setNote] = useState(item.note);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const dirty = visibility !== item.visibility || note.trim() !== item.note;
@@ -50,11 +78,11 @@ export function SubmissionCard({
     setSaving(true);
     setFeedback(null);
     try {
-      const updated = await updateMySubmission(item.id, { visibility, note });
+      const updated = await updateMySubmission(item.id, { visibility, note }, locale);
       onUpdated({ ...item, ...updated });
-      setFeedback("已保存。");
+      setFeedback(t.saved);
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "保存失败");
+      setFeedback(err instanceof Error ? err.message : t.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -64,14 +92,28 @@ export function SubmissionCard({
     setWithdrawing(true);
     setFeedback(null);
     try {
-      await withdrawMySubmission(item.id);
+      await withdrawMySubmission(item.id, locale);
       onUpdated({ ...item, status: "withdrawn" });
       setConfirmWithdraw(false);
-      setFeedback(item.status === "approved" ? "已撤回并从公开榜单下线。" : "已撤回。");
+      setFeedback(item.status === "approved" ? t.withdrawnOffline : t.withdrawn);
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : "撤回失败");
+      setFeedback(err instanceof Error ? err.message : t.withdrawFailed);
     } finally {
       setWithdrawing(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteMyWithdrawnSubmission(item.id, locale);
+      setConfirmDelete(false);
+      onDeleted();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : t.deleteFallbackError);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -84,7 +126,7 @@ export function SubmissionCard({
             {item.engine} / {item.backend}
           </span>
           <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-3">
-            {item.suite}@{item.bundle_version} · 推理:{item.reasoning_mode}
+            {item.suite}@{item.bundle_version} · {t.reasoningTag(item.reasoning_mode)}
           </span>
         </div>
         <div className="flex items-center gap-2 font-mono text-xs">
@@ -99,37 +141,39 @@ export function SubmissionCard({
                     : "text-ink-3"
             }
           >
-            {SUBMISSION_STATUS_LABEL[item.status]}
+            {getSubmissionStatusLabel(item.status, locale)}
           </span>
-          <span className="text-ink-3">{formatDate(item.created_at)}</span>
+          <span className="text-ink-3">{formatLocalizedDate(item.created_at, locale)}</span>
         </div>
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-3 border border-rule p-3 font-mono text-xs sm:grid-cols-4">
         <div>
-          <dt className="text-ink-3">硬件</dt>
+          <dt className="text-ink-3">{t.hardwareLabel}</dt>
           <dd className="mt-1 text-ink">{item.hardware_label}</dd>
         </div>
         <div>
-          <dt className="text-ink-3">速度 ({item.speed_metric})</dt>
+          <dt className="text-ink-3">{t.speedLabel(item.speed_metric)}</dt>
           <dd className="mt-1 text-ink">
             {item.speed_tps !== null ? `${item.speed_tps.toFixed(1)} tok/s` : "—"}
           </dd>
         </div>
         <div>
-          <dt className="text-ink-3">通过率</dt>
+          <dt className="text-ink-3">{t.passRateLabel}</dt>
           <dd className="mt-1 text-ink">{formatRate(item.pass_rate, item.passed, item.total)}</dd>
         </div>
         <div>
-          <dt className="text-ink-3">展示方式</dt>
-          <dd className="mt-1 text-ink">{SUBMISSION_VISIBILITY_LABEL[item.visibility]}</dd>
+          <dt className="text-ink-3">{t.visibilityLabel}</dt>
+          <dd className="mt-1 text-ink">{getSubmissionVisibilityLabel(item.visibility, locale)}</dd>
         </div>
         <div>
-          <dt className="text-ink-3">资源占用</dt>
-          <dd className="mt-1 text-ink">{formatResourceSummary(item)}</dd>
+          <dt className="text-ink-3">{t.resourcesLabel}</dt>
+          <dd className="mt-1 text-ink">
+            {formatLocalizedResources(item, t.ramLabel, t.vramLabel)}
+          </dd>
         </div>
         <div>
-          <dt className="text-ink-3">延迟 P50 / P95</dt>
+          <dt className="text-ink-3">{t.latencyLabel}</dt>
           <dd className="mt-1 text-ink">
             {item.latency_p50_ms != null
               ? `${formatLatency(item.latency_p50_ms)} / ${formatLatency(item.latency_p95_ms)}`
@@ -140,43 +184,77 @@ export function SubmissionCard({
 
       {item.status === "rejected" && item.reject_reason && (
         <p className="mt-2 border border-red bg-red-tint px-3 py-2 text-xs text-red">
-          未通过说明：{item.reject_reason}
+          {t.rejectReason(item.reject_reason)}
         </p>
       )}
 
       {item.status === "withdrawn" ? (
         <div className="mt-4 w-fit">
-          <InlineConfirmButton
-            label="删除"
-            warning="删除后，这条提交和备注无法恢复。你可以重新上传同一份测评。"
-            onConfirm={async () => {
-              await deleteMyWithdrawnSubmission(item.id);
-              onDeleted();
-            }}
-          />
+          {!confirmDelete ? (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
+            >
+              {t.deleteButton}
+            </Button>
+          ) : (
+            <div className="space-y-3 border border-red/40 bg-red-tint p-3">
+              <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
+              {deleteError && (
+                <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
+                  {t.deleteActionFailed(deleteError)}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={deleting}
+                  onClick={() => void handleDelete()}
+                >
+                  {deleting ? t.deleting : t.confirmDelete}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={deleting}
+                  onClick={() => {
+                    setDeleteError(null);
+                    setConfirmDelete(false);
+                  }}
+                >
+                  {t.cancel}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex flex-col gap-1">
-            <span className="font-mono text-xs text-ink-3">署名偏好</span>
+            <span className="font-mono text-xs text-ink-3">{t.visibilityPreference}</span>
             <select
               value={visibility}
               onChange={(e) => setVisibility(e.target.value as SubmissionVisibility)}
               className="h-10 border border-rule bg-transparent px-3 text-sm text-ink"
             >
-              <option value="public">公开署名</option>
-              <option value="anonymous">匿名上榜</option>
+              <option value="public">{getSubmissionVisibilityLabel("public", locale)}</option>
+              <option value="anonymous">{getSubmissionVisibilityLabel("anonymous", locale)}</option>
             </select>
           </label>
 
           <label className="flex flex-1 flex-col gap-1">
-            <span className="font-mono text-xs text-ink-3">环境备注（仅自己与后台可见，≤280 字）</span>
+            <span className="font-mono text-xs text-ink-3">{t.noteLabel}</span>
             <input
               type="text"
               maxLength={280}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="例如：室温 24°C、插电性能模式、驱动版本..."
+              placeholder={t.notePlaceholder}
               className="h-10 w-full border border-rule bg-transparent px-3 text-sm text-ink placeholder:text-ink-3"
             />
           </label>
@@ -188,7 +266,7 @@ export function SubmissionCard({
               onClick={() => void handleSave()}
               className="h-10 cursor-pointer border border-ink bg-ink px-4 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? "保存中..." : "保存更改"}
+              {saving ? t.saving : t.saveChanges}
             </button>
             {canWithdraw && !confirmWithdraw && (
               <button
@@ -196,7 +274,7 @@ export function SubmissionCard({
                 onClick={() => setConfirmWithdraw(true)}
                 className="h-10 cursor-pointer border border-red bg-transparent px-3 text-sm text-red transition-colors hover:bg-red hover:text-paper"
               >
-                撤回
+                {t.withdraw}
               </button>
             )}
             {canWithdraw && confirmWithdraw && (
@@ -207,14 +285,14 @@ export function SubmissionCard({
                   onClick={() => void handleWithdraw()}
                   className="h-10 cursor-pointer border border-red bg-red px-3 text-sm text-paper"
                 >
-                  {withdrawing ? "撤回中..." : "确认撤回"}
+                  {withdrawing ? t.withdrawing : t.confirmWithdraw}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmWithdraw(false)}
                   className="h-10 cursor-pointer border border-rule px-3 text-sm text-ink-2"
                 >
-                  取消
+                  {t.cancel}
                 </button>
               </div>
             )}

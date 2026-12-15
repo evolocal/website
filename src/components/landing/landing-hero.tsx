@@ -2,25 +2,34 @@ import { ArrowRight, ChartNoAxesColumn } from "lucide-react";
 import Link from "next/link";
 
 import { VantageCloud } from "@/components/landing/vantage-cloud";
-import { SITE } from "@/lib/site";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getLandingMessages } from "@/lib/i18n/messages/landing";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
+import { getSiteMeta } from "@/lib/site";
 
-export function LandingHero() {
+export function LandingHero({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+  const t = getLandingMessages(locale).hero;
+  const site = getSiteMeta(locale);
+
   return (
     <section className="v-hero" aria-labelledby="hero-title">
       <div className="v-container v-hero__grid">
         <div className="v-hero__copy">
           <h1 id="hero-title">
-            把 <span>AI</span> 跑在
+            {t.line1Prefix}
+            <span>{t.line1Accent}</span>
+            {t.line1Suffix}
             <br />
-            自己的设备上
+            {t.line2}
           </h1>
-          <p className="v-hero__lead">{SITE.description}</p>
+          <p className="v-hero__lead">{site.description}</p>
           <div className="v-hero__actions">
-            <Link href="/directory" className="v-btn">
-              探索工具目录 <ArrowRight aria-hidden />
+            <Link href={asRoute(localizePath("/directory", locale))} className="v-btn">
+              {t.exploreDirectory} <ArrowRight aria-hidden />
             </Link>
-            <Link href="/benchmarks" className="v-btn v-btn--line">
-              <ChartNoAxesColumn aria-hidden /> 实测榜单
+            <Link href={asRoute(localizePath("/benchmarks", locale))} className="v-btn v-btn--line">
+              <ChartNoAxesColumn aria-hidden /> {t.benchmarks}
             </Link>
           </div>
         </div>

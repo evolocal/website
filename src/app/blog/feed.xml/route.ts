@@ -6,8 +6,8 @@ import { renderBlogRssXml } from "@/modules/blog/rss";
 
 export async function GET() {
   await connection();
-  const posts = await listBlogPosts();
-  const xml = renderBlogRssXml(posts, SITE_URL);
+  const posts = await listBlogPosts("en");
+  const xml = renderBlogRssXml(posts, SITE_URL, "en");
 
   return new Response(xml, {
     headers: {

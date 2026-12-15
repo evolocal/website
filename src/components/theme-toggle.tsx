@@ -2,9 +2,14 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { useMounted } from "@/lib/mounted";
 
 export function ThemeToggle() {
+  const locale = useLocale();
+  const t = getCommonMessages(locale).theme;
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useMounted();
 
@@ -17,7 +22,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      aria-label={isDark ? "切换到浅色主题" : "切换到深色主题"}
+      aria-label={isDark ? t.toLight : t.toDark}
       className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-transparent text-ink transition-colors hover:border-rule-strong"
     >
       {isDark ? (

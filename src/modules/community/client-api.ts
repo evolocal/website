@@ -2,6 +2,9 @@
 
 import type { Session } from "@supabase/supabase-js";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommunityMessages } from "@/lib/i18n/messages/community";
+import { detectLocaleFromPathname, localizePath } from "@/lib/i18n/routing";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type {
   MyBenchmarkSubmission,
@@ -15,17 +18,19 @@ import type {
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 import { SVG_SUITE } from "@/modules/community/suites";
 
-function requireClient() {
+function requireClient(locale: Locale = DEFAULT_LOCALE) {
   const client = getSupabaseBrowserClient();
   if (!client) {
-    throw new Error("未配置 Supabase 连接（请设置 NEXT_PUBLIC_SUPABASE_URL 与 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY）");
+    throw new Error(getCommunityMessages(locale).clientApi.supabaseNotConfigured);
   }
   return client;
 }
 
-export async function signInWithGitHub(nextPath = "/me"): Promise<void> {
-  const client = requireClient();
-  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/me";
+export async function signInWithGitHub(nextPath = "/me", locale?: Locale): Promise<void> {
+  const effectiveLocale = locale ?? detectLocaleFromPathname(nextPath);
+  const client = requireClient(effectiveLocale);
+  const fallbackNext = localizePath("/me", effectiveLocale);
+  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : fallbackNext;
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
   const { error } = await client.auth.signInWithOAuth({
     provider: "github",
@@ -52,8 +57,10 @@ export async function getBrowserSession(): Promise<Session | null> {
   return data.session;
 }
 
-export async function ensureAndFetchMyProfile(): Promise<UserProfileRecord | null> {
-  const client = requireClient();
+export async function ensureAndFetchMyProfile(
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<UserProfileRecord | null> {
+  const client = requireClient(locale);
   const rpcRes = await client.rpc("ensure_my_profile");
   if (!rpcRes.error && rpcRes.data) {
     return rpcRes.data as UserProfileRecord;
@@ -68,11 +75,14 @@ export async function ensureAndFetchMyProfile(): Promise<UserProfileRecord | nul
   return (data as UserProfileRecord | null) ?? null;
 }
 
-export async function updateMyProfile(input: { display_name: string; bio: string }): Promise<UserProfileRecord> {
-  const client = requireClient();
+export async function updateMyProfile(
+  input: { display_name: string; bio: string },
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<UserProfileRecord> {
+  const client = requireClient(locale);
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
-  if (!uid) throw new Error("请先登录");
+  if (!uid) throw new Error(getCommunityMessages(locale).clientApi.signInRequired);
   const { data, error } = await client
     .from("user_profiles")
     .update({
@@ -124,8 +134,10 @@ async function withColumnFallbacks<T>(
   }
 }
 
-export async function fetchMySubmissions(): Promise<MyBenchmarkSubmission[]> {
-  const client = requireClient();
+export async function fetchMySubmissions(
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<MyBenchmarkSubmission[]> {
+  const client = requireClient(locale);
   return withColumnFallbacks([MY_SUBMISSION_COLUMNS, LEGACY_MY_SUBMISSION_COLUMNS], async (columns) => {
     const { data, error } = await client
       .from("benchmark_submissions")
@@ -141,8 +153,9 @@ export async function fetchMySubmissions(): Promise<MyBenchmarkSubmission[]> {
 export async function updateMySubmission(
   id: number,
   patch: { visibility: SubmissionVisibility; note: string },
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<Partial<MyBenchmarkSubmission>> {
-  const client = requireClient();
+  const client = requireClient(locale);
   const { data, error } = await client
     .from("benchmark_submissions")
     .update({
@@ -156,17 +169,24 @@ export async function updateMySubmission(
   return data as Partial<MyBenchmarkSubmission>;
 }
 
-export async function withdrawMySubmission(id: number): Promise<void> {
-  const client = requireClient();
+export async function withdrawMySubmission(
+  id: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<void> {
+  const client = requireClient(locale);
   const { error } = await client.rpc("withdraw_submission", { p_id: id });
   if (error) throw new Error(error.message);
 }
 
-export async function deleteMyWithdrawnSubmission(id: number): Promise<void> {
-  const client = requireClient();
+export async function deleteMyWithdrawnSubmission(
+  id: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<void> {
+  const client = requireClient(locale);
+  const t = getCommunityMessages(locale).clientApi;
   const { data, error } = await client.rpc("delete_withdrawn_submission", { p_id: id });
-  if (error) throw new Error("删除失败，请稍后重试。");
-  if (data !== true) throw new Error("记录不存在或尚未撤回，请刷新后重试。");
+  if (error) throw new Error(t.deleteSubmissionFailed);
+  if (data !== true) throw new Error(t.deleteSubmissionNotFound);
 }
 
 export async function fetchPublicUserProfile(login: string): Promise<PublicUserProfile | null> {

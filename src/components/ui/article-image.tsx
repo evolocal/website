@@ -5,11 +5,15 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import "./article-image.css";
 import { CropMarks } from "@/components/ui/crop-marks";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 
 interface ArticleImageProps {
   src: string;
   alt: string;
   title?: string;
+  locale?: Locale;
 }
 
 export function ImageLightbox({
@@ -18,7 +22,11 @@ export function ImageLightbox({
   title,
   canvas = false,
   onClose,
+  locale: explicitLocale,
 }: ArticleImageProps & { canvas?: boolean; onClose: () => void }) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).markdown;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const closingFromCleanupRef = useRef(false);
@@ -80,7 +88,7 @@ export function ImageLightbox({
     <dialog
       ref={dialogRef}
       className="article-lightbox"
-      aria-label={alt ? `图片预览：${alt}` : "图片预览"}
+      aria-label={t.previewAria(alt)}
       onClick={handleBackdropClick}
       onClose={handleDialogClose}
     >
@@ -88,31 +96,31 @@ export function ImageLightbox({
         <CropMarks />
 
         <div className="article-lightbox__bar">
-          <span className="article-lightbox__caption">{alt || "图片预览"}</span>
+          <span className="article-lightbox__caption">{alt || t.previewFallback}</span>
           <div className="article-lightbox__actions">
             <button
               type="button"
               className="article-lightbox__btn"
               onClick={toggleZoom}
               aria-pressed={zoomed}
-              aria-label={zoomed ? "适应窗口大小" : "进一步放大图片"}
+              aria-label={zoomed ? t.fitWindowAria : t.zoomInAria}
             >
               {zoomed ? (
                 <ZoomOut size={13} strokeWidth={1.5} aria-hidden="true" />
               ) : (
                 <ZoomIn size={13} strokeWidth={1.5} aria-hidden="true" />
               )}
-              <span className="article-lightbox__btn-text--hide-sm">{zoomed ? "适应窗口" : "放大"}</span>
+              <span className="article-lightbox__btn-text--hide-sm">{zoomed ? t.fitWindow : t.zoomIn}</span>
             </button>
 
             <button
               type="button"
               className="article-lightbox__btn"
               onClick={requestClose}
-              aria-label="关闭图片预览"
+              aria-label={t.closePreviewAria}
             >
               <X size={14} strokeWidth={1.5} aria-hidden="true" />
-              <span>关闭</span>
+              <span>{t.close}</span>
             </button>
           </div>
         </div>
@@ -143,7 +151,10 @@ export function ImageLightbox({
   );
 }
 
-export function ArticleFigure({ src, alt, title }: ArticleImageProps) {
+export function ArticleFigure({ src, alt, title, locale: explicitLocale }: ArticleImageProps) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).markdown;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -160,22 +171,25 @@ export function ArticleFigure({ src, alt, title }: ArticleImageProps) {
         onClick={() => setOpen(true)}
         className="article-figure__frame article-figure__trigger"
         aria-haspopup="dialog"
-        aria-label={alt ? `放大预览：${alt}` : "放大预览图片"}
+        aria-label={t.zoomFigureAria(alt)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} title={title} loading="lazy" className="article-figure__img" />
         <span className="article-figure__zoom-hint" aria-hidden="true">
           <Maximize2 size={12} strokeWidth={1.5} />
-          <span>点击放大</span>
+          <span>{t.clickToZoom}</span>
         </span>
       </button>
       {alt && <figcaption className="article-figure__caption">{alt}</figcaption>}
-      {open && <ImageLightbox src={src} alt={alt} title={title} onClose={handleClose} />}
+      {open && <ImageLightbox src={src} alt={alt} title={title} locale={locale} onClose={handleClose} />}
     </figure>
   );
 }
 
-export function ZoomableImage({ src, alt, title }: ArticleImageProps) {
+export function ZoomableImage({ src, alt, title, locale: explicitLocale }: ArticleImageProps) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).markdown;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -192,12 +206,12 @@ export function ZoomableImage({ src, alt, title }: ArticleImageProps) {
         onClick={() => setOpen(true)}
         className="article-inline-trigger"
         aria-haspopup="dialog"
-        aria-label={alt ? `放大预览：${alt}` : "放大预览图片"}
+        aria-label={t.zoomFigureAria(alt)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} title={title} loading="lazy" className="article-figure__img" />
       </button>
-      {open && <ImageLightbox src={src} alt={alt} title={title} onClose={handleClose} />}
+      {open && <ImageLightbox src={src} alt={alt} title={title} locale={locale} onClose={handleClose} />}
     </>
   );
 }

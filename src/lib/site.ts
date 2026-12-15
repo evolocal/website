@@ -1,15 +1,43 @@
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+
 const rawUrl = process.env.SITE_URL ?? "http://localhost:3000";
 
 export const SITE_URL = rawUrl.replace(/\/+$/, "");
 export const INFERYARD_REPO_URL = "https://github.com/evolocal/inferyard";
 export const INFERYARD_DOWNLOAD_URL = `${INFERYARD_REPO_URL}/releases/latest`;
 
-export const SITE = {
-  name: "EvoLocal Lab",
-  title: "本地 AI 社区",
-  description:
-    "EvoLocal Lab 是一个本地 AI 社区。在这里挑选工具，对比不同设备上的模型表现，跟进开源项目动态。",
-  repoUrl: "https://github.com/evolocal/website",
-  issuesUrl: "https://github.com/evolocal/website/issues",
-  communityUrl: "https://github.com/evolocal",
-} as const;
+export interface SiteMetaCopy {
+  name: string;
+  title: string;
+  description: string;
+  repoUrl: string;
+  issuesUrl: string;
+  communityUrl: string;
+}
+
+const SITE_BY_LOCALE: Record<Locale, SiteMetaCopy> = {
+  en: {
+    name: "EvoLocal Lab",
+    title: "Local AI Community",
+    description:
+      "EvoLocal Lab is a community for running AI locally. Explore verified tools, compare real-world model benchmarks across hardware, and follow open-source local AI updates.",
+    repoUrl: "https://github.com/evolocal/website",
+    issuesUrl: "https://github.com/evolocal/website/issues",
+    communityUrl: "https://github.com/evolocal",
+  },
+  zh: {
+    name: "EvoLocal Lab",
+    title: "本地 AI 社区",
+    description:
+      "EvoLocal Lab 是一个本地 AI 社区。在这里挑选工具，对比不同设备上的模型表现，跟进开源项目动态。",
+    repoUrl: "https://github.com/evolocal/website",
+    issuesUrl: "https://github.com/evolocal/website/issues",
+    communityUrl: "https://github.com/evolocal",
+  },
+};
+
+export function getSiteMeta(locale: Locale = DEFAULT_LOCALE): SiteMetaCopy {
+  return SITE_BY_LOCALE[locale];
+}
+
+export const SITE = SITE_BY_LOCALE.en;

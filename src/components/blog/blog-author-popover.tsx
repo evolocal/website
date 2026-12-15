@@ -4,6 +4,9 @@ import { ArrowUpRight, Globe } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CropMarks } from "@/components/ui/crop-marks";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getContentMessages } from "@/lib/i18n/messages/content";
 import { formatSocialHandle, type BlogAuthor } from "@/modules/blog/authors";
 
 function GitHubLogo() {
@@ -43,7 +46,7 @@ interface SocialItem {
   href: string;
 }
 
-function collectSocialLinks(author: BlogAuthor): SocialItem[] {
+function collectSocialLinks(author: BlogAuthor, websiteLabel: string): SocialItem[] {
   const links: SocialItem[] = [];
   if (author.github) {
     links.push({
@@ -64,7 +67,7 @@ function collectSocialLinks(author: BlogAuthor): SocialItem[] {
   if (author.website) {
     links.push({
       kind: "website",
-      label: "主页",
+      label: websiteLabel,
       handle: formatSocialHandle(author.website),
       href: author.website,
     });
@@ -78,12 +81,21 @@ function SocialIcon({ kind }: { kind: SocialItem["kind"] }) {
   return <Globe size={13} strokeWidth={1.5} aria-hidden="true" className="blog-author-pop__icon" />;
 }
 
-export function BlogAuthorPopover({ author }: { author: BlogAuthor }) {
+export function BlogAuthorPopover({
+  author,
+  locale: explicitLocale,
+}: {
+  author: BlogAuthor;
+  locale?: Locale;
+}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getContentMessages(locale);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardId = useId();
-  const socials = collectSocialLinks(author);
+  const socials = collectSocialLinks(author, t.blog.authorWebsiteLabel);
 
   const cancelClose = () => {
     if (closeTimerRef.current) {
@@ -154,7 +166,7 @@ export function BlogAuthorPopover({ author }: { author: BlogAuthor }) {
         {author.name}
       </button>
 
-      <div id={cardId} role="region" aria-label="作者介绍" className="blog-author-pop__layer">
+      <div id={cardId} role="region" aria-label={t.blog.authorCardAria} className="blog-author-pop__layer">
         <div className="blog-author-pop__card">
           <CropMarks />
 
@@ -166,7 +178,7 @@ export function BlogAuthorPopover({ author }: { author: BlogAuthor }) {
           <p className="blog-author-pop__bio">{author.bio}</p>
 
           {socials.length > 0 && (
-            <ul className="blog-author-pop__links" aria-label="作者社交账号">
+            <ul className="blog-author-pop__links" aria-label={t.blog.authorSocialAria}>
               {socials.map((item) => (
                 <li key={item.href}>
                   <a
@@ -179,7 +191,7 @@ export function BlogAuthorPopover({ author }: { author: BlogAuthor }) {
                     <SocialIcon kind={item.kind} />
                     <span>{item.handle}</span>
                     <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" />
-                    <span className="sr-only">（在新标签页打开）</span>
+                    <span className="sr-only">{t.common.opensInNewTabSr}</span>
                   </a>
                 </li>
               ))}

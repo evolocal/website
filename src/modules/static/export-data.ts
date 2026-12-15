@@ -3,12 +3,15 @@ import path from "node:path";
 import { asc, desc, eq } from "drizzle-orm";
 
 import { feedItems, sources, tools, topics, type Database } from "@/db";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { localizePath } from "@/lib/i18n/routing";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 import { SITE_URL } from "@/lib/site";
 import { renderBlogRssXml } from "@/modules/blog/rss";
 import { readAllBlogPosts } from "@/modules/blog/store";
 import type { FeedFacets, ToolFacets } from "@/modules/content/queries";
 import { escapeXml, renderRssXml } from "@/modules/content/rss";
+import { getToolEnglishSearchFields } from "@/modules/i18n/catalog";
 import { approvedItem, newestFirst, publishedTool, starsFirst, verifiedFirst } from "@/modules/search/search-queries";
 
 import { computePublicContentHash } from "./public-hash";
@@ -22,12 +25,20 @@ import type {
   StaticToolsPayload,
 } from "./types";
 
-export function renderStaticFeedXml(items: StaticFeedRecord[], siteUrl: string): string {
-  return renderRssXml(items, siteUrl);
+export function renderStaticFeedXml(
+  items: StaticFeedRecord[],
+  siteUrl: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return renderRssXml(items, siteUrl, locale);
 }
 
-export function renderStaticBlogFeedXml(posts: StaticBlogRecord[], siteUrl: string): string {
-  return renderBlogRssXml(posts, siteUrl);
+export function renderStaticBlogFeedXml(
+  posts: StaticBlogRecord[],
+  siteUrl: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return renderBlogRssXml(posts, siteUrl, locale);
 }
 
 export function renderStaticSitemapXml(
@@ -37,41 +48,52 @@ export function renderStaticSitemapXml(
   },
   siteUrl: string,
 ): string {
+  const baseUrl = siteUrl.replace(/\/+$/, "");
   const posts = entries.posts ?? [];
-  const urls: Array<{ loc: string; lastmod?: string; changefreq: string; priority: string }> = [
-    { loc: `${siteUrl}/`, changefreq: "daily", priority: "1.0" },
-    { loc: `${siteUrl}/directory`, changefreq: "daily", priority: "0.9" },
-    { loc: `${siteUrl}/benchmarks`, changefreq: "daily", priority: "0.9" },
-    { loc: `${siteUrl}/blog`, changefreq: "weekly", priority: "0.9" },
-    { loc: `${siteUrl}/feed`, changefreq: "daily", priority: "0.8" },
-    { loc: `${siteUrl}/about`, changefreq: "monthly", priority: "0.4" },
+  const baseEntries: Array<{ path: string; lastmod?: string; changefreq: string; priority: string }> = [
+    { path: "/", changefreq: "daily", priority: "1.0" },
+    { path: "/directory", changefreq: "daily", priority: "0.9" },
+    { path: "/benchmarks", changefreq: "daily", priority: "0.9" },
+    { path: "/blog", changefreq: "weekly", priority: "0.9" },
+    { path: "/feed", changefreq: "daily", priority: "0.8" },
+    { path: "/about", changefreq: "monthly", priority: "0.4" },
     ...entries.tools.map((tool) => ({
-      loc: `${siteUrl}/tools/${tool.slug}`,
+      path: `/tools/${tool.slug}`,
       lastmod: tool.updatedAt.toISOString(),
       changefreq: "weekly",
       priority: "0.8",
     })),
     ...posts.map((post) => ({
-      loc: `${siteUrl}/blog/${post.slug}`,
+      path: `/blog/${post.slug}`,
       lastmod: post.updatedAt.toISOString(),
       changefreq: "weekly",
       priority: "0.8",
     })),
   ];
 
-  const rows = urls.map((entry) =>
-    [
-      "  <url>",
-      `    <loc>${escapeXml(entry.loc)}</loc>`,
-      ...(entry.lastmod ? [`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`] : []),
-      `    <changefreq>${entry.changefreq}</changefreq>`,
-      `    <priority>${entry.priority}</priority>`,
-      "  </url>",
-    ].join("\n"),
-  );
+  const rows = baseEntries.flatMap((entry) => {
+    const enUrl = `${baseUrl}${localizePath(entry.path, "en")}`;
+    const zhUrl = `${baseUrl}${localizePath(entry.path, "zh")}`;
+    const alternates = [
+      `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enUrl)}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="zh-CN" href="${escapeXml(zhUrl)}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(enUrl)}"/>`,
+    ];
+    return [enUrl, zhUrl].map((loc) =>
+      [
+        "  <url>",
+        `    <loc>${escapeXml(loc)}</loc>`,
+        ...alternates,
+        ...(entry.lastmod ? [`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`] : []),
+        `    <changefreq>${entry.changefreq}</changefreq>`,
+        `    <priority>${entry.priority}</priority>`,
+        "  </url>",
+      ].join("\n"),
+    );
+  });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${rows.join("\n")}
 </urlset>
 `;
@@ -87,6 +109,7 @@ export function renderStaticRobotsTxt(siteUrl: string, noindex = false): string 
     "Disallow: /admin",
     "Disallow: /api",
     "Disallow: /search",
+    "Disallow: /zh/search",
     "",
     `Sitemap: ${siteUrl}/sitemap.xml`,
     "",
@@ -116,6 +139,14 @@ export function renderCloudflareHeaders(noindex = false): string {
     "  Content-Type: application/rss+xml; charset=utf-8",
     "  Cache-Control: public, max-age=300",
     "",
+    "/zh/feed.xml",
+    "  Content-Type: application/rss+xml; charset=utf-8",
+    "  Cache-Control: public, max-age=300",
+    "",
+    "/zh/blog/feed.xml",
+    "  Content-Type: application/rss+xml; charset=utf-8",
+    "  Cache-Control: public, max-age=300",
+    "",
     "/admin",
     "  Cache-Control: no-store, max-age=0",
     "  X-Robots-Tag: noindex, nofollow",
@@ -133,6 +164,23 @@ export interface ExportStaticResult {
   blogSlugs: string[];
 }
 
+function toStaticBlogRecords(posts: Awaited<ReturnType<typeof readAllBlogPosts>>): StaticBlogRecord[] {
+  return posts.map((post) => ({
+    slug: post.slug,
+    issueNumber: post.issueNumber,
+    title: post.title,
+    description: post.description,
+    summary: post.summary,
+    author: post.author,
+    tags: post.tags,
+    publishedAt: post.publishedAt.toISOString(),
+    updatedAt: post.updatedAt.toISOString(),
+    readingMinutes: post.readingMinutes,
+    searchTitle: post.searchTitle,
+    searchBody: post.searchBody,
+  }));
+}
+
 export async function exportStaticArtifacts(
   db: Database,
   publicDir: string,
@@ -140,7 +188,7 @@ export async function exportStaticArtifacts(
   options: { noindex?: boolean } = {},
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
-  const [toolRows, topicRows, blogPosts, feedRows, fingerprint] = await Promise.all([
+  const [toolRows, topicRows, blogPostsEn, blogPostsZh, feedRows, fingerprint] = await Promise.all([
     db
       .select({
         slug: tools.slug,
@@ -168,7 +216,8 @@ export async function exportStaticArtifacts(
       .from(topics)
       .where(eq(topics.published, true))
       .orderBy(asc(topics.sortOrder), asc(topics.id)),
-    readAllBlogPosts(),
+    readAllBlogPosts("en"),
+    readAllBlogPosts("zh"),
     db
       .select({
         id: feedItems.id,
@@ -212,23 +261,26 @@ export async function exportStaticArtifacts(
     for (const platform of row.platforms) toolFacets.platforms[platform] += 1;
   }
 
-  const staticTools: StaticToolRecord[] = toolRows.map((row) => ({
-    slug: row.slug,
-    name: row.name,
-    tagline: row.tagline,
-    category: row.category,
-    platforms: row.platforms,
-    license: row.license,
-    isOpenSource: row.isOpenSource,
-    pricing: row.pricing,
-    hardware: row.hardware,
-    stars: row.stars,
-    featured: row.featured,
-    verifiedAt: row.verifiedAt?.toISOString() ?? null,
-    topicSlugs: row.topicSlugs,
-    searchTitle: row.searchTitle,
-    searchBody: row.searchBody,
-  }));
+  const staticTools: StaticToolRecord[] = toolRows.map((row) => {
+    const enSearch = getToolEnglishSearchFields(row.slug, row.name);
+    return {
+      slug: row.slug,
+      name: row.name,
+      tagline: row.tagline,
+      category: row.category,
+      platforms: row.platforms,
+      license: row.license,
+      isOpenSource: row.isOpenSource,
+      pricing: row.pricing,
+      hardware: row.hardware,
+      stars: row.stars,
+      featured: row.featured,
+      verifiedAt: row.verifiedAt?.toISOString() ?? null,
+      topicSlugs: row.topicSlugs,
+      searchTitle: [row.searchTitle, enSearch.searchTitle].filter(Boolean).join(" "),
+      searchBody: [row.searchBody, enSearch.searchBody].filter(Boolean).join(" "),
+    };
+  });
 
   const staticFeed: StaticFeedRecord[] = feedRows.map((row) => ({
     id: row.id,
@@ -265,27 +317,16 @@ export async function exportStaticArtifacts(
 
   const topicNames = Object.fromEntries(topicRows.map((topic) => [topic.slug, topic.name]));
 
-  const staticBlog: StaticBlogRecord[] = blogPosts.map((post) => ({
-    slug: post.slug,
-    issueNumber: post.issueNumber,
-    title: post.title,
-    description: post.description,
-    summary: post.summary,
-    author: post.author,
-    tags: post.tags,
-    publishedAt: post.publishedAt.toISOString(),
-    updatedAt: post.updatedAt.toISOString(),
-    readingMinutes: post.readingMinutes,
-    searchTitle: post.searchTitle,
-    searchBody: post.searchBody,
-  }));
+  const staticBlogEn = toStaticBlogRecords(blogPostsEn);
+  const staticBlogZh = toStaticBlogRecords(blogPostsZh);
 
   const toolsPayload: StaticToolsPayload = {
     tools: staticTools,
     facets: toolFacets,
     topics: topicRows,
   };
-  const blogPayload: StaticBlogPayload = { posts: staticBlog };
+  const blogPayloadEn: StaticBlogPayload = { posts: staticBlogEn };
+  const blogPayloadZh: StaticBlogPayload = { posts: staticBlogZh };
   const feedPayload: StaticFeedPayload = {
     items: staticFeed,
     facets: feedFacets,
@@ -300,21 +341,39 @@ export async function exportStaticArtifacts(
 
   const dataDir = path.join(publicDir, "data");
   const blogPublicDir = path.join(publicDir, "blog");
-  await Promise.all([mkdir(dataDir, { recursive: true }), mkdir(blogPublicDir, { recursive: true })]);
+  const zhPublicDir = path.join(publicDir, "zh");
+  const zhBlogPublicDir = path.join(publicDir, "zh", "blog");
+  await Promise.all([
+    mkdir(dataDir, { recursive: true }),
+    mkdir(blogPublicDir, { recursive: true }),
+    mkdir(zhPublicDir, { recursive: true }),
+    mkdir(zhBlogPublicDir, { recursive: true }),
+  ]);
 
   await Promise.all([
     writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
-    writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayload), "utf8"),
+    writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
+    writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
     writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
     writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
-    writeFile(path.join(publicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl), "utf8"),
-    writeFile(path.join(blogPublicDir, "feed.xml"), renderStaticBlogFeedXml(staticBlog, siteUrl), "utf8"),
+    writeFile(path.join(publicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "en"), "utf8"),
+    writeFile(path.join(zhPublicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "zh"), "utf8"),
+    writeFile(
+      path.join(blogPublicDir, "feed.xml"),
+      renderStaticBlogFeedXml(staticBlogEn, siteUrl, "en"),
+      "utf8",
+    ),
+    writeFile(
+      path.join(zhBlogPublicDir, "feed.xml"),
+      renderStaticBlogFeedXml(staticBlogZh, siteUrl, "zh"),
+      "utf8",
+    ),
     writeFile(
       path.join(publicDir, "sitemap.xml"),
       renderStaticSitemapXml(
         {
           tools: toolRows.map((row) => ({ slug: row.slug, updatedAt: row.updatedAt })),
-          posts: blogPosts.map((post) => ({ slug: post.slug, updatedAt: post.updatedAt })),
+          posts: blogPostsEn.map((post) => ({ slug: post.slug, updatedAt: post.updatedAt })),
         },
         siteUrl,
       ),
@@ -327,6 +386,6 @@ export async function exportStaticArtifacts(
   return {
     meta,
     toolSlugs: staticTools.map((tool) => tool.slug),
-    blogSlugs: staticBlog.map((post) => post.slug),
+    blogSlugs: staticBlogEn.map((post) => post.slug),
   };
 }

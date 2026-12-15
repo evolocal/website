@@ -3,6 +3,9 @@
 import { Search } from "lucide-react";
 import { useId, type SyntheticEvent } from "react";
 
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
 interface SearchFormProps {
@@ -12,17 +15,22 @@ interface SearchFormProps {
   className?: string;
   hiddenParams?: Record<string, string>;
   onSubmitQuery?: (query: string) => void;
+  locale?: Locale;
 }
 
 export function SearchForm({
   action,
   defaultValue = "",
-  placeholder = "搜索工具、博客、动态",
+  placeholder,
   className,
   hiddenParams,
   onSubmitQuery,
+  locale: explicitLocale,
 }: SearchFormProps) {
   const id = useId();
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).searchForm;
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     if (!onSubmitQuery) return;
@@ -39,7 +47,7 @@ export function SearchForm({
           <input key={name} type="hidden" name={name} value={value} />
         ))}
       <label htmlFor={id} className="sr-only">
-        搜索
+        {t.label}
       </label>
       <Search
         aria-hidden
@@ -52,7 +60,7 @@ export function SearchForm({
         name="q"
         type="search"
         defaultValue={defaultValue}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t.defaultPlaceholder}
         autoComplete="off"
         className={cn(
           "h-9 w-full border border-ink bg-transparent pr-3 pl-9 text-sm leading-9 text-ink",

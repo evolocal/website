@@ -1,0 +1,139 @@
+{
+  "whisper": {
+    "tagline": "OpenAI's open-source PyTorch reference implementation of Whisper ASR",
+    "summary": "Whisper is OpenAI's open-source speech recognition model, and this repository is its PyTorch reference implementation for training and inference. It is unoptimized for speed or VRAM, so local deployments typically use faster-whisper or whisper.cpp instead. Still, it remains the upstream source for model weights and the supported language list, including Mandarin Chinese and Cantonese. Updates are infrequent, with commits as recent as August 2026.",
+    "bestFor": "Developers studying Whisper's original implementation, fine-tuning models, or verifying baseline behavior",
+    "highlights": [
+      "Official language table lists 100 language codes, including Chinese (zh) and Cantonese (yue)",
+      "Offers five sizes from tiny to large, plus an 809M-parameter turbo variant",
+      "README notes turbo uses about 6 GB VRAM and does not perform speech translation"
+    ],
+    "hardwareNote": "README VRAM estimates: ~1 GB for tiny/base, ~2 GB for small, ~5 GB for medium, ~10 GB for large, and ~6 GB for turbo."
+  },
+  "faster-whisper": {
+    "tagline": "Faster, lower-VRAM Whisper reimplementation powered by CTranslate2",
+    "summary": "faster-whisper is SYSTRAN's CTranslate2 reimplementation of Whisper with an API close to the original. It supports int8 quantization on both CPU and GPU for lower VRAM usage, includes a batched inference pipeline, filters silence with built-in Silero VAD, and decodes audio via PyAV without needing a system ffmpeg install. Chinese accuracy depends on the chosen Whisper model. v1.2.1 shipped in October 2025, with sporadic fixes on main since then.",
+    "bestFor": "Developers and researchers transcribing long audio in Python services under tight VRAM or compute budgets",
+    "highlights": [
+      "README benchmark: large-v2 in int8 uses 2926 MB VRAM",
+      "GPU acceleration is NVIDIA-only and requires CUDA 12 cuBLAS and cuDNN 9",
+      "Decodes audio via PyAV with no system ffmpeg requirement"
+    ],
+    "hardwareNote": "README benchmarks use an RTX 3070 Ti for GPU and an i7-12700K (8 threads) for CPU; both paths support int8 quantization."
+  },
+  "whisper-cpp": {
+    "tagline": "C/C++ port of Whisper built for CPUs and edge devices",
+    "summary": "whisper.cpp is a C/C++ port of Whisper with no PyTorch dependency that runs on CPU alone using ggml-format models. The same codebase compiles for desktop OSes, iOS, Android, and WebAssembly, supporting Metal and Core ML (Apple Neural Engine) on Apple Silicon. It is well suited to embedding in apps or running on GPU-less machines, with active releases including v1.9.6 in November 2026.",
+    "bestFor": "Users without a discrete GPU who want local speech transcription on a Mac or older computer",
+    "highlights": [
+      "Builds for macOS, Windows, Linux, iOS, Android, and WebAssembly",
+      "Uses Metal on Apple Silicon, with optional Core ML encoder execution on ANE",
+      "Includes a whisper-stream example that samples every half second for live transcription"
+    ],
+    "hardwareNote": "Runs on CPU alone, with optional CUDA, Vulkan, Metal, and OpenVINO acceleration; models use ggml format with integer quantization."
+  },
+  "sherpa-onnx": {
+    "tagline": "Offline speech toolkit on onnxruntime covering ASR, TTS, and diarization",
+    "summary": "sherpa-onnx is the deployment runtime for next-gen Kaldi, packaging speech recognition, TTS, and speaker diarization into one offline onnxruntime library. The same API targets Android, iOS, HarmonyOS, desktop platforms, and WebAssembly with bindings for 12 programming languages. Chinese support includes bilingual models such as Paraformer and SenseVoice, with partial dialect coverage. v2.0.3 shipped in November 2026.",
+    "bestFor": "Developers embedding offline ASR or TTS into mobile apps, embedded hardware, or cross-platform software",
+    "highlights": [
+      "Provides bindings for 12 languages including C++, Python, Java, Kotlin, Swift, and Go",
+      "Supports Chinese-English models like Paraformer and SenseVoice, including some dialects",
+      "Supports NPU acceleration on Rockchip RK, Huawei Ascend, and Intel NPUs"
+    ],
+    "hardwareNote": "Built on onnxruntime for offline and embedded targets; supports x86, ARM, and RISC-V."
+  },
+  "piper": {
+    "tagline": "Lightweight local TTS engine designed for CPU inference",
+    "summary": "Piper is a lightweight local TTS engine using embedded espeak-ng for phonemization and ONNX voice models that run on CPU by default. After the original repo was archived in October 2025, development moved to Open Home Foundation's piper1-gpl and relicensed from MIT to GPL-3.0. Simplified Chinese has only 3 voices, with a g2pW-based Chinese phonemizer added in v1.4.0; the project states it is intended for personal use and research.",
+    "bestFor": "Developers and hobbyists adding lightweight offline TTS to home assistants or screen readers",
+    "highlights": [
+      "Uses ONNX voice models on CPU by default; pass --cuda to enable GPU",
+      "Simplified Chinese currently offers only 3 voices: chaowen, huayan, and xiao_ya",
+      "Original rhasspy/piper repository was archived in October 2025"
+    ],
+    "hardwareNote": "Runs on CPU via onnxruntime by default; packages cover macOS, Linux, and Windows.",
+    "license": "GPL-3.0-or-later (engine; voice models licensed separately)"
+  },
+  "fish-speech": {
+    "tagline": "Fish Audio TTS project with voice cloning and emotion control",
+    "summary": "Fish Speech is Fish Audio's TTS codebase covering code, API, and WebUI for both the Drama 3 and S2-Pro model generations, with reference-audio voice cloning and inline tags for emotion control. It uses the custom Fish Audio Community License—free for commercial use under $500k annual revenue, with hosted services requiring a separate license—so it is not OSI open source. Only Linux and WSL are supported, with commits as recent as October 2026.",
+    "bestFor": "Creators with 24 GB+ VRAM who need multilingual voiceovers and emotion control",
+    "highlights": [
+      "S2-Pro is a 4B model; Drama 3 is a 35B-A3B MoE model",
+      "Docs require 24 GB VRAM for S2-Pro and 48 GB on NVIDIA GPUs only for Drama 3",
+      "License caps free commercial use at $500k annual revenue; hosted services need a separate license"
+    ],
+    "hardwareNote": "Official docs: S2-Pro requires at least 24 GB VRAM or CPU; Drama 3 requires at least 48 GB VRAM (FP8) on NVIDIA GPUs only.",
+    "license": "Fish Audio Community License v1.0 (custom)"
+  },
+  "cosyvoice": {
+    "tagline": "Alibaba Tongyi Lab multilingual TTS model with Chinese dialect support",
+    "summary": "CosyVoice is a TTS model from Alibaba's Tongyi Lab, led by Fun-CosyVoice3-0.5B, with training and inference scripts in the repo plus zero-shot voice cloning, instruction control, and bidirectional streaming. Its standout strength is Chinese coverage, claiming 9 languages and 18+ Chinese dialects and accents. The repo moved under QwenAudio in 2026, substantive code updates have slowed since May 2026, and install docs cover only Linux and Docker.",
+    "bestFor": "Teams needing multi-dialect Chinese voice synthesis along with training scripts or accelerated deployment",
+    "highlights": [
+      "Claims coverage of 9 languages and 18+ Chinese dialects and accents",
+      "Supports zero-shot voice cloning, instruction control, and streaming latency down to 150 ms",
+      "Includes training scripts, with vLLM acceleration supported for CosyVoice2 and 3"
+    ],
+    "hardwareNote": "README does not specify a VRAM floor; installation and Docker deployment assume an NVIDIA GPU."
+  },
+  "gpt-sovits": {
+    "tagline": "Few-shot voice cloning tool fine-tuned on one minute of audio, with a full training WebUI",
+    "summary": "GPT-SoVITS is bilibili's open-source few-shot voice cloning tool: 5 seconds of reference audio suffices for zero-shot synthesis, while ~1 minute of audio enables higher-similarity fine-tuning. Its built-in WebUI bundles the full pipeline—vocal separation, slicing, ASR labeling, training, and inference—alongside a Windows all-in-one bundle and Chinese docs. Inference supports Chinese, Cantonese, English, Japanese, and Korean; the main repo moved to the bilibili org and remains active in 2026 with V5 on a separate branch.",
+    "bestFor": "Individual creators with only a few minutes of audio who want to clone their own or a character's voice",
+    "highlights": [
+      "Zero-shot synthesis from 5 seconds of audio; fine-tuning with roughly 1 minute of data",
+      "Inference supports Chinese, Cantonese, English, Japanese, and Korean",
+      "Provides an all-in-one Windows bundle (Windows 10+) and Docker images"
+    ],
+    "hardwareNote": "README does not state a VRAM minimum; tested primarily on CUDA, with Apple Silicon and CPU also listed."
+  },
+  "rvc": {
+    "tagline": "Voice conversion and real-time voice changer trained on 10 minutes of speech",
+    "summary": "RVC (Retrieval-based Voice Conversion) is a voice-timbre conversion framework that trains on roughly 10 minutes of clean speech to swap an input voice into a target timbre, with a built-in real-time voice changer UI. It converts existing speech or vocals rather than generating audio from text. The repo was rebuilt with updated code for RTX 50-series GPUs in July 2026, supports only Windows and Ubuntu, and had its last commit in August 2026.",
+    "bestFor": "Users who already have speech or vocal tracks and want to swap timbres or run real-time voice conversion",
+    "highlights": [
+      "Recommends at least 10 minutes of low-noise voice audio for training",
+      "Real-time voice conversion runs at 170 ms end-to-end latency, or 90 ms with an ASIO device",
+      "Updated for Python 3.12 and RTX 50-series GPUs; Windows and Ubuntu only"
+    ],
+    "hardwareNote": "README gives no VRAM figure; AMD and Intel GPUs use DirectML on Windows and fall back to CPU on Linux."
+  },
+  "index-tts": {
+    "tagline": "bilibili zero-shot TTS with independent control over timbre, emotion, and speed",
+    "summary": "IndexTTS is a zero-shot TTS system released by bilibili that clones a voice from a single reference clip without training. Beyond timbre, emotion can be steered via reference audio, an 8-dimensional vector, or text prompts, with adjustable speaking rate. IndexTTS-2.5 supports Chinese, English, Japanese, Spanish, and Arabic (no Chinese dialects). Its custom bilibili Model Use License requires a separate license for entities with over 100M MAU or 1B CNY annual revenue; commits continued through September 2026.",
+    "bestFor": "Chinese content creators who want reference-audio cloning with controllable emotion and pacing",
+    "highlights": [
+      "IndexTTS-2.5 supports Chinese, English, Japanese, Spanish, and Arabic",
+      "Controls emotion via reference audio, 8D vector, or text description, with 0.5–2x speed adjustment",
+      "Custom license requires separate authorization above 100M MAU or 1B CNY annual revenue"
+    ],
+    "hardwareNote": "README gives no VRAM figure; FP16/BF16 inference reduces memory use, and CUDA 12.8+ is needed if CUDA errors occur.",
+    "license": "bilibili Model Use License (custom)"
+  },
+  "funasr": {
+    "tagline": "Chinese-focused speech recognition toolkit under Alibaba's ModelScope",
+    "summary": "FunASR is Alibaba ModelScope's speech recognition toolkit, bundling Chinese-focused models such as Paraformer, SenseVoice, and Fun-ASR-Nano alongside Whisper and Qwen3-ASR, plus VAD, punctuation, and speaker diarization. The code is MIT-licensed while model weights follow individual model cards. It ships with an OpenAI-compatible transcription server and a GGUF runtime, reaching v1.4.29 in November 2026.",
+    "bestFor": "Developers building Chinese transcription, subtitling, or meeting-notes pipelines out of the box",
+    "highlights": [
+      "Includes 800M-parameter models like Fun-ASR-Nano with claimed Chinese dialect and accent support",
+      "Ships with funasr-server offering an OpenAI-compatible transcription API",
+      "Offers a Python-free llama.cpp/GGUF CPU runtime"
+    ],
+    "hardwareNote": "README notes the default PyPI wheel works on CPU; GPU requires a driver-matched PyTorch build. No VRAM figure is stated.",
+    "license": "MIT (code; model weights licensed separately per model card)"
+  },
+  "wangp": {
+    "tagline": "Low-VRAM local video generation launcher by DeepBeepMeep",
+    "summary": "WanGP (formerly Wan2GP) is DeepBeepMeep's browser-based generative launcher optimized for low VRAM. It wraps video models like Wan 2.1/2.2, HunyuanVideo 1.5, and LTX-2 alongside image, audio, and 3D models in a single interface. Its custom WanGP Community License 2.0 is free for local use but requires a separate license for resale or hosting, so it is not OSI open source; commits remained frequent through November 2026.",
+    "bestFor": "Hobbyists with 4–8 GB VRAM who want to run video generation locally",
+    "highlights": [
+      "Claims select models can run on as little as 4 GB VRAM",
+      "Supports NVIDIA GPUs from GTX 10-series and RTX 20-series upward, plus AMD RDNA GPUs",
+      "Runs video models including Wan 2.1/2.2, HunyuanVideo 1.5, and LTX-2"
+    ],
+    "hardwareNote": "Claims select models run on 4 GB VRAM; supports NVIDIA GTX 10-series / RTX 20-series and newer, plus AMD RDNA 2, 3, 3.5, and 4.",
+    "license": "WanGP Community License 2.0 (custom)"
+  }
+}

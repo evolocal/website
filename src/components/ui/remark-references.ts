@@ -1,5 +1,8 @@
-import type { Link, List, ListItem, Paragraph, PhrasingContent, Root } from "mdast";
+import type { Heading, Link, List, ListItem, Paragraph, PhrasingContent, Root } from "mdast";
 import { visit } from "unist-util-visit";
+
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 
 const REF_LINE_RE = /^\[(\d+)\]\s+(.+?)\s*[:：]\s*(https?:\/\/\S+)$/;
 const CITE_RE = /\[(\d+)\]/g;
@@ -10,7 +13,7 @@ interface ParsedReference {
   url: string;
 }
 
-function extractPlainText(node: Paragraph): string | null {
+function extractPlainText(node: Paragraph | Heading): string | null {
   let out = "";
   for (const child of node.children) {
     if (child.type === "text") {
@@ -87,8 +90,9 @@ function buildReferenceList(refs: ParsedReference[]): List {
   };
 }
 
-function linkifyInlineCitations(tree: Root, refNums: Set<string>) {
+function linkifyInlineCitations(tree: Root, refNums: Set<string>, locale: Locale) {
   if (refNums.size === 0) return;
+  const referenceAria = getCommonMessages(locale).markdown.referenceAria;
 
   visit(tree, "paragraph", (paragraph) => {
     const classes = paragraph.data?.hProperties?.className;
@@ -120,7 +124,7 @@ function linkifyInlineCitations(tree: Root, refNums: Set<string>) {
           data: {
             hProperties: {
               className: ["article-cite"],
-              "aria-label": `参考链接 ${num}`,
+              "aria-label": referenceAria(num),
             },
           },
         });
@@ -139,7 +143,7 @@ function linkifyInlineCitations(tree: Root, refNums: Set<string>) {
   });
 }
 
-export function remarkReferences() {
+export function remarkReferences(locale: Locale = DEFAULT_LOCALE) {
   return (tree: Root) => {
     const refNums = new Set<string>();
 
@@ -154,7 +158,7 @@ export function remarkReferences() {
       tree.children[i] = buildReferenceList(refs);
 
       const prev = tree.children[i - 1];
-      if (prev && prev.type === "paragraph") {
+      if (prev && (prev.type === "paragraph" || prev.type === "heading")) {
         const headingText = extractPlainText(prev)?.trim();
         if (headingText && /^(?:参考链接|参考文献|参考资料|References?)$/i.test(headingText)) {
           prev.data = {
@@ -165,6 +169,6 @@ export function remarkReferences() {
       }
     }
 
-    linkifyInlineCitations(tree, refNums);
+    linkifyInlineCitations(tree, refNums, locale);
   };
 }

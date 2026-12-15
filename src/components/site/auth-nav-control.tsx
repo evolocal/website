@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { localizePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
+import { asRoute } from "@/lib/routes";
 import { getSupabaseBrowserClient, isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { signInWithGitHub } from "@/modules/community/client-api";
 
 export function AuthNavControl() {
+  const locale = useLocale();
+  const t = getCommonMessages(locale).nav;
   const mounted = useMounted();
   const [login, setLogin] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +26,7 @@ export function AuthNavControl() {
     let active = true;
     const readLogin = (meta: Record<string, unknown> | undefined) => {
       const name = (meta?.user_name || meta?.preferred_username || meta?.name) as string | undefined;
-      return name?.trim() || "我的空间";
+      return name?.trim() || t.mySpace;
     };
 
     void client.auth.getSession().then(({ data }) => {
@@ -37,16 +43,18 @@ export function AuthNavControl() {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [mounted]);
+  }, [mounted, t.mySpace]);
 
   if (!mounted || !isSupabaseBrowserConfigured()) {
     return null;
   }
 
+  const meHref = localizePath("/me", locale);
+
   if (login) {
     return (
       <Link
-        href="/me"
+        href={asRoute(meHref)}
         className="inline-flex h-8 items-center border border-rule px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
       >
         @{login}
@@ -60,11 +68,11 @@ export function AuthNavControl() {
       disabled={busy}
       onClick={() => {
         setBusy(true);
-        void signInWithGitHub("/me").catch(() => setBusy(false));
+        void signInWithGitHub(meHref).catch(() => setBusy(false));
       }}
       className="inline-flex h-8 cursor-pointer items-center border border-rule bg-transparent px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:opacity-50"
     >
-      {busy ? "跳转中..." : "GitHub 登录"}
+      {busy ? t.redirecting : t.signInGitHub}
     </button>
   );
 }

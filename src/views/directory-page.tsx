@@ -1,0 +1,277 @@
+import Link from "next/link";
+import { X } from "lucide-react";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+
+import {
+  COMMUNITY_SPOTLIGHT_SLUG,
+  CommunityToolSpotlight,
+} from "@/components/site/community-tool-spotlight";
+import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
+import { FilterLayout } from "@/components/site/filter-layout";
+import { StaticDirectoryView } from "@/components/site/static-directory-view";
+import { ToolRow } from "@/components/site/tool-row";
+import { Pagination } from "@/components/ui/pagination";
+import { SearchForm } from "@/components/ui/search-form";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
+import { getContentMessages } from "@/lib/i18n/messages/content";
+import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
+import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { IS_STATIC_EXPORT } from "@/lib/static-export";
+import {
+  getHardwareLabel,
+  getPricingLabel,
+  PLATFORM_LABELS,
+  toolCategory,
+  type HardwareTier,
+  type Platform,
+  type PricingModel,
+} from "@/modules/content/contracts";
+import {
+  buildHref,
+  parseToolFilters,
+  toggleParam,
+  toolFiltersToParams,
+  totalPages,
+  type Params,
+} from "@/modules/content/filters";
+import { PAGE_SIZE, getTool, getToolFacets, listTools, listTopics } from "@/modules/content/queries";
+import { localizeTopicName } from "@/modules/i18n/catalog";
+import type { StaticToolRecord } from "@/modules/static/types";
+
+const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open", "topic"] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
+
+export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
+  const t = getContentMessages(locale).directory;
+  const site = getSiteMeta(locale);
+  const path = localizePath("/directory", locale);
+
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t.metaTitle,
+    description: t.metaDescription,
+    alternates: buildLocaleAlternates("/directory", locale),
+    openGraph: {
+      type: "website",
+      locale: ogLocale(locale),
+      siteName: site.name,
+      url: `${SITE_URL}${path}`,
+      title: `${t.metaTitle} · ${site.name}`,
+      description: t.metaDescription,
+    },
+  };
+}
+
+async function DirectoryBody({
+  searchParams,
+  locale,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  locale: Locale;
+}) {
+  const t = getContentMessages(locale);
+  const directoryPath = localizePath("/directory", locale);
+  const filters = parseToolFilters(await searchParams);
+  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+    listTools(filters),
+    getToolFacets(),
+    listTopics(),
+    getTool(COMMUNITY_SPOTLIGHT_SLUG),
+  ]);
+
+  const base = toolFiltersToParams(filters);
+  const paramsFor = (page: number): Params => ({ ...base, page: page > 1 ? page : undefined });
+  const hrefFor = (key: string, value: string) => buildHref(directoryPath, toggleParam(base, key, value));
+  const clearHrefFor = (key: string) => {
+    const next: Params = { ...base, page: undefined };
+    delete next[key];
+    return buildHref(directoryPath, next);
+  };
+
+  const labelFor = (key: FilterKey, value: string): string => {
+    switch (key) {
+      case "category":
+        return toolCategory(value, locale).label;
+      case "platform":
+        return PLATFORM_LABELS[value as Platform] ?? value;
+      case "pricing":
+        return getPricingLabel(value as PricingModel, locale) ?? value;
+      case "hardware":
+        return getHardwareLabel(value as HardwareTier, locale) ?? value;
+      case "open":
+        return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
+      case "topic": {
+        const fallback = topicList.find((topic) => topic.slug === value)?.name ?? value;
+        return localizeTopicName(value, fallback, locale);
+      }
+    }
+  };
+
+  const sep = locale === "zh" ? "：" : ": ";
+  const chips = FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
+    key,
+    label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
+    href: clearHrefFor(key),
+  }));
+
+  const pages = totalPages(total, PAGE_SIZE.tools);
+  const hasAnyFilter = filters.q !== "" || chips.length > 0;
+  const hiddenParams = Object.fromEntries(
+    Object.entries(base).flatMap(([key, value]) =>
+      key === "q" || key === "page" || value === undefined || value === "" ? [] : [[key, String(value)]],
+    ),
+  );
+
+  return (
+    <>
+      <CommunityToolSpotlight tool={spotlightTool} locale={locale} />
+
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+        <SearchForm
+          action={directoryPath}
+          defaultValue={filters.q}
+          placeholder={t.directory.searchPlaceholder}
+          className="w-full sm:w-96"
+          hiddenParams={hiddenParams}
+          locale={locale}
+        />
+        <SortLinks
+          label={t.common.sortLabel}
+          current={filters.sort}
+          options={[
+            {
+              value: "recommended",
+              label: t.directory.sortRecommended,
+              href: buildHref(directoryPath, { ...base, sort: undefined, page: undefined }),
+            },
+            {
+              value: "popular",
+              label: t.directory.sortPopular,
+              href: buildHref(directoryPath, { ...base, sort: "popular", page: undefined }),
+            },
+            {
+              value: "newest",
+              label: t.directory.sortNewest,
+              href: buildHref(directoryPath, { ...base, sort: "newest", page: undefined }),
+            },
+          ]}
+        />
+      </div>
+
+      <FilterLayout
+        locale={locale}
+        summary={
+          <>
+            <p className="font-mono text-[13px] leading-6 text-ink-2">
+              {t.directory.totalTools(total, filters.q || undefined)}
+            </p>
+            <ActiveFilters chips={chips} locale={locale} />
+          </>
+        }
+        panel={
+          <FilterPanel
+            groups={directoryFilterGroups({
+              facets,
+              filters,
+              hrefFor,
+              clearHrefFor,
+              topics: topicList,
+              locale,
+            })}
+          />
+        }
+        results={
+          <>
+            {items.length === 0 ? (
+              <div className="border-b border-rule py-10">
+                <p className="font-display text-xl leading-snug tracking-[-0.01em]">{t.directory.emptyTitle}</p>
+                <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">
+                  {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
+                </p>
+                {hasAnyFilter && (
+                  <Link
+                    href={asRoute(directoryPath)}
+                    className="mt-4 inline-flex items-center gap-1.5 border border-ink px-3 py-1.5 text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                    {t.common.clearFilters}
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <ul className="border-t border-rule">
+                {items.map((tool) => (
+                  <ToolRow key={tool.slug} tool={tool} locale={locale} />
+                ))}
+              </ul>
+            )}
+
+            <Pagination
+              page={filters.page}
+              totalPages={pages}
+              hrefFor={(page) => buildHref(directoryPath, paramsFor(page))}
+              locale={locale}
+            />
+          </>
+        }
+      />
+    </>
+  );
+}
+
+async function StaticDirectoryBody({ locale }: { locale: Locale }) {
+  const defaultFilters = parseToolFilters({});
+  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+    listTools(defaultFilters),
+    getToolFacets(),
+    listTopics(),
+    getTool(COMMUNITY_SPOTLIGHT_SLUG),
+  ]);
+  const initialItems: StaticToolRecord[] = items.map((tool) => ({
+    ...tool,
+    verifiedAt: tool.verifiedAt?.toISOString() ?? null,
+    searchTitle: "",
+    searchBody: "",
+  }));
+  const initialTopics = topicList.map((topic) => ({ slug: topic.slug, name: topic.name }));
+
+  return (
+    <>
+      <CommunityToolSpotlight tool={spotlightTool} locale={locale} />
+      <StaticDirectoryView
+        initialItems={initialItems}
+        initialTotal={total}
+        initialFacets={facets}
+        initialTopics={initialTopics}
+        locale={locale}
+      />
+    </>
+  );
+}
+
+export function DirectoryPageView({
+  searchParams,
+  locale = DEFAULT_LOCALE,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  locale?: Locale;
+}) {
+  const t = getContentMessages(locale).directory;
+
+  return (
+    <div className="page-container py-10 lg:py-14">
+      <SectionHeading as="h1" title={t.headingTitle} note={t.headingNote} />
+      <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
+        {IS_STATIC_EXPORT ? (
+          <StaticDirectoryBody locale={locale} />
+        ) : (
+          <DirectoryBody searchParams={searchParams} locale={locale} />
+        )}
+      </Suspense>
+    </div>
+  );
+}

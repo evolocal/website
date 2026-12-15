@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 
 import { ThemeProvider } from "@/components/theme-provider";
-import { SITE } from "@/lib/site";
+import { LocaleProvider } from "@/lib/i18n/context";
+import { getSiteMeta } from "@/lib/site";
 
 import "./globals.css";
 
@@ -41,26 +42,30 @@ const chakraPetch = localFont({
   adjustFontFallback: "Arial",
 });
 
+const DEFAULT_SITE = getSiteMeta("en");
+
 // 根布局会预渲染为静态外壳，此处不写入依赖部署环境的 SITE_URL。
 export const metadata: Metadata = {
   title: {
-    default: `${SITE.name} · ${SITE.title}`,
-    template: `%s · ${SITE.name}`,
+    default: `${DEFAULT_SITE.name} · ${DEFAULT_SITE.title}`,
+    template: `%s · ${DEFAULT_SITE.name}`,
   },
-  description: SITE.description,
-  applicationName: SITE.name,
+  description: DEFAULT_SITE.description,
+  applicationName: DEFAULT_SITE.name,
   robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="zh-CN"
+      lang="en"
       suppressHydrationWarning
       className={`${grotesk.variable} ${geologica.variable} ${jetbrainsMono.variable} ${chakraPetch.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <LocaleProvider locale="en">{children}</LocaleProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

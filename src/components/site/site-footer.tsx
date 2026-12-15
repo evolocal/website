@@ -4,53 +4,61 @@ import { Rss, Search } from "lucide-react";
 import "./site-chrome.css";
 import { FooterWordmark } from "@/components/site/footer-wordmark";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL, SITE } from "@/lib/site";
 
-const FOOTER_COLUMNS = [
-  {
-    heading: "导航",
-    links: [
-      { href: "/directory", label: "工具目录" },
-      { href: "/benchmarks", label: "实测榜单" },
-      { href: "/blog", label: "博客" },
-      { href: "/feed", label: "最新动态" },
-    ],
-  },
-  {
-    heading: "InferYard",
-    links: [
-      { href: "/#inferyard", label: "项目介绍" },
-      { href: INFERYARD_DOWNLOAD_URL, label: "下载 Studio", external: true },
-      { href: INFERYARD_REPO_URL, label: "GitHub", external: true },
-    ],
-  },
-  {
-    heading: "关于",
-    links: [
-      { href: "/about", label: "关于本站" },
-      { href: "/feedback", label: "问题反馈" },
-      { href: "/search", label: "站内搜索" },
-      { href: "/blog/feed.xml", label: "博客 RSS", external: true },
-      { href: "/sitemap.xml", label: "站点地图", external: true },
-    ],
-  },
-] as const;
+export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+  const t = getCommonMessages(locale).footer;
+  const columns = [
+    {
+      heading: t.navHeading,
+      links: [
+        { href: localizePath("/directory", locale), label: getCommonMessages(locale).nav.directory },
+        { href: localizePath("/benchmarks", locale), label: getCommonMessages(locale).nav.benchmarks },
+        { href: localizePath("/blog", locale), label: getCommonMessages(locale).nav.blog },
+        { href: localizePath("/feed", locale), label: getCommonMessages(locale).nav.feed },
+      ],
+    },
+    {
+      heading: t.inferyardHeading,
+      links: [
+        { href: localizePath("/#inferyard", locale), label: t.inferyardIntro },
+        { href: INFERYARD_DOWNLOAD_URL, label: t.downloadStudio, external: true },
+        { href: INFERYARD_REPO_URL, label: t.github, external: true },
+      ],
+    },
+    {
+      heading: t.aboutHeading,
+      links: [
+        { href: localizePath("/about", locale), label: t.aboutSite },
+        { href: localizePath("/feedback", locale), label: t.feedback },
+        { href: localizePath("/search", locale), label: t.siteSearch },
+        { href: localizePath("/blog/feed.xml", locale), label: t.blogRss, external: true },
+        { href: "/sitemap.xml", label: t.sitemap, external: true },
+      ],
+    },
+  ] as const;
 
-export function SiteFooter() {
   return (
     <footer className="v-footer">
       <div className="v-chrome-container">
         <div className="v-footer__top">
           <div className="v-footer__brand-col">
-            <Link href="/" className="v-footer__brand" aria-label={`${SITE.name} 首页`}>
+            <Link
+              href={asRoute(localizePath("/", locale))}
+              className="v-footer__brand"
+              aria-label={t.homeAria}
+            >
               <BrandLogo className="v-footer__brand-logo" eager={false} />
             </Link>
-            <p className="v-footer__bio">把 AI 跑在自己的设备上。</p>
+            <p className="v-footer__bio">{t.bio}</p>
           </div>
 
           <div className="v-footer__cols">
-            {FOOTER_COLUMNS.map((col) => (
+            {columns.map((col) => (
               <nav key={col.heading} aria-label={col.heading} className="v-footer__col">
                 <h2 className="v-footer__col-title">{col.heading}</h2>
                 <ul className="v-footer__col-list">
@@ -76,10 +84,20 @@ export function SiteFooter() {
         <div className="v-footer__bar">
           <p className="v-footer__copy">© 2026 {SITE.name}</p>
           <div className="v-footer__utils">
-            <Link href="/search" className="v-footer__icon-btn" aria-label="站内搜索" title="站内搜索">
+            <Link
+              href={asRoute(localizePath("/search", locale))}
+              className="v-footer__icon-btn"
+              aria-label={t.siteSearch}
+              title={t.siteSearch}
+            >
               <Search size={15} strokeWidth={1.6} aria-hidden="true" />
             </Link>
-            <a href="/feed.xml" className="v-footer__icon-btn" aria-label="RSS 订阅" title="RSS 订阅">
+            <a
+              href={localizePath("/feed.xml", locale)}
+              className="v-footer__icon-btn"
+              aria-label={t.rssFeed}
+              title={t.rssFeed}
+            >
               <Rss size={15} strokeWidth={1.6} aria-hidden="true" />
             </a>
           </div>

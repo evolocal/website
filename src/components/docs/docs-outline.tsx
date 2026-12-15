@@ -2,10 +2,23 @@
 
 import { useEffect, useState } from "react";
 
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+
 import { subscribeActiveHeading } from "./docs-scroll-spy";
 import type { DocsHeading } from "./docs-types";
 
-export function DocsOutline({ headings }: { headings: readonly DocsHeading[] }) {
+export function DocsOutline({
+  headings,
+  locale: explicitLocale,
+}: {
+  headings: readonly DocsHeading[];
+  locale?: Locale;
+}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).docs;
   const [activeId, setActiveId] = useState<string | null>(headings[0]?.id ?? null);
 
   useEffect(() => {
@@ -17,9 +30,9 @@ export function DocsOutline({ headings }: { headings: readonly DocsHeading[] }) 
   }
 
   return (
-    <aside className="docs-outline" aria-label="本文小节">
-      <p className="docs-outline__label">本文小节</p>
-      <nav aria-label="本页大纲">
+    <aside className="docs-outline" aria-label={t.outlineHeading}>
+      <p className="docs-outline__label">{t.outlineHeading}</p>
+      <nav aria-label={t.outlineNavAria}>
         <ol className="docs-outline__list">
           {headings.map((heading) => {
             const isCurrent = activeId === heading.id;

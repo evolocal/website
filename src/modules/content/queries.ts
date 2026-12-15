@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { feedItems, getDatabase, sources, tools, topics } from "@/db";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { BlogPostSummary } from "@/modules/blog/parse";
 import { searchBlogPosts } from "@/modules/blog/posts";
 import { tokenize } from "@/modules/search/tokenize";
@@ -275,7 +276,10 @@ export async function getFeedFacets(): Promise<FeedFacets> {
   return facets;
 }
 
-export async function searchAll(filters: SearchFilters): Promise<SearchResults> {
+export async function searchAll(
+  filters: SearchFilters,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<SearchResults> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CONTENT_TAG, FEED_TAG);
@@ -285,7 +289,7 @@ export async function searchAll(filters: SearchFilters): Promise<SearchResults> 
   const db = getDatabase();
   const [toolRows, postRows, items, itemTotal] = await Promise.all([
     searchTools(db, query, SEARCH_LIMITS.tools),
-    searchBlogPosts(filters.q, SEARCH_LIMITS.posts),
+    searchBlogPosts(filters.q, SEARCH_LIMITS.posts, locale),
     searchFeedItems(db, query, PAGE_SIZE.searchItems, (filters.page - 1) * PAGE_SIZE.searchItems),
     countSearchFeedItems(db, query),
   ]);

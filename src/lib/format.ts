@@ -1,31 +1,68 @@
-const TZ = "Asia/Shanghai";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
-const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", timeZone: TZ });
-const fullDate = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: TZ });
-const fullDateTime = new Intl.DateTimeFormat("zh-CN", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: TZ,
-});
+const TZ_ZH = "Asia/Shanghai";
+const TZ_EN = "UTC";
 
-export const formatShortDate = (date: Date) => shortDate.format(date).replace("/", "-");
+const shortDateByLocale: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: TZ_EN }),
+  zh: new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", timeZone: TZ_ZH }),
+};
 
-export const formatFullDate = (date: Date) => fullDate.format(date);
+const fullDateByLocale: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: TZ_EN }),
+  zh: new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", timeZone: TZ_ZH }),
+};
 
-export const formatDateTime = (date: Date) => fullDateTime.format(date);
+const fullDateTimeByLocale: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: TZ_EN,
+  }),
+  zh: new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: TZ_ZH,
+  }),
+};
 
-export function formatRelativeTime(date: Date, now: Date = new Date()): string {
+export function formatShortDate(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  const formatted = shortDateByLocale[locale].format(date);
+  return locale === "zh" ? formatted.replace("/", "-") : formatted;
+}
+
+export function formatFullDate(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return fullDateByLocale[locale].format(date);
+}
+
+export function formatDateTime(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return fullDateTimeByLocale[locale].format(date);
+}
+
+export function formatRelativeTime(
+  date: Date,
+  now: Date = new Date(),
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const diffMs = now.getTime() - date.getTime();
   const minutes = Math.round(diffMs / 60_000);
-  if (minutes < 1) return "刚刚";
-  if (minutes < 60) return `${minutes} 分钟前`;
+  if (minutes < 1) return locale === "zh" ? "刚刚" : "just now";
+  if (minutes < 60) return locale === "zh" ? `${minutes} 分钟前` : `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
+  if (hours < 24) return locale === "zh" ? `${hours} 小时前` : `${hours}h ago`;
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} 天前`;
-  return formatFullDate(date);
+  if (days < 7) return locale === "zh" ? `${days} 天前` : `${days}d ago`;
+  return formatFullDate(date, locale);
+}
+
+export function formatIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }

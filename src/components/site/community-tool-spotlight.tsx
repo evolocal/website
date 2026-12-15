@@ -5,9 +5,13 @@ import { ToolLogo } from "@/components/site/tool-logo";
 import { platformSummary, shortLicense } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getContentMessages } from "@/lib/i18n/messages/content";
+import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { INFERYARD_REPO_URL } from "@/lib/site";
 import type { Platform } from "@/modules/content/contracts";
+import { localizeToolListItem } from "@/modules/i18n/catalog";
 
 export const COMMUNITY_SPOTLIGHT_SLUG = "inferyard";
 
@@ -22,32 +26,39 @@ export interface CommunitySpotlightTool {
   stars: number | null;
 }
 
-export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = {
-  slug: COMMUNITY_SPOTLIGHT_SLUG,
-  name: "InferYard",
-  tagline: "本社区开源的本地大模型评测与推理管理工作台，实测质量与速度",
-  license: "MIT",
-  platforms: ["macos", "windows", "linux"],
-  websiteUrl: INFERYARD_REPO_URL,
-  repoUrl: INFERYARD_REPO_URL,
-  stars: null,
-};
+export function getCommunitySpotlightFallback(locale: Locale = DEFAULT_LOCALE): CommunitySpotlightTool {
+  return {
+    slug: COMMUNITY_SPOTLIGHT_SLUG,
+    name: "InferYard",
+    tagline: getContentMessages(locale).spotlight.fallbackTagline,
+    license: "MIT",
+    platforms: ["macos", "windows", "linux"],
+    websiteUrl: INFERYARD_REPO_URL,
+    repoUrl: INFERYARD_REPO_URL,
+    stars: null,
+  };
+}
 
-const SPOTLIGHT_PILLARS = [
-  "按硬件推荐模型",
-  "支持多种推理引擎",
-  "通过插件接入 Magpie",
-] as const;
+export const COMMUNITY_SPOTLIGHT_FALLBACK: CommunitySpotlightTool = getCommunitySpotlightFallback("en");
 
-export function CommunityToolSpotlight({ tool }: { tool: CommunitySpotlightTool | null }) {
-  const item = tool ?? COMMUNITY_SPOTLIGHT_FALLBACK;
+export function CommunityToolSpotlight({
+  tool,
+  locale = DEFAULT_LOCALE,
+}: {
+  tool: CommunitySpotlightTool | null;
+  locale?: Locale;
+}) {
+  const t = getContentMessages(locale).spotlight;
+  const rawItem = tool ?? getCommunitySpotlightFallback(locale);
+  const item = localizeToolListItem(rawItem, locale);
   const hasDetailPage = tool !== null;
-  const detailHref = asRoute(`/tools/${item.slug}`);
+  const detailHref = asRoute(localizePath(`/tools/${item.slug}`, locale));
+  const benchmarksHref = asRoute(localizePath("/benchmarks", locale));
   const repoHref = item.repoUrl ?? item.websiteUrl;
 
   return (
     <section
-      aria-label="本社区开源项目推荐"
+      aria-label={t.ariaLabel}
       className="relative mt-7 border border-ink px-5 py-5 sm:px-7 sm:py-6"
     >
       <CropMarks />
@@ -66,10 +77,10 @@ export function CommunityToolSpotlight({ tool }: { tool: CommunitySpotlightTool 
                 )}
               </h2>
               <span className="bg-ink px-1.5 py-0.5 font-mono text-[11px] leading-4 tracking-[0.08em] text-paper">
-                社区出品
+                {t.badge}
               </span>
               <span className="font-mono text-xs leading-5 tracking-[0.06em] text-seal">
-                开源免费 · {shortLicense(item.license)}
+                {t.openSourcePrefix} · {shortLicense(item.license)}
               </span>
             </div>
 
@@ -78,8 +89,8 @@ export function CommunityToolSpotlight({ tool }: { tool: CommunitySpotlightTool 
             </p>
 
             <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs leading-5 text-ink-3">
-              <li>{platformSummary(item.platforms)}</li>
-              {SPOTLIGHT_PILLARS.map((pillar) => (
+              <li>{platformSummary(item.platforms, 3, locale)}</li>
+              {t.pillars.map((pillar) => (
                 <li key={pillar} className="inline-flex items-center gap-1.5">
                   <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
                   <span>{pillar}</span>
@@ -98,11 +109,11 @@ export function CommunityToolSpotlight({ tool }: { tool: CommunitySpotlightTool 
         <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
           {hasDetailPage && (
             <ButtonLink href={detailHref} variant="solid" size="sm">
-              查看详情
+              {t.viewDetails}
             </ButtonLink>
           )}
-          <ButtonLink href="/benchmarks" variant="outline" size="sm">
-            社区测评榜
+          <ButtonLink href={benchmarksHref} variant="outline" size="sm">
+            {t.benchmarksCta}
           </ButtonLink>
           <ButtonAnchor href={repoHref} variant={hasDetailPage ? "ghost" : "solid"} size="sm">
             GitHub

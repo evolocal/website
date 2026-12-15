@@ -3,27 +3,32 @@ import Link from "next/link";
 
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ButtonAnchor } from "@/components/ui/button";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getLandingMessages } from "@/lib/i18n/messages/landing";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
 
-const FEATURES = [
-  {
-    icon: <Cpu aria-hidden />,
-    title: "按硬件推荐模型",
-    detail: "结合可用内存、显存和实测表现，为编程、长文本处理等任务推荐合适的模型。",
-  },
-  {
-    icon: <Layers aria-hidden />,
-    title: "运行多种推理引擎",
-    detail: "按设备选用 llama.cpp、mlx-lm、vLLM 等引擎，实测不同配置的速度和内存占用。",
-  },
-  {
-    icon: <span className="v-inferyard__magpie" aria-hidden />,
-    title: "通过插件接入 Magpie",
-    detail: "在 Studio 一键打开接入向导。配置好 InferYard 插件后，Magpie 会自动发现本机运行的模型，供 Agent 直接调用。",
-  },
-] as const;
+export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+  const t = getLandingMessages(locale).inferyard;
+  const features = [
+    {
+      icon: <Cpu aria-hidden />,
+      title: t.features.recommendTitle,
+      detail: t.features.recommendDetail,
+    },
+    {
+      icon: <Layers aria-hidden />,
+      title: t.features.enginesTitle,
+      detail: t.features.enginesDetail,
+    },
+    {
+      icon: <span className="v-inferyard__magpie" aria-hidden />,
+      title: t.features.magpieTitle,
+      detail: t.features.magpieDetail,
+    },
+  ] as const;
 
-export function LandingInferYard() {
   return (
     <section id="inferyard" className="v-inferyard v-container" aria-labelledby="inferyard-title">
       <div className="v-inferyard__grid">
@@ -42,24 +47,28 @@ export function LandingInferYard() {
               </span>
             </ButtonAnchor>
           </div>
-          <p>
-            InferYard 是 EvoLocal Lab 社区开发的开源 AI 工作台。用它挑选模型、启动本地推理服务，还能把实测结果分享给使用同款硬件的人。
-          </p>
+          <p>{t.description}</p>
           <div className="v-inferyard__actions">
             <a href={INFERYARD_DOWNLOAD_URL} className="v-btn">
               <Download aria-hidden />
-              <span>下载 <span className="sr-only">InferYard </span>Studio</span>
+              <span>
+                {t.downloadPrefix} <span className="sr-only">InferYard </span>
+                {t.downloadProduct}
+              </span>
             </a>
-            <Link href="/benchmarks" className="v-text-link">
-              查看实测榜单 <ArrowRight aria-hidden />
+            <Link href={asRoute(localizePath("/benchmarks", locale))} className="v-text-link">
+              {t.viewBenchmarks} <ArrowRight aria-hidden />
             </Link>
           </div>
           <div className="v-inferyard__platforms">macOS · Windows · Linux</div>
         </div>
         <dl className="v-inferyard__features">
-          {FEATURES.map(({ icon, title, detail }) => (
+          {features.map(({ icon, title, detail }) => (
             <div key={title}>
-              <dt>{icon}{title}</dt>
+              <dt>
+                {icon}
+                {title}
+              </dt>
               <dd>{detail}</dd>
             </div>
           ))}

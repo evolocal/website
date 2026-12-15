@@ -4,6 +4,8 @@ import type { UrlObject } from "node:url";
 import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -46,7 +48,14 @@ export function ButtonLink({ className, variant, size, ...props }: ButtonLinkPro
   return <Link className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
-export function ButtonAnchor({ className, variant, size, children, ...props }: ButtonAppearance & ComponentProps<"a">) {
+export function ButtonAnchor({
+  className,
+  variant,
+  size,
+  locale = DEFAULT_LOCALE,
+  children,
+  ...props
+}: ButtonAppearance & ComponentProps<"a"> & { locale?: Locale }) {
   return (
     <a
       target="_blank"
@@ -55,7 +64,7 @@ export function ButtonAnchor({ className, variant, size, children, ...props }: B
       {...props}
     >
       {children}
-      <span className="sr-only">（在新标签页打开）</span>
+      <span className="sr-only">{getCommonMessages(locale).markdown.opensInNewTab}</span>
     </a>
   );
 }

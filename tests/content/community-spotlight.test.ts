@@ -28,41 +28,59 @@ describe("CommunityToolSpotlight (InferYard)", () => {
     expect(getToolLogo(COMMUNITY_SPOTLIGHT_SLUG)?.src).toBe("/images/tools/inferyard.svg");
   });
 
-  it("在有条目数据与降级空值两种状态下均能正确渲染社区出品图版", () => {
-    const htmlWithTool = renderToStaticMarkup(
+  it("在有条目数据与降级空值两种状态下均能正确渲染中英文社区出品图版", () => {
+    const htmlWithToolEn = renderToStaticMarkup(
       createElement(CommunityToolSpotlight, {
         tool: { ...COMMUNITY_SPOTLIGHT_FALLBACK, stars: 128 },
       }),
     );
-    expect(htmlWithTool).toContain("InferYard");
-    expect(htmlWithTool).toContain("社区出品");
-    expect(htmlWithTool).toContain('href="/tools/inferyard"');
-    expect(htmlWithTool).toContain('href="/benchmarks"');
-    expect(htmlWithTool).toContain("128");
+    expect(htmlWithToolEn).toContain("InferYard");
+    expect(htmlWithToolEn).toContain("COMMUNITY");
+    expect(htmlWithToolEn).toContain('href="/tools/inferyard"');
+    expect(htmlWithToolEn).toContain('href="/benchmarks"');
+    expect(htmlWithToolEn).toContain("128");
 
-    const htmlFallback = renderToStaticMarkup(
+    const htmlFallbackEn = renderToStaticMarkup(
       createElement(CommunityToolSpotlight, { tool: null }),
     );
-    expect(htmlFallback).toContain("InferYard");
-    expect(htmlFallback).toContain("社区出品");
-    expect(htmlFallback).not.toContain('href="/tools/inferyard"');
-    expect(htmlFallback).toContain('href="https://github.com/evolocal/inferyard"');
+    expect(htmlFallbackEn).toContain("InferYard");
+    expect(htmlFallbackEn).toContain("COMMUNITY");
+    expect(htmlFallbackEn).not.toContain('href="/tools/inferyard"');
+    expect(htmlFallbackEn).toContain('href="https://github.com/evolocal/inferyard"');
+
+    const htmlWithToolZh = renderToStaticMarkup(
+      createElement(CommunityToolSpotlight, {
+        tool: { ...COMMUNITY_SPOTLIGHT_FALLBACK, stars: 128 },
+        locale: "zh",
+      }),
+    );
+    expect(htmlWithToolZh).toContain("社区出品");
+    expect(htmlWithToolZh).toContain('href="/zh/tools/inferyard"');
+    expect(htmlWithToolZh).toContain('href="/zh/benchmarks"');
   });
 });
 
-it("实测榜单直接提供 Studio 下载与 Star 入口，展开后可按 Studio 实际操作推送摘要并查看进度", () => {
-  const $ = load(renderToStaticMarkup(createElement(InferYardGuide)));
+it("实测榜单中英文均提供 Studio 下载与 Star 入口，展开后展示推送指引与我的空间链接", () => {
   const repo = "https://github.com/evolocal/inferyard";
-  const actions = $("a").not("details a");
-  expect($('img[src="/images/tools/inferyard.svg"]')).toHaveLength(1);
-  expect(actions.filter(`[href="${repo}/releases/latest"]`).text()).toContain("Studio");
-  expect(actions.filter(`[href="${repo}"]`).text()).toContain("github.com/evolocal/inferyard");
-  expect(actions.filter(`[href="${repo}"]`).text()).toContain("Star");
 
-  const guide = $("details");
-  expect(guide.is("[open]")).toBe(false);
-  expect(guide.find("summary").text()).toContain("上传");
-  expect(guide.text()).toContain("新建测评");
-  expect(guide.text()).toContain("推送到社区");
-  expect(guide.find('a[href="/me"]')).toHaveLength(1);
+  const $en = load(renderToStaticMarkup(createElement(InferYardGuide)));
+  const actionsEn = $en("a").not("details a");
+  expect($en('img[src="/images/tools/inferyard.svg"]')).toHaveLength(1);
+  expect(actionsEn.filter(`[href="${repo}/releases/latest"]`).text()).toContain("Studio");
+  expect(actionsEn.filter(`[href="${repo}"]`).text()).toContain("github.com/evolocal/inferyard");
+  expect(actionsEn.filter(`[href="${repo}"]`).text()).toContain("Star");
+
+  const guideEn = $en("details");
+  expect(guideEn.is("[open]")).toBe(false);
+  expect(guideEn.find("summary").text()).toMatch(/upload/i);
+  expect(guideEn.text()).toContain("New Benchmark");
+  expect(guideEn.text()).toContain("Push to Community");
+  expect(guideEn.find('a[href="/me"]')).toHaveLength(1);
+
+  const $zh = load(renderToStaticMarkup(createElement(InferYardGuide, { locale: "zh" })));
+  const guideZh = $zh("details");
+  expect(guideZh.find("summary").text()).toContain("上传");
+  expect(guideZh.text()).toContain("新建测评");
+  expect(guideZh.text()).toContain("推送到社区");
+  expect(guideZh.find('a[href="/zh/me"]')).toHaveLength(1);
 });

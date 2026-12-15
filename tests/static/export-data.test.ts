@@ -32,23 +32,30 @@ const SAMPLE_FEED: StaticFeedRecord[] = [
 ];
 
 describe("static SEO & headers renderers", () => {
-  it("生成合法的 feed.xml、sitemap.xml、robots.txt 与 Cloudflare _headers", () => {
-    const rss = renderStaticFeedXml(
+  it("生成合法的双语 feed.xml、sitemap.xml、robots.txt 与 Cloudflare _headers", () => {
+    const rssEn = renderStaticFeedXml(
       [...SAMPLE_FEED, { ...SAMPLE_FEED[0]!, id: 3, url: "https://example.com/no-date", publishedAt: null }],
       "https://evolocal.ai",
+      "en",
     );
-    expect(rss).toContain("<rss version=\"2.0\"");
-    expect(rss).toContain("Ollama 发布 v0.40.20");
-    expect(rss).toContain("https://evolocal.ai/feed.xml");
-    expect(rss).not.toContain("<pubDate></pubDate>");
+    expect(rssEn).toContain('<rss version="2.0"');
+    expect(rssEn).toContain("<language>en-us</language>");
+    expect(rssEn).toContain("Ollama v0.40.20");
+    expect(rssEn).toContain("https://evolocal.ai/feed.xml");
+    expect(rssEn).not.toContain("<pubDate></pubDate>");
+
+    const rssZh = renderStaticFeedXml(SAMPLE_FEED, "https://evolocal.ai", "zh");
+    expect(rssZh).toContain("<language>zh-cn</language>");
+    expect(rssZh).toContain("Ollama 发布 v0.40.20");
+    expect(rssZh).toContain("https://evolocal.ai/zh/feed.xml");
 
     const blogSample: StaticBlogRecord[] = [
       {
         slug: "local-ai-hardware-math",
         issueNumber: 1,
-        title: "本地大模型硬件指南",
-        description: "从 Hugging Face 看懂显存与带宽。",
-        summary: "把本地推理的硬件边界算清楚。",
+        title: "Local LLM Hardware Guide",
+        description: "Reading VRAM and memory bandwidth from Hugging Face.",
+        summary: "Calculate real local inference hardware boundaries.",
         author: "guoxudong",
         tags: ["VRAM", "KV Cache"],
         publishedAt: "2026-11-30T07:12:00.000Z",
@@ -58,9 +65,15 @@ describe("static SEO & headers renderers", () => {
         searchBody: "",
       },
     ];
-    const blogRss = renderStaticBlogFeedXml(blogSample, "https://evolocal.ai");
-    expect(blogRss).toContain("https://evolocal.ai/blog/feed.xml");
-    expect(blogRss).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
+    const blogRssEn = renderStaticBlogFeedXml(blogSample, "https://evolocal.ai", "en");
+    expect(blogRssEn).toContain("<language>en-us</language>");
+    expect(blogRssEn).toContain("https://evolocal.ai/blog/feed.xml");
+    expect(blogRssEn).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
+
+    const blogRssZh = renderStaticBlogFeedXml(blogSample, "https://evolocal.ai", "zh");
+    expect(blogRssZh).toContain("<language>zh-cn</language>");
+    expect(blogRssZh).toContain("https://evolocal.ai/zh/blog/feed.xml");
+    expect(blogRssZh).toContain("https://evolocal.ai/zh/blog/local-ai-hardware-math");
 
     const sitemap = renderStaticSitemapXml(
       {
@@ -70,13 +83,20 @@ describe("static SEO & headers renderers", () => {
       "https://evolocal.ai",
     );
     expect(sitemap).toContain("https://evolocal.ai/tools/ollama");
+    expect(sitemap).toContain("https://evolocal.ai/zh/tools/ollama");
     expect(sitemap).toContain("https://evolocal.ai/benchmarks");
+    expect(sitemap).toContain("https://evolocal.ai/zh/benchmarks");
+    expect(sitemap).toContain('hreflang="zh-CN"');
+    expect(sitemap).toContain('hreflang="x-default"');
     expect(sitemap).not.toContain("/topics");
     expect(sitemap).toContain("https://evolocal.ai/blog");
     expect(sitemap).toContain("https://evolocal.ai/blog/local-ai-hardware-math");
+    expect(sitemap).toContain("https://evolocal.ai/zh/blog/local-ai-hardware-math");
 
     const robots = renderStaticRobotsTxt("https://evolocal.ai");
     expect(robots).toContain("Disallow: /admin");
+    expect(robots).toContain("Disallow: /search");
+    expect(robots).toContain("Disallow: /zh/search");
     expect(robots).toContain("Sitemap: https://evolocal.ai/sitemap.xml");
 
     const previewRobots = renderStaticRobotsTxt("https://evolocal.ai", true);
@@ -87,6 +107,8 @@ describe("static SEO & headers renderers", () => {
     expect(headers).toContain("X-Frame-Options: DENY");
     expect(headers).toContain("X-Content-Type-Options: nosniff");
     expect(headers).toContain("/blog/feed.xml");
+    expect(headers).toContain("/zh/feed.xml");
+    expect(headers).toContain("/zh/blog/feed.xml");
     const globalSection = headers.split("\n\n")[0] ?? "";
     expect(globalSection).not.toContain("X-Robots-Tag:");
     expect(headers).toContain("/admin\n  Cache-Control: no-store, max-age=0\n  X-Robots-Tag: noindex, nofollow");

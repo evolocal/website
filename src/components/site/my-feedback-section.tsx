@@ -5,22 +5,28 @@ import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
+import { formatFullDate } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommunityFeedbackMessages } from "@/lib/i18n/messages/community-feedback";
+import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import {
   closeMyFeedbackTicket,
   deleteMyFeedbackTicket,
 } from "@/modules/community/feedback-client-api";
 import {
-  FEEDBACK_CATEGORY_LABEL,
-  FEEDBACK_SOURCE_LABEL,
-  FEEDBACK_STATUS_LABEL,
+  getFeedbackCategoryLabel,
+  getFeedbackSourceLabel,
+  getFeedbackStatusLabel,
   type FeedbackStatus,
   type MyFeedbackTicket,
 } from "@/modules/community/feedback-contracts";
 
-function formatDate(iso: string): string {
-  return iso.slice(0, 10);
+function formatLocalizedDate(iso: string, locale: Locale): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  return formatFullDate(parsed, locale);
 }
 
 function statusClass(status: FeedbackStatus): string {
@@ -50,21 +56,27 @@ function parseHashTicketId(hash: string): number | null {
 function FeedbackTicketRow({
   item,
   highlighted,
+  locale,
   onUpdated,
   onDeleted,
 }: {
   item: MyFeedbackTicket;
   highlighted: boolean;
+  locale: Locale;
   onUpdated: (next: MyFeedbackTicket) => void;
   onDeleted: () => void;
 }) {
+  const t = getCommunityFeedbackMessages(locale).myFeedback;
   const [confirmClose, setConfirmClose] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const metaParts = [
-    item.app_version && `版本 ${item.app_version}`,
+    item.app_version && t.versionMeta(item.app_version),
     item.os_platform,
     item.hardware_label || item.hardware_class,
   ].filter(Boolean);
@@ -76,14 +88,28 @@ function FeedbackTicketRow({
     setErrMsg(null);
     setNotice(null);
     try {
-      await closeMyFeedbackTicket(item.id);
+      await closeMyFeedbackTicket(item.id, locale);
       onUpdated({ ...item, status: "closed" });
       setConfirmClose(false);
-      setNotice("已关闭该反馈。");
+      setNotice(t.closedNotice);
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : "关闭反馈失败");
+      setErrMsg(err instanceof Error ? err.message : t.closeFailedFallback);
     } finally {
       setClosing(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteMyFeedbackTicket(item.id, locale);
+      setConfirmDelete(false);
+      onDeleted();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : t.deleteFallbackError);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -99,10 +125,10 @@ function FeedbackTicketRow({
           <span className="font-mono text-xs font-semibold text-ink-3">#{item.id}</span>
           <h3 className="text-base font-semibold text-ink">{item.title}</h3>
           <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-2">
-            {FEEDBACK_CATEGORY_LABEL[item.category]}
+            {getFeedbackCategoryLabel(item.category, locale)}
           </span>
           <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-3">
-            {FEEDBACK_SOURCE_LABEL[item.source]}
+            {getFeedbackSourceLabel(item.source, locale)}
           </span>
           {item.error_code && (
             <span className="border border-amber px-1.5 py-0.5 font-mono text-xs text-amber">
@@ -111,8 +137,10 @@ function FeedbackTicketRow({
           )}
         </div>
         <div className="flex items-center gap-2 font-mono text-xs">
-          <span className={statusClass(item.status)}>{FEEDBACK_STATUS_LABEL[item.status]}</span>
-          <span className="text-ink-3">{formatDate(item.created_at)}</span>
+          <span className={statusClass(item.status)}>
+            {getFeedbackStatusLabel(item.status, locale)}
+          </span>
+          <span className="text-ink-3">{formatLocalizedDate(item.created_at, locale)}</span>
         </div>
       </div>
 
@@ -129,7 +157,7 @@ function FeedbackTicketRow({
       {hasDiagnostics && (
         <details className="mt-3">
           <summary className="cursor-pointer font-mono text-xs text-ink-3 transition-colors hover:text-ink">
-            查看附带的诊断信息
+            {t.viewDiagnostics}
           </summary>
           <pre className="mt-2 max-h-72 overflow-auto border border-rule p-3 font-mono text-xs leading-5 text-ink-2">
             {JSON.stringify(item.diagnostics, null, 2)}
@@ -140,10 +168,10 @@ function FeedbackTicketRow({
       {item.admin_reply && (
         <div className="mt-4 border border-rule border-l-2 border-l-seal p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
-            <span className="text-seal">管理员回复</span>
+            <span className="text-seal">{t.adminReplyTitle}</span>
             <span className="text-ink-3">
-              {item.admin_replied_by ? `@${item.admin_replied_by}` : "维护者"}
-              {item.admin_replied_at ? ` · ${formatDate(item.admin_replied_at)}` : ""}
+              {item.admin_replied_by ? `@${item.admin_replied_by}` : t.maintainerFallback}
+              {item.admin_replied_at ? ` · ${formatLocalizedDate(item.admin_replied_at, locale)}` : ""}
             </span>
           </div>
           <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-ink">
@@ -161,13 +189,13 @@ function FeedbackTicketRow({
             className="inline-flex items-center gap-1.5 border border-seal px-2.5 py-1 font-mono text-xs text-seal no-underline transition-colors hover:bg-seal-tint"
           >
             <span>
-              GitHub Issue:{" "}
+              {t.githubIssuePrefix}
               {item.github_issue_repo && item.github_issue_number
                 ? `${item.github_issue_repo}#${item.github_issue_number}`
                 : item.github_issue_url}
             </span>
             <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
-            <span className="sr-only">（在新标签页打开）</span>
+            <span className="sr-only">{t.opensInNewTabSr}</span>
           </a>
         </div>
       )}
@@ -175,29 +203,63 @@ function FeedbackTicketRow({
       <div className="mt-4 flex flex-wrap items-start gap-2">
         {item.status !== "closed" && !confirmClose && (
           <Button variant="outline" size="sm" onClick={() => setConfirmClose(true)}>
-            关闭反馈
+            {t.closeButton}
           </Button>
         )}
         {item.status !== "closed" && confirmClose && (
           <div className="flex flex-wrap items-center gap-2 border border-rule-strong px-3 py-2">
-            <span className="text-xs text-ink-2">确认将这条反馈标记为已关闭？</span>
+            <span className="text-xs text-ink-2">{t.closeConfirmPrompt}</span>
             <Button variant="solid" size="sm" disabled={closing} onClick={() => void handleClose()}>
-              {closing ? "处理中..." : "确认关闭"}
+              {closing ? t.processing : t.confirmClose}
             </Button>
             <Button variant="outline" size="sm" disabled={closing} onClick={() => setConfirmClose(false)}>
-              取消
+              {t.cancel}
             </Button>
           </div>
         )}
 
-        <InlineConfirmButton
-          label="删除"
-          warning="删除后，这条反馈与附带的诊断数据将永久移除，无法恢复。"
-          onConfirm={async () => {
-            await deleteMyFeedbackTicket(item.id);
-            onDeleted();
-          }}
-        />
+        {!confirmDelete ? (
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => {
+              setDeleteError(null);
+              setConfirmDelete(true);
+            }}
+          >
+            {t.deleteButton}
+          </Button>
+        ) : (
+          <div className="space-y-3 border border-red/40 bg-red-tint p-3">
+            <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
+            {deleteError && (
+              <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
+                {t.deleteActionFailed(deleteError)}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={deleting}
+                onClick={() => void handleDelete()}
+              >
+                {deleting ? t.deleting : t.confirmDelete}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={deleting}
+                onClick={() => {
+                  setDeleteError(null);
+                  setConfirmDelete(false);
+                }}
+              >
+                {t.cancel}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {notice && <p className="mt-2 font-mono text-xs text-seal">{notice}</p>}
@@ -215,12 +277,19 @@ export function MyFeedbackSection({
   loadError,
   onUpdated,
   onDeleted,
+  locale: explicitLocale,
 }: {
   tickets: MyFeedbackTicket[];
   loadError: string | null;
   onUpdated: (next: MyFeedbackTicket) => void;
   onDeleted: (id: number) => void;
+  locale?: Locale;
 }) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommunityFeedbackMessages(locale).myFeedback;
+  const feedbackHref = localizePath("/feedback", locale);
+
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -243,27 +312,27 @@ export function MyFeedbackSection({
     <section id="feedback" aria-labelledby="my-feedback-heading" className="scroll-mt-24">
       <div className="flex items-baseline justify-between border-b border-rule-strong pb-3">
         <h2 id="my-feedback-heading" aria-live="polite" className="text-lg font-semibold text-ink">
-          我的反馈 ({tickets.length})
+          {t.heading(tickets.length)}
         </h2>
         <Link
-          href={asRoute("/feedback")}
+          href={asRoute(feedbackHref)}
           className="font-mono text-xs text-seal no-underline hover:underline"
         >
-          提交新反馈 →
+          {t.submitNew}
         </Link>
       </div>
 
       {loadError ? (
         <div role="alert" className="mt-4 border border-red bg-red-tint p-4 text-sm text-red">
-          加载反馈列表失败：{loadError}
+          {t.loadFailed(loadError)}
         </div>
       ) : tickets.length === 0 ? (
         <div className="border-b border-rule py-10 text-sm text-ink-2">
-          暂无反馈记录。你可以在 InferYard Studio、CLI 中直接提交故障报告，或前往{" "}
-          <Link href={asRoute("/feedback")} className="text-seal underline underline-offset-4">
-            问题反馈页
-          </Link>{" "}
-          提交建议。
+          {t.emptyBefore}
+          <Link href={asRoute(feedbackHref)} className="text-seal underline underline-offset-4">
+            {t.emptyLinkLabel}
+          </Link>
+          {t.emptyAfter}
         </div>
       ) : (
         <div className="border-b border-rule">
@@ -272,6 +341,7 @@ export function MyFeedbackSection({
               key={item.id}
               item={item}
               highlighted={highlightedId === item.id}
+              locale={locale}
               onUpdated={onUpdated}
               onDeleted={() => onDeleted(item.id)}
             />

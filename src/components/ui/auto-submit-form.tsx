@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTransition } from "react";
 
+import { useLocale } from "@/lib/i18n/context";
 import { asRoute } from "@/lib/routes";
 
 export function AutoSubmitForm({
   action,
   className,
-  submitLabel = "应用筛选",
+  submitLabel,
   children,
 }: {
   action: string;
@@ -17,6 +18,8 @@ export function AutoSubmitForm({
   submitLabel?: string;
   children: ReactNode;
 }) {
+  const locale = useLocale();
+  const resolvedLabel = submitLabel ?? (locale === "zh" ? "应用筛选" : "Apply filters");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -47,7 +50,7 @@ export function AutoSubmitForm({
     >
       {children}
       <noscript>
-        <button type="submit">{submitLabel}</button>
+        <button type="submit">{resolvedLabel}</button>
       </noscript>
     </form>
   );

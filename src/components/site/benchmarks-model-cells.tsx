@@ -1,5 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
   resolveArtifactAuthors,
   type ModelHostLink,
@@ -45,8 +47,15 @@ export function PlatformLogo({
   );
 }
 
-function PlatformLinks({ sources }: { sources: readonly ModelHostLink[] }) {
+function PlatformLinks({
+  sources,
+  locale = DEFAULT_LOCALE,
+}: {
+  sources: readonly ModelHostLink[];
+  locale?: Locale;
+}) {
   if (sources.length === 0) return null;
+  const t = getBenchmarksMessages(locale).modelCells;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {sources.map((src) => {
@@ -57,15 +66,13 @@ function PlatformLinks({ sources }: { sources: readonly ModelHostLink[] }) {
             href={src.url}
             target="_blank"
             rel="noopener noreferrer"
-            title={`${labels.full}：${src.repo}`}
+            title={t.platformTitle(labels.full, src.repo)}
             className="inline-flex items-center gap-1 border border-rule-strong px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-2 no-underline transition-colors duration-150 hover:border-seal hover:bg-seal-tint/60 hover:text-seal"
           >
             <PlatformLogo platform={src.platform} className="h-3 w-3" />
             <span>{labels.short}</span>
             <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.5} />
-            <span className="sr-only">
-              （{labels.full} 模型主页 {src.repo}，在新标签页打开）
-            </span>
+            <span className="sr-only">{t.platformSr(labels.full, src.repo)}</span>
           </a>
         );
       })}
@@ -81,6 +88,7 @@ export function ModelIdentity({
   artifactPublisher,
   sources = [],
   compact = false,
+  locale = DEFAULT_LOCALE,
 }: {
   artifactId: string;
   title?: string;
@@ -89,7 +97,9 @@ export function ModelIdentity({
   artifactPublisher?: string;
   sources?: readonly ModelHostLink[];
   compact?: boolean;
+  locale?: Locale;
 }) {
+  const t = getBenchmarksMessages(locale).modelCells;
   const displayTitle = title && title !== artifactId ? title : artifactId;
   const hasTitle = displayTitle !== artifactId;
   const authors = resolveArtifactAuthors(modelPublisher, artifactPublisher, sources);
@@ -128,7 +138,7 @@ export function ModelIdentity({
               )}
               {authors.secondary && (
                 <span>
-                  {" · 量化 "}
+                  {t.quantByPrefix}
                   {compact ? authors.secondary : <strong className="text-xs break-all text-ink">{authors.secondary}</strong>}
                 </span>
               )}
@@ -136,7 +146,7 @@ export function ModelIdentity({
           ) : hasTitle ? (
             <span className="break-all">{artifactId}</span>
           ) : null}
-          <PlatformLinks sources={sources} />
+          <PlatformLinks sources={sources} locale={locale} />
         </div>
       ) : null}
     </div>

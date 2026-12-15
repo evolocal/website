@@ -1,3 +1,5 @@
+"use client";
+
 import { Fragment, useState } from "react";
 
 import {
@@ -10,12 +12,12 @@ import {
 } from "@/components/site/benchmarks-cells";
 import { MobileCards } from "@/components/site/benchmarks-mobile";
 import {
-  COLUMN_LABELS,
   ExpandToggle,
   GroupHeading,
   RowIdentity,
   SortHeader,
   formatRank,
+  getColumnLabels,
   hiddenCount,
   isDimensionGroup,
   rankClass,
@@ -24,6 +26,9 @@ import {
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import type {
   BenchmarkGroup,
   BenchmarkSort,
@@ -40,7 +45,8 @@ export interface BenchmarkTableProps {
   showRank: boolean;
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
-  unit: string;
+  unit?: string;
+  locale?: Locale;
 }
 
 function DesktopTable({
@@ -52,8 +58,14 @@ function DesktopTable({
   onSort,
   expanded,
   onToggle,
-}: Omit<BenchmarkTableProps, "unit"> & { expanded: Set<string>; onToggle: (key: string) => void }) {
-  const labels = COLUMN_LABELS[kind];
+  locale,
+}: Omit<BenchmarkTableProps, "unit" | "locale"> & {
+  expanded: Set<string>;
+  onToggle: (key: string) => void;
+  locale: Locale;
+}) {
+  const t = getBenchmarksMessages(locale).table;
+  const labels = getColumnLabels(kind, locale);
   const rankColumn = showRank || groupBy === "hardware";
   const dimension = isDimensionGroup(groupBy);
   const columnCount = (rankColumn ? 1 : 0) + 7;
@@ -64,9 +76,9 @@ function DesktopTable({
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
             {rankColumn && <th className="w-10 whitespace-nowrap py-2.5 pl-1 pr-3 font-normal">#</th>}
             <th className={`whitespace-nowrap py-2.5 pr-4 font-normal ${rankColumn ? "" : "pl-1"}`}>
-              模型 / 作者
+              {t.modelAuthor}
             </th>
-            <th className="whitespace-nowrap py-2.5 pr-4 font-normal">硬件 / 引擎</th>
+            <th className="whitespace-nowrap py-2.5 pr-4 font-normal">{t.hardwareEngine}</th>
             <SortHeader label={labels.pass} sortKey="pass_rate" sort={sort} onSort={onSort} className="w-32 pr-4" />
             <SortHeader label={labels.speed} sortKey="speed" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.memory} sortKey="memory" sort={sort} onSort={onSort} className="w-28 pr-4" />
@@ -90,7 +102,7 @@ function DesktopTable({
                 {dimension && (
                   <tr className="border-b border-rule bg-seal-tint/20">
                     <td colSpan={columnCount} className="px-1 py-2.5">
-                      <GroupHeading group={group} groupBy={groupBy} />
+                      <GroupHeading group={group} groupBy={groupBy} locale={locale} />
                     </td>
                   </tr>
                 )}
@@ -116,9 +128,9 @@ function DesktopTable({
                       )}
                       <td className={`min-w-[220px] py-3.5 pr-4 align-top ${rankColumn ? "" : "pl-1"}`}>
                         {sameModel ? (
-                          <span className="pl-4 font-mono text-[11px] text-ink-3">↳ 同一模型</span>
+                          <span className="pl-4 font-mono text-[11px] text-ink-3">{t.sameModel}</span>
                         ) : (
-                          <RowIdentity row={row} />
+                          <RowIdentity row={row} locale={locale} />
                         )}
                         {isLast && hidden > 0 && (
                           <ExpandToggle
@@ -126,11 +138,12 @@ function DesktopTable({
                             expanded={open}
                             groupBy={groupBy}
                             onToggle={() => onToggle(group.key)}
+                            locale={locale}
                           />
                         )}
                       </td>
                       <td className="min-w-[180px] py-3.5 pr-4 align-top">
-                        <HardwareBlock row={row} />
+                        <HardwareBlock row={row} locale={locale} />
                       </td>
                       <td className="w-32 py-3.5 pr-4 align-top">
                         <PassRateBlock row={row} />
@@ -139,13 +152,13 @@ function DesktopTable({
                         <SpeedBlock row={row} />
                       </td>
                       <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
-                        <ResourceBlock row={row} />
+                        <ResourceBlock row={row} locale={locale} />
                       </td>
                       <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
                         <LatencyBlock row={row} />
                       </td>
                       <td className="whitespace-nowrap py-3.5 pr-1 align-top">
-                        <TrailingBlock row={row} kind={kind} />
+                        <TrailingBlock row={row} kind={kind} locale={locale} />
                       </td>
                     </tr>
                   );
@@ -159,7 +172,19 @@ function DesktopTable({
   );
 }
 
-export function BenchmarkTable({ kind, groups, groupBy, showRank, sort, onSort, unit }: BenchmarkTableProps) {
+export function BenchmarkTable({
+  kind,
+  groups,
+  groupBy,
+  showRank,
+  sort,
+  onSort,
+  unit,
+  locale: explicitLocale,
+}: BenchmarkTableProps) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getBenchmarksMessages(locale).table;
   const [visible, setVisible] = useState(BENCHMARK_PAGE_SIZE);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
@@ -173,6 +198,7 @@ export function BenchmarkTable({ kind, groups, groupBy, showRank, sort, onSort, 
 
   const shown = groups.slice(0, visible);
   const remaining = groups.length - shown.length;
+  const nextBatch = Math.min(BENCHMARK_PAGE_SIZE, remaining);
 
   return (
     <div className="@container">
@@ -185,6 +211,7 @@ export function BenchmarkTable({ kind, groups, groupBy, showRank, sort, onSort, 
         onSort={onSort}
         expanded={expanded}
         onToggle={onToggle}
+        locale={locale}
       />
       <MobileCards
         kind={kind}
@@ -193,19 +220,22 @@ export function BenchmarkTable({ kind, groups, groupBy, showRank, sort, onSort, 
         showRank={showRank}
         expanded={expanded}
         onToggle={onToggle}
+        locale={locale}
       />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-xs text-ink-3">
-          已显示 {shown.length} / {groups.length} {unit}
+          {unit
+            ? t.shownWithUnit(shown.length, groups.length, unit)
+            : t.shown(shown.length, groups.length, kind, groupBy)}
         </span>
         {remaining > 0 && (
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => setVisible((v) => v + BENCHMARK_PAGE_SIZE)}>
-              再显示 {Math.min(BENCHMARK_PAGE_SIZE, remaining)} {unit}
+              {unit ? t.showMoreWithUnit(nextBatch, unit) : t.showMore(nextBatch, kind, groupBy)}
             </Button>
             {remaining > BENCHMARK_PAGE_SIZE && (
               <Button size="sm" variant="ghost" onClick={() => setVisible(groups.length)}>
-                全部显示
+                {t.showAll}
               </Button>
             )}
           </div>

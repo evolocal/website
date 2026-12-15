@@ -3,10 +3,11 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useLocale } from "@/lib/i18n/context";
 
 export function InlineConfirmButton({
   label,
-  confirmLabel = "确认删除",
+  confirmLabel,
   warning,
   disabled = false,
   onConfirm,
@@ -17,6 +18,8 @@ export function InlineConfirmButton({
   disabled?: boolean;
   onConfirm: () => Promise<void> | void;
 }) {
+  const locale = useLocale();
+  const resolvedConfirm = confirmLabel ?? (locale === "zh" ? "确认删除" : "Confirm delete");
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,7 @@ export function InlineConfirmButton({
       {warning && <p className="text-xs leading-relaxed text-red">{warning}</p>}
       {error && (
         <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
-          操作失败：{error}
+          {locale === "zh" ? `操作失败：${error}` : `Action failed: ${error}`}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -57,13 +60,19 @@ export function InlineConfirmButton({
               await onConfirm();
               setArmed(false);
             } catch (err) {
-              setError(err instanceof Error ? err.message : "请求失败，请重试。");
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : locale === "zh"
+                    ? "请求失败，请重试。"
+                    : "Request failed. Please try again.",
+              );
             } finally {
               setBusy(false);
             }
           }}
         >
-          {busy ? "处理中..." : confirmLabel}
+          {busy ? (locale === "zh" ? "处理中..." : "Working...") : resolvedConfirm}
         </Button>
         <Button
           variant="outline"
@@ -74,7 +83,7 @@ export function InlineConfirmButton({
             setArmed(false);
           }}
         >
-          取消
+          {locale === "zh" ? "取消" : "Cancel"}
         </Button>
       </div>
     </div>

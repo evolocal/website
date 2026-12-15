@@ -1,0 +1,321 @@
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+
+export interface CommonMessages {
+  nav: {
+    homeAria: string;
+    primaryAria: string;
+    directory: string;
+    benchmarks: string;
+    blog: string;
+    feed: string;
+    about: string;
+    mySpace: string;
+    search: string;
+    menu: string;
+    close: string;
+    signInGitHub: string;
+    redirecting: string;
+  };
+  language: {
+    ariaLabel: string;
+    switchToLabel: string;
+    shortTarget: string;
+  };
+  theme: {
+    toLight: string;
+    toDark: string;
+  };
+  footer: {
+    homeAria: string;
+    bio: string;
+    navHeading: string;
+    inferyardHeading: string;
+    aboutHeading: string;
+    inferyardIntro: string;
+    downloadStudio: string;
+    github: string;
+    aboutSite: string;
+    feedback: string;
+    siteSearch: string;
+    blogRss: string;
+    sitemap: string;
+    rssFeed: string;
+  };
+  notFound: {
+    title: string;
+    description: string;
+    home: string;
+    directory: string;
+    benchmarks: string;
+    search: string;
+  };
+  error: {
+    title: string;
+    badge: string;
+    defaultServerMessage: string;
+    defaultSiteMessage: string;
+    hintSuffix: string;
+    retry: string;
+  };
+  pagination: {
+    navAria: string;
+    prev: string;
+    next: string;
+  };
+  searchForm: {
+    label: string;
+    defaultPlaceholder: string;
+  };
+  stamp: {
+    unlabeled: string;
+    ringText: string;
+    centerText: string;
+    ariaWithDate: (label: string) => string;
+    ariaUnlabeled: string;
+  };
+  aboutSeal: {
+    ariaLabel: string;
+    centerText: string;
+  };
+  markdown: {
+    opensInNewTab: string;
+    referenceAria: (num: string) => string;
+    previewAria: (alt: string) => string;
+    previewFallback: string;
+    fitWindowAria: string;
+    zoomInAria: string;
+    fitWindow: string;
+    zoomIn: string;
+    closePreviewAria: string;
+    close: string;
+    zoomFigureAria: (alt: string) => string;
+    zoomFigureFallback: string;
+    clickToZoom: string;
+  };
+  docs: {
+    outlineHeading: string;
+    outlineNavAria: string;
+    helpTitle: string;
+    helpDesc: string;
+    githubIssuesTitle: string;
+    githubIssuesDesc: string;
+    communityTitle: string;
+    communityDesc: string;
+    pagerAria: string;
+  };
+}
+
+const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
+  en: {
+    nav: {
+      homeAria: "EvoLocal Lab Home",
+      primaryAria: "Primary navigation",
+      directory: "Directory",
+      benchmarks: "Benchmarks",
+      blog: "Blog",
+      feed: "Feed",
+      about: "About",
+      mySpace: "My Space",
+      search: "Search",
+      menu: "Menu",
+      close: "Close",
+      signInGitHub: "GitHub Sign in",
+      redirecting: "Redirecting...",
+    },
+    language: {
+      ariaLabel: "Switch language to Chinese",
+      switchToLabel: "中文",
+      shortTarget: "中文",
+    },
+    theme: {
+      toLight: "Switch to light theme",
+      toDark: "Switch to dark theme",
+    },
+    footer: {
+      homeAria: "EvoLocal Lab Home",
+      bio: "Run AI on your own hardware.",
+      navHeading: "Navigate",
+      inferyardHeading: "InferYard",
+      aboutHeading: "About",
+      inferyardIntro: "Overview",
+      downloadStudio: "Download Studio",
+      github: "GitHub",
+      aboutSite: "About this site",
+      feedback: "Feedback",
+      siteSearch: "Site search",
+      blogRss: "Blog RSS",
+      sitemap: "Sitemap",
+      rssFeed: "RSS Feed",
+    },
+    notFound: {
+      title: "Page not in catalog",
+      description: "The URL may be mistyped, or this entry has been removed. Continue from one of the sections below.",
+      home: "Home",
+      directory: "Directory",
+      benchmarks: "Benchmarks",
+      search: "Search",
+    },
+    error: {
+      title: "Unable to load this section",
+      badge: "ERROR",
+      defaultServerMessage: "The server encountered an error while rendering this page.",
+      defaultSiteMessage: "This page encountered an unexpected error while loading.",
+      hintSuffix: "Reloading usually fixes it; if the issue persists, please report the URL.",
+      retry: "Reload",
+    },
+    pagination: {
+      navAria: "Pagination",
+      prev: "Previous page",
+      next: "Next page",
+    },
+    searchForm: {
+      label: "Search",
+      defaultPlaceholder: "Search tools, blog posts, and feed",
+    },
+    stamp: {
+      unlabeled: "N/A",
+      ringText: "VERIFIED · SOURCES CHECKED · EVOLOCAL LAB · ",
+      centerText: "VERIFIED",
+      ariaWithDate: (label) => `Verified ${label}`,
+      ariaUnlabeled: "Verified: date not listed",
+    },
+    aboutSeal: {
+      ariaLabel: "EvoLocal Lab Colophon Seal",
+      centerText: "COLOPHON",
+    },
+    markdown: {
+      opensInNewTab: " (opens in a new tab)",
+      referenceAria: (num) => `Reference ${num}`,
+      previewAria: (alt) => (alt ? `Image preview: ${alt}` : "Image preview"),
+      previewFallback: "Image preview",
+      fitWindowAria: "Fit to window",
+      zoomInAria: "Zoom in image",
+      fitWindow: "Fit",
+      zoomIn: "Zoom",
+      closePreviewAria: "Close image preview",
+      close: "Close",
+      zoomFigureAria: (alt) => (alt ? `Zoom image: ${alt}` : "Zoom image"),
+      zoomFigureFallback: "Zoom image",
+      clickToZoom: "Click to zoom",
+    },
+    docs: {
+      outlineHeading: "On this page",
+      outlineNavAria: "Page outline",
+      helpTitle: "Still have questions?",
+      helpDesc: "If this guide didn't cover your setup, or a tool or flag has changed, reach out via the channels below.",
+      githubIssuesTitle: "Report on GitHub Issues",
+      githubIssuesDesc: "Report errors, share hardware benchmarks, or suggest new topics.",
+      communityTitle: "Visit EvoLocal Lab Community",
+      communityDesc: "Browse open-source repositories, data sources, and updates.",
+      pagerAria: "Adjacent pages",
+    },
+  },
+  zh: {
+    nav: {
+      homeAria: "EvoLocal Lab 首页",
+      primaryAria: "主导航",
+      directory: "工具目录",
+      benchmarks: "实测榜单",
+      blog: "博客",
+      feed: "最新动态",
+      about: "关于",
+      mySpace: "我的空间",
+      search: "搜索",
+      menu: "菜单",
+      close: "关闭",
+      signInGitHub: "GitHub 登录",
+      redirecting: "跳转中...",
+    },
+    language: {
+      ariaLabel: "Switch language to English",
+      switchToLabel: "English",
+      shortTarget: "EN",
+    },
+    theme: {
+      toLight: "切换到浅色主题",
+      toDark: "切换到深色主题",
+    },
+    footer: {
+      homeAria: "EvoLocal Lab 首页",
+      bio: "把 AI 跑在自己的设备上。",
+      navHeading: "导航",
+      inferyardHeading: "InferYard",
+      aboutHeading: "关于",
+      inferyardIntro: "项目介绍",
+      downloadStudio: "下载 Studio",
+      github: "GitHub",
+      aboutSite: "关于本站",
+      feedback: "问题反馈",
+      siteSearch: "站内搜索",
+      blogRss: "博客 RSS",
+      sitemap: "站点地图",
+      rssFeed: "RSS 订阅",
+    },
+    notFound: {
+      title: "这一页不在目录里",
+      description: "地址可能写错了，或者这条内容已经下线。可以从下面几个入口继续。",
+      home: "首页",
+      directory: "工具目录",
+      benchmarks: "实测榜单",
+      search: "搜索",
+    },
+    error: {
+      title: "这块内容没能加载出来",
+      badge: "出错",
+      defaultServerMessage: "服务器在生成这一页时出了错。",
+      defaultSiteMessage: "这一页加载时出了点问题。",
+      hintSuffix: "多数情况下重新加载一次就好；如果反复出现，请把地址告诉站长。",
+      retry: "重新加载",
+    },
+    pagination: {
+      navAria: "分页",
+      prev: "上一页",
+      next: "下一页",
+    },
+    searchForm: {
+      label: "搜索",
+      defaultPlaceholder: "搜索工具、博客、动态",
+    },
+    stamp: {
+      unlabeled: "未标注",
+      ringText: "已核实 · VERIFIED · SOURCES CHECKED · ",
+      centerText: "已核实",
+      ariaWithDate: (label) => `核实于 ${label}`,
+      ariaUnlabeled: "核实：日期未标注",
+    },
+    aboutSeal: {
+      ariaLabel: "EvoLocal Lab 编纂志印记",
+      centerText: "编纂志",
+    },
+    markdown: {
+      opensInNewTab: "（在新标签页打开）",
+      referenceAria: (num) => `参考链接 ${num}`,
+      previewAria: (alt) => (alt ? `图片预览：${alt}` : "图片预览"),
+      previewFallback: "图片预览",
+      fitWindowAria: "适应窗口大小",
+      zoomInAria: "进一步放大图片",
+      fitWindow: "适应窗口",
+      zoomIn: "放大",
+      closePreviewAria: "关闭图片预览",
+      close: "关闭",
+      zoomFigureAria: (alt) => (alt ? `放大预览：${alt}` : "放大预览图片"),
+      zoomFigureFallback: "放大预览图片",
+      clickToZoom: "点击放大",
+    },
+    docs: {
+      outlineHeading: "本文小节",
+      outlineNavAria: "本页大纲",
+      helpTitle: "还有疑问？",
+      helpDesc: "如果这篇方案还没解决你的场景，或发现工具与参数已经变化，可以通过以下渠道直接反馈。",
+      githubIssuesTitle: "在 GitHub Issues 反馈",
+      githubIssuesDesc: "报告错漏、补充硬件实测或建议新专题。",
+      communityTitle: "访问 EvoLocal Lab 社区",
+      communityDesc: "查看开源仓库、数据源码与后续更新。",
+      pagerAria: "相邻页面",
+    },
+  },
+};
+
+export function getCommonMessages(locale: Locale = DEFAULT_LOCALE): CommonMessages {
+  return COMMON_MESSAGES[locale];
+}
