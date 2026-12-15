@@ -33,10 +33,6 @@ export function HardwareComparison() {
     <section className="v-hardware v-container" aria-labelledby="stack-title">
       <div className="v-section-head">
         <h2 id="stack-title">先看内存，再看带宽</h2>
-        <label className="v-original">
-          <input type="checkbox" />
-          显示原图
-        </label>
       </div>
 
       <div className="v-specimens">
