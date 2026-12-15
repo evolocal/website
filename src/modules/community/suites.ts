@@ -5,4 +5,5 @@ export const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
   [SVG_SUITE]: "1",
   "zh-context-speed": "2026",
   "zh-smoke": "3",
+  "zh-os-ops": "1",
 };
