@@ -15,10 +15,12 @@ import {
   buildPullFeedbackSql,
   buildReplyFeedbackSql,
   buildResolveFeedbackSql,
+  buildSupabaseDbQueryArgs,
   normalizeMarkedTicket,
   normalizePulledTicket,
   normalizeRepliedTicket,
   parseProjectRefFromProjectsList,
+  parseSupabaseMajorVersion,
   parseSupabaseQueryRows,
 } from "./lib/feedback-triage-sql.mjs";
 import { writePullSnapshot } from "./lib/feedback-triage-render.mjs";
@@ -32,15 +34,32 @@ if (typeof process.loadEnvFile === "function") {
 }
 
 function resolveSupabaseRunner() {
-  const probe = spawnSync("supabase", ["--version"], { stdio: "ignore" });
+  const probe = spawnSync("supabase", ["--version"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   if (probe.status === 0) {
-    return { bin: "supabase", prefixArgs: /** @type {string[]} */ ([]) };
+    return {
+      bin: "supabase",
+      prefixArgs: /** @type {string[]} */ ([]),
+      majorVersion: parseSupabaseMajorVersion(probe.stdout || probe.stderr),
+    };
   }
-  return { bin: "npx", prefixArgs: ["--yes", "supabase"] };
+  const runner = {
+    bin: "npx",
+    prefixArgs: ["--yes", "supabase"],
+    majorVersion: /** @type {number | null} */ (null),
+  };
+  try {
+    runner.majorVersion = parseSupabaseMajorVersion(execSupabase(runner, ["--version"]));
+  } catch {
+    runner.majorVersion = null;
+  }
+  return runner;
 }
 
 /**
- * @param {{ bin: string; prefixArgs: string[] }} runner
+ * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
  * @param {string[]} args
  */
 function execSupabase(runner, args) {
@@ -55,13 +74,18 @@ function execSupabase(runner, args) {
       err && typeof err === "object" && "stderr" in err && typeof err.stderr === "string"
         ? err.stderr.trim()
         : "";
+    const stdout =
+      err && typeof err === "object" && "stdout" in err && typeof err.stdout === "string"
+        ? err.stdout.trim()
+        : "";
+    const detail = stderr || stdout;
     const message = err instanceof Error ? err.message : String(err);
-    throw new Error(stderr ? `Supabase CLI 执行失败：${stderr}` : `Supabase CLI 执行失败：${message}`);
+    throw new Error(detail ? `Supabase CLI 执行失败：${detail}` : `Supabase CLI 执行失败：${message}`);
   }
 }
 
 /**
- * @param {{ bin: string; prefixArgs: string[] }} runner
+ * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
  * @param {string | undefined} explicitRef
  * @param {string} projectName
  */
@@ -84,11 +108,12 @@ function resolveProjectRef(runner, explicitRef, projectName) {
 }
 
 /**
- * @param {{ bin: string; prefixArgs: string[] }} runner
+ * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
  * @param {string} projectRef
  * @param {string} sql
+ * @param {"read-only" | "write"} mode
  */
-function runLinkedSql(runner, projectRef, sql) {
+function runRemoteSql(runner, projectRef, sql, mode) {
   const workdir = mkdtempSync(join(tmpdir(), "evolocal-feedback-"));
   try {
     const tempMetaDir = join(workdir, "supabase", ".temp");
@@ -97,17 +122,15 @@ function runLinkedSql(runner, projectRef, sql) {
     const sqlPath = join(workdir, "query.sql");
     writeFileSync(sqlPath, sql, "utf8");
 
-    const stdout = execSupabase(runner, [
-      "db",
-      "query",
-      "--linked",
-      "--workdir",
-      workdir,
-      "-o",
-      "json",
-      "-f",
-      sqlPath,
-    ]);
+    const stdout = execSupabase(
+      runner,
+      buildSupabaseDbQueryArgs({
+        workdir,
+        sqlPath,
+        mode,
+        cliMajorVersion: runner.majorVersion,
+      }),
+    );
     return parseSupabaseQueryRows(stdout);
   } finally {
     rmSync(workdir, { recursive: true, force: true });
@@ -165,7 +188,7 @@ function main() {
 
   if (options.command === "pull") {
     const sql = buildPullFeedbackSql(options);
-    const rows = runLinkedSql(runner, projectRef, sql);
+    const rows = runRemoteSql(runner, projectRef, sql, "read-only");
     const tickets = rows.map(normalizePulledTicket);
     const outDir = resolve(options.outDir);
     const summary = writePullSnapshot(outDir, tickets, {
@@ -198,7 +221,7 @@ function main() {
 
   if (options.command === "mark-investigating") {
     const sql = buildMarkInvestigatingSql(options);
-    const rows = runLinkedSql(runner, projectRef, sql);
+    const rows = runRemoteSql(runner, projectRef, sql, "write");
     const updated = rows.map(normalizeMarkedTicket);
     const updatedIds = new Set(updated.map((row) => row.id));
     const skippedIds = options.ids.filter((id) => !updatedIds.has(id));
@@ -225,7 +248,7 @@ function main() {
     options.command === "resolve"
       ? buildResolveFeedbackSql(options)
       : buildReplyFeedbackSql(options);
-  const rows = runLinkedSql(runner, projectRef, sql);
+  const rows = runRemoteSql(runner, projectRef, sql, "write");
   const updated = rows.map(normalizeRepliedTicket);
   const updatedIds = new Set(updated.map((row) => row.id));
   const skippedIds = options.ids.filter((id) => !updatedIds.has(id));
