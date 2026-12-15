@@ -1,11 +1,14 @@
 "use client";
 
+import { Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
-import { FeedbackTicketCard } from "@/components/admin/views/feedback-ticket-card";
+import { FeedbackDetailPanel } from "@/components/admin/views/feedback-detail-panel";
+import { FEEDBACK_STATUS_STYLE } from "@/components/admin/views/feedback-diagnostics";
+import { FeedbackListItem } from "@/components/admin/views/feedback-list-item";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/forms";
 import { asRoute } from "@/lib/routes";
@@ -44,6 +47,18 @@ function parseCategory(raw: string | null): FeedbackCategory | "" {
   return raw && FEEDBACK_CATEGORIES.includes(raw as FeedbackCategory) ? (raw as FeedbackCategory) : "";
 }
 
+function parsePositiveId(raw: string | null): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
 export function FeedbackView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -52,6 +67,7 @@ export function FeedbackView() {
   const sourceParam = parseSource(searchParams.get("source"));
   const categoryParam = parseCategory(searchParams.get("category"));
   const qParam = searchParams.get("q") ?? "";
+  const urlTicketId = parsePositiveId(searchParams.get("id"));
 
   const [searchDraft, setSearchDraft] = useState<{ base: string; value: string }>({
     base: qParam,
@@ -70,6 +86,12 @@ export function FeedbackView() {
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<ActionState | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const [selectedId, setSelectedId] = useState<number | null>(urlTicketId);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(Boolean(urlTicketId));
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +118,53 @@ export function FeedbackView() {
     };
   }, [statusTab, sourceParam, categoryParam, qParam, reloadTick]);
 
+  const effectiveSelectedId =
+    selectedId !== null && items.some((row) => row.id === selectedId)
+      ? selectedId
+      : urlTicketId !== null && items.some((row) => row.id === urlTicketId)
+        ? urlTicketId
+        : (items[0]?.id ?? null);
+
+  const selectedIndex =
+    effectiveSelectedId !== null ? items.findIndex((row) => row.id === effectiveSelectedId) : -1;
+  const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
+
+  const selectTicket = useCallback((id: number, openMobile = false) => {
+    setSelectedId(id);
+    if (openMobile) setMobileDetailOpen(true);
+    setStatusMsg((prev) => (prev?.ok ? null : prev));
+  }, []);
+
+  const stepSelection = useCallback(
+    (delta: -1 | 1) => {
+      if (items.length === 0 || selectedIndex < 0) return;
+      const nextIndex = Math.min(Math.max(selectedIndex + delta, 0), items.length - 1);
+      if (nextIndex === selectedIndex) return;
+      const nextItem = items[nextIndex];
+      if (!nextItem) return;
+      selectTicket(nextItem.id);
+      const listEl = listRef.current;
+      const targetBtn = listEl?.querySelector<HTMLElement>(`[data-ticket-id="${nextItem.id}"]`);
+      targetBtn?.scrollIntoView({ block: "nearest" });
+    },
+    [items, selectedIndex, selectTicket],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isEditableElement(e.target)) return;
+      if (e.key === "j" || e.key === "ArrowDown") {
+        e.preventDefault();
+        stepSelection(1);
+      } else if (e.key === "k" || e.key === "ArrowUp") {
+        e.preventDefault();
+        stepSelection(-1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [stepSelection]);
+
   const navigateWith = (next: {
     status?: StatusTab;
     source?: FeedbackSource | "";
@@ -112,10 +181,12 @@ export function FeedbackView() {
     if (cat) params.set("category", cat);
     if (q) params.set("q", q);
     const qs = params.toString();
+    setMobileDetailOpen(false);
     router.push(asRoute(qs ? `/admin/feedback?${qs}` : "/admin/feedback"));
   };
 
   const totalCount = counts.open + counts.investigating + counts.resolved + counts.closed;
+  const hasActiveFilters = Boolean(statusTab !== "all" || sourceParam || categoryParam || qParam);
 
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,6 +195,7 @@ export function FeedbackView() {
 
   const handleResetFilters = () => {
     setSearchDraft({ base: "", value: "" });
+    setMobileDetailOpen(false);
     router.push(asRoute("/admin/feedback"));
   };
 
@@ -135,121 +207,222 @@ export function FeedbackView() {
     }
   };
 
-  const tabs: Array<{ key: StatusTab; label: string; count: number }> = [
+  const handleReplyDraftChange = (ticketId: number, next: string | undefined) => {
+    setReplyDrafts((prev) => {
+      if (next === undefined) {
+        if (!(ticketId in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[ticketId];
+        return copy;
+      }
+      return { ...prev, [ticketId]: next };
+    });
+  };
+
+  const tabs: Array<{ key: StatusTab; label: string; count: number; dot?: string }> = [
     { key: "all", label: "全部", count: totalCount },
     ...FEEDBACK_STATUSES.map((s) => ({
       key: s,
       label: FEEDBACK_STATUS_LABEL[s],
       count: counts[s] ?? 0,
+      dot: FEEDBACK_STATUS_STYLE[s].dot,
     })),
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageTitle
         title="用户反馈"
-        note="统一排查 InferYard Studio、CLI 与网页提交的故障报告、功能建议与模型需求"
+        note="排查 InferYard Studio、CLI 与网页提交的故障报告与需求"
       />
 
-      <div className="flex flex-wrap gap-2 border-b border-rule-strong pb-3">
-        {tabs.map((tab) => {
-          const active = tab.key === statusTab;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => navigateWith({ status: tab.key })}
-              className={`cursor-pointer border px-3 py-1.5 font-mono text-xs tracking-[0.08em] transition-colors ${
-                active
-                  ? "border-ink bg-ink text-paper"
-                  : "border-rule text-ink-2 hover:border-ink hover:text-ink"
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          );
-        })}
+      <div className="space-y-3 border-b border-rule pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {tabs.map((tab) => {
+            const active = tab.key === statusTab;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => navigateWith({ status: tab.key })}
+                className={`inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 font-mono text-xs tracking-[0.04em] transition-colors duration-150 ${
+                  active
+                    ? "border-ink bg-ink text-paper"
+                    : "border-rule bg-transparent text-ink-2 hover:border-ink hover:text-ink"
+                }`}
+              >
+                {tab.dot && (
+                  <span
+                    className={`h-[7px] w-[7px] rounded-full ${active ? "bg-paper/80" : tab.dot}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{tab.label}</span>
+                <span className={`tabular-nums ${active ? "text-paper/80" : "text-ink-3"}`}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <form
+          onSubmit={handleApplyFilters}
+          className="grid gap-2.5 sm:grid-cols-[140px_165px_minmax(0,1fr)_auto]"
+        >
+          <Select
+            value={sourceParam}
+            onChange={(e) => navigateWith({ source: e.target.value as FeedbackSource | "" })}
+            aria-label="按来源筛选"
+            className="h-9 text-xs"
+          >
+            <option value="">全部来源</option>
+            {FEEDBACK_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {FEEDBACK_SOURCE_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            value={categoryParam}
+            onChange={(e) => navigateWith({ category: e.target.value as FeedbackCategory | "" })}
+            aria-label="按分类筛选"
+            className="h-9 text-xs"
+          >
+            <option value="">全部分类</option>
+            {FEEDBACK_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {FEEDBACK_CATEGORY_LABEL[c]}
+              </option>
+            ))}
+          </Select>
+
+          <div className="relative">
+            <Search
+              size={14}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3"
+            />
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchDraft({ base: qParam, value: e.target.value })}
+              placeholder="搜索标题、正文、错误码或 #编号..."
+              className="h-9 pr-8 pl-8 text-xs"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                aria-label="清空搜索词"
+                onClick={() => {
+                  setSearchDraft({ base: qParam, value: "" });
+                  if (qParam) navigateWith({ q: "" });
+                }}
+                className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer p-1 text-ink-3 hover:text-ink"
+              >
+                <X size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="submit" variant="outline" size="sm" className="h-9">
+              搜索
+            </Button>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9"
+                onClick={handleResetFilters}
+              >
+                重置
+              </Button>
+            )}
+          </div>
+        </form>
       </div>
 
-      <form
-        onSubmit={handleApplyFilters}
-        className="grid gap-3 border-b border-rule pb-4 sm:grid-cols-[150px_180px_1fr_auto]"
-      >
-        <Select
-          value={sourceParam}
-          onChange={(e) => {
-            const next = e.target.value as FeedbackSource | "";
-            navigateWith({ source: next });
-          }}
-          aria-label="按来源筛选"
-          className="h-9 text-xs"
-        >
-          <option value="">全部来源</option>
-          {FEEDBACK_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {FEEDBACK_SOURCE_LABEL[s]}
-            </option>
-          ))}
-        </Select>
-
-        <Select
-          value={categoryParam}
-          onChange={(e) => {
-            const next = e.target.value as FeedbackCategory | "";
-            navigateWith({ category: next });
-          }}
-          aria-label="按分类筛选"
-          className="h-9 text-xs"
-        >
-          <option value="">全部分类</option>
-          {FEEDBACK_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {FEEDBACK_CATEGORY_LABEL[c]}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          value={searchInput}
-          onChange={(e) => setSearchDraft({ base: qParam, value: e.target.value })}
-          placeholder="搜索标题、正文、错误码或 #编号..."
-          className="h-9 text-xs"
-        />
-
-        <div className="flex items-center gap-2">
-          <Button type="submit" variant="outline" size="sm" className="h-9">
-            筛选
-          </Button>
-          {(statusTab !== "all" || sourceParam || categoryParam || qParam) && (
-            <Button type="button" variant="ghost" size="sm" className="h-9" onClick={handleResetFilters}>
-              重置
-            </Button>
-          )}
+      {statusMsg && (
+        <div className="relative">
+          <FormStatus state={statusMsg} className="pr-10" />
+          <button
+            type="button"
+            aria-label="关闭提示"
+            onClick={() => setStatusMsg(null)}
+            className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer p-1 text-ink-2 hover:text-ink"
+          >
+            <X size={14} strokeWidth={1.5} aria-hidden="true" />
+          </button>
         </div>
-      </form>
-
-      {!loading && !githubIssuesConfigured && (
-        <p className="border border-rule px-4 py-2.5 font-mono text-xs leading-5 text-ink-3">
-          提示：未配置 GITHUB_ISSUES_TOKEN 时，点击「预填 GitHub Issue」会直接打开预填好正文的新建 Issue 页面，创建后可将链接粘贴回工单保存。
-        </p>
       )}
 
-      <FormStatus state={statusMsg} />
-
       {loading ? (
-        <div className="border border-rule p-6 font-mono text-xs text-ink-3">正在加载反馈列表...</div>
+        <div className="border border-rule p-8 font-mono text-xs text-ink-3">
+          正在加载反馈列表...
+        </div>
       ) : items.length === 0 ? (
-        <p className="border border-rule p-6 text-sm text-ink-3">当前筛选条件下暂无反馈记录。</p>
+        <div className="border border-rule p-8 text-sm text-ink-3">
+          当前筛选条件下暂无反馈记录。
+        </div>
       ) : (
-        <div className="border-b border-ink">
-          {items.map((item) => (
-            <FeedbackTicketCard
-              key={item.id}
-              item={item}
-              githubIssuesConfigured={githubIssuesConfigured}
-              onMutated={handleMutated}
-            />
-          ))}
+        <div className="grid grid-cols-1 border border-rule-strong bg-paper lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
+          <aside
+            aria-label="反馈工单列表"
+            className={`min-w-0 border-rule bg-ink/[0.025] lg:flex lg:max-h-[calc(100vh-13rem)] lg:flex-col lg:border-r ${
+              mobileDetailOpen ? "hidden lg:flex" : "block"
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-rule px-4 py-2 font-mono text-[11px] text-ink-3">
+              <span className="tabular-nums">共 {items.length} 条</span>
+              <span className="hidden lg:inline">J / K 切换</span>
+            </div>
+
+            <div ref={listRef} className="min-w-0 lg:flex-1 lg:overflow-y-auto">
+              {items.map((item) => (
+                <div key={item.id} data-ticket-id={item.id} className="min-w-0">
+                  <FeedbackListItem
+                    item={item}
+                    selected={item.id === effectiveSelectedId}
+                    showStatusBadge={statusTab === "all"}
+                    hasUnsavedDraft={
+                      item.id in replyDrafts &&
+                      replyDrafts[item.id].replace(/\r\n?/g, "\n").trim() !== item.admin_reply
+                    }
+                    onSelect={() => selectTicket(item.id, true)}
+                  />
+                </div>
+              ))}
+            </div>
+          </aside>
+
+          <section
+            aria-label="反馈工单详情"
+            className={`min-w-0 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto ${
+              mobileDetailOpen ? "block" : "hidden lg:block"
+            }`}
+          >
+            {selectedItem ? (
+              <FeedbackDetailPanel
+                key={selectedItem.id}
+                item={selectedItem}
+                index={selectedIndex}
+                total={items.length}
+                githubIssuesConfigured={githubIssuesConfigured}
+                replyDraft={replyDrafts[selectedItem.id]}
+                onReplyDraftChange={(next) => handleReplyDraftChange(selectedItem.id, next)}
+                onMutated={handleMutated}
+                onStep={stepSelection}
+                onMobileBack={() => setMobileDetailOpen(false)}
+              />
+            ) : (
+              <div className="flex h-full min-h-64 items-center justify-center p-8 text-sm text-ink-3">
+                从左侧选择一条反馈查看详情。
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>
