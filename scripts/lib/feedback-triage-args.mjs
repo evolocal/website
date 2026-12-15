@@ -1,25 +1,30 @@
 // @ts-check
+import {
+  CATEGORY_SET,
+  DEFAULT_FEEDBACK_OUT_DIR,
+  DEFAULT_PULL_LIMIT,
+  DEFAULT_SUPABASE_PROJECT_NAME,
+  FEEDBACK_STATUSES,
+  INFERYARD_FEEDBACK_SOURCES,
+  MAX_PULL_LIMIT,
+  SOURCE_SET,
+  STATUS_SET,
+  normalizeAdminReply,
+  parseCsvList,
+  parseInferYardIssueUrl,
+  parsePositiveInt,
+  readReplyFile,
+  validateGitHubLogin,
+  validateProjectRef,
+} from "./feedback-triage-validators.mjs";
 
-export const INFERYARD_FEEDBACK_SOURCES = /** @type {const} */ (["studio", "cli"]);
-export const FEEDBACK_STATUSES = /** @type {const} */ (["open", "investigating", "resolved", "closed"]);
-export const FEEDBACK_CATEGORIES = /** @type {const} */ (["bug", "feature", "model_request", "other"]);
-
-export const DEFAULT_FEEDBACK_OUT_DIR = ".feedback-triage";
-export const DEFAULT_SUPABASE_PROJECT_NAME = "local-ai";
-export const DEFAULT_PULL_LIMIT = 50;
-export const MAX_PULL_LIMIT = 200;
-
-const PROJECT_REF_RE = /^[a-z0-9]{16,32}$/;
-const SUPABASE_URL_REF_RE = /^https?:\/\/([a-z0-9]{16,32})\.supabase\.co(?:\/.*)?$/i;
-const INFERYARD_ISSUE_URL_RE = /^https:\/\/github\.com\/evolocal\/inferyard\/issues\/([1-9]\d*)\/?$/;
-
-export const SOURCE_SET = new Set(INFERYARD_FEEDBACK_SOURCES);
-export const STATUS_SET = new Set(FEEDBACK_STATUSES);
-export const CATEGORY_SET = new Set(FEEDBACK_CATEGORIES);
+export * from "./feedback-triage-validators.mjs";
 
 export const FEEDBACK_TRIAGE_USAGE = `用法：
   npm run feedback:pull -- [选项]
   npm run feedback:investigating -- --id <工单ID> [--id <工单ID>...] [选项]
+  npm run feedback:resolve -- --id <工单ID> (--reply <文本> | --reply-file <路径>) [选项]
+  npm run feedback:reply -- --id <工单ID> (--reply <文本> | --reply-file <路径>) [选项]
 
 pull 选项（仅拉取 InferYard 的 studio/cli 反馈，纯只读）：
   --status <list>        状态过滤，逗号分隔或 all（默认：open）
@@ -39,31 +44,33 @@ mark-investigating 选项（受控状态流转，仅允许 InferYard open -> inv
   --project-ref <ref>    指定 Supabase project ref
   --project-name <name>  未指定 ref 时按项目名自动发现（默认：local-ai）
   --json                 向 stdout 输出结构化 JSON 结果
+  -h, --help             显示帮助
+
+resolve / reply 选项（受控写回回复，仅允许 InferYard open/investigating 工单；resolve 流转为 resolved，reply 保留原状态）：
+  --id <id>              工单 ID，必填，可重复传入或用逗号分隔
+  --reply <text>         管理员回复正文（1-2000 字，与 --reply-file 互斥）
+  --reply-file <path>    从 UTF-8 文本文件读取管理员回复（1-2000 字，与 --reply 互斥）
+  --replied-by <login>   可选，回复者 GitHub 用户名（不含 @）
+  --issue-url <url>      可选，仅单条 ID 时可用，须为 https://github.com/evolocal/inferyard/issues/<n>
+  --dry-run              仅打印生成的 SQL，不执行线上写入
+  --project-ref <ref>    指定 Supabase project ref
+  --project-name <name>  未指定 ref 时按项目名自动发现（默认：local-ai）
+  --json                 向 stdout 输出结构化 JSON 结果
   -h, --help             显示帮助`;
 
-/**
- * @param {unknown} raw
- * @param {string} label
- */
-export function parsePositiveInt(raw, label) {
-  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
-  if (!/^[1-9]\d*$/.test(text)) {
-    throw new Error(`${label} 必须为正整数，收到：${String(raw)}`);
-  }
-  const n = Number(text);
-  if (!Number.isSafeInteger(n) || n <= 0) {
-    throw new Error(`${label} 超出安全整数范围：${text}`);
-  }
-  return n;
-}
-
-/** @param {string} raw */
-function parseCsvList(raw) {
-  return raw
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-}
+const REPLY_COMMAND_FLAGS = new Set([
+  "-h",
+  "--help",
+  "--id",
+  "--reply",
+  "--reply-file",
+  "--replied-by",
+  "--issue-url",
+  "--dry-run",
+  "--project-ref",
+  "--project-name",
+  "--json",
+]);
 
 /**
  * @param {string[]} argv
@@ -85,36 +92,27 @@ function readFlagValue(argv, index, flag) {
   return { value: next.trim(), nextIndex: index + 1 };
 }
 
-/** @param {string} raw */
-export function validateProjectRef(raw) {
-  const trimmed = raw.trim().toLowerCase();
-  if (!PROJECT_REF_RE.test(trimmed)) {
-    throw new Error(`无效的 Supabase project ref：${raw}`);
+/**
+ * Allows reply text starting with `-` (e.g. markdown bullet lists) while still catching missing values.
+ * @param {string[]} argv
+ * @param {number} index
+ * @param {string} flag
+ */
+function readRawReplyFlagValue(argv, index, flag) {
+  const token = argv[index] ?? "";
+  const eqIdx = token.indexOf("=");
+  if (eqIdx !== -1) {
+    return { value: token.slice(eqIdx + 1), nextIndex: index };
   }
-  return trimmed;
-}
-
-/** @param {string | undefined} rawUrl */
-export function extractProjectRefFromUrl(rawUrl) {
-  if (!rawUrl) return null;
-  const match = SUPABASE_URL_REF_RE.exec(rawUrl.trim());
-  return match ? match[1].toLowerCase() : null;
-}
-
-/** @param {string} raw */
-export function parseInferYardIssueUrl(raw) {
-  const match = INFERYARD_ISSUE_URL_RE.exec(raw.trim());
-  if (!match) {
-    throw new Error(
-      "--issue-url 必须指向 evolocal/inferyard 仓库，例如 https://github.com/evolocal/inferyard/issues/123",
-    );
+  const next = argv[index + 1];
+  if (next === undefined) {
+    throw new Error(`参数 ${flag} 缺少值`);
   }
-  const issueNumber = parsePositiveInt(match[1], "GitHub Issue 编号");
-  return {
-    repo: /** @type {const} */ ("evolocal/inferyard"),
-    issueNumber,
-    url: `https://github.com/evolocal/inferyard/issues/${issueNumber}`,
-  };
+  const nextFlag = next.includes("=") ? next.slice(0, next.indexOf("=")) : next;
+  if (REPLY_COMMAND_FLAGS.has(nextFlag)) {
+    throw new Error(`参数 ${flag} 缺少值`);
+  }
+  return { value: next, nextIndex: index + 1 };
 }
 
 /** @param {string[]} argv */
@@ -136,7 +134,9 @@ export function parseFeedbackTriageArgs(argv) {
   const subcommand = argv[0];
   if (subcommand === "pull") return parsePullArgs(argv.slice(1));
   if (subcommand === "mark-investigating") return parseMarkInvestigatingArgs(argv.slice(1));
-  throw new Error(`未知子命令：${subcommand}（仅支持 pull 或 mark-investigating）`);
+  if (subcommand === "resolve") return parseReplyWriteArgs(/** @type {const} */ ("resolve"), argv.slice(1));
+  if (subcommand === "reply") return parseReplyWriteArgs(/** @type {const} */ ("reply"), argv.slice(1));
+  throw new Error(`未知子命令：${subcommand}（仅支持 pull、mark-investigating、resolve 或 reply）`);
 }
 
 /** @param {string[]} argv */
@@ -247,57 +247,133 @@ function parsePullArgs(argv) {
   };
 }
 
+function createWriteState() {
+  return {
+    help: false,
+    idSet: /** @type {Set<number>} */ (new Set()),
+    issueUrl: /** @type {ReturnType<typeof parseInferYardIssueUrl> | undefined} */ (undefined),
+    dryRun: false,
+    projectRef: /** @type {string | undefined} */ (undefined),
+    projectName: DEFAULT_SUPABASE_PROJECT_NAME,
+    json: false,
+  };
+}
+
+/**
+ * @param {string} flag
+ * @param {string[]} argv
+ * @param {number} index
+ * @param {ReturnType<typeof createWriteState>} state
+ * @returns {number | null}
+ */
+function parseCommonWriteFlag(flag, argv, index, state) {
+  switch (flag) {
+    case "-h":
+    case "--help":
+      state.help = true;
+      return index;
+    case "--dry-run":
+      state.dryRun = true;
+      return index;
+    case "--json":
+      state.json = true;
+      return index;
+    case "--id": {
+      const res = readFlagValue(argv, index, "--id");
+      const parts = parseCsvList(res.value);
+      if (parts.length === 0) throw new Error("--id 不能为空");
+      for (const part of parts) state.idSet.add(parsePositiveInt(part, "--id"));
+      return res.nextIndex;
+    }
+    case "--issue-url": {
+      const res = readFlagValue(argv, index, "--issue-url");
+      state.issueUrl = parseInferYardIssueUrl(res.value);
+      return res.nextIndex;
+    }
+    case "--project-ref": {
+      const res = readFlagValue(argv, index, "--project-ref");
+      state.projectRef = validateProjectRef(res.value);
+      return res.nextIndex;
+    }
+    case "--project-name": {
+      const res = readFlagValue(argv, index, "--project-name");
+      state.projectName = res.value;
+      return res.nextIndex;
+    }
+    default:
+      return null;
+  }
+}
+
 /** @param {string[]} argv */
 function parseMarkInvestigatingArgs(argv) {
-  let help = false;
-  /** @type {Set<number>} */
-  const idSet = new Set();
-  /** @type {ReturnType<typeof parseInferYardIssueUrl> | undefined} */
-  let issueUrl;
-  let dryRun = false;
+  const state = createWriteState();
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    const flag = token.includes("=") ? token.slice(0, token.indexOf("=")) : token;
+    const nextIndex = parseCommonWriteFlag(flag, argv, i, state);
+    if (nextIndex === null) throw new Error(`未知参数：${token}`);
+    i = nextIndex;
+  }
+
+  const ids = [...state.idSet].sort((a, b) => a - b);
+  if (!state.help && ids.length === 0) throw new Error("必须至少提供一个 --id <工单ID>");
+  if (!state.help && state.issueUrl && ids.length > 1) {
+    throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
+  }
+  return {
+    command: /** @type {const} */ ("mark-investigating"),
+    help: state.help,
+    ids,
+    issueUrl: state.issueUrl,
+    dryRun: state.dryRun,
+    projectRef: state.projectRef,
+    projectName: state.projectName,
+    json: state.json,
+  };
+}
+
+/**
+ * @template {"resolve" | "reply"} T
+ * @param {T} command
+ * @param {string[]} argv
+ */
+function parseReplyWriteArgs(command, argv) {
+  const state = createWriteState();
   /** @type {string | undefined} */
-  let projectRef;
-  let projectName = DEFAULT_SUPABASE_PROJECT_NAME;
-  let json = false;
+  let rawReply;
+  /** @type {string | undefined} */
+  let replyFile;
+  /** @type {string | undefined} */
+  let repliedBy;
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     const flag = token.includes("=") ? token.slice(0, token.indexOf("=")) : token;
+    const commonNext = parseCommonWriteFlag(flag, argv, i, state);
+    if (commonNext !== null) {
+      i = commonNext;
+      continue;
+    }
     switch (flag) {
-      case "-h":
-      case "--help":
-        help = true;
-        break;
-      case "--dry-run":
-        dryRun = true;
-        break;
-      case "--json":
-        json = true;
-        break;
-      case "--id": {
-        const res = readFlagValue(argv, i, "--id");
+      case "--reply": {
+        if (rawReply !== undefined) throw new Error("--reply 不能重复传入");
+        const res = readRawReplyFlagValue(argv, i, "--reply");
         i = res.nextIndex;
-        const parts = parseCsvList(res.value);
-        if (parts.length === 0) throw new Error("--id 不能为空");
-        for (const part of parts) idSet.add(parsePositiveInt(part, "--id"));
+        rawReply = res.value;
         break;
       }
-      case "--issue-url": {
-        const res = readFlagValue(argv, i, "--issue-url");
+      case "--reply-file": {
+        if (replyFile !== undefined) throw new Error("--reply-file 不能重复传入");
+        const res = readFlagValue(argv, i, "--reply-file");
         i = res.nextIndex;
-        issueUrl = parseInferYardIssueUrl(res.value);
+        replyFile = res.value;
         break;
       }
-      case "--project-ref": {
-        const res = readFlagValue(argv, i, "--project-ref");
+      case "--replied-by": {
+        const res = readFlagValue(argv, i, "--replied-by");
         i = res.nextIndex;
-        projectRef = validateProjectRef(res.value);
-        break;
-      }
-      case "--project-name": {
-        const res = readFlagValue(argv, i, "--project-name");
-        i = res.nextIndex;
-        projectName = res.value;
+        repliedBy = validateGitHubLogin(res.value);
         break;
       }
       default:
@@ -305,19 +381,34 @@ function parseMarkInvestigatingArgs(argv) {
     }
   }
 
-  const ids = [...idSet].sort((a, b) => a - b);
-  if (!help && ids.length === 0) throw new Error("必须至少提供一个 --id <工单ID>");
-  if (!help && issueUrl && ids.length > 1) {
-    throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
+  const ids = [...state.idSet].sort((a, b) => a - b);
+  let reply = "";
+  if (!state.help) {
+    if (ids.length === 0) throw new Error("必须至少提供一个 --id <工单ID>");
+    if (state.issueUrl && ids.length > 1) {
+      throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
+    }
+    if (rawReply !== undefined && replyFile !== undefined) {
+      throw new Error("--reply 与 --reply-file 互斥，只能二选一");
+    }
+    if (rawReply === undefined && replyFile === undefined) {
+      throw new Error("必须通过 --reply 或 --reply-file 提供管理员回复");
+    }
+    const replyContent = replyFile !== undefined ? readReplyFile(replyFile) : /** @type {string} */ (rawReply);
+    reply = normalizeAdminReply(replyContent);
   }
+
   return {
-    command: /** @type {const} */ ("mark-investigating"),
-    help,
+    command,
+    help: state.help,
     ids,
-    issueUrl,
-    dryRun,
-    projectRef,
-    projectName,
-    json,
+    reply,
+    replyFile,
+    repliedBy,
+    issueUrl: state.issueUrl,
+    dryRun: state.dryRun,
+    projectRef: state.projectRef,
+    projectName: state.projectName,
+    json: state.json,
   };
 }

@@ -13,8 +13,11 @@ import {
 import {
   buildMarkInvestigatingSql,
   buildPullFeedbackSql,
+  buildReplyFeedbackSql,
+  buildResolveFeedbackSql,
   normalizeMarkedTicket,
   normalizePulledTicket,
+  normalizeRepliedTicket,
   parseProjectRefFromProjectsList,
   parseSupabaseQueryRows,
 } from "./lib/feedback-triage-sql.mjs";
@@ -129,6 +132,34 @@ function main() {
     return;
   }
 
+  if ((options.command === "resolve" || options.command === "reply") && options.dryRun) {
+    const sql =
+      options.command === "resolve"
+        ? buildResolveFeedbackSql(options)
+        : buildReplyFeedbackSql(options);
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          {
+            dryRun: true,
+            command: options.command,
+            ids: options.ids,
+            reply: options.reply,
+            repliedBy: options.repliedBy ?? null,
+            issueUrl: options.issueUrl?.url ?? null,
+            sql,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.log("[dry-run 预演，未写入线上数据库]");
+      console.log(sql);
+    }
+    return;
+  }
+
   const runner = resolveSupabaseRunner();
   const projectRef = resolveProjectRef(runner, options.projectRef, options.projectName);
 
@@ -165,26 +196,61 @@ function main() {
     return;
   }
 
-  const sql = buildMarkInvestigatingSql(options);
+  if (options.command === "mark-investigating") {
+    const sql = buildMarkInvestigatingSql(options);
+    const rows = runLinkedSql(runner, projectRef, sql);
+    const updated = rows.map(normalizeMarkedTicket);
+    const updatedIds = new Set(updated.map((row) => row.id));
+    const skippedIds = options.ids.filter((id) => !updatedIds.has(id));
+
+    if (options.json) {
+      console.log(JSON.stringify({ projectRef, updated, skippedIds }, null, 2));
+      return;
+    }
+
+    console.log(
+      `已完成状态流转 open -> investigating（项目 ${projectRef}）：成功 ${updated.length} 条，跳过 ${skippedIds.length} 条。`,
+    );
+    for (const row of updated) {
+      const issueSuffix = row.github_issue_url ? ` (${row.github_issue_url})` : "";
+      console.log(`  ✓ #${row.id} [${row.source}] -> ${row.status}${issueSuffix}`);
+    }
+    if (skippedIds.length > 0) {
+      console.log(`  - 已跳过（非 open、非 InferYard 来源或不存在）：${skippedIds.map((id) => `#${id}`).join(", ")}`);
+    }
+    return;
+  }
+
+  const sql =
+    options.command === "resolve"
+      ? buildResolveFeedbackSql(options)
+      : buildReplyFeedbackSql(options);
   const rows = runLinkedSql(runner, projectRef, sql);
-  const updated = rows.map(normalizeMarkedTicket);
+  const updated = rows.map(normalizeRepliedTicket);
   const updatedIds = new Set(updated.map((row) => row.id));
   const skippedIds = options.ids.filter((id) => !updatedIds.has(id));
 
   if (options.json) {
-    console.log(JSON.stringify({ projectRef, updated, skippedIds }, null, 2));
+    console.log(JSON.stringify({ command: options.command, projectRef, updated, skippedIds }, null, 2));
     return;
   }
 
+  const actionLabel =
+    options.command === "resolve"
+      ? "已完成工单回复并标记为 resolved"
+      : "已完成工单回复（保留当前状态）";
   console.log(
-    `已完成状态流转 open -> investigating（项目 ${projectRef}）：成功 ${updated.length} 条，跳过 ${skippedIds.length} 条。`,
+    `${actionLabel}（项目 ${projectRef}）：成功 ${updated.length} 条，跳过 ${skippedIds.length} 条。`,
   );
   for (const row of updated) {
+    const bySuffix = row.admin_replied_by ? ` by @${row.admin_replied_by}` : "";
     const issueSuffix = row.github_issue_url ? ` (${row.github_issue_url})` : "";
-    console.log(`  ✓ #${row.id} [${row.source}] -> ${row.status}${issueSuffix}`);
+    console.log(`  ✓ #${row.id} [${row.source}] status=${row.status}${bySuffix}${issueSuffix}`);
   }
   if (skippedIds.length > 0) {
-    console.log(`  - 已跳过（非 open、非 InferYard 来源或不存在）：${skippedIds.map((id) => `#${id}`).join(", ")}`);
+    console.log(
+      `  - 已跳过（非 open/investigating、非 InferYard 来源或不存在）：${skippedIds.map((id) => `#${id}`).join(", ")}`,
+    );
   }
 }
 

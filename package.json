@@ -23,6 +23,8 @@
     "triage": "tsx scripts/triage.ts",
     "feedback:pull": "node scripts/feedback-triage.mjs pull",
     "feedback:investigating": "node scripts/feedback-triage.mjs mark-investigating",
+    "feedback:resolve": "node scripts/feedback-triage.mjs resolve",
+    "feedback:reply": "node scripts/feedback-triage.mjs reply",
     "seed:import-drafts": "tsx scripts/import-drafts.ts",
     "preview:standalone": "sh scripts/preview-standalone.sh",
     "check:search": "tsx scripts/check-search.ts"

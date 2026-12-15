@@ -3,11 +3,14 @@ import {
   CATEGORY_SET,
   FEEDBACK_STATUSES,
   INFERYARD_FEEDBACK_SOURCES,
+  REPLYABLE_FEEDBACK_STATUSES,
   SOURCE_SET,
   STATUS_SET,
+  normalizeAdminReply,
   parsePositiveInt,
+  validateGitHubLogin,
   validateProjectRef,
-} from "./feedback-triage-args.mjs";
+} from "./feedback-triage-validators.mjs";
 
 /** @param {string} value */
 function pgText(value) {
@@ -54,6 +57,9 @@ export function buildPullFeedbackSql(options) {
 /** @param {{ ids: number[]; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
 export function buildMarkInvestigatingSql(options) {
   if (options.ids.length === 0) throw new Error("拒绝生成无 ID 的 UPDATE SQL");
+  if (options.issueUrl && options.ids.length > 1) {
+    throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
+  }
   const setClauses = ['"status" = \'investigating\'', '"updated_at" = now()'];
   if (options.issueUrl) {
     setClauses.push(`"github_issue_repo" = ${pgText(options.issueUrl.repo)}`);
@@ -70,6 +76,57 @@ export function buildMarkInvestigatingSql(options) {
     'RETURNING "id", "status", "source", "github_issue_url", "updated_at";',
     "",
   ].join("\n");
+}
+
+/**
+ * @param {"resolve" | "reply"} mode
+ * @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options
+ */
+function buildReplyUpdateSql(mode, options) {
+  if (options.ids.length === 0) throw new Error("拒绝生成无 ID 的 UPDATE SQL");
+  if (options.issueUrl && options.ids.length > 1) {
+    throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
+  }
+  const reply = normalizeAdminReply(options.reply);
+  const repliedBy = options.repliedBy ? validateGitHubLogin(options.repliedBy) : undefined;
+
+  const setClauses = [];
+  if (mode === "resolve") {
+    setClauses.push('"status" = \'resolved\'');
+  }
+  setClauses.push(`"admin_reply" = ${pgText(reply)}`);
+  setClauses.push('"admin_replied_at" = now()');
+  setClauses.push('"updated_at" = now()');
+  if (repliedBy) {
+    setClauses.push(`"admin_replied_by" = ${pgText(repliedBy)}`);
+  }
+  if (options.issueUrl) {
+    setClauses.push(`"github_issue_repo" = ${pgText(options.issueUrl.repo)}`);
+    setClauses.push(`"github_issue_number" = ${options.issueUrl.issueNumber}`);
+    setClauses.push(`"github_issue_url" = ${pgText(options.issueUrl.url)}`);
+  }
+
+  const allowedSources = INFERYARD_FEEDBACK_SOURCES.map((s) => pgText(s)).join(", ");
+  const allowedStatuses = REPLYABLE_FEEDBACK_STATUSES.map((s) => pgText(s)).join(", ");
+  return [
+    'UPDATE "public"."feedback_tickets"',
+    `SET ${setClauses.join(", ")}`,
+    `WHERE "id" IN (${options.ids.join(", ")})`,
+    `  AND "source" IN (${allowedSources})`,
+    `  AND "status" IN (${allowedStatuses})`,
+    'RETURNING "id", "status", "source", "admin_reply", "admin_replied_at", "admin_replied_by", "github_issue_url", "updated_at";',
+    "",
+  ].join("\n");
+}
+
+/** @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
+export function buildResolveFeedbackSql(options) {
+  return buildReplyUpdateSql("resolve", options);
+}
+
+/** @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
+export function buildReplyFeedbackSql(options) {
+  return buildReplyUpdateSql("reply", options);
 }
 
 /** @param {string} rawStdout */
@@ -191,6 +248,24 @@ export function normalizeMarkedTicket(row) {
     id: parsePositiveInt(row.id, "updated.id"),
     status,
     source,
+    github_issue_url: asNullableString(row.github_issue_url),
+    updated_at: asString(row.updated_at),
+  };
+}
+
+/** @param {Record<string, unknown>} row */
+export function normalizeRepliedTicket(row) {
+  const source = asString(row.source);
+  const status = asString(row.status);
+  if (!SOURCE_SET.has(/** @type {any} */ (source))) throw new Error(`更新结果包含非 InferYard 来源：${source}`);
+  if (!STATUS_SET.has(/** @type {any} */ (status))) throw new Error(`更新结果包含未知状态：${status}`);
+  return {
+    id: parsePositiveInt(row.id, "updated.id"),
+    status,
+    source,
+    admin_reply: asString(row.admin_reply),
+    admin_replied_at: asNullableString(row.admin_replied_at),
+    admin_replied_by: asNullableString(row.admin_replied_by),
     github_issue_url: asNullableString(row.github_issue_url),
     updated_at: asString(row.updated_at),
   };
