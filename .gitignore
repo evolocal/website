@@ -45,6 +45,7 @@ next-env.d.ts
 /.pgdata/
 /.cloudflare/
 /.wrangler/
+/.feedback-triage/
 
 .impeccable/
 

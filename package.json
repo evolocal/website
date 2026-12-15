@@ -21,6 +21,8 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "ingest": "tsx scripts/ingest.ts",
     "triage": "tsx scripts/triage.ts",
+    "feedback:pull": "node scripts/feedback-triage.mjs pull",
+    "feedback:investigating": "node scripts/feedback-triage.mjs mark-investigating",
     "seed:import-drafts": "tsx scripts/import-drafts.ts",
     "preview:standalone": "sh scripts/preview-standalone.sh",
     "check:search": "tsx scripts/check-search.ts"
