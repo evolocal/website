@@ -1,45 +1,49 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, FolderGit2, MessageSquareWarning } from "lucide-react";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { asRoute } from "@/lib/routes";
 import { SITE } from "@/lib/site";
-import type { DocsPagerLink } from "./docs-types";
 
-const HELP_CHANNELS = [
-  {
-    href: SITE.issuesUrl,
-    title: "在 GitHub Issues 反馈",
-    description: "报告错漏、补充硬件实测或建议新专题。",
-    icon: MessageSquareWarning,
-  },
-  {
-    href: SITE.communityUrl,
-    title: "访问 EvoLocal Lab 社区",
-    description: "查看开源仓库、数据源码与后续更新。",
-    icon: FolderGit2,
-  },
-] as const;
+import type { DocsPagerLink } from "./docs-types";
 
 export function DocsArticleEnd({
   previous,
   next,
+  locale = DEFAULT_LOCALE,
 }: {
   previous?: DocsPagerLink | null;
   next?: DocsPagerLink | null;
+  locale?: Locale;
 }) {
+  const t = getCommonMessages(locale).docs;
+  const helpChannels = [
+    {
+      href: SITE.issuesUrl,
+      title: t.githubIssuesTitle,
+      description: t.githubIssuesDesc,
+      icon: MessageSquareWarning,
+    },
+    {
+      href: SITE.communityUrl,
+      title: t.communityTitle,
+      description: t.communityDesc,
+      icon: FolderGit2,
+    },
+  ] as const;
+
   return (
     <div className="docs-end">
       <section className="docs-help" aria-labelledby="docs-help-title">
         <div className="docs-help__intro">
           <h2 id="docs-help-title" className="docs-help__title">
-            还有疑问？
+            {t.helpTitle}
           </h2>
-          <p className="docs-help__desc">
-            如果这篇方案还没解决你的场景，或发现工具与参数已经变化，可以通过以下渠道直接反馈。
-          </p>
+          <p className="docs-help__desc">{t.helpDesc}</p>
         </div>
         <ul className="docs-help__channels">
-          {HELP_CHANNELS.map((channel) => {
+          {helpChannels.map((channel) => {
             const Icon = channel.icon;
             return (
               <li key={channel.href}>
@@ -63,7 +67,7 @@ export function DocsArticleEnd({
       </section>
 
       {(previous || next) && (
-        <nav aria-label="相邻页面" className="docs-pager">
+        <nav aria-label={t.pagerAria} className="docs-pager">
           {previous ? (
             <Link href={asRoute(previous.href)} className="docs-pager__link docs-pager__link--prev">
               <span className="docs-pager__label">

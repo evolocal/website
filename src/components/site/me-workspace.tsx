@@ -5,6 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { MyFeedbackSection } from "@/components/site/my-feedback-section";
 import { SubmissionCard } from "@/components/site/my-submission-card";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommunityMessages } from "@/lib/i18n/messages/community";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { checkAmIAdmin } from "@/modules/admin/client-api";
 import {
@@ -22,7 +27,11 @@ import {
   type MyFeedbackTicket,
 } from "@/modules/community/feedback-contracts";
 
-export function MeWorkspace() {
+export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommunityMessages(locale).me;
+
   const configured = isSupabaseBrowserConfigured();
   const [loading, setLoading] = useState(configured);
   const [signedIn, setSignedIn] = useState(false);
@@ -42,12 +51,12 @@ export function MeWorkspace() {
     err: string | null;
   }> => {
     try {
-      const tickets = await fetchMyFeedbackTickets();
+      const tickets = await fetchMyFeedbackTickets(locale);
       return { tickets, err: null };
     } catch (err) {
-      return { tickets: [], err: err instanceof Error ? err.message : "加载反馈失败" };
+      return { tickets: [], err: err instanceof Error ? err.message : t.loadFeedbackFailed };
     }
-  }, []);
+  }, [locale, t.loadFeedbackFailed]);
 
   const loadAll = useCallback(async () => {
     setError(null);
@@ -64,8 +73,8 @@ export function MeWorkspace() {
       }
       setSignedIn(true);
       const [prof, subs, adminFlag, fb] = await Promise.all([
-        ensureAndFetchMyProfile(),
-        fetchMySubmissions(),
+        ensureAndFetchMyProfile(locale),
+        fetchMySubmissions(locale),
         checkAmIAdmin(),
         loadFeedbackSafe(),
       ]);
@@ -77,11 +86,11 @@ export function MeWorkspace() {
       setFeedbackTickets(fb.tickets);
       setFeedbackError(fb.err);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载个人数据失败");
+      setError(err instanceof Error ? err.message : t.loadAccountFailed);
     } finally {
       setLoading(false);
     }
-  }, [loadFeedbackSafe]);
+  }, [loadFeedbackSafe, locale, t.loadAccountFailed]);
 
   useEffect(() => {
     if (!configured) return;
@@ -99,8 +108,8 @@ export function MeWorkspace() {
         }
         setSignedIn(true);
         const [prof, subs, adminFlag, fb] = await Promise.all([
-          ensureAndFetchMyProfile(),
-          fetchMySubmissions(),
+          ensureAndFetchMyProfile(locale),
+          fetchMySubmissions(locale),
           checkAmIAdmin(),
           loadFeedbackSafe(),
         ]);
@@ -114,7 +123,7 @@ export function MeWorkspace() {
         setFeedbackError(fb.err);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "加载个人数据失败");
+        if (!cancelled) setError(err instanceof Error ? err.message : t.loadAccountFailed);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -122,13 +131,15 @@ export function MeWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [configured, loadFeedbackSafe]);
+  }, [configured, loadFeedbackSafe, locale, t.loadAccountFailed]);
 
-  if (!isSupabaseBrowserConfigured()) {
+  if (!configured) {
     return (
       <div className="border border-rule p-6">
-        <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">NOT CONFIGURED</p>
-        <p className="mt-2 text-sm text-ink-2">当前站点尚未配置 Supabase 客户端环境变量。</p>
+        <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">
+          {t.notConfiguredBadge}
+        </p>
+        <p className="mt-2 text-sm text-ink-2">{t.notConfiguredDesc}</p>
       </div>
     );
   }
@@ -136,8 +147,8 @@ export function MeWorkspace() {
   if (loading) {
     return (
       <div className="border border-rule p-6">
-        <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">LOADING</p>
-        <p className="mt-2 text-sm text-ink-2">正在加载你的账号与提交记录...</p>
+        <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">{t.loadingBadge}</p>
+        <p className="mt-2 text-sm text-ink-2">{t.loadingDesc}</p>
       </div>
     );
   }
@@ -145,21 +156,20 @@ export function MeWorkspace() {
   if (!signedIn) {
     return (
       <div className="border border-rule p-8">
-        <p className="font-mono text-xs tracking-[0.08em] text-seal uppercase">GITHUB OAUTH</p>
-        <h2 className="mt-2 text-xl font-semibold text-ink">登录管理你的测评提交与反馈</h2>
-        <p className="mt-2 max-w-xl text-sm text-ink-2">
-          使用与 InferYard Studio / CLI 相同的 GitHub 账号登录，即可查看测评审核状态、管理问题反馈与管理员回复。
-        </p>
+        <p className="font-mono text-xs tracking-[0.08em] text-seal uppercase">{t.oauthBadge}</p>
+        <h2 className="mt-2 text-xl font-semibold text-ink">{t.signInHeading}</h2>
+        <p className="mt-2 max-w-xl text-sm text-ink-2">{t.signInDesc}</p>
         <button
           type="button"
           onClick={() =>
             void signInWithGitHub(
-              resolveMeSignInNextPath(typeof window !== "undefined" ? window.location.hash : ""),
+              resolveMeSignInNextPath(typeof window !== "undefined" ? window.location.hash : "", locale),
+              locale,
             )
           }
           className="mt-6 inline-flex h-10 cursor-pointer items-center border border-ink bg-ink px-5 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink"
         >
-          使用 GitHub 登录
+          {t.signInButton}
         </button>
       </div>
     );
@@ -170,11 +180,11 @@ export function MeWorkspace() {
     setSavingProfile(true);
     setProfileMsg(null);
     try {
-      const updated = await updateMyProfile({ display_name: displayName, bio });
+      const updated = await updateMyProfile({ display_name: displayName, bio }, locale);
       setProfile(updated);
-      setProfileMsg("个人资料已更新。");
+      setProfileMsg(t.profileSaved);
     } catch (err) {
-      setProfileMsg(err instanceof Error ? err.message : "资料更新失败");
+      setProfileMsg(err instanceof Error ? err.message : t.profileSaveFailed);
     } finally {
       setSavingProfile(false);
     }
@@ -214,28 +224,30 @@ export function MeWorkspace() {
                   href="/admin"
                   className="inline-flex h-9 items-center border border-seal bg-seal-tint px-3 font-mono text-xs text-seal no-underline transition-colors hover:bg-seal hover:text-paper"
                 >
-                  管理后台
+                  {t.adminConsole}
                 </Link>
               )}
               <Link
-                href={`/u?login=${encodeURIComponent(profile.github_login)}` as "/u"}
+                href={asRoute(
+                  localizePath(`/u?login=${encodeURIComponent(profile.github_login)}`, locale),
+                )}
                 className="inline-flex h-9 items-center border border-rule px-3 font-mono text-xs text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
               >
-                查看公开主页
+                {t.viewPublicProfile}
               </Link>
               <button
                 type="button"
                 onClick={() => void signOutAccount().then(() => loadAll())}
                 className="inline-flex h-9 cursor-pointer items-center border border-rule bg-transparent px-3 font-mono text-xs text-ink-2 transition-colors hover:border-ink hover:text-ink"
               >
-                退出登录
+                {t.signOut}
               </button>
             </div>
           </div>
 
           <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-ink-3">显示名称</span>
+              <span className="font-mono text-xs text-ink-3">{t.displayNameLabel}</span>
               <input
                 type="text"
                 maxLength={80}
@@ -245,13 +257,13 @@ export function MeWorkspace() {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-ink-3">一句话简介（公开展示，≤280 字）</span>
+              <span className="font-mono text-xs text-ink-3">{t.bioLabel}</span>
               <input
                 type="text"
                 maxLength={280}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="例如：常驻测试设备 Mac Studio M4 Max / RTX 4090"
+                placeholder={t.bioPlaceholder}
                 className="h-10 border border-rule bg-transparent px-3 text-sm text-ink placeholder:text-ink-3"
               />
             </label>
@@ -261,7 +273,7 @@ export function MeWorkspace() {
                 disabled={savingProfile}
                 className="h-10 cursor-pointer border border-ink bg-ink px-4 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink disabled:opacity-50"
               >
-                {savingProfile ? "保存中..." : "保存资料"}
+                {savingProfile ? t.saving : t.saveProfile}
               </button>
               {profileMsg && <span className="font-mono text-xs text-seal">{profileMsg}</span>}
             </div>
@@ -272,26 +284,25 @@ export function MeWorkspace() {
       <section>
         <div className="flex items-baseline justify-between border-b border-rule-strong pb-3">
           <h2 aria-live="polite" className="text-lg font-semibold text-ink">
-            我的测评提交 ({submissions.length})
+            {t.submissionsHeading(submissions.length)}
           </h2>
           <Link
-            href="/benchmarks"
+            href={asRoute(localizePath("/benchmarks", locale))}
             className="font-mono text-xs text-seal no-underline hover:underline"
           >
-            浏览公开实测榜单 →
+            {t.browseBenchmarks}
           </Link>
         </div>
 
         {submissions.length === 0 ? (
-          <div className="border-b border-rule py-10 text-sm text-ink-2">
-            暂无测评记录。在 InferYard Studio 的测评报告中点击「推送到社区」，或通过 CLI 上传后，即可在这里管理提交。
-          </div>
+          <div className="border-b border-rule py-10 text-sm text-ink-2">{t.noSubmissions}</div>
         ) : (
           <div>
             {submissions.map((item) => (
               <SubmissionCard
                 key={item.id}
                 item={item}
+                locale={locale}
                 onUpdated={(next) =>
                   setSubmissions((prev) => prev.map((row) => (row.id === next.id ? next : row)))
                 }
@@ -305,6 +316,7 @@ export function MeWorkspace() {
       <MyFeedbackSection
         tickets={feedbackTickets}
         loadError={feedbackError}
+        locale={locale}
         onUpdated={(next) =>
           setFeedbackTickets((prev) => prev.map((row) => (row.id === next.id ? next : row)))
         }

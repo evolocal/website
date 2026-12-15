@@ -176,7 +176,7 @@ export function HardwareEffectPlate({
           onReset={handleReset}
           originalPreviewSrc={src}
           originalObjectPosition={objectPosition}
-          ariaLabel={`${label} 效果控制面板`}
+          ariaLabel={`${label} Effect Controls`}
         />
       )}
     </div>

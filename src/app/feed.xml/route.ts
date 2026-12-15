@@ -8,7 +8,7 @@ export async function GET() {
   // Cache Components 下先调用 connection()，避免 next build 预渲染时访问数据库。
   await connection();
   const items = await getRssItems(RSS_LIMIT);
-  const xml = renderRssXml(items, SITE_URL);
+  const xml = renderRssXml(items, SITE_URL, "en");
 
   return new Response(xml, {
     headers: {

@@ -6,18 +6,15 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 import "./site-chrome.css";
 import { AuthNavControl } from "@/components/site/auth-nav-control";
+import { LanguageToggle } from "@/components/site/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { localizePath, switchLocalePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
-import { SITE } from "@/lib/site";
-
-const NAV_ITEMS = [
-  { href: "/directory", label: "工具目录" },
-  { href: "/benchmarks", label: "实测榜单" },
-  { href: "/blog", label: "博客" },
-  { href: "/feed", label: "最新动态" },
-  { href: "/about", label: "关于" },
-] as const;
+import { asRoute } from "@/lib/routes";
 
 type FloatingState = "none" | "enter-from" | "entering" | "visible" | "exiting";
 
@@ -44,16 +41,28 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function NavLinkList({ pathname }: { pathname: string | null }) {
+function getNavItems(locale: Locale) {
+  const t = getCommonMessages(locale).nav;
+  return [
+    { href: localizePath("/directory", locale), label: t.directory },
+    { href: localizePath("/benchmarks", locale), label: t.benchmarks },
+    { href: localizePath("/blog", locale), label: t.blog },
+    { href: localizePath("/feed", locale), label: t.feed },
+    { href: localizePath("/about", locale), label: t.about },
+  ] as const;
+}
+
+function NavLinkList({ pathname, locale }: { pathname: string | null; locale: Locale }) {
+  const items = getNavItems(locale);
   return (
     <ul className="v-nav__links">
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const active =
           pathname !== null && (pathname === item.href || pathname.startsWith(`${item.href}/`));
         return (
           <li key={item.href}>
             <Link
-              href={item.href}
+              href={asRoute(item.href)}
               aria-current={active ? "page" : undefined}
               className="v-nav__link"
             >
@@ -66,8 +75,34 @@ function NavLinkList({ pathname }: { pathname: string | null }) {
   );
 }
 
-function MountedNavLinkList() {
-  return <NavLinkList pathname={usePathname()} />;
+function MountedNavLinkList({ locale }: { locale: Locale }) {
+  return <NavLinkList pathname={usePathname()} locale={locale} />;
+}
+
+function MountedDrawerLanguageLink({
+  locale,
+  onSelect,
+}: {
+  locale: Locale;
+  onSelect: () => void;
+}) {
+  const pathname = usePathname();
+  const t = getCommonMessages(locale);
+  const targetLocale: Locale = locale === "zh" ? "en" : "zh";
+  const search = typeof window !== "undefined" ? window.location.search : "";
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  const href = switchLocalePath(pathname || "/", targetLocale, search, hash);
+
+  return (
+    <Link
+      href={asRoute(href)}
+      hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+      className="v-nav__drawer-link"
+      onClick={onSelect}
+    >
+      {t.language.switchToLabel}
+    </Link>
+  );
 }
 
 function FloatingHeaderController({
@@ -209,12 +244,17 @@ function FloatingHeaderController({
   return null;
 }
 
-export function SiteHeader() {
+export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale);
+  const navItems = getNavItems(locale);
   const mounted = useMounted();
   const slotRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [floating, setFloating] = useState<FloatingState>("none");
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closeMenu = useCallback(() => setMenuOpen(false), [setMenuOpen]);
+  const targetLocale: Locale = locale === "zh" ? "en" : "zh";
 
   return (
     <div ref={slotRef} className="v-nav-slot">
@@ -227,15 +267,24 @@ export function SiteHeader() {
       )}
       <header className="v-nav" data-floating={floating}>
         <div className="v-chrome-container v-nav__inner">
-          <Link href="/" className="v-nav__brand" aria-label={`${SITE.name} 首页`}>
+          <Link
+            href={asRoute(localizePath("/", locale))}
+            className="v-nav__brand"
+            aria-label={t.nav.homeAria}
+          >
             <BrandLogo className="v-nav__logo" />
           </Link>
 
-          <nav aria-label="主导航">
-            {mounted ? <MountedNavLinkList /> : <NavLinkList pathname={null} />}
+          <nav aria-label={t.nav.primaryAria}>
+            {mounted ? (
+              <MountedNavLinkList locale={locale} />
+            ) : (
+              <NavLinkList pathname={null} locale={locale} />
+            )}
           </nav>
 
           <div className="v-nav__end">
+            <LanguageToggle />
             <AuthNavControl />
             <ThemeToggle />
             <button
@@ -245,7 +294,7 @@ export function SiteHeader() {
               aria-controls="v-mobile-drawer"
               onClick={() => setMenuOpen((prev) => !prev)}
             >
-              {menuOpen ? "关闭" : "菜单"}
+              {menuOpen ? t.nav.close : t.nav.menu}
             </button>
           </div>
         </div>
@@ -253,10 +302,10 @@ export function SiteHeader() {
         <div id="v-mobile-drawer" className="v-nav__drawer" data-open={menuOpen ? "true" : "false"}>
           <div className="v-chrome-container">
             <ul className="v-nav__drawer-list">
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <li key={item.href}>
                   <Link
-                    href={item.href}
+                    href={asRoute(item.href)}
                     className="v-nav__drawer-link"
                     onClick={() => setMenuOpen(false)}
                   >
@@ -266,21 +315,35 @@ export function SiteHeader() {
               ))}
               <li>
                 <Link
-                  href="/me"
+                  href={asRoute(localizePath("/me", locale))}
                   className="v-nav__drawer-link"
                   onClick={() => setMenuOpen(false)}
                 >
-                  我的空间
+                  {t.nav.mySpace}
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/search"
+                  href={asRoute(localizePath("/search", locale))}
                   className="v-nav__drawer-link"
                   onClick={() => setMenuOpen(false)}
                 >
-                  搜索
+                  {t.nav.search}
                 </Link>
+              </li>
+              <li>
+                {mounted ? (
+                  <MountedDrawerLanguageLink locale={locale} onSelect={closeMenu} />
+                ) : (
+                  <Link
+                    href={asRoute(localizePath("/", targetLocale))}
+                    hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+                    className="v-nav__drawer-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {t.language.switchToLabel}
+                  </Link>
+                )}
               </li>
             </ul>
           </div>

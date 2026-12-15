@@ -1,0 +1,42 @@
+{
+  "getting-started": {
+    "name": "Getting Started",
+    "kicker": "Starter Guide",
+    "summary": "Answers three starter questions—whether your computer can run local AI, which software to install first, and which model to pick—while explaining parameter counts, quantization, and context windows, comparing LM Studio and Ollama setup flows, and giving hardware-based starting points."
+  },
+  "hardware-guide": {
+    "name": "Hardware Guide",
+    "kicker": "Technical Guide",
+    "summary": "Available memory capacity determines whether a local model fits, and memory bandwidth determines how fast it generates. Breaks down memory sizing, software backends, and platform limits across six hardware tracks: Apple Silicon, NVIDIA, AMD, Intel, NPUs, and CPU-only."
+  },
+  "inference-engines": {
+    "name": "Inference Engines",
+    "kicker": "Technical Guide",
+    "summary": "llama.cpp, Ollama, LM Studio, vLLM, SGLang, and MLX operate at different layers of the stack. Explains what an inference engine does, maps each option by single-user vs. concurrent serving, hardware backend, and model format, and provides scenario-based recommendations."
+  },
+  "local-coding-agents": {
+    "name": "Local Coding Agents",
+    "kicker": "Technical Guide",
+    "summary": "Distinguishes inline autocomplete, chat-driven code editing, and autonomous coding agents, explains requirements for connecting local models via OpenAI-compatible APIs, and outlines four security and isolation rules before granting agent permissions."
+  },
+  "local-image-generation": {
+    "name": "Local Image Generation",
+    "kicker": "Technical Guide",
+    "summary": "Explains the three core components of local text-to-image generation and where VRAM goes, maps commercial licensing boundaries across SDXL, FLUX, and Qwen-Image variants, and compares tools including ComfyUI, Invoke, and Draw Things with starting recommendations."
+  },
+  "local-rag": {
+    "name": "Local RAG",
+    "kicker": "Technical Guide",
+    "summary": "Breaks down the seven stages of local RAG—from document parsing, chunking, and embedding to reranking and generation—compares personal desktop Q&A apps, team knowledge platforms, and developer frameworks, and provides a four-step troubleshooting order for inaccurate answers."
+  },
+  "local-speech": {
+    "name": "Local Speech & Audio",
+    "kicker": "Technical Guide",
+    "summary": "Separates local speech recognition (ASR) and text-to-speech (TTS), compares three Whisper inference implementations alongside sherpa-onnx, and reviews Chinese performance and licensing boundaries for Piper, Kokoro, CosyVoice, and GPT-SoVITS."
+  },
+  "quantization-formats": {
+    "name": "Quantization & Formats",
+    "kicker": "Technical Guide",
+    "summary": "Memory capacity determines whether a model fits and memory bandwidth determines generation speed—both directly tied to weight bit-width. Explains memory math across precisions, which engines support GGUF, GPTQ, AWQ, FP8, and MLX, and how to choose a quantization tier for your available memory."
+  }
+}

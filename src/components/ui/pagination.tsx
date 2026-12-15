@@ -1,7 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { pagination } from "@/modules/content/filters";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
+import { pagination } from "@/modules/content/filters";
 
 const linkClass =
   "inline-flex h-9 min-w-9 items-center justify-center px-2 font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-seal";
@@ -13,18 +15,20 @@ interface PaginationProps {
   page: number;
   totalPages: number;
   hrefFor: (page: number) => string;
+  locale?: Locale;
 }
 
-export function Pagination({ page, totalPages, hrefFor }: PaginationProps) {
+export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE }: PaginationProps) {
   const entries = pagination(page, totalPages);
   if (entries.length === 0) return null;
+  const t = getCommonMessages(locale).pagination;
 
   return (
-    <nav aria-label="分页" className="mt-6 flex items-center gap-2">
+    <nav aria-label={t.navAria} className="mt-6 flex items-center gap-2">
       {page > 1 ? (
         <a href={hrefFor(page - 1)} className={arrowClass} rel="prev">
           <ChevronLeft className="h-5 w-5" strokeWidth={1.5} aria-hidden />
-          <span className="sr-only">上一页</span>
+          <span className="sr-only">{t.prev}</span>
         </a>
       ) : (
         <span className={cn(arrowClass, "opacity-40")} aria-hidden>
@@ -59,7 +63,7 @@ export function Pagination({ page, totalPages, hrefFor }: PaginationProps) {
       {page < totalPages ? (
         <a href={hrefFor(page + 1)} className={arrowClass} rel="next">
           <ChevronRight className="h-5 w-5" strokeWidth={1.5} aria-hidden />
-          <span className="sr-only">下一页</span>
+          <span className="sr-only">{t.next}</span>
         </a>
       ) : (
         <span className={cn(arrowClass, "opacity-40")} aria-hidden>

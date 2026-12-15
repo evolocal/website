@@ -1,4 +1,7 @@
-import { SITE } from "@/lib/site";
+import { DEFAULT_LOCALE, rssLanguage, type Locale } from "@/lib/i18n/config";
+import { localizePath } from "@/lib/i18n/routing";
+import { getSiteMeta } from "@/lib/site";
+import { localizeSourceName } from "@/modules/content/contracts";
 
 export const RSS_LIMIT = 40;
 
@@ -26,7 +29,12 @@ function toDate(value: Date | string | null): Date | null {
   return value instanceof Date ? value : new Date(value);
 }
 
-export function renderRssXml(items: readonly RssFeedItem[], siteUrl: string): string {
+export function renderRssXml(
+  items: readonly RssFeedItem[],
+  siteUrl: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const site = getSiteMeta(locale);
   const recent = items.slice(0, RSS_LIMIT);
   const latest = recent.reduce<Date | null>((newest, item) => {
     const date = toDate(item.publishedAt);
@@ -34,30 +42,35 @@ export function renderRssXml(items: readonly RssFeedItem[], siteUrl: string): st
   }, null);
 
   const rendered = recent.map((item) => {
-    const title = item.titleZh ?? item.title;
-    const description = item.summaryZh ?? item.excerpt;
+    const title = locale === "zh" ? item.titleZh ?? item.title : item.title;
+    const description = locale === "zh" ? item.summaryZh ?? item.excerpt : item.excerpt || item.summaryZh || "";
     const pubDate = toDate(item.publishedAt);
+    const sourceName = localizeSourceName(item.sourceName, locale);
     return [
       "    <item>",
       `      <title>${escapeXml(title)}</title>`,
       `      <link>${escapeXml(item.url)}</link>`,
       `      <guid isPermaLink="false">${escapeXml(item.url)}</guid>`,
       ...(pubDate ? [`      <pubDate>${pubDate.toUTCString()}</pubDate>`] : []),
-      `      <category>${escapeXml(item.sourceName)}</category>`,
+      `      <category>${escapeXml(sourceName)}</category>`,
       `      <description>${escapeXml(description)}</description>`,
       "    </item>",
     ].join("\n");
   });
 
+  const baseUrl = siteUrl.replace(/\/+$/, "");
+  const channelLink = locale === "zh" ? `${baseUrl}${localizePath("/", "zh")}` : baseUrl;
+  const selfUrl = `${baseUrl}${localizePath("/feed.xml", locale)}`;
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${escapeXml(`${SITE.name} · ${SITE.title}`)}</title>
-    <link>${escapeXml(siteUrl)}</link>
-    <description>${escapeXml(SITE.description)}</description>
-    <language>zh-cn</language>
+    <title>${escapeXml(`${site.name} · ${site.title}`)}</title>
+    <link>${escapeXml(channelLink)}</link>
+    <description>${escapeXml(site.description)}</description>
+    <language>${rssLanguage(locale)}</language>
     <lastBuildDate>${(latest ?? new Date()).toUTCString()}</lastBuildDate>
-    <atom:link href="${escapeXml(`${siteUrl}/feed.xml`)}" rel="self" type="application/rss+xml"/>
+    <atom:link href="${escapeXml(selfUrl)}" rel="self" type="application/rss+xml"/>
 ${rendered.join("\n")}
   </channel>
 </rss>

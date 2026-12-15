@@ -7,11 +7,11 @@ import {
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
 import {
-  COLUMN_LABELS,
   ExpandToggle,
   GroupHeading,
   RowIdentity,
   formatRank,
+  getColumnLabels,
   hiddenCount,
   isDimensionGroup,
   rankClass,
@@ -19,19 +19,28 @@ import {
   visibleRows,
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { BenchmarkGroup, BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
 
-function MetricsRow({ row, kind }: { row: BenchmarkRow; kind: BenchmarkTab }) {
-  const labels = COLUMN_LABELS[kind];
+function MetricsRow({
+  row,
+  kind,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  kind: BenchmarkTab;
+  locale?: Locale;
+}) {
+  const labels = getColumnLabels(kind, locale);
   return (
     <dl className="mt-3 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 @min-[46rem]:grid-cols-[repeat(4,minmax(0,1fr))_11rem]">
       {(
         [
           [labels.pass, <PassRateBlock key="p" row={row} />],
           [labels.speed, <SpeedBlock key="s" row={row} />],
-          [labels.memory, <ResourceBlock key="m" row={row} />],
+          [labels.memory, <ResourceBlock key="m" row={row} locale={locale} />],
           [labels.latency, <LatencyBlock key="l" row={row} />],
-          [labels.trailing, <TrailingBlock key="t" row={row} kind={kind} />],
+          [labels.trailing, <TrailingBlock key="t" row={row} kind={kind} locale={locale} />],
         ] as const
       ).map(([label, value]) => (
         <div
@@ -57,6 +66,7 @@ export function MobileCards({
   showRank,
   expanded,
   onToggle,
+  locale = DEFAULT_LOCALE,
 }: {
   kind: BenchmarkTab;
   groups: BenchmarkGroup[];
@@ -64,6 +74,7 @@ export function MobileCards({
   showRank: boolean;
   expanded: Set<string>;
   onToggle: (key: string) => void;
+  locale?: Locale;
 }) {
   const dimension = isDimensionGroup(groupBy);
   return (
@@ -76,7 +87,7 @@ export function MobileCards({
           <li key={group.key} className="border-b border-rule py-4 last:border-b-0">
             {dimension && (
               <div className="mb-3 bg-seal-tint/20 px-2 py-2">
-                <GroupHeading group={group} groupBy={groupBy} />
+                <GroupHeading group={group} groupBy={groupBy} locale={locale} />
               </div>
             )}
             <ul className="space-y-4">
@@ -91,11 +102,11 @@ export function MobileCards({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      {!sameModel && <RowIdentity row={row} />}
+                      {!sameModel && <RowIdentity row={row} locale={locale} />}
                       <div className={sameModel ? "" : "mt-3"}>
-                        <HardwareBlock row={row} />
+                        <HardwareBlock row={row} locale={locale} />
                       </div>
-                      <MetricsRow row={row} kind={kind} />
+                      <MetricsRow row={row} kind={kind} locale={locale} />
                     </div>
                   </li>
                 );
@@ -107,6 +118,7 @@ export function MobileCards({
                 expanded={open}
                 groupBy={groupBy}
                 onToggle={() => onToggle(group.key)}
+                locale={locale}
               />
             )}
           </li>

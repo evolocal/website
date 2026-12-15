@@ -4,12 +4,38 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { formatFullDate } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommunityMessages } from "@/lib/i18n/messages/community";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicUserProfile, fetchPublicUserSubmissions } from "@/modules/community/client-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";
-import { formatLatency, formatResourceSummary } from "@/modules/community/metric-format";
+import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 
-function UserSpaceInner() {
+function formatLocalizedDate(iso: string, locale: Locale): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  return formatFullDate(parsed, locale);
+}
+
+function formatLocalizedResources(
+  metrics: { peak_mem_bytes?: number | null; peak_gpu_mem_bytes?: number | null },
+  ramLabel: string,
+  vramLabel: string,
+): string {
+  const parts: string[] = [];
+  if (metrics.peak_mem_bytes != null) parts.push(`${ramLabel} ${formatBytes(metrics.peak_mem_bytes)}`);
+  if (metrics.peak_gpu_mem_bytes != null) {
+    parts.push(`${vramLabel} ${formatBytes(metrics.peak_gpu_mem_bytes)}`);
+  }
+  return parts.join(" · ") || "—";
+}
+
+function UserSpaceInner({ locale }: { locale: Locale }) {
+  const t = getCommunityMessages(locale).userSpace;
   const searchParams = useSearchParams();
   const login = (searchParams.get("login") ?? "").trim();
   const configured = isSupabaseBrowserConfigured();
@@ -32,7 +58,7 @@ function UserSpaceInner() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "加载用户空间失败");
+        setError(err instanceof Error ? err.message : t.loadFailed);
       })
       .finally(() => {
         if (active) setLoadedLogin(login);
@@ -40,14 +66,16 @@ function UserSpaceInner() {
     return () => {
       active = false;
     };
-  }, [configured, login]);
+  }, [configured, login, t.loadFailed]);
 
   const loading = configured && Boolean(login) && loadedLogin !== login;
+  const benchmarksHref = localizePath("/benchmarks", locale);
+  const exampleUserHref = localizePath("/u?login=sunny0826", locale);
 
-  if (!isSupabaseBrowserConfigured()) {
+  if (!configured) {
     return (
       <div className="border border-rule p-6 text-sm text-ink-2">
-        当前站点尚未配置 Supabase 客户端连接。
+        {t.notConfigured}
       </div>
     );
   }
@@ -55,11 +83,13 @@ function UserSpaceInner() {
   if (!login) {
     return (
       <div className="border border-rule p-6 text-sm text-ink-2">
-        请指定要查看的用户名，例如 <code className="font-mono">/u?login=sunny0826</code>，或前往{" "}
-        <Link href="/benchmarks" className="text-seal underline">
-          实测榜单
+        {t.missingLoginBefore}
+        <code className="font-mono">{exampleUserHref}</code>
+        {t.missingLoginMiddle}
+        <Link href={asRoute(benchmarksHref)} className="text-seal underline">
+          {t.benchmarksLink}
         </Link>
-        。
+        {t.missingLoginAfter}
       </div>
     );
   }
@@ -67,7 +97,7 @@ function UserSpaceInner() {
   if (loading) {
     return (
       <div className="border border-rule p-6 font-mono text-xs text-ink-3">
-        正在加载 @{login} 的公开实测记录...
+        {t.loadingUser(login)}
       </div>
     );
   }
@@ -79,7 +109,9 @@ function UserSpaceInner() {
   if (!profile) {
     return (
       <div className="border border-rule p-6 text-sm text-ink-2">
-        未找到用户 <span className="font-mono text-ink">@{login}</span> 的公开空间。
+        {t.userNotFoundBefore}
+        <span className="font-mono text-ink">@{login}</span>
+        {t.userNotFoundAfter}
       </div>
     );
   }
@@ -103,7 +135,7 @@ function UserSpaceInner() {
               {profile.display_name || profile.github_login}
             </h1>
             <p className="mt-1 font-mono text-xs text-ink-3">
-              @{profile.github_login} · 加入于 {profile.created_at.slice(0, 10)}
+              @{profile.github_login} · {t.joinedAt(formatLocalizedDate(profile.created_at, locale))}
             </p>
             {profile.bio && <p className="mt-2 max-w-2xl text-sm text-ink-2">{profile.bio}</p>}
           </div>
@@ -115,34 +147,40 @@ function UserSpaceInner() {
           rel="noopener noreferrer"
           className="inline-flex h-9 items-center border border-rule px-3 font-mono text-xs text-ink no-underline transition-colors hover:border-ink hover:bg-ink hover:text-paper"
         >
-          GitHub 主页 ↗
+          {t.githubProfile}
+          <span className="sr-only">{t.opensInNewTabSr}</span>
         </a>
       </header>
 
       <section>
         <div className="flex items-baseline justify-between border-b border-rule pb-3">
-          <h2 className="text-lg font-semibold text-ink">公开实测记录 ({submissions.length})</h2>
-          <Link href="/benchmarks" className="font-mono text-xs text-seal no-underline hover:underline">
-            查看全部社区榜单 →
+          <h2 className="text-lg font-semibold text-ink">
+            {t.publicSubmissionsHeading(submissions.length)}
+          </h2>
+          <Link
+            href={asRoute(benchmarksHref)}
+            className="font-mono text-xs text-seal no-underline hover:underline"
+          >
+            {t.viewAllBenchmarks}
           </Link>
         </div>
 
         {submissions.length === 0 ? (
-          <p className="py-8 text-sm text-ink-2">该用户暂未公开发布署名实测记录。</p>
+          <p className="py-8 text-sm text-ink-2">{t.noPublicSubmissions}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
-                  <th className="py-3 pr-4 font-normal">模型制品</th>
-                  <th className="py-3 pr-4 font-normal">硬件</th>
-                  <th className="py-3 pr-4 font-normal">引擎 / 后端</th>
-                  <th className="py-3 pr-4 font-normal">题集 / 推理</th>
-                  <th className="py-3 pr-4 font-normal">速度</th>
-                  <th className="py-3 pr-4 font-normal">通过率</th>
-                  <th className="py-3 pr-4 font-normal">资源占用</th>
-                  <th className="py-3 pr-4 font-normal">延迟 P50</th>
-                  <th className="py-3 font-normal">核实日期</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.artifact}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.hardware}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.engineBackend}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.suiteReasoning}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.speed}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.passRate}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.resources}</th>
+                  <th className="py-3 pr-4 font-normal">{t.columns.latencyP50}</th>
+                  <th className="py-3 font-normal">{t.columns.verifiedDate}</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,13 +201,13 @@ function UserSpaceInner() {
                       {row.pass_rate !== null ? `${(row.pass_rate * 100).toFixed(1)}%` : "—"}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
-                      {formatResourceSummary(row)}
+                      {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
                       {formatLatency(row.latency_p50_ms)}
                     </td>
                     <td className="py-3 font-mono text-xs text-ink-3">
-                      核实 {(row.verified_at || row.created_at).slice(0, 10)}
+                      {t.verifiedAt(formatLocalizedDate(row.verified_at || row.created_at, locale))}
                     </td>
                   </tr>
                 ))}
@@ -182,16 +220,20 @@ function UserSpaceInner() {
   );
 }
 
-export function UserSpaceView() {
+export function UserSpaceView({ locale: explicitLocale }: { locale?: Locale } = {}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommunityMessages(locale).userSpace;
+
   return (
     <Suspense
       fallback={
         <div className="border border-rule p-6 font-mono text-xs text-ink-3">
-          正在加载用户空间...
+          {t.loadingSpace}
         </div>
       }
     >
-      <UserSpaceInner />
+      <UserSpaceInner locale={locale} />
     </Suspense>
   );
 }

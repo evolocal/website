@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
 
 export { SUPPORTED_SUITE_MAJORS, SVG_SUITE };
@@ -211,10 +212,38 @@ export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
   withdrawn: "已撤回",
 };
 
+export const SUBMISSION_STATUS_LABEL_EN: Record<SubmissionStatus, string> = {
+  pending: "Pending",
+  approved: "Published",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
+};
+
+export function getSubmissionStatusLabel(
+  status: SubmissionStatus,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return locale === "zh" ? SUBMISSION_STATUS_LABEL[status] : SUBMISSION_STATUS_LABEL_EN[status];
+}
+
 export const SUBMISSION_VISIBILITY_LABEL: Record<SubmissionVisibility, string> = {
   public: "公开署名",
   anonymous: "匿名上榜",
 };
+
+export const SUBMISSION_VISIBILITY_LABEL_EN: Record<SubmissionVisibility, string> = {
+  public: "Public attribution",
+  anonymous: "Anonymous",
+};
+
+export function getSubmissionVisibilityLabel(
+  visibility: SubmissionVisibility,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  return locale === "zh"
+    ? SUBMISSION_VISIBILITY_LABEL[visibility]
+    : SUBMISSION_VISIBILITY_LABEL_EN[visibility];
+}
 
 export interface PublicBenchmarkSvg {
   submission_id: number;

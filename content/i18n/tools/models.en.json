@@ -1,0 +1,129 @@
+{
+  "qwen": {
+    "tagline": "Alibaba's open-weight multimodal model family spanning 0.8B to multi-hundred-billion sizes",
+    "summary": "Open-weight model family from Alibaba's Qwen team. As of December 2026, the latest generation is Qwen4 (debuting with Apache 2.0 Qwen4-35B-A3B); the prior Qwen3.8 series (August 2026) offers a 27B dense model and larger MoE variants, while Qwen3.5 spans eight sizes from 0.8B to 397B-A17B. Deploys with vLLM, SGLang, or Ollama; most variants are Apache 2.0, while two large Qwen3.8 models use a custom Qwen license.",
+    "bestFor": "Users who want strong Chinese performance and broad size options across laptops to multi-GPU servers within one family",
+    "highlights": [
+      "Qwen3.5 spans eight sizes from 0.8B to 397B-A17B with native text-and-image input",
+      "262,144-token native context window, officially extensible to roughly 1M tokens",
+      "Qwen4-35B-A3B, Qwen3.5, and Qwen3.8-27B are licensed under Apache 2.0"
+    ],
+    "hardwareNote": "Notation like 397B-A17B indicates 397B total parameters with 17B active per token. 0.8B–4B fit low-memory machines; 27B+ is best paired with a discrete GPU or large unified memory.",
+    "license": "Apache 2.0 (two large Qwen3.8 models use a custom Qwen license)"
+  },
+  "gemma": {
+    "tagline": "Google's lightweight open model family scaled from phones and Raspberry Pi to single-GPU workstations",
+    "summary": "On-device and local model family from Google DeepMind. As of November 2026, the latest generation is Gemma 4 (April 2026), launching with E2B, E4B, 26B-A4B, and 31B plus a later 12B release—all supporting image input and select models supporting audio. Licensing switched from the earlier Gemma Terms of Use to Apache 2.0. Runs locally with Ollama, llama.cpp, LM Studio, MLX, and others.",
+    "bestFor": "Developers running offline models on laptops, phones, or Raspberry Pi who want a permissive license",
+    "highlights": [
+      "Moved to Apache 2.0 starting with Gemma 4, explicitly permitting commercial use",
+      "128K context for E2B and E4B; 256K context for 12B, 26B-A4B, and 31B",
+      "Pretrained across 140+ languages; E2B and E4B also accept audio input"
+    ],
+    "hardwareNote": "E2B and E4B target phones and embedded devices with LiteRT-LM builds; 26B-A4B is a MoE activating 3.8B parameters at inference; unquantized 26B and 31B weights fit on a single 80 GB GPU.",
+    "license": "Apache 2.0 (from Gemma 4; earlier versions under Gemma Terms of Use)"
+  },
+  "mistral": {
+    "tagline": "France's Mistral AI open-weight family, from 3B edge models to a 1T flagship",
+    "summary": "Open-weight model family from France's Mistral AI. As of November 2026, the newest release is Mistral Large 4 (October 2026) under a modified MIT license requiring separate authorization for Model-as-a-Service use, while local staples Ministral 3 (3B–14B) and Mistral Small 4 remain Apache 2.0. Deploys via vLLM or SGLang, with official GGUF builds also available.",
+    "bestFor": "Developers needing compact, multilingual (including Chinese) local models with vision support",
+    "highlights": [
+      "Ministral 3 offers 3B, 8B, and 14B tiers with image input and 256K context",
+      "Mistral Small 4 has 119B total parameters (6.5B active) under Apache 2.0",
+      "Mistral Large 4 has 1T total parameters and 1M context, with MaaS licensing restrictions"
+    ],
+    "hardwareNote": "Mistral states Ministral 3 8B in FP8 fits in 12 GB VRAM; Mistral Small 4 (119B total) suits high-VRAM or large unified-memory setups; official GGUFs run in llama.cpp and LM Studio.",
+    "license": "Apache 2.0; Large 4 uses a modified MIT license restricting MaaS"
+  },
+  "deepseek": {
+    "tagline": "DeepSeek's MIT-licensed open-weight family focused on reasoning, coding, and agent tasks",
+    "summary": "Model family from Hangzhou-based DeepSeek, with all weights released under the MIT license. As of November 2026, the latest release is V4.1-Flash-1017 (October) in the V4 series introduced in April 2026, offering a 1M-token context window with vLLM and SGLang as official deployment paths. There are no official small variants, so local serving requires multi-GPU or high-memory hardware; consumer machines must rely on community quants or 2025 R1 distilled models.",
+    "bestFor": "Teams with multi-GPU or large-memory rigs running long-context reasoning and agent workloads locally",
+    "highlights": [
+      "All weights use the MIT license with no extra usage restrictions",
+      "V4-Pro has 1.6T total parameters (49B active); V4-Flash has 284B total (13B active)",
+      "V4 series supports 1M-token context; V4.1-Flash adds image input"
+    ],
+    "hardwareNote": "Minimum official inference examples assume 8-way tensor parallelism; R1-0528-Qwen3-8B (2025) is an 8B Qwen3-based distilled model suited to consumer GPUs."
+  },
+  "phi": {
+    "tagline": "Microsoft's small language model series trained on curated data for compact footprints",
+    "summary": "Microsoft Research's small-parameter model line built around training smaller models on heavily curated data. As of December 2026, the active generation remains Phi-4 (launched December 2024), most recently joined by Phi-4-reasoning-vision-15B in March 2026, with no Phi-5 release. All models are MIT-licensed, though trained primarily on English so non-English performance drops off. Microsoft publishes official ONNX builds and a phi-4 GGUF.",
+    "bestFor": "Developers with tight RAM/VRAM running English-focused reasoning and vision tasks on CPU or entry-level GPUs",
+    "highlights": [
+      "Entire Phi-4 family is MIT-licensed; the 3.8B Phi-4-mini supports 128K context",
+      "Phi-4-mini officially lists 23 supported languages, including Chinese",
+      "Phi-4-reasoning-vision-15B is limited to a 16,384-token context window"
+    ],
+    "hardwareNote": "Microsoft provides official ONNX builds for phi-4, Phi-4-mini, and Phi-4-multimodal plus phi-4-gguf; the 15B vision-reasoning model is best run on a discrete GPU."
+  },
+  "minicpm": {
+    "tagline": "ModelBest's compact on-device model family built for offline inference on phones and laptops",
+    "summary": "Compact on-device model family from ModelBest (OpenBMB). As of December 2026, the text line is MiniCPM5 (1B, 2B, and 15B-A2.5B MoE) and the vision line is MiniCPM-V 4.7 (1B and 35B-A3B), all under Apache 2.0. Official releases include GGUF, MLX, and LiteRT-LM builds with deployment guides for llama.cpp, Ollama, and LM Studio.",
+    "bestFor": "Users running compact offline models on phones, tablets, or GPU-less laptops, or needing domestic chip support",
+    "highlights": [
+      "MiniCPM5 covers 1B, 2B, and 15B-A2.5B with official GGUF builds",
+      "MiniCPM-V 4.7 ships in 1B and 35B-A3B sizes for image and video understanding",
+      "Official GGUF, MLX, and LiteRT-LM packages cover both desktop and mobile"
+    ],
+    "hardwareNote": "1B and 2B target CPUs and edge devices; MiniCPM5-15B-A2.5B and MiniCPM-V 4.7 35B-A3B are MoE models best suited to discrete GPUs or large unified memory."
+  },
+  "smollm": {
+    "tagline": "Hugging Face's 3B small model with fully open weights, datasets, and training recipes",
+    "summary": "Hugging Face's in-house small model family with public weights, training data, and configs. As of November 2026, SmolLM3-3B (July 2025) remains the sole current release: a 3B text-only model with toggleable thinking mode via /think and /no_think, 64K native context extendable to 128K via YaRN. Apache 2.0 licensed and runnable locally via llama.cpp, ONNX, and MLX.",
+    "bestFor": "Researchers studying how small models are trained, and users wanting a compact English assistant",
+    "highlights": [
+      "Single 3B size under Apache 2.0 with complete training details published",
+      "64K trained context length, extensible to 128K with YaRN",
+      "Natively supports six languages (EN, FR, ES, DE, IT, PT) with limited Chinese data"
+    ],
+    "hardwareNote": "3B weights run on CPU (model card examples accept either cuda or cpu); quantized builds are collected in the official SmolLM3 hub collection."
+  },
+  "glm": {
+    "tagline": "Zhipu's open-weight model family focused on coding, agents, and Chinese-English bilingual tasks",
+    "summary": "Model family from Zhipu (Z.ai) focused in recent generations on coding, agent workflows, and Chinese-English bilingual performance. As of November 2026, the latest generation is GLM-5.3 (August 2026): flagship GLM-5.3 adopts a custom license requiring security review for MaaS providers above $10B annual revenue, while GLM-5.3-Flash and GLM-5 through 5.2 remain MIT. Deploys with vLLM, SGLang, or Ollama.",
+    "bestFor": "Developers building local Chinese-capable coding assistants or agents who can accommodate large memory footprints",
+    "highlights": [
+      "GLM-5 through GLM-5.2 and GLM-5.3-Flash are all MIT-licensed",
+      "GLM-5.3-Flash has 320B total parameters (18B active) and is natively multimodal",
+      "GLM-5.3 License requires large MaaS providers to pass a security review first"
+    ],
+    "hardwareNote": "Smallest local option is GLM-4-9B-0414 (April 2025) for discrete GPUs; GLM-4.7-Flash is a 30B-A3B MoE; flagship GLM-5.3 requires multi-GPU or high-memory machines.",
+    "license": "MIT (GLM-5.3 has additional terms for MaaS providers with $10B+ annual revenue)"
+  },
+  "nemotron": {
+    "tagline": "NVIDIA's open model family targeting self-hosted agents and edge devices",
+    "summary": "NVIDIA's model family for enterprise self-hosting and edge deployment. As of November 2026, the latest line is Nemotron 3.5 (starting August 2026), including Lightning 30B-A3B and Bolt-E4B. This generation moved to OpenMDW-1.1 with explicit commercial use permission, whereas earlier releases used the NVIDIA Open Model License. Deployable via vLLM, SGLang, or llama.cpp.",
+    "bestFor": "Teams with NVIDIA GPUs running self-hosted agents or local voice assistants",
+    "highlights": [
+      "Nemotron 3.5 adopts OpenMDW-1.1, explicitly permitting commercial use",
+      "Lightning 30B-A3B is a hybrid MoE supporting up to a 1M-token context window",
+      "Lightning supports six languages (EN, ES, FR, DE, IT, JA) and excludes Chinese"
+    ],
+    "hardwareNote": "Single-GPU specs for Lightning list H100 or A100 80 GB, with GGUF builds targeting RTX 5090 and DGX Spark; Bolt-E4B continues training from Gemma-4-E4B and is listed at 4 GB.",
+    "license": "OpenMDW-1.1 (from Nemotron 3.5, commercial use permitted)"
+  },
+  "muse": {
+    "tagline": "Meta's open-weight brand launched in 2026, targeting local agents on consumer hardware",
+    "summary": "Open-weight brand introduced by Meta in 2026. As of November 2026, the local-focused release is Muse Glimmer 30B (August): a 29.6B dense model with a 131,072-token context window under Apache 2.0—more permissive than Llama—runnable in llama.cpp, Ollama, and LM Studio. Flagship Muse Spark Open uses the custom Muse Model License and requires access approval.",
+    "bestFor": "Developers running offline tool-calling and agent workflows on desktop GPUs or high-spec Macs",
+    "highlights": [
+      "Muse Glimmer 30B launched in August 2026 under Apache 2.0",
+      "29.6B parameters, text and image inputs, and a 131,072-token context window",
+      "Smallest official quant is ~17 GB, targeting 24 GB VRAM GPUs"
+    ],
+    "hardwareNote": "Official tiers target 64 GB VRAM (full precision), 32 GB (K-Quant-Dynamic), and 24 GB (K-Quant-17GB); ExecuTorch builds have been benchmarked on M4 Max and M5 Max.",
+    "license": "Apache 2.0 for Glimmer; custom license for Spark Open"
+  },
+  "gpt-oss": {
+    "tagline": "OpenAI's open-weight model series, with a 20b variant fitting inside 16 GB of memory",
+    "summary": "OpenAI's open-weight model family released in August 2025, with no newer generation as of November 2026. It comprises two Apache 2.0 MoE models—20b and 120b—supporting configurable reasoning effort and function calling. Two caveats apply: prompts must use the harmony chat format to function properly, and weights ship in MXFP4 quantization so 20b fits within 16 GB of memory. Runs on Ollama, LM Studio, and vLLM.",
+    "bestFor": "Developers testing OpenAI's open models locally for agent and function-calling workflows",
+    "highlights": [
+      "Two sizes only (20b and 120b), both licensed under Apache 2.0",
+      "gpt-oss-20b has 21B total parameters (3.6B active), officially fitting within 16 GB memory",
+      "Requires the harmony chat format and offers low, medium, and high reasoning effort levels"
+    ],
+    "hardwareNote": "OpenAI states gpt-oss-20b fits within 16 GB memory, while gpt-oss-120b targets a single 80 GB GPU (e.g., H100 or MI300X)."
+  }
+}

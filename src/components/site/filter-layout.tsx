@@ -3,9 +3,25 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getContentMessages } from "@/lib/i18n/messages/content";
 import { cn } from "@/lib/utils";
 
-export function FilterLayout({ summary, panel, results }: { summary: ReactNode; panel: ReactNode; results: ReactNode }) {
+export function FilterLayout({
+  summary,
+  panel,
+  results,
+  locale: explicitLocale,
+}: {
+  summary: ReactNode;
+  panel: ReactNode;
+  results: ReactNode;
+  locale?: Locale;
+}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getContentMessages(locale).common;
   const [open, setOpen] = useState(false);
 
   return (
@@ -27,7 +43,7 @@ export function FilterLayout({ summary, panel, results }: { summary: ReactNode; 
               strokeWidth={1.5}
               aria-hidden
             />
-            筛选条件
+            {t.filtersButton}
           </button>
         </div>
 

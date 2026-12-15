@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { useLocale } from "@/lib/i18n/context";
+
 import { generateDesktopGpuScene } from "@/modules/landing/cloud-geometry";
 import { drawCloud, readCloudPalette } from "@/modules/landing/cloud-renderer";
 
@@ -26,6 +28,7 @@ export function computeCarouselSplit(elapsedSec: number): number {
 }
 
 export function VantageCloud() {
+  const locale = useLocale();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -135,7 +138,11 @@ export function VantageCloud() {
           ref={canvasRef}
           className="v-cloud-canvas"
           role="img"
-          aria-label="桌面主机整机与拆解轮播点云，标注处理器、内存和独立显卡"
+          aria-label={
+            locale === "zh"
+              ? "桌面主机整机与拆解轮播点云，标注处理器、内存和独立显卡"
+              : "Point cloud illustration of desktop hardware highlighting CPU, memory, and discrete GPU"
+          }
         />
       </div>
     </figure>

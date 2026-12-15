@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import type { BenchmarkSummary } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 
@@ -27,8 +29,8 @@ function Stat({
   );
 }
 
-function leaderNote(entry: { label: string; hardware: string } | null) {
-  if (!entry) return { note: "暂无记录", title: undefined };
+function leaderNote(entry: { label: string; hardware: string } | null, emptyText: string) {
+  if (!entry) return { note: emptyText, title: undefined };
   return {
     note: (
       <>
@@ -44,15 +46,22 @@ function Unit({ children }: { children: ReactNode }) {
   return <span className="ml-1 text-xs text-ink-3">{children}</span>;
 }
 
-export function BenchmarksSummaryBar({ summary }: { summary: BenchmarkSummary }) {
-  const pass = leaderNote(summary.bestPass);
-  const speed = leaderNote(summary.bestSpeed);
-  const memory = leaderNote(summary.lowestMemory);
-  const latency = leaderNote(summary.bestLatency);
+export function BenchmarksSummaryBar({
+  summary,
+  locale = DEFAULT_LOCALE,
+}: {
+  summary: BenchmarkSummary;
+  locale?: Locale;
+}) {
+  const t = getBenchmarksMessages(locale).summary;
+  const pass = leaderNote(summary.bestPass, t.noRecords);
+  const speed = leaderNote(summary.bestSpeed, t.noRecords);
+  const memory = leaderNote(summary.lowestMemory, t.noRecords);
+  const latency = leaderNote(summary.bestLatency, t.noRecords);
   const memoryParts = summary.lowestMemory
     ? [
-        summary.lowestMemory.ram !== null ? `内存 ${formatBytes(summary.lowestMemory.ram)}` : null,
-        summary.lowestMemory.vram !== null ? `显存 ${formatBytes(summary.lowestMemory.vram)}` : null,
+        summary.lowestMemory.ram !== null ? `${t.ramPrefix} ${formatBytes(summary.lowestMemory.ram)}` : null,
+        summary.lowestMemory.vram !== null ? `${t.vramPrefix} ${formatBytes(summary.lowestMemory.vram)}` : null,
       ].filter(Boolean)
     : [];
   const [memoryValue, memoryUnit] = summary.lowestMemory
@@ -61,29 +70,30 @@ export function BenchmarksSummaryBar({ summary }: { summary: BenchmarkSummary })
   const [latencyValue, latencyUnit] = summary.bestLatency
     ? formatLatency(summary.bestLatency.ms).split(" ")
     : ["—", ""];
+  const modelsNote = t.modelsNote(summary.hardwareCount, summary.engineCount, summary.quantCount);
 
   return (
     <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6">
       <Stat
-        label="收录实测"
+        label={t.totalRunsLabel}
         value={summary.totalRuns}
-        note={`官方 ${summary.officialCount} · 社区 ${summary.communityCount}`}
+        note={t.totalRunsNote(summary.officialCount, summary.communityCount)}
       />
       <Stat
-        label="覆盖模型"
+        label={t.modelsLabel}
         value={summary.modelCount}
-        note={`${summary.hardwareCount} 种硬件 · ${summary.engineCount} 种引擎 · ${summary.quantCount} 种量化`}
-        title={`${summary.hardwareCount} 种硬件 · ${summary.engineCount} 种引擎 · ${summary.quantCount} 种量化`}
+        note={modelsNote}
+        title={modelsNote}
       />
       <Stat
-        label="最高通过率"
+        label={t.bestPassLabel}
         accent
         value={summary.bestPass ? `${(summary.bestPass.rate * 100).toFixed(1)}%` : "—"}
         note={pass.note}
         title={pass.title}
       />
       <Stat
-        label="最高速度"
+        label={t.bestSpeedLabel}
         value={
           summary.bestSpeed ? (
             <>
@@ -98,7 +108,7 @@ export function BenchmarksSummaryBar({ summary }: { summary: BenchmarkSummary })
         title={speed.title}
       />
       <Stat
-        label="最低资源占用"
+        label={t.lowestMemoryLabel}
         value={
           <>
             {memoryValue}
@@ -109,7 +119,7 @@ export function BenchmarksSummaryBar({ summary }: { summary: BenchmarkSummary })
         title={memory.title ? `${memory.title}${memoryParts.length ? ` · ${memoryParts.join(" + ")}` : ""}` : undefined}
       />
       <Stat
-        label="最低延迟 P50"
+        label={t.bestLatencyLabel}
         value={
           <>
             {latencyValue}

@@ -2,20 +2,24 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getContentMessages } from "@/lib/i18n/messages/content";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import {
-  HARDWARE_HINTS,
-  HARDWARE_LABELS,
+  getHardwareHint,
+  getHardwareLabel,
+  getPricingLabel,
   HARDWARE_TIERS,
   PLATFORMS,
   PLATFORM_LABELS,
-  PRICING_LABELS,
   PRICING_MODELS,
   TOOL_CATEGORIES,
+  toolCategory,
 } from "@/modules/content/contracts";
 import type { ToolFilters } from "@/modules/content/filters";
 import type { ToolFacets } from "@/modules/content/queries";
+import { localizeTopicName } from "@/modules/i18n/catalog";
 
 export interface FilterOption {
   value: string;
@@ -81,11 +85,15 @@ export function FilterPanel({ groups, className }: { groups: FilterGroupData[]; 
 export function ActiveFilters({
   chips,
   trailing,
+  locale = DEFAULT_LOCALE,
 }: {
   chips: Array<{ key: string; label: ReactNode; href: string }>;
   trailing?: ReactNode;
+  locale?: Locale;
 }) {
   if (chips.length === 0 && !trailing) return null;
+  const removeFilterSr = getContentMessages(locale).common.removeFilterSr;
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {chips.map((chip) => (
@@ -96,7 +104,7 @@ export function ActiveFilters({
         >
           <span className="truncate">{chip.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
-          <span className="sr-only">（点击移除这个条件）</span>
+          <span className="sr-only">{removeFilterSr}</span>
         </a>
       ))}
       {trailing}
@@ -144,14 +152,18 @@ export function directoryFilterGroups({
   hrefFor,
   clearHrefFor,
   topics,
+  locale = DEFAULT_LOCALE,
 }: {
   facets: ToolFacets;
   filters: ToolFilters;
   hrefFor: (key: string, value: string) => string;
   clearHrefFor: (key: string) => string;
   topics: Array<{ slug: string; name: string }>;
+  locale?: Locale;
 }): FilterGroupData[] {
-  const any = { value: "", label: "不限" };
+  const t = getContentMessages(locale);
+  const titles = t.directory.filterGroupTitles;
+  const any = { value: "", label: t.common.any };
   const activeOf = (key: string): string | undefined => {
     const value = (filters as unknown as Record<string, unknown>)[key];
     return typeof value === "string" ? value : undefined;
@@ -165,17 +177,17 @@ export function directoryFilterGroups({
 
   return [
     group(
-      "分类",
+      titles.category,
       "category",
       TOOL_CATEGORIES.map((category) => ({
         value: category.id,
-        label: category.label,
+        label: toolCategory(category.id, locale).label,
         count: facets.categories[category.id] ?? 0,
         href: hrefFor("category", category.id),
       })),
     ),
     group(
-      "平台",
+      titles.platform,
       "platform",
       PLATFORMS.map((platform) => ({
         value: platform,
@@ -185,33 +197,37 @@ export function directoryFilterGroups({
       })),
     ),
     group(
-      "算力门槛",
+      titles.hardware,
       "hardware",
       HARDWARE_TIERS.map((tier) => ({
         value: tier,
-        label: HARDWARE_LABELS[tier],
+        label: getHardwareLabel(tier, locale),
         count: facets.hardware[tier],
-        hint: HARDWARE_HINTS[tier],
+        hint: getHardwareHint(tier, locale),
         href: hrefFor("hardware", tier),
       })),
     ),
     group(
-      "收费模式",
+      titles.pricing,
       "pricing",
       PRICING_MODELS.map((model) => ({
         value: model,
-        label: PRICING_LABELS[model],
+        label: getPricingLabel(model, locale),
         count: facets.pricing[model],
         href: hrefFor("pricing", model),
       })),
     ),
-    group("是否开源", "open", [
-      { value: "true", label: "只看开源", count: facets.open, href: hrefFor("open", "true") },
+    group(titles.open, "open", [
+      { value: "true", label: t.directory.onlyOpenSource, count: facets.open, href: hrefFor("open", "true") },
     ]),
     group(
-      "所属专题",
+      titles.topic,
       "topic",
-      topics.map((topic) => ({ value: topic.slug, label: topic.name, href: hrefFor("topic", topic.slug) })),
+      topics.map((topic) => ({
+        value: topic.slug,
+        label: localizeTopicName(topic.slug, topic.name, locale),
+        href: hrefFor("topic", topic.slug),
+      })),
     ),
   ];
 }

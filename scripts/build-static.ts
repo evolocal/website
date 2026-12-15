@@ -1,7 +1,7 @@
 import "./load-env";
 
 import { spawn } from "node:child_process";
-import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
@@ -16,6 +16,8 @@ const EXCLUDED_STAGE_PATHS = [
   "src/app/api",
   "src/app/feed.xml",
   "src/app/blog/feed.xml",
+  "src/app/zh/feed.xml",
+  "src/app/zh/blog/feed.xml",
   "src/app/sitemap.ts",
   "src/app/robots.ts",
   "src/proxy.ts",
@@ -73,6 +75,28 @@ async function configureDynamicDetailRoute(
   return false;
 }
 
+// 静态导出共用单 Root Layout（默认 lang="en"），导出后把中文 HTML 的 lang 改写为 zh-CN 供爬虫与读屏识别。
+async function patchChineseHtmlLang(dir: string): Promise<void> {
+  if (!(await exists(dir))) return;
+  const entries = await readdir(dir, { withFileTypes: true });
+  await Promise.all(
+    entries.map(async (entry) => {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await patchChineseHtmlLang(fullPath);
+        return;
+      }
+      if (entry.isFile() && entry.name.endsWith(".html")) {
+        const html = await readFile(fullPath, "utf8");
+        const updated = html.replace(/<html\s+lang="en"/i, '<html lang="zh-CN"');
+        if (updated !== html) {
+          await writeFile(fullPath, updated, "utf8");
+        }
+      }
+    }),
+  );
+}
+
 function runCommand(cmd: string, args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { cwd, stdio: "inherit" });
@@ -127,6 +151,9 @@ async function prepareStageDir(): Promise<void> {
   if (await exists(path.join(ROOT, "content/blog"))) {
     await cp(path.join(ROOT, "content/blog"), path.join(STAGE_DIR, "content/blog"), { recursive: true });
   }
+  if (await exists(path.join(ROOT, "content/i18n"))) {
+    await cp(path.join(ROOT, "content/i18n"), path.join(STAGE_DIR, "content/i18n"), { recursive: true });
+  }
   if (await exists(path.join(ROOT, "public"))) {
     await cp(path.join(ROOT, "public"), path.join(STAGE_DIR, "public"), { recursive: true });
   }
@@ -158,17 +185,36 @@ async function main() {
     );
     await closeDatabase();
 
-    const toolsEmpty = await configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/tools/[slug]", toolSlugs);
+    const [enToolsEmpty, zhToolsEmpty] = await Promise.all([
+      configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/tools/[slug]", toolSlugs),
+      configureDynamicDetailRoute(STAGE_DIR, "src/app/zh/(site)/tools/[slug]", toolSlugs),
+    ]);
+    const toolsEmpty = enToolsEmpty || zhToolsEmpty;
+
     let blogEmpty = false;
     if (blogSlugs.length === 0) {
-      await rm(path.join(STAGE_DIR, "src/app/(site)/blog/[slug]"), { recursive: true, force: true });
+      await Promise.all([
+        rm(path.join(STAGE_DIR, "src/app/(site)/blog/[slug]"), { recursive: true, force: true }),
+        rm(path.join(STAGE_DIR, "src/app/zh/(site)/blog/[slug]"), { recursive: true, force: true }),
+      ]);
       blogEmpty = true;
     }
 
     await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty);
 
+    const stageOut = path.join(STAGE_DIR, "out");
+    await patchChineseHtmlLang(path.join(stageOut, "zh"));
+    const zhRootHtml = path.join(stageOut, "zh.html");
+    if (await exists(zhRootHtml)) {
+      const html = await readFile(zhRootHtml, "utf8");
+      const updated = html.replace(/<html\s+lang="en"/i, '<html lang="zh-CN"');
+      if (updated !== html) {
+        await writeFile(zhRootHtml, updated, "utf8");
+      }
+    }
+
     await rm(OUT_DIR, { recursive: true, force: true });
-    await cp(path.join(STAGE_DIR, "out"), OUT_DIR, { recursive: true });
+    await cp(stageOut, OUT_DIR, { recursive: true });
 
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(

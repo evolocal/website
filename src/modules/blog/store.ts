@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { MAX_QUERY_TOKENS, tokenize } from "@/modules/search/tokenize";
 
 import { parseBlogPostSource, type BlogPost, type BlogPostSummary } from "./parse";
@@ -34,7 +35,20 @@ export function scoreBlogRecord(
   return anyHits === 0 ? 0 : titleHits * 2 + anyHits;
 }
 
-export async function readAllBlogPosts(): Promise<BlogPost[]> {
+async function readLocalizedPostFile(dirPath: string, locale: Locale): Promise<string | null> {
+  const candidates = locale === "en" ? ["index.en.md", "index.md"] : ["index.zh.md", "index.md"];
+  for (const filename of candidates) {
+    try {
+      return await readFile(path.join(dirPath, filename), "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+  }
+  return null;
+}
+
+export async function readAllBlogPosts(locale: Locale = DEFAULT_LOCALE): Promise<BlogPost[]> {
   let entries;
   try {
     entries = await readdir(path.join(process.cwd(), "content", "blog"), { withFileTypes: true });
@@ -46,14 +60,10 @@ export async function readAllBlogPosts(): Promise<BlogPost[]> {
   const parsed = await Promise.all(
     entries.map(async (entry) => {
       if (entry.isDirectory()) {
-        const filePath = path.join(process.cwd(), "content", "blog", entry.name, "index.md");
-        try {
-          const source = await readFile(filePath, "utf8");
-          return parseBlogPostSource(source, entry.name);
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-          throw error;
-        }
+        const dirPath = path.join(process.cwd(), "content", "blog", entry.name);
+        const source = await readLocalizedPostFile(dirPath, locale);
+        if (!source) return null;
+        return parseBlogPostSource(source, entry.name);
       }
       if (entry.isFile() && entry.name.endsWith(".md")) {
         const slug = entry.name.slice(0, -3);

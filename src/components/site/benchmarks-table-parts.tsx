@@ -1,7 +1,13 @@
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
-import type { GroupBy } from "@/modules/community/benchmark-dimensions";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  getBenchmarksMessages,
+  type BenchmarkColumnLabels,
+  type ResolvedGroupBy,
+} from "@/lib/i18n/messages/benchmarks";
+import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
 import type {
   BenchmarkGroup,
   BenchmarkRow,
@@ -10,35 +16,15 @@ import type {
   SortKey,
 } from "@/modules/community/benchmark-rows";
 
-export type ResolvedGroupBy = Exclude<GroupBy, "auto">;
+export type { ResolvedGroupBy };
+export type ColumnLabels = BenchmarkColumnLabels;
 
-export interface ColumnLabels {
-  pass: string;
-  speed: string;
-  memory: string;
-  latency: string;
-  trailing: string;
+export const COLUMN_LABELS: Record<BenchmarkTab, ColumnLabels> =
+  getBenchmarksMessages(DEFAULT_LOCALE).columns;
+
+export function getColumnLabels(kind: BenchmarkTab, locale: Locale = DEFAULT_LOCALE): ColumnLabels {
+  return getBenchmarksMessages(locale).columns[kind];
 }
-
-export const COLUMN_LABELS: Record<BenchmarkTab, ColumnLabels> = {
-  official: { pass: "通过率", speed: "速度", memory: "内存 / 显存", latency: "延迟", trailing: "实测日期" },
-  aggregates: {
-    pass: "中位通过率",
-    speed: "中位速度",
-    memory: "中位内存 / 显存",
-    latency: "中位延迟",
-    trailing: "样本 / 更新",
-  },
-  submissions: { pass: "通过率", speed: "速度", memory: "内存 / 显存", latency: "延迟", trailing: "贡献者 / 日期" },
-};
-
-const DIMENSION_NOUN: Record<ResolvedGroupBy, string> = {
-  model: "硬件 / 引擎配置",
-  hardware: "同硬件记录",
-  engine: "同引擎记录",
-  quant: "同量化记录",
-  none: "记录",
-};
 
 export const DIMENSION_PREVIEW = 3;
 
@@ -76,7 +62,13 @@ export function rankClass(index: number): string {
   return index < 3 ? "text-seal" : "text-ink-3";
 }
 
-export function RowIdentity({ row }: { row: BenchmarkRow }) {
+export function RowIdentity({
+  row,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  locale?: Locale;
+}) {
   return (
     <ModelIdentity
       artifactId={row.artifactId}
@@ -85,6 +77,7 @@ export function RowIdentity({ row }: { row: BenchmarkRow }) {
       modelPublisher={row.meta?.model_publisher}
       artifactPublisher={row.meta?.artifact_publisher}
       sources={row.meta?.sources}
+      locale={locale}
     />
   );
 }
@@ -94,12 +87,15 @@ export function ExpandToggle({
   expanded,
   groupBy,
   onToggle,
+  locale = DEFAULT_LOCALE,
 }: {
   count: number;
   expanded: boolean;
   groupBy: ResolvedGroupBy;
   onToggle: () => void;
+  locale?: Locale;
 }) {
+  const t = getBenchmarksMessages(locale).table;
   return (
     <button
       type="button"
@@ -112,19 +108,36 @@ export function ExpandToggle({
         className={`h-3.5 w-3.5 transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
         strokeWidth={1.5}
       />
-      {expanded ? "收起" : `另有 ${count} 个${DIMENSION_NOUN[groupBy]}`}
+      {expanded ? t.collapse : t.expandMore(count, groupBy)}
     </button>
   );
 }
 
-export function GroupHeading({ group, groupBy }: { group: BenchmarkGroup; groupBy: ResolvedGroupBy }) {
+export function GroupHeading({
+  group,
+  groupBy,
+  locale = DEFAULT_LOCALE,
+}: {
+  group: BenchmarkGroup;
+  groupBy: ResolvedGroupBy;
+  locale?: Locale;
+}) {
+  const t = getBenchmarksMessages(locale);
+  const prefix =
+    groupBy === "hardware"
+      ? t.table.groupHeadingPrefix.hardware
+      : groupBy === "engine"
+        ? t.table.groupHeadingPrefix.engine
+        : t.table.groupHeadingPrefix.quant;
+  const label =
+    groupBy === "quant" && group.key === UNLABELED_QUANT ? t.toolbar.unlabeledQuant : group.label;
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">
-        {groupBy === "hardware" ? "硬件" : groupBy === "engine" ? "引擎" : "量化"}
+      <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{prefix}</span>
+      <span className="text-[15px] text-ink">{label}</span>
+      <span className="font-mono text-[11px] text-ink-3">
+        {t.table.groupHeadingCount(group.rest.length + 1)}
       </span>
-      <span className="text-[15px] text-ink">{group.label}</span>
-      <span className="font-mono text-[11px] text-ink-3">{group.rest.length + 1} 条</span>
     </div>
   );
 }

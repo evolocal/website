@@ -1,0 +1,204 @@
+{
+  "llama-cpp": {
+    "tagline": "C/C++ inference engine for loading GGUF models; the foundation behind most local runtimes",
+    "summary": "llama.cpp is a C/C++ inference engine built on ggml for loading quantized GGUF models. Its core is a set of CLI tools: llama cli runs models directly, and llama serve exposes an OpenAI-compatible server. Wrappers like Ollama and KoboldCpp build on it as their core, whereas llama.cpp configures all parameters via CLI flags. Stable release v1.1.0 shipped on 2026-11-26; best suited to users comfortable tuning flags manually.",
+    "bestFor": "CLI users who want direct control over quantization, context size, and GPU layer offloading",
+    "highlights": [
+      "Backends cover CPU, CUDA, Metal, Vulkan, HIP, SYCL, and MUSA",
+      "Ships with llama serve (OpenAI-compatible server), llama cli, and grammar-constrained output",
+      "Stable v1.1.0 released 2026-11-26, alongside per-commit nightly builds"
+    ],
+    "hardwareNote": "Runs small models on CPU without a GPU; CUDA, Metal, Vulkan, HIP, SYCL, and other backends can be compiled in as needed"
+  },
+  "ollama": {
+    "tagline": "Local runtime that bundles model downloads, execution, and an API into one command",
+    "summary": "Ollama wraps llama.cpp in a streamlined runtime: ollama pull downloads models, ollama run starts a chat, and a local server exposes a subset of the OpenAI API. Its library pre-packages GGUF files and quantization presets so you avoid manual file hunting and flag tuning; the trade-off is that its OpenAI compatibility layer covers only a subset. MIT-licensed, updated to v0.40.18 as of November 2026.",
+    "bestFor": "Users who want to run a model quickly and expose an OpenAI-style local API to other apps",
+    "highlights": [
+      "Uses llama.cpp as its backend; docs also mention an MLX backend on Apple Silicon",
+      "GPU acceleration supports CUDA, ROCm, Metal, and Vulkan",
+      "OpenAI compatibility layer is a subset; chat/completions does not support n or logprobs"
+    ],
+    "hardwareNote": "Runs without a GPU (can be forced to CPU via flags); NVIDIA GPUs require compute capability 5.0+ and driver 550+"
+  },
+  "lm-studio": {
+    "tagline": "Free, closed-source desktop runtime with built-in llama.cpp and MLX plus a local API",
+    "summary": "LM Studio is a closed-source desktop app focused here on its runtime: all three platforms use llama.cpp for GGUF models, Apple Silicon Macs also support Apple's MLX, and it exposes an OpenAI-compatible local API alongside llmster, a headless runtime for servers. Local inference is free; paid subscriptions buy cloud credits. Supports macOS, Windows, and Linux; Macs require Apple Silicon.",
+    "bestFor": "Desktop users who want a GUI for managing models while serving a local API to other apps",
+    "highlights": [
+      "Local inference is free; Bionic+ ($20/month) and Pro ($100/month) pay for cloud credits",
+      "Requires Apple Silicon and macOS 14+ on Mac; Intel Macs are not supported",
+      "Headless edition llmster targets servers and CI with OpenAI-compatible and REST APIs"
+    ],
+    "hardwareNote": "Officially recommends 16 GB+ RAM and at least 4 GB dedicated VRAM on Windows; Intel Macs are not supported",
+    "license": "Proprietary"
+  },
+  "vllm": {
+    "tagline": "High-throughput GPU inference and serving engine widely used for self-hosted model APIs",
+    "summary": "vLLM is a Python inference library and server built around PagedAttention (managing KV cache like OS virtual memory pages) and continuous batching for high concurrent throughput. Unlike CPU-first llama.cpp, it focuses on GPU serving, supporting 200+ model architectures, multiple quantization schemes, and distributed parallelism. Apache-2.0 licensed, with v0.34.0 released in November 2026.",
+    "bestFor": "Teams with NVIDIA or AMD GPU servers hosting a shared model API for multiple users",
+    "highlights": [
+      "Supports the Anthropic Messages API and gRPC in addition to an OpenAI-compatible server",
+      "Supports NVIDIA, AMD, and Intel GPUs plus x86/ARM CPUs, with TPUs and others via plugins",
+      "Supports FP8, NVFP4, INT8, INT4, GPTQ/AWQ, and GGUF quantization, plus speculative decoding"
+    ],
+    "hardwareNote": "Officially requires Linux; NVIDIA GPUs need compute capability 7.5+ (e.g., T4, RTX 20 series, A100); native Windows is unsupported"
+  },
+  "sglang": {
+    "tagline": "LMSYS-maintained inference framework for serving LLMs, multimodal, and diffusion models",
+    "summary": "Hosted by the non-profit LMSYS organization, SGLang is an inference framework built for agent workloads and large-scale serving. Its signature feature is RadixAttention, which stores KV caches in a radix tree by prefix for cross-request reuse, saving substantial computation in multi-turn chats. Unlike vLLM, the same repository also includes SGLang Diffusion for image and video generation. Apache-2.0 licensed; v1.0.0 stable released in December 2026.",
+    "bestFor": "Self-hosted deployments with heavy shared-prefix traffic aiming to maximize GPU throughput",
+    "highlights": [
+      "RadixAttention organizes KV cache in a prefix radix tree for cross-request reuse",
+      "Hardware matrix lists NVIDIA, AMD, Google TPU, Intel, and Apple Silicon",
+      "Includes SGLang Diffusion for image, video, and audio generation in the same repository"
+    ],
+    "hardwareNote": "Official quickstart targets Linux with NVIDIA GPUs; CPU and Apple Silicon paths exist but are not primary targets"
+  },
+  "mlx": {
+    "tagline": "Open-source array framework from Apple's ML team, powering model execution on Apple Silicon",
+    "summary": "MLX is an open-source array framework from Apple's machine learning research team with a NumPy-like Python API, lazy evaluation, and unified memory support—forming the foundation for running large models on Apple Silicon. It is not a turnkey inference server: loading models, quantization, LoRA fine-tuning, and chat typically rely on the companion mlx-lm package. Compared with llama.cpp, it behaves more like a research framework than an out-of-the-box tool. MIT-licensed; v0.32.5 released in November 2026.",
+    "bestFor": "Developers on Apple Silicon Macs doing model experimentation, fine-tuning, or custom integration",
+    "highlights": [
+      "Unified memory and lazy evaluation avoid copying weights between RAM and VRAM",
+      "Provides Python, C++, C, and Swift APIs with multi-device computation support",
+      "LLM workflows pair with mlx-lm for model loading, quantization, LoRA fine-tuning, and chat"
+    ],
+    "hardwareNote": "Relies on Apple Silicon unified memory, so maximum model size depends mainly on total RAM; Linux currently has CPU packages and a CUDA backend"
+  },
+  "localai": {
+    "tagline": "Self-hosted OpenAI-compatible model server orchestrating 80+ inference backends behind one API",
+    "summary": "LocalAI is a self-hosted serving layer rather than a single engine: it exposes OpenAI- and Anthropic-compatible APIs backed by 80+ engines including llama.cpp, vLLM, and whisper.cpp across text, image, audio, and video. Far broader in scope than Ollama, version 5.0 (November 2026) added built-in chat and add-ons, making it more of a full platform. Runs on CPU alone; MIT-licensed.",
+    "bestFor": "Teams wanting one OpenAI-style API to serve text, image, and speech models together",
+    "highlights": [
+      "Exposes OpenAI- and Anthropic-compatible APIs across text, image, speech, and video",
+      "80+ backend images pulled on demand, including 18 custom C/C++ backends written by the team",
+      "Desktop app supports macOS and Linux; Windows support remains experimental"
+    ],
+    "hardwareNote": "README explicitly states no GPU is required and CPU-only works; optional images are available for NVIDIA, AMD, Intel, and Vulkan",
+    "license": "MIT (excluding name and logo)"
+  },
+  "koboldcpp": {
+    "tagline": "Single-file runtime built on llama.cpp with a bundled WebUI and local API",
+    "summary": "KoboldCpp packages llama.cpp into a single portable executable for running GGUF models without installation. Unlike stock llama.cpp, it launches with a graphical setup dialog and bundles the KoboldAI Lite web interface for chat, story writing, roleplay, and local API access. Recent releases added image generation, speech synthesis, and a built-in agent when paired with matching models. AGPL-3.0 licensed; v1.125.1 released in November 2026.",
+    "bestFor": "Individual users wanting a GUI to run GGUF models for writing or roleplay",
+    "highlights": [
+      "Single portable binary with prebuilt releases for Windows, Linux, and Apple Silicon Macs",
+      "Runs on CPU and supports CUDA, Vulkan, ROCm, and Metal acceleration",
+      "README warns against copycat domains like koboldcpp.com—download only from GitHub Releases"
+    ],
+    "hardwareNote": "Runs without a GPU; offers a CUDA-free nocuda build and an oldpc build for older machines; Intel Macs require compiling from source"
+  },
+  "onnx-runtime": {
+    "tagline": "Microsoft's cross-platform inference engine targeting CPU, GPU, and NPU via execution providers",
+    "summary": "ONNX Runtime is Microsoft's cross-platform inference engine for ONNX (the open cross-framework model exchange format), handling everything from classical ML to LLMs. It abstracts hardware through Execution Providers—such as CUDA, DirectML, QNN, and WebGPU—tried in priority order with fallback to CPU. MIT-licensed; v1.32.0 released in November 2026.",
+    "bestFor": "Developers embedding models into desktop or mobile apps, or targeting NPU acceleration",
+    "highlights": [
+      "Officially runs on Linux, Windows, macOS, iOS, Android, and web browsers",
+      "Adapts to CUDA, DirectML, QNN, CoreML, and WebGPU via execution providers, defaulting to CPU",
+      "MIT-licensed across desktop, mobile, and web; latest release is v1.32.0"
+    ],
+    "hardwareNote": "Defaults to CPU; GPU and NPU acceleration depends on the chosen execution provider and drivers"
+  },
+  "tensorrt-llm": {
+    "tagline": "NVIDIA's open-source GPU inference optimization library, exclusively for NVIDIA cards",
+    "summary": "TensorRT-LLM is NVIDIA's open-source inference library built on PyTorch for LLMs and visual generative models, supporting NVIDIA GPUs exclusively. Compared with vLLM and SGLang, every feature targets NVIDIA hardware: pip installs are tested on Ubuntu 24.04 and require the CUDA toolchain, with container images also available. Core code is Apache-2.0, while the LTX-2 model directory uses a separate community license with a revenue threshold.",
+    "bestFor": "Deployment teams on NVIDIA GPUs pushing for maximum serving throughput",
+    "highlights": [
+      "NVIDIA GPUs only; pip installation is tested on Ubuntu 24.04, with container images also provided",
+      "Core codebase is Apache-2.0; only the LTX-2 model directory uses a revenue-gated community license",
+      "Latest stable release v1.3.0 shipped 2026-11-20; v1.4.0 is in release candidate"
+    ],
+    "hardwareNote": "Supports NVIDIA GPUs only and requires the CUDA toolchain; officially tested on Ubuntu 24.04",
+    "license": "Apache-2.0 (selected model directories use a separate community license)"
+  },
+  "executetorch": {
+    "tagline": "PyTorch's on-device inference stack that compiles models to .pte for phones and embedded hardware",
+    "summary": "ExecuTorch is PyTorch's official on-device inference stack: models are exported and optimized via torch.export, then compiled into .pte programs for phones, wearables, browsers, and even microcontrollers. Moving in the opposite direction from vLLM, it prioritizes a tiny runtime footprint and bounded memory, delegating to CPU, GPU, and NPU backends including XNNPACK, Vulkan, Core ML, and Metal. BSD-3-Clause licensed.",
+    "bestFor": "Developers embedding offline models into mobile apps or embedded devices",
+    "highlights": [
+      "Covers Android, iOS, macOS, Linux, Windows, browsers, and microcontrollers",
+      "Backends include XNNPACK, Vulkan, Metal, OpenVINO, Core ML, and other vendor delegates",
+      "BSD-3-Clause licensed; latest release v1.6.0 shipped 2026-11-12"
+    ],
+    "hardwareNote": "Designed for phones and embedded devices with no discrete GPU required; compute ceiling depends on the target hardware"
+  },
+  "candle": {
+    "tagline": "Minimalist Rust machine learning framework from Hugging Face, built for easy embedding",
+    "summary": "candle is Hugging Face's intentionally minimalist Rust ML framework featuring optimized CPU and CUDA backends alongside Metal kernels and WASM support. Rather than an end-user serving tool, it is a developer building block for embedding models into Rust binaries or web pages. Compared with llama.cpp, it acts more like a tensor library where you write the loading and inference loop yourself. Dual-licensed under Apache-2.0 or MIT.",
+    "bestFor": "Developers embedding models into Rust apps or web pages without heavy dependencies",
+    "highlights": [
+      "Written in Rust with CPU, CUDA (multi-GPU via NCCL), and WASM backends",
+      "Live browser demos include Whisper, YOLO, and Segment Anything running client-side",
+      "No GitHub Releases; versioning follows crates.io publications"
+    ],
+    "hardwareNote": "Runs on the CPU backend or optional CUDA backend; resource usage depends on the chosen model",
+    "license": "Dual-licensed under Apache-2.0 or MIT"
+  },
+  "exo": {
+    "tagline": "Runtime that clusters multiple Apple Silicon Macs to run large models together",
+    "summary": "exo automatically discovers Macs on the same network and links them into an AI cluster backed by MLX, partitioning models too large for a single machine across devices. It pools memory across machines to fit larger weights, requiring Apple Silicon and macOS 15.1+ on Mac; Linux currently supports CPU-only execution. Apache-2.0 licensed, with active commits on main in November 2026 and the latest tagged release v1.0.71 from April.",
+    "bestFor": "Users with multiple high-memory Macs wanting to run models that exceed a single machine's RAM",
+    "highlights": [
+      "Runs tensor parallelism across Macs over MLX, with RDMA support over Thunderbolt 5",
+      "Compatible with four APIs including OpenAI, Claude Messages, and Ollama",
+      "Requires Apple Silicon and macOS 15.1+; Linux currently has only a CPU path"
+    ],
+    "hardwareNote": "Targets Apple Silicon Macs, where combined memory across nodes determines maximum model size; Linux currently has only a CPU path"
+  },
+  "tabbyapi": {
+    "tagline": "OpenAI-compatible API server built on ExLlamaV3 for loading EXL3 models",
+    "summary": "TabbyAPI is a FastAPI inference server exclusively backed by ExLlamaV3 and serves as ExLlama's official API server. It loads EXL3 and FP16/BF16 weights instead of GGUF, supporting draft-model speculative decoding and JSON Schema constrained generation. The author explicitly notes it is a hobby project for small user counts and not recommended for production. AGPL-3.0 licensed; no GitHub Releases.",
+    "bestFor": "Individual enthusiasts with NVIDIA or AMD GPUs looking to run EXL3-quantized models",
+    "highlights": [
+      "Loads EXL3 and FP16/BF16 models via ExLlamaV3 only; does not read GGUF",
+      "Supports JSON Schema, regex, and EBNF constrained output plus draft-model speculative decoding",
+      "README describes it as a hobby project not intended for production; no GitHub Releases"
+    ],
+    "hardwareNote": "Paged-attention batching targets NVIDIA Ampere and newer GPUs; AMD GPUs require ROCm on Linux"
+  },
+  "llama-swap": {
+    "tagline": "Lightweight proxy that swaps local inference processes on demand by requested model name",
+    "summary": "llama-swap does not run models itself—it is a Go proxy that reads the model name from OpenAI-format requests and launches or swaps the configured backend process, keeping one model loaded by default. Upstreams can be llama.cpp (best supported), vLLM, or any OpenAI-compatible server. Unlike Ollama, it stays engine-agnostic and leaves model selection and launch flags to you. MIT-licensed; v276 released in November 2026.",
+    "bestFor": "Local users with limited VRAM who want automatic per-request switching across multiple models",
+    "highlights": [
+      "Zero-dependency Go binary with prebuilt releases for Linux, macOS, and Windows",
+      "Works with llama.cpp and its forks, vLLM, stable-diffusion.cpp, and other upstreams",
+      "Runs one model at a time by default, with a matrix config option to keep multiple models resident"
+    ],
+    "hardwareNote": "Acts solely as a proxy; actual VRAM requirements depend on the upstream engine and model it launches"
+  },
+  "transformers-js": {
+    "tagline": "JavaScript library for running Transformers models in browsers and Node.js",
+    "summary": "Transformers.js is Hugging Face's JavaScript library for running models with a familiar API in web browsers and Node.js, powered by ONNX Runtime underneath. In browsers it defaults to CPU via WASM and supports GPU execution via webgpu. Its scope extends well beyond LLMs to text generation, embeddings, speech recognition and synthesis, and image classification. Apache-2.0 licensed.",
+    "bestFor": "Frontend developers adding serverless, client-side AI features directly to web apps",
+    "highlights": [
+      "Powered by ONNX Runtime: defaults to WASM (CPU) in browsers, with optional WebGPU",
+      "Built on onnxruntime-web and onnxruntime-node, supporting Node.js as well",
+      "Covers text generation, embeddings, ASR, TTS, and image classification with fp16/q8/q4 weights"
+    ],
+    "hardwareNote": "Defaults to CPU via WASM; WebGPU acceleration is still marked experimental in many browsers"
+  },
+  "llamafile": {
+    "tagline": "Packaging format that bundles model weights and an inference runtime into a single executable",
+    "summary": "Now revived under Mozilla.ai, llamafile merges llama.cpp, Cosmopolitan Libc, and model weights into one executable you can download, mark executable, and run. The 0.10 series switched to a new build system to stay current with upstream llama.cpp. The main constraint is on Windows, where a single executable cannot exceed 4 GB and larger models must load an external GGUF file. Latest release v0.10.6 shipped 2026-09-15.",
+    "bestFor": "Distributing a model and runtime together when recipients should not have to install any environment",
+    "highlights": [
+      "Bundles weights and runtime into one file; mark executable to run on macOS, Linux, and BSD",
+      "Windows executables are capped at 4 GB; larger models require an external GGUF file",
+      "0.10 adopted a new build system to track llama.cpp; README notes some legacy features are temporarily missing"
+    ],
+    "hardwareNote": "Weights and runtime share one binary, so system RAM must fit the full model; single executables on Windows are limited to 4 GB"
+  },
+  "mlc-llm": {
+    "tagline": "Compiler-based engine for deploying LLMs to phones, browsers, and diverse GPUs",
+    "summary": "MLC LLM compiles models ahead of time into target-specific modules executed by a unified MLCEngine, exposing an OpenAI-compatible REST interface. Its strength is hardware breadth: one codebase targets NVIDIA, AMD, and Intel GPUs, Apple Metal, browsers, and mobile devices. The trade-off is a per-platform compilation step that adds complexity over simply downloading GGUF files; main branch remained active in late November 2026.",
+    "bestFor": "Developers shipping models into mobile apps or browsers across heterogeneous hardware",
+    "highlights": [
+      "Backends span NVIDIA and AMD GPUs, Apple Metal, WebGPU, and mobile devices",
+      "OpenAI-compatible REST server with Python, JavaScript, and mobile bindings",
+      "Apache-2.0 licensed; no formal GitHub Releases—updates track the main branch"
+    ],
+    "hardwareNote": "Runs on phones, integrated GPUs, and browsers with no discrete GPU required; models must be compiled first and fit in memory"
+  }
+}

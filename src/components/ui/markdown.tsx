@@ -6,12 +6,15 @@ import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
 
 import "./markdown-media.css";
-import { asRoute } from "@/lib/routes";
 import { ArticleFigure, ZoomableImage } from "@/components/ui/article-image";
 import { MarkdownCell, MarkdownTable } from "@/components/ui/markdown-table";
 import { MermaidDiagram } from "@/components/ui/mermaid-diagram";
 import { remarkReferences } from "@/components/ui/remark-references";
 import { remarkTableLabels } from "@/components/ui/remark-table-labels";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 
 function remarkHeadingIds() {
   return (tree: Root) => {
@@ -44,7 +47,9 @@ function extractMermaidCode(children: ReactNode): string | null {
   return null;
 }
 
-function buildComponents(assetBasePath?: string): Components {
+function buildComponents(locale: Locale, assetBasePath?: string): Components {
+  const opensInNewTab = getCommonMessages(locale).markdown.opensInNewTab;
+
   return {
     a({ node, href, title, className, children, ...rest }) {
       void node;
@@ -58,7 +63,7 @@ function buildComponents(assetBasePath?: string): Components {
       }
       if (href.startsWith("/")) {
         return (
-          <Link href={asRoute(href)} title={title} className={className}>
+          <Link href={asRoute(localizePath(href, locale))} title={title} className={className}>
             {children}
           </Link>
         );
@@ -66,7 +71,7 @@ function buildComponents(assetBasePath?: string): Components {
       return (
         <a href={href} title={title} className={className} target="_blank" rel="noopener noreferrer" {...rest}>
           {children}
-          <span className="sr-only">（在新标签页打开）</span>
+          <span className="sr-only">{opensInNewTab}</span>
         </a>
       );
     },
@@ -78,7 +83,7 @@ function buildComponents(assetBasePath?: string): Components {
         const title = typeof onlyChild.properties?.title === "string" ? onlyChild.properties.title : undefined;
         const resolvedSrc = resolveAssetSrc(rawSrc, assetBasePath);
         if (resolvedSrc) {
-          return <ArticleFigure src={resolvedSrc} alt={alt} title={title} />;
+          return <ArticleFigure src={resolvedSrc} alt={alt} title={title} locale={locale} />;
         }
       }
       return <p className={className}>{children}</p>;
@@ -86,12 +91,12 @@ function buildComponents(assetBasePath?: string): Components {
     img({ src, alt, title }) {
       const resolvedSrc = resolveAssetSrc(typeof src === "string" ? src : undefined, assetBasePath);
       if (!resolvedSrc) return null;
-      return <ZoomableImage src={resolvedSrc} alt={alt ?? ""} title={title} />;
+      return <ZoomableImage src={resolvedSrc} alt={alt ?? ""} title={title} locale={locale} />;
     },
     pre({ children }) {
       const mermaidCode = extractMermaidCode(children);
       if (mermaidCode !== null) {
-        return <MermaidDiagram code={mermaidCode} />;
+        return <MermaidDiagram code={mermaidCode} locale={locale} />;
       }
       return <pre>{children}</pre>;
     },
@@ -100,12 +105,20 @@ function buildComponents(assetBasePath?: string): Components {
   };
 }
 
-export function TopicMarkdown({ markdown, assetBasePath }: { markdown: string; assetBasePath?: string }) {
-  const components = buildComponents(assetBasePath);
+export function TopicMarkdown({
+  markdown,
+  assetBasePath,
+  locale = DEFAULT_LOCALE,
+}: {
+  markdown: string;
+  assetBasePath?: string;
+  locale?: Locale;
+}) {
+  const components = buildComponents(locale, assetBasePath);
   return (
     <div className="article-body">
       <ReactMarkdown
-        remarkPlugins={[remarkReferences, remarkGfm, remarkHeadingIds, remarkTableLabels]}
+        remarkPlugins={[[remarkReferences, locale], remarkGfm, remarkHeadingIds, remarkTableLabels]}
         components={components}
       >
         {markdown}

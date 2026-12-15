@@ -7,6 +7,11 @@ import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import { ImageLightbox } from "@/components/ui/article-image";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
@@ -19,6 +24,7 @@ import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery
 import { svgDataUri } from "@/modules/community/svg-thumb";
 
 const PAGE_SIZE = 24;
+const LOAD_ERROR_FALLBACK = "__pelican_load_error__";
 
 const EMPTY_GALLERY: GalleryState<PublicBenchmarkSvg> = { rows: [], total: null, done: false };
 
@@ -26,6 +32,7 @@ type Status = "unconfigured" | "loading" | "error" | "ready";
 
 interface PelicanGalleryProps {
   artifactMeta: Record<string, CatalogArtifactMeta>;
+  locale?: Locale;
 }
 
 function artworkKey(row: PublicBenchmarkSvg): string {
@@ -42,11 +49,14 @@ function GalleryCard({
   row,
   meta,
   onOpen,
+  locale,
 }: {
   row: PublicBenchmarkSvg;
   meta?: CatalogArtifactMeta;
   onOpen: (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => void;
+  locale: Locale;
 }) {
+  const t = getBenchmarksMessages(locale).pelicanGallery;
   const src = svgDataUri(row.svg);
   const caption = artworkCaption(row, meta);
   return (
@@ -55,7 +65,7 @@ function GalleryCard({
         type="button"
         onClick={(event) => onOpen(row, event.currentTarget)}
         aria-haspopup="dialog"
-        aria-label={`放大查看：${caption}`}
+        aria-label={t.zoomAria(caption)}
         className="group block aspect-square w-full cursor-zoom-in bg-canvas p-3 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -76,26 +86,27 @@ function GalleryCard({
           artifactPublisher={meta?.artifact_publisher}
           sources={meta?.sources}
           compact
+          locale={locale}
         />
         <p className="font-mono text-[11px] leading-relaxed text-ink-3">
           {row.hardware_label}
           <br />
           {row.engine} · {row.backend}
-          {row.reasoning_mode === "on" && <span className="text-seal"> · 推理 ON</span>}
+          {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
           {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
         </p>
         <p className="mt-auto flex items-baseline justify-between gap-2 pt-1 font-mono text-[11px] text-ink-3">
           {row.submitter_login ? (
             <Link
-              href={`/u?login=${encodeURIComponent(row.submitter_login)}` as "/u"}
+              href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
               className="truncate hover:text-seal"
             >
               @{row.submitter_login}
             </Link>
           ) : (
-            <span>匿名</span>
+            <span>{t.anonymous}</span>
           )}
-          <span className="shrink-0 tabular-nums">核实 {row.verified_at.slice(0, 10)}</span>
+          <span className="shrink-0 tabular-nums">{t.verifiedDate(row.verified_at.slice(0, 10))}</span>
         </p>
       </div>
     </li>
@@ -118,7 +129,10 @@ function GallerySkeleton() {
   );
 }
 
-export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
+export function PelicanGallery({ artifactMeta, locale: explicitLocale }: PelicanGalleryProps) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getBenchmarksMessages(locale).pelicanGallery;
   const configured = isSupabaseBrowserConfigured();
   const [refreshedMeta, setRefreshedMeta] = useState<Record<string, CatalogArtifactMeta> | null>(null);
   const [gallery, setGallery] = useState<GalleryState<PublicBenchmarkSvg>>(EMPTY_GALLERY);
@@ -149,7 +163,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
       })
       .catch((err: unknown) => {
         if (!alive) return;
-        setError(err instanceof Error ? err.message : "加载作品失败");
+        setError(err instanceof Error && err.message ? err.message : LOAD_ERROR_FALLBACK);
         setStatus("error");
       });
     return () => {
@@ -162,13 +176,16 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
     setError(null);
     fetchPublicBenchmarkSvgs(rows.length, rows.length + PAGE_SIZE - 1)
       .then((page) => setGallery((prev) => mergeGalleryPage(prev, page, PAGE_SIZE, artworkKey)))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "加载作品失败"))
+      .catch((err: unknown) =>
+        setError(err instanceof Error && err.message ? err.message : LOAD_ERROR_FALLBACK),
+      )
       .finally(() => setLoadingMore(false));
   };
 
   const { rows, total, done } = gallery;
   const effectiveMeta = refreshedMeta ?? artifactMeta;
   const metaOf = (row: PublicBenchmarkSvg) => resolveSubmissionMeta(row, effectiveMeta[row.artifact_id]);
+  const displayError = error === LOAD_ERROR_FALLBACK ? t.loadErrorFallback : error;
 
   const openArtwork = (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
@@ -183,17 +200,17 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
   if (status === "unconfigured") {
     return (
       <div className="border-y border-rule py-6 text-sm text-ink-2">
-        当前环境未配置 Supabase 客户端变量，社区作品将在配置完成后自动加载。
+        {t.unconfigured}
       </div>
     );
   }
   if (status === "error") {
-    return <div className="border border-red bg-red-tint p-4 text-sm text-red">{error}</div>;
+    return <div className="border border-red bg-red-tint p-4 text-sm text-red">{displayError}</div>;
   }
   if (status === "loading") {
     return (
       <div>
-        <span className="sr-only">正在加载社区作品</span>
+        <span className="sr-only">{t.loadingSr}</span>
         <GallerySkeleton />
       </div>
     );
@@ -201,7 +218,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
   if (rows.length === 0) {
     return (
       <div className="border-y border-rule py-8 text-sm leading-relaxed text-ink-2 text-pretty">
-        还没有已核实的作品。用 InferYard 跑一次 zh-svg-pelican 题包并分享到社区，核实后作品就会出现在这里。
+        {t.empty}
       </div>
     );
   }
@@ -209,17 +226,23 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
   return (
     <div>
       <p className="mb-3 font-mono text-xs text-ink-3">
-        共 {total ?? rows.length} 幅 · 按核实时间排序
+        {t.countSummary(total ?? rows.length)}
       </p>
       <div className="relative">
         <CropMarks />
         <ul className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((row) => (
-            <GalleryCard key={artworkKey(row)} row={row} meta={metaOf(row)} onOpen={openArtwork} />
+            <GalleryCard
+              key={artworkKey(row)}
+              row={row}
+              meta={metaOf(row)}
+              onOpen={openArtwork}
+              locale={locale}
+            />
           ))}
         </ul>
       </div>
-      {error && <p className="mt-4 text-sm text-red">{error}</p>}
+      {displayError && <p className="mt-4 text-sm text-red">{displayError}</p>}
       {!done && (
         <div className="mt-6 flex justify-center">
           <button
@@ -228,7 +251,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
             disabled={loadingMore}
             className="border border-rule-strong px-4 py-2 font-mono text-xs text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink disabled:opacity-60"
           >
-            {loadingMore ? "加载中..." : `加载更多（已显示 ${rows.length}${total !== null ? ` / ${total}` : ""}）`}
+            {loadingMore ? t.loadingMore : t.loadMore(rows.length, total)}
           </button>
         </div>
       )}
@@ -237,6 +260,7 @@ export function PelicanGallery({ artifactMeta }: PelicanGalleryProps) {
           src={svgDataUri(active.svg)}
           alt={artworkCaption(active, metaOf(active))}
           canvas
+          locale={locale}
           onClose={closeArtwork}
         />
       )}

@@ -1,0 +1,115 @@
+{
+  "anythingllm": {
+    "tagline": "Desktop document Q&A app with a built-in local model engine for offline chat with your files",
+    "summary": "AnythingLLM is an MIT-licensed desktop app from Mintplex Labs: drop documents into a workspace and ask questions with inline source citations. It ships with a built-in llama.cpp engine so you can run offline without installing Ollama, while also connecting to external servers like Ollama or LM Studio; its default embedding model and LanceDB vector store run locally too. Recent releases shifted focus toward agents and skills, with document Q&A remaining foundational. Multi-user permissions are limited to the Docker edition.",
+    "bestFor": "Individuals who want offline document Q&A on a personal computer without configuring a separate inference server first",
+    "highlights": [
+      "MIT-licensed desktop app for macOS, Windows, and Linux, plus a Docker edition",
+      "Built-in llama.cpp engine runs on CPU or GPU and can also connect to Ollama or other servers",
+      "Default embedding model and LanceDB vector store run locally; paid Desktop Pro features are also offered"
+    ],
+    "hardwareNote": "Built-in engine runs small models on CPU or GPU (CUDA, Vulkan); external providers determine compute needs when connected"
+  },
+  "ragflow": {
+    "tagline": "Open-source RAG engine known for deep document parsing and citation-grounded knowledge bases",
+    "summary": "RAGFlow is an Apache-2.0 project from InfiniFlow that starts from document understanding: layout analysis, OCR, and table recognition split PDFs, Word docs, and slides into meaningful chunks before indexing. Its strength lies in parsing rather than visual workflow orchestration. Version 1.0 (November 2026) expanded toward an \"agent-native database\" with knowledge compilation and multi-step retrieval. Deploys via Docker Compose (images do not currently support macOS), suiting teams with complex documents and strict citation needs.",
+    "bestFor": "Enterprise knowledge bases heavy on scanned PDFs and tables that require exact source citations",
+    "highlights": [
+      "Apache-2.0 licensed; 1.0 stable shipped in November 2026 alongside a paid cloud offering",
+      "Officially recommends 4 CPU cores, 16 GB RAM, and 50 GB disk; Docker images do not support macOS",
+      "Layout analysis, OCR, and table parsing run on CPU; chat models connect to Ollama or vLLM"
+    ],
+    "hardwareNote": "Officially recommends at least 4 CPU cores, 16 GB RAM, and 50 GB disk; parsing runs on CPU while chat models connect to Ollama or vLLM"
+  },
+  "dify": {
+    "tagline": "Self-hosted platform for visual LLM workflows and knowledge bases, deployed via Docker",
+    "summary": "Dify is LangGenius's LLM app development platform for visually composing workflows, agents, and knowledge bases on a canvas. Compared with parsing-focused RAGFlow, it emphasizes workflow orchestration and app publishing; models—including local runtimes like Ollama—connect via Marketplace plugins. Its license adds conditions to Apache-2.0 prohibiting multi-tenant operation and removal of frontend logos or copyright notices, leading the site to call it source-available. Community Edition is free to self-host; cloud and enterprise tiers are paid.",
+    "bestFor": "Teams with Docker ops experience managing knowledge bases, workflows, and agents in one place",
+    "highlights": [
+      "Community Edition uses Apache-2.0 with extra conditions prohibiting multi-tenant use without written permission",
+      "Minimum 2 CPU cores and 4 GiB RAM; runs on macOS, Linux, and Windows (WSL 2)",
+      "Connects local chat and embedding models via the Marketplace Ollama plugin"
+    ],
+    "hardwareNote": "Minimum requirement is 2 CPU cores and 4 GiB RAM; Dify does not run models itself, so local model compute is separate",
+    "license": "Dify Open Source License (Apache-2.0 with additional conditions)"
+  },
+  "maxkb": {
+    "tagline": "FIT2CLOUD's GPL-3.0 enterprise agent platform, rooted in local knowledge-base Q&A",
+    "summary": "MaxKB is a GPLv3 project by FIT2CLOUD that began with local knowledge-base Q&A and now positions itself as an enterprise agent platform combining RAG with a workflow engine, function library, and MCP tool calling. Unlike Dify and FastGPT, it uses unmodified GPL-3.0 on top of Django and pgvector. Launches with a single docker run command, offers offline installers for air-gapped networks, and stays active with LTS releases as of November 2026. Community Edition is free; Pro is paid.",
+    "bestFor": "Enterprise teams wanting a fast-to-deploy Chinese knowledge-base Q&A system that can grow into workflows and agents",
+    "highlights": [
+      "GPL-3.0 licensed; Community Edition is free to self-host alongside a paid Pro edition",
+      "Starts with a single docker run, offers air-gapped offline packages, and installs via the 1Panel app store",
+      "Includes a workflow engine, function library, and MCP tool calling with private local model support"
+    ],
+    "hardwareNote": "Does not run models itself; official docs include offline Ollama deployment and GPU acceleration guides"
+  },
+  "fastgpt": {
+    "tagline": "Knowledge-base and visual workflow platform by labring with bilingual docs and local model support",
+    "summary": "Developed by labring, FastGPT pairs a visual workflow builder with knowledge-base Q&A and agents, using hybrid search (vector plus keyword) and structured CSV/XLSX QA-pair imports. Similar in direction to Dify, it maintains parallel Chinese and English documentation with thorough support for domestic model providers. Its Apache-2.0-based license adds restrictions against operating a competing multi-tenant SaaS or removing console branding and copyright notices. Deploys via Docker Compose and connects local models through Ollama.",
+    "bestFor": "China-based teams building Chinese support bots or internal knowledge bases wired into business workflows",
+    "highlights": [
+      "Apache-2.0 with extra conditions prohibiting unauthorized competing multi-tenant SaaS use",
+      "Deploys on Linux, macOS, and Windows (WSL 2), with official Ollama integration guides",
+      "Uses pgvector by default with optional Milvus; imports structured CSV and XLSX QA pairs"
+    ],
+    "hardwareNote": "Minimum test spec is 2 CPU cores and 4 GB RAM (4 cores, 16 GB recommended for million-scale vectors), excluding model inference compute",
+    "license": "FastGPT Open Source License (Apache-2.0 with additional conditions)"
+  },
+  "onyx": {
+    "tagline": "Open-source enterprise search and Q&A platform (formerly Danswer) with 50+ workplace connectors",
+    "summary": "Onyx—formerly Danswer, now hosted at onyx-dot-app/onyx—indexes workplace tools like Slack, Google Drive, and Confluence for conversational Q&A while syncing source permissions. Rather than asking users to upload files manually, it plugs directly into existing tools. Core code is MIT-licensed, while enterprise features under the ee directory use a separate license. Connects to Ollama, vLLM, and other self-hosted engines, suiting teams whose knowledge is scattered across apps.",
+    "bestFor": "Teams with knowledge spread across Slack, Confluence, and similar tools who need unified search",
+    "highlights": [
+      "Formerly Danswer; MIT-licensed core with a separate enterprise license for the ee directory",
+      "50+ connectors with permission syncing; deploys via Docker, Kubernetes, or Helm",
+      "Standard mode needs at least 4 vCPUs and 10 GB RAM; a lightweight Lite mode runs without indexing"
+    ],
+    "hardwareNote": "Standard mode requires at least 4 vCPUs and 10 GB RAM; default local indexing and model inference containers each need 2 CPUs and 4 Gi",
+    "license": "MIT (core) + Enterprise License (ee directory)"
+  },
+  "surfsense": {
+    "tagline": "Local-first NotebookLM alternative for offline research, podcasts, slides, and flashcards",
+    "summary": "SurfSense is an Apache-2.0 desktop app that acts as a local NotebookLM alternative with indexes stored on your own disk: load PDFs, Office files, images, ebooks, and audio into notebooks to query with local or cloud models and generate podcasts, slides, and flashcards. It bundles llama.cpp with local Qwen and Gemma options, including small CPU-friendly models. After the company selling licenses ceased operations on 2026-11-27, the app became completely free and continues as an independent project maintained by its author.",
+    "bestFor": "Individuals working with confidential files locally who want a NotebookLM-style research workspace",
+    "highlights": [
+      "Installers for Windows, Apple Silicon Macs, and Linux, plus Docker scripts",
+      "Built-in llama.cpp for offline use; completely free from v2.4.0 after switching from BSL to Apache-2.0",
+      "Official hosted connectors and hosted web search shut down on 2026-11-27; web search now requires self-hosted SearXNG"
+    ],
+    "hardwareNote": "Bundles llama.cpp; requires internet on first run to download chosen models, then works offline with CPU-friendly small models available"
+  },
+  "privategpt": {
+    "tagline": "Open-source API layer on top of local models for private document RAG and tool use",
+    "summary": "Originally a script for chatting offline with documents, PrivateGPT was rewritten by Zylon for 1.0 as an API-first backend that runs no models itself and instead connects to OpenAI-compatible servers like Ollama, llama.cpp, or vLLM. It provides file ingestion, citation-backed retrieval, agentic RAG, and built-in tools including web search, code execution, MCP connectors, and text-to-SQL. Unlike desktop apps, it targets developers embedding private document Q&A into their own products.",
+    "bestFor": "Developers integrating private document retrieval into their own apps while managing inference servers separately",
+    "highlights": [
+      "Apache-2.0 licensed; v1.0.1 shipped in June 2026 with ongoing commits afterward",
+      "Runs no models itself—connects to any OpenAI-compatible server exposing /v1/chat/completions",
+      "Installs via Homebrew, uv, or Docker; includes MCP connectors and text-to-SQL"
+    ],
+    "hardwareNote": "Does not run models itself; compute requirements depend on the connected Ollama, llama.cpp, or vLLM backend"
+  },
+  "txtai": {
+    "tagline": "Python semantic search and RAG framework with a built-in embeddings database and local-first models",
+    "summary": "Maintained by NeuML under Apache-2.0, txtai centers on an all-in-one embeddings database (combining vectors, graphs, and relational tables) powering semantic search, pipelines, workflows, and agents. Unlike orchestration-centric frameworks such as LangChain, it loads models locally by default—running embeddings, transcription, and vision without external APIs, with local Gemma as the default LLM. Entire apps can be defined in a single YAML file and used either as a Python library or an MCP-enabled FastAPI service.",
+    "bestFor": "Developers who want a compact, code-light stack for completely offline document search and Q&A",
+    "highlights": [
+      "Apache-2.0 licensed, requires Python 3.11+, with v9.15.0 released in November 2026",
+      "Loads local embedding, transcription, and vision models by default across text, audio, image, and video indexes",
+      "Deployable via Docker, with JavaScript, Java, Rust, and Go bindings plus an MCP interface"
+    ],
+    "hardwareNote": "Default install pulls GPU-enabled PyTorch (CPU-only builds can be substituted); default embedding model is all-MiniLM-L6-v2"
+  },
+  "lightrag": {
+    "tagline": "Lightweight knowledge-graph RAG framework from HKU as an alternative to GraphRAG",
+    "summary": "Created by the HKUDS lab at the University of Hong Kong (published at EMNLP 2025, MIT-licensed), LightRAG uses an LLM to extract entities and relationships into a knowledge graph paired with vector indexing for dual-level local and global retrieval. Compared with standard vector-only RAG, it captures entity relationships across documents. Runs as a Python library, a server with a WebUI, or via Docker; defaults to OpenAI APIs but can switch to Ollama or local models.",
+    "bestFor": "Researchers and developers experimenting with graph-based retrieval across interconnected documents",
+    "highlights": [
+      "MIT-licensed, v1.5.8 released in November 2026 with active repository commits",
+      "Supports five query modes—local, global, hybrid, naive, and mix (default)",
+      "Supports Docker and offline deployment; default in-memory storage is for small tests only, with PostgreSQL recommended for production"
+    ],
+    "hardwareNote": "Defaults to OpenAI APIs so no local GPU is required; switching to Ollama or local models shifts compute requirements to the chosen model"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "cline": {
+    "tagline": "Open-source coding agent across IDE extensions, CLI, and desktop",
+    "summary": "Cline is an open-source coding agent that started as the Claude Dev VS Code extension and now runs the same core across VS Code, JetBrains, CLI, and desktop apps. It separates work into Plan and Act steps: it reads the codebase and proposes a plan, then edits files and runs terminal commands after you approve, running tests and fixing errors along the way. Every action requires human approval by default. It is model-agnostic, with documented support for Ollama and LM Studio; the JetBrains plugin is not open source.",
+    "bestFor": "Developers who want to stay in their editor and approve each agent edit and command step by step",
+    "highlights": [
+      "Single core across VS Code, JetBrains, CLI, and desktop apps",
+      "Supports Ollama, LM Studio, and any OpenAI-compatible API",
+      "File edits and terminal commands require approval by default, with an opt-in auto-approve mode"
+    ],
+    "hardwareNote": "Does not run models itself. Official docs suggest 16–32 GB RAM for small quantized models, 32–64 GB for mid-sized coding models, and 64 GB+ for larger models, and recommend enabling compact prompts and limiting context length.",
+    "license": "Apache-2.0 (JetBrains plugin not open source)"
+  },
+  "opencode": {
+    "tagline": "Open-source terminal coding agent with a desktop app",
+    "summary": "OpenCode is an open-source terminal coding agent: launch it in a project directory, describe a task in natural language, and it reads code, edits files, and runs commands. Two built-in agents toggle via Tab between build (can modify files) and plan (read-only planning). For local models, it auto-discovers models loaded in Ollama, LM Studio, and vLLM, and supports generic OpenAI-compatible endpoints, though models discovered from vLLM disable tool calling by default. The desktop app is still in beta.",
+    "bestFor": "Terminal-first developers who want to connect Ollama or LM Studio models directly to a coding agent",
+    "highlights": [
+      "Auto-discovers loaded models from Ollama, LM Studio, and vLLM",
+      "Switches between read-only plan and write-enabled build agents with Tab",
+      "Desktop app is still in beta, with installers for macOS, Windows, and Linux"
+    ],
+    "hardwareNote": "Does not run models itself; hardware needs depend on the connected local model. Only Ollama models with completion capability in their metadata are listed, and vLLM-discovered models have tool calling disabled by default."
+  },
+  "goose": {
+    "tagline": "General-purpose open-source agent with desktop and CLI apps",
+    "summary": "goose is a general-purpose open-source agent for coding, research, and automation, available as both a desktop app and a CLI, with external tools connected via MCP (Model Context Protocol). It can load supported local models directly in-process or connect to Ollama, LM Studio, or any OpenAI-compatible API. Originally created by Block, the project is now hosted under the Linux Foundation's Agentic AI Foundation. Because it relies heavily on tool calling, models without tool-use support are limited to chat.",
+    "bestFor": "Users who want a local personal agent connected to external tools for both coding and everyday tasks",
+    "highlights": [
+      "Desktop app for macOS, Linux, and Windows, plus CLI and goose acp mode",
+      "Loads supported local models directly in-process without a separate model server",
+      "Relies heavily on tool calling; models without it only work for chat"
+    ],
+    "hardwareNote": "Can load supported local models in-process or connect to external servers like Ollama and LM Studio; prioritize function-calling reliability when choosing a model."
+  },
+  "kilo-code": {
+    "tagline": "Open-source coding agent for VS Code, JetBrains, and the terminal",
+    "summary": "Kilo Code is an open-source coding agent available as a VS Code extension, a JetBrains plugin, and a CLI forked from OpenCode. It ships with four built-in modes—Code, Plan, Ask, and Debug—along with inline completions and terminal and browser actions. Local models are first-class provider options, with docs for Ollama, LM Studio, and generic OpenAI-compatible endpoints. The README notes that new feature development has moved to the v2 branch.",
+    "bestFor": "Developers who want a full-featured IDE agent and plan to switch between cloud and local models",
+    "highlights": [
+      "Available for VS Code, JetBrains, and CLI, with prebuilt binaries across platforms",
+      "Supports Ollama, LM Studio, and generic OpenAI-compatible providers",
+      "kilo run --auto enables unattended execution; docs advise using it only in trusted environments"
+    ],
+    "hardwareNote": "Does not run models itself. Official Ollama docs recommend a GPU with 24 GB+ VRAM or a MacBook with 32 GB+ unified memory, and setting context length to at least 32k."
+  },
+  "zoo-code": {
+    "tagline": "Community continuation of Roo Code, an open-source coding agent for VS Code",
+    "summary": "Zoo Code is the community continuation of Roo Code, whose official extension was discontinued with its README pointing users to Zoo Code and Cline. It keeps the multi-mode design (Code, Architect, Ask) and adds semantic code search and dangerous-command blocking, available only as a VS Code extension. Local models connect via Ollama (using the native API by default), LM Studio, or generic OpenAI-compatible endpoints.",
+    "bestFor": "Former Roo Code users and VS Code developers who want a multi-mode agent with local models",
+    "highlights": [
+      "Community successor referenced by Roo Code's README after Roo Code was discontinued",
+      "VS Code extension only, published on VS Marketplace and Open VSX",
+      "Uses Ollama's native API by default; context length is controlled by Ollama's Modelfile"
+    ],
+    "hardwareNote": "Does not run models itself. Ollama context length must be set via num_ctx in the Modelfile; official docs suggest roughly 16384 for 8 GB VRAM, 32768 for 16 GB, and 65536 for 24 GB+."
+  },
+  "open-interpreter": {
+    "tagline": "Terminal coding agent forked from Codex, tuned for low-cost models",
+    "summary": "Open Interpreter has been rewritten in Rust as a fork of OpenAI Codex, targeting low-cost models as a terminal coding agent; the legacy Python version is maintained on a community branch. Its standout feature is harness emulation: /harness switches between prompt and tool workflows such as claude-code and qwen-code. Built-in local providers include ollama and lmstudio, alongside custom OpenAI-compatible endpoints.",
+    "bestFor": "Developers who want to test different models and prompt harnesses in one terminal agent and compare costs",
+    "highlights": [
+      "/harness switches across claude-code, qwen-code, kimi-code, and other workflows",
+      "Rewritten in Rust as a Codex fork; the older Python version moved to a community branch",
+      "Built-in ollama and lmstudio providers, plus custom OpenAI-compatible endpoints"
+    ],
+    "hardwareNote": "Does not run models itself; hardware needs depend on the connected local model. Built-in Ollama and LM Studio providers require no API key."
+  },
+  "openhands": {
+    "tagline": "Self-hostable coding agent console that hosts multiple coding agents",
+    "summary": "OpenHands is an open-source coding agent platform whose main offering is Agent Canvas, a self-hosted web console that runs agents in Docker sandboxes or on remote machines. It includes a built-in open-source agent and can also host Claude Code, Codex, and others. Local models connect via LiteLLM with docs for LM Studio, Ollama, and vLLM, though the maintainers note that long context and reliable tool calling make local GPU requirements demanding.",
+    "bestFor": "Small teams running long-lived coding agents on their own servers with Slack and GitHub automation",
+    "highlights": [
+      "Starts with a single npm command and serves its web UI on localhost:8000",
+      "Includes a built-in open-source agent and mounts Claude Code, Codex, and OpenCode via ACP",
+      "Recommended local model requires 24 GB+ VRAM or a Mac with 64 GB unified memory"
+    ],
+    "hardwareNote": "Does not run models itself. Official docs currently recommend starting with quantized Qwen3.6-35B-A3B, which needs at least 24 GB VRAM or an Apple Silicon Mac with 64 GB+ unified memory and 22k+ context."
+  },
+  "agent-zero": {
+    "tagline": "Open-source general agent working inside a sandboxed Linux workspace",
+    "summary": "Agent Zero is an open-source general agent that gives the model a full sandboxed Linux workspace with terminal, browser, and desktop apps for research, documents, and spreadsheets, while you watch or take over in the side Canvas panel. It runs in Docker, installs via A0 Launcher on desktop or a one-line script on servers, and lets you pick cloud or local models on first chat. The docs include a Tiny Local profile tuned for smaller models on Ollama and LM Studio.",
+    "bestFor": "Users who want a local general agent for documents, web tasks, and spreadsheets with live visual oversight",
+    "highlights": [
+      "Runs in a Docker sandbox with access to a terminal, browser, and Linux desktop apps",
+      "A0 Launcher provides Windows, macOS, and Linux installers; servers use a setup script",
+      "Includes a Tiny Local profile for smaller models running on Ollama or LM Studio"
+    ],
+    "hardwareNote": "Requires Docker. Does not run models itself; hardware needs depend on the connected local model. Small models often explain instead of invoking tools, so the project provides a trimmed profile for them."
+  }
+}

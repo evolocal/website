@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+
 export interface QualityStageItem {
   index: string;
   name: string;
@@ -62,7 +65,15 @@ function gateXAt(cursor: number): number {
   return GATE_XS[lo]! + (GATE_XS[hi]! - GATE_XS[lo]!) * t;
 }
 
-export function QualitySignalShowcase({ stages }: { stages: readonly QualityStageItem[] }) {
+export function QualitySignalShowcase({
+  stages,
+  locale: explicitLocale,
+}: {
+  stages: readonly QualityStageItem[];
+  locale?: Locale;
+}) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
   const [activeGate, setActiveGate] = useState<number>(1);
   const [indicator, setIndicator] = useState({ y: 0, scaleY: 0, ready: false });
   const activeGateRef = useRef<number>(1);
@@ -350,10 +361,12 @@ export function QualitySignalShowcase({ stages }: { stages: readonly QualityStag
     <div className="ab-quality-grid">
       <div className="ab-quality-copy">
         <h2 id="ab-quality-heading" className="ab-chapter__title">
-          质量是怎么保证的
+          {locale === "zh" ? "质量是怎么保证的" : "How quality is maintained"}
         </h2>
         <p className="ab-quality-lead">
-          内容按固定路径上线：先定来源，再核实归类，最后连同原始出处一并呈现。
+          {locale === "zh"
+            ? "内容按固定路径上线：先定来源，再核实归类，最后连同原始出处一并呈现。"
+            : "Every entry follows a fixed path: vetted source first, checked and categorized next, then published alongside primary links."}
         </p>
 
         <ol ref={listRef} className="ab-stages" data-indicator-ready={indicator.ready ? "true" : "false"}>
@@ -406,7 +419,7 @@ export function QualitySignalShowcase({ stages }: { stages: readonly QualityStag
         <div
           className="ab-signal-plate__foot"
           role="group"
-          aria-label="内容筛选阶段"
+          aria-label={locale === "zh" ? "内容筛选阶段" : "Content filtering stages"}
           style={{ "--active-gate": activeGate } as CSSProperties}
         >
           <span aria-hidden="true" className="ab-signal-plate__slider" />

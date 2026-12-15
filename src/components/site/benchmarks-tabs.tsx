@@ -1,5 +1,10 @@
+"use client";
+
 import { useRef, type KeyboardEvent } from "react";
 
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import type { BenchmarkTab } from "@/modules/community/benchmark-rows";
 
 export interface BenchmarkTabItem {
@@ -20,11 +25,16 @@ export function BenchmarksTabs({
   items,
   active,
   onChange,
+  locale: explicitLocale,
 }: {
   items: BenchmarkTabItem[];
   active: BenchmarkTab;
   onChange: (tab: BenchmarkTab) => void;
+  locale?: Locale;
 }) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getBenchmarksMessages(locale).tabs;
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -40,7 +50,7 @@ export function BenchmarksTabs({
   return (
     <div
       role="tablist"
-      aria-label="实测数据来源"
+      aria-label={t.tablistAria}
       onKeyDown={onKeyDown}
       className="flex gap-6 overflow-x-auto border-b border-rule-strong"
     >

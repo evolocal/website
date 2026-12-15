@@ -1,9 +1,16 @@
+"use client";
+
 import { ArrowDown, ArrowUp, ArrowUpRight, Search } from "lucide-react";
 import Link from "next/link";
 
 import { PlatformLogo } from "@/components/site/benchmarks-model-cells";
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import {
-  GROUP_BY_LABEL,
+  UNLABELED_QUANT,
   type FacetOption,
   type GroupBy,
 } from "@/modules/community/benchmark-dimensions";
@@ -20,24 +27,8 @@ const CHIP_ACTIVE =
 const CHIP_IDLE =
   "cursor-pointer px-2.5 py-1 text-ink-3 transition-colors duration-150 hover:text-ink";
 
-const PLATFORM_CHIPS: readonly (readonly [PlatformFilter, string])[] = [
-  ["all", "全部"],
-  ["huggingface", "HF"],
-  ["modelscope", "ModelScope"],
-];
-const REASONING_CHIPS: readonly (readonly [ReasoningFilter, string])[] = [
-  ["all", "不限"],
-  ["off", "关闭"],
-  ["on", "开启"],
-];
-const SORT_CHIPS: readonly (readonly [SortKey, string])[] = [
-  ["pass_rate", "通过率"],
-  ["speed", "速度"],
-  ["memory", "占用"],
-  ["latency", "延迟"],
-  ["date", "日期"],
-];
 const GROUP_OPTIONS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
+const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
 
 const SELECT_CLASS =
   "h-9 max-w-[240px] cursor-pointer border border-rule-strong bg-paper px-3 font-mono text-xs text-ink focus:outline-2 focus:outline-seal";
@@ -45,12 +36,14 @@ const SELECT_CLASS =
 function FacetSelect({
   label,
   allLabel,
+  formatAllLabel,
   value,
   options,
   onChange,
 }: {
   label: string;
   allLabel: string;
+  formatAllLabel: (allLabel: string, kinds: number, total: number) => string;
   value: string;
   options: FacetOption[];
   onChange: (value: string) => void;
@@ -60,9 +53,7 @@ function FacetSelect({
   const known = value === "all" || options.some((option) => option.key === value);
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={SELECT_CLASS}>
-      <option value="all">
-        {allLabel} · {options.length} 种 ({total})
-      </option>
+      <option value="all">{formatAllLabel(allLabel, options.length, total)}</option>
       {!known && <option value={value}>{value} (0)</option>}
       {options.map((option) => (
         <option key={option.key} value={option.key}>
@@ -83,6 +74,7 @@ interface BenchmarksToolbarProps {
   suiteOptions: FacetOption[];
   hasFilters: boolean;
   onResetFilters: () => void;
+  locale?: Locale;
 }
 
 function Divider() {
@@ -99,8 +91,26 @@ export function BenchmarksToolbar({
   suiteOptions,
   hasFilters,
   onResetFilters,
+  locale: explicitLocale,
 }: BenchmarksToolbarProps) {
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getBenchmarksMessages(locale).toolbar;
   const DirIcon = state.dir === "asc" ? ArrowUp : ArrowDown;
+
+  const platformChips: readonly (readonly [PlatformFilter, string])[] = [
+    ["all", t.platformAll],
+    ["huggingface", "HF"],
+    ["modelscope", "ModelScope"],
+  ];
+  const reasoningChips: readonly (readonly [ReasoningFilter, string])[] = [
+    ["all", t.reasoningAll],
+    ["off", t.reasoningOff],
+    ["on", t.reasoningOn],
+  ];
+  const localizedQuantOptions = quantOptions.map((option) =>
+    option.key === UNLABELED_QUANT ? { ...option, label: t.unlabeledQuant } : option,
+  );
 
   return (
     <div className="space-y-3 pt-4">
@@ -113,62 +123,66 @@ export function BenchmarksToolbar({
           />
           <input
             type="search"
-            aria-label="搜索实测记录"
+            aria-label={t.searchAria}
             value={state.query}
             onChange={(e) => onChange({ query: e.target.value })}
-            placeholder="搜索模型、作者、仓库、平台、量化、硬件或引擎..."
+            placeholder={t.searchPlaceholder}
             className="h-9 w-full border border-ink bg-transparent pl-9 pr-3 text-sm text-ink placeholder:text-ink-3 focus:outline-2 focus:outline-offset-0 focus:outline-seal"
           />
         </div>
         <Link
-          href="/me"
+          href={asRoute(localizePath("/me", locale))}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-ink bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors duration-100 hover:bg-transparent hover:text-ink"
         >
-          管理我的提交
+          {t.manageSubmissions}
           <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
         </Link>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <FacetSelect
-          label="按硬件筛选"
-          allLabel="全部硬件"
+          label={t.hardwareFilterAria}
+          allLabel={t.allHardware}
+          formatAllLabel={t.allOptionLabel}
           value={state.hardware}
           options={hardwareOptions}
           onChange={(hardware) => onChange({ hardware })}
         />
         <FacetSelect
-          label="按引擎筛选"
-          allLabel="全部引擎"
+          label={t.engineFilterAria}
+          allLabel={t.allEngines}
+          formatAllLabel={t.allOptionLabel}
           value={state.engine}
           options={engineOptions}
           onChange={(engine) => onChange({ engine })}
         />
         <FacetSelect
-          label="按量化筛选"
-          allLabel="全部量化"
+          label={t.quantFilterAria}
+          allLabel={t.allQuants}
+          formatAllLabel={t.allOptionLabel}
           value={state.quant}
-          options={quantOptions}
+          options={localizedQuantOptions}
           onChange={(quant) => onChange({ quant })}
         />
         <FacetSelect
-          label="按测评套件筛选"
-          allLabel="全部套件"
+          label={t.suiteFilterAria}
+          allLabel={t.allSuites}
+          formatAllLabel={t.allOptionLabel}
           value={state.suite}
           options={suiteOptions}
           onChange={(suite) => onChange({ suite })}
         />
         <label className="ml-auto inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-ink-3">
-          分组
+          {t.groupLabel}
           <select
-            aria-label="分组维度"
+            aria-label={t.groupAria}
             value={state.group}
             onChange={(e) => onChange({ group: e.target.value as GroupBy })}
             className={SELECT_CLASS}
           >
             {GROUP_OPTIONS.map((group) => (
               <option key={group} value={group}>
-                {GROUP_BY_LABEL[group]}
+                {t.groupByLabels[group]}
               </option>
             ))}
           </select>
@@ -178,8 +192,8 @@ export function BenchmarksToolbar({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-xs">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <div className="flex items-center gap-1">
-            <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">平台</span>
-            {PLATFORM_CHIPS.map(([val, label]) => (
+            <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">{t.platformLabel}</span>
+            {platformChips.map(([val, label]) => (
               <button
                 key={val}
                 type="button"
@@ -196,8 +210,8 @@ export function BenchmarksToolbar({
           <Divider />
 
           <div className="flex items-center gap-1">
-            <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">推理</span>
-            {REASONING_CHIPS.map(([mode, label]) => (
+            <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">{t.reasoningLabel}</span>
+            {reasoningChips.map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
@@ -212,15 +226,16 @@ export function BenchmarksToolbar({
         </div>
 
         <div className="flex items-center gap-1">
-          <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">排序</span>
-          {SORT_CHIPS.map(([key, label]) => {
+          <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">{t.sortLabel}</span>
+          {SORT_KEYS.map((key) => {
+            const label = t.sortLabels[key];
             const active = state.sort === key;
             return (
               <button
                 key={key}
                 type="button"
                 aria-pressed={active}
-                aria-label={active ? `${label}，${state.dir === "asc" ? "升序" : "降序"}，点击切换` : label}
+                aria-label={active ? t.sortActiveAria(label, state.dir) : label}
                 onClick={() => onSort(key)}
                 className={`${active ? CHIP_ACTIVE : CHIP_IDLE} inline-flex items-center gap-1`}
               >
@@ -235,7 +250,7 @@ export function BenchmarksToolbar({
               onClick={onResetFilters}
               className="ml-2 cursor-pointer text-seal underline-offset-4 hover:underline"
             >
-              重置
+              {t.reset}
             </button>
           )}
         </div>

@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getCommunityFeedbackMessages } from "@/lib/i18n/messages/community-feedback";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import {
   FEEDBACK_MAX_TICKETS_PER_HOUR,
@@ -42,54 +44,62 @@ const errorBodySchema = z.object({
   limit_per_hour: z.number().optional(),
 });
 
-function requireClient() {
+function requireClient(locale: Locale = DEFAULT_LOCALE) {
   const client = getSupabaseBrowserClient();
   if (!client) {
-    throw new Error("未配置 Supabase 连接（请设置 NEXT_PUBLIC_SUPABASE_URL 与 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY）");
+    throw new Error(getCommunityFeedbackMessages(locale).api.supabaseNotConfigured);
   }
   return client;
 }
 
-function mapFeedbackErrorMessage(code: string | undefined, status: number, limitPerHour?: number): string {
+function mapFeedbackErrorMessage(
+  code: string | undefined,
+  status: number,
+  locale: Locale = DEFAULT_LOCALE,
+  limitPerHour?: number,
+): string {
+  const api = getCommunityFeedbackMessages(locale).api;
   switch (code) {
     case "missing_bearer_token":
     case "empty_bearer_token":
     case "invalid_or_expired_token":
-      return "登录状态已失效，请重新使用 GitHub 登录。";
+      return api.sessionExpired;
     case "github_identity_required":
     case "github_profile_sync_failed":
     case "profile_unavailable":
-      return "需要已验证的 GitHub 账号才能提交反馈，请重新登录。";
+      return api.githubIdentityRequired;
     case "account_blocked":
-      return "当前账号已被限制提交，如有疑问请通过 GitHub Issues 联系维护者。";
+      return api.accountBlocked;
     case "payload_too_large":
-      return "提交内容超出 64 KiB 上限，请精简描述或诊断信息后重试。";
+      return api.payloadTooLarge;
     case "rate_limit_exceeded":
-      return `提交过于频繁，每小时最多提交 ${limitPerHour ?? FEEDBACK_MAX_TICKETS_PER_HOUR} 条反馈，请稍后再试。`;
+      return api.rateLimitExceeded(limitPerHour ?? FEEDBACK_MAX_TICKETS_PER_HOUR);
     case "empty_payload":
     case "invalid_payload":
     case "invalid_title":
-      return "请检查表单字段（标题不能为空且不超过 140 字）。";
+      return api.invalidPayload;
     default:
-      return code ? `提交失败（${code}）` : `提交失败（HTTP ${status}）`;
+      return code ? api.submitFailedWithCode(code) : api.submitFailedWithStatus(status);
   }
 }
 
 export async function submitFeedbackTicket(
   input: z.input<typeof feedbackTicketInputSchema>,
+  locale: Locale = DEFAULT_LOCALE,
 ): Promise<FeedbackSubmitResult> {
+  const api = getCommunityFeedbackMessages(locale).api;
   const validated: FeedbackTicketInput = feedbackTicketInputSchema.parse(input);
-  const client = requireClient();
+  const client = requireClient(locale);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
   if (!url || !publishableKey) {
-    throw new Error("未配置 Supabase 服务地址。");
+    throw new Error(api.supabaseUrlNotConfigured);
   }
 
   const { data } = await client.auth.getSession();
   const token = data.session?.access_token;
   if (!token) {
-    throw new Error("请先使用 GitHub 登录。");
+    throw new Error(api.signInWithGitHubRequired);
   }
 
   const endpoint = `${url.replace(/\/+$/, "")}/functions/v1/inferyard-feedback`;
@@ -105,7 +115,9 @@ export async function submitFeedbackTicket(
       body: JSON.stringify(validated),
     });
   } catch (err) {
-    throw new Error(err instanceof Error ? `网络请求失败：${err.message}` : "无法连接到反馈服务。");
+    throw new Error(
+      err instanceof Error ? api.networkRequestFailed(err.message) : api.feedbackServiceUnavailable,
+    );
   }
 
   const rawBody: unknown = await response.json().catch(() => ({}));
@@ -113,18 +125,21 @@ export async function submitFeedbackTicket(
     const parsedErr = errorBodySchema.safeParse(rawBody);
     const code = parsedErr.success ? parsedErr.data.error : undefined;
     const limit = parsedErr.success ? parsedErr.data.limit_per_hour : undefined;
-    throw new Error(mapFeedbackErrorMessage(code, response.status, limit));
+    throw new Error(mapFeedbackErrorMessage(code, response.status, locale, limit));
   }
 
   const parsed = feedbackSubmitResultSchema.safeParse(rawBody);
   if (!parsed.success) {
-    throw new Error("反馈已提交，但服务端返回格式异常，请前往「我的空间」查看。");
+    throw new Error(api.invalidSubmitResponse);
   }
   return parsed.data;
 }
 
-export async function fetchMyFeedbackTickets(): Promise<MyFeedbackTicket[]> {
-  const client = requireClient();
+export async function fetchMyFeedbackTickets(
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<MyFeedbackTicket[]> {
+  const client = requireClient(locale);
+  const api = getCommunityFeedbackMessages(locale).api;
   const { data, error } = await client
     .from("feedback_tickets")
     .select(MY_FEEDBACK_COLUMNS)
@@ -136,26 +151,33 @@ export async function fetchMyFeedbackTickets(): Promise<MyFeedbackTicket[]> {
   }
   const parsed = z.array(myFeedbackTicketSchema).safeParse(data ?? []);
   if (!parsed.success) {
-    throw new Error("反馈记录数据格式异常，请刷新重试。");
+    throw new Error(api.invalidTicketsResponse);
   }
   return parsed.data;
 }
 
-export async function closeMyFeedbackTicket(id: number): Promise<void> {
-  const client = requireClient();
+export async function closeMyFeedbackTicket(
+  id: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<void> {
+  const client = requireClient(locale);
   const { error } = await client.rpc("close_my_feedback_ticket", { p_id: id });
   if (error) {
-    throw new Error("关闭反馈失败，请稍后重试。");
+    throw new Error(getCommunityFeedbackMessages(locale).api.closeTicketFailed);
   }
 }
 
-export async function deleteMyFeedbackTicket(id: number): Promise<void> {
-  const client = requireClient();
+export async function deleteMyFeedbackTicket(
+  id: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<void> {
+  const client = requireClient(locale);
+  const api = getCommunityFeedbackMessages(locale).api;
   const { data, error } = await client.rpc("delete_my_feedback_ticket", { p_id: id });
   if (error) {
-    throw new Error("删除反馈失败，请稍后重试。");
+    throw new Error(api.deleteTicketFailed);
   }
   if (data !== true) {
-    throw new Error("反馈记录不存在或已被删除，请刷新后重试。");
+    throw new Error(api.deleteTicketNotFound);
   }
 }

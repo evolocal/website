@@ -1,5 +1,9 @@
 import Link from "next/link";
 
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
 import type { BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatContext, formatLatency } from "@/modules/community/metric-format";
 
@@ -64,26 +68,40 @@ export function LatencyBlock({ row }: { row: BenchmarkRow }) {
   );
 }
 
-export function ResourceBlock({ row }: { row: BenchmarkRow }) {
+export function ResourceBlock({
+  row,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  locale?: Locale;
+}) {
   if (row.peakMemBytes === null && row.peakGpuMemBytes === null) return DASH;
+  const t = getBenchmarksMessages(locale).cells;
   return (
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">
         {formatBytes(row.peakMemBytes)}
-        <span className="ml-1 text-[11px] text-ink-3">内存</span>
+        <span className="ml-1 text-[11px] text-ink-3">{t.ram}</span>
       </div>
       {row.peakGpuMemBytes !== null && (
         <div className="text-sm text-ink">
           {formatBytes(row.peakGpuMemBytes)}
-          <span className="ml-1 text-[11px] text-ink-3">显存</span>
+          <span className="ml-1 text-[11px] text-ink-3">{t.vram}</span>
         </div>
       )}
     </div>
   );
 }
 
-export function HardwareBlock({ row }: { row: BenchmarkRow }) {
+export function HardwareBlock({
+  row,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  locale?: Locale;
+}) {
   const context = formatContext(row.contextSize);
+  const t = getBenchmarksMessages(locale).cells;
   return (
     <div className="min-w-0">
       <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
@@ -91,20 +109,29 @@ export function HardwareBlock({ row }: { row: BenchmarkRow }) {
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>
         {context && <span>{context}</span>}
-        {row.reasoningMode === "on" && <span>推理 ON</span>}
+        {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
       </div>
     </div>
   );
 }
 
-export function TrailingBlock({ row, kind }: { row: BenchmarkRow; kind: BenchmarkTab }) {
+export function TrailingBlock({
+  row,
+  kind,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  kind: BenchmarkTab;
+  locale?: Locale;
+}) {
+  const t = getBenchmarksMessages(locale).cells;
   if (kind === "official") {
     return <span className="font-mono text-xs tabular-nums text-ink-3">{formatDateCell(row.date)}</span>;
   }
   if (kind === "submissions" && row.submitter) {
     return (
       <Link
-        href={`/u?login=${encodeURIComponent(row.submitter)}` as "/u"}
+        href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale))}
         className="group inline-flex max-w-full items-center gap-2 font-mono whitespace-normal text-seal no-underline"
       >
         <span
@@ -139,10 +166,10 @@ export function TrailingBlock({ row, kind }: { row: BenchmarkRow; kind: Benchmar
       <div className="text-xs">
         {kind === "aggregates" ? (
           <span className="text-seal">
-            n={row.sampleCount ?? 0} · {row.contributorCount ?? 0} 人
+            {t.aggregateSamples(row.sampleCount ?? 0, row.contributorCount ?? 0)}
           </span>
         ) : (
-          <span className="text-ink-3">匿名贡献者</span>
+          <span className="text-ink-3">{t.anonymousContributor}</span>
         )}
       </div>
       <div className="mt-0.5 text-[11px] text-ink-3">{formatDateCell(row.date)}</div>

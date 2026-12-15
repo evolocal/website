@@ -168,12 +168,24 @@ describe("榜单的桌面表格与手机列表", () => {
     expect(links.first().text()).toContain("@alice");
   });
 
-  it("匿名记录只展示匿名署名和日期", () => {
+  it("匿名记录只展示匿名署名和日期（支持中英文）", () => {
     const row = submissionToRow(submission({ visibility: "anonymous", submitter_login: null }), undefined, hw);
-    const $ = renderTable("submissions", row);
-    expect($('a[href^="/u?login="], img')).toHaveLength(0);
-    expect($("tbody").text()).toContain("匿名贡献者");
-    expect($("ul").text()).toContain("2026-11-05");
+    const $en = renderTable("submissions", row);
+    expect($en('a[href^="/u?login="], img')).toHaveLength(0);
+    expect($en("tbody").text()).toContain("Anonymous");
+    expect($en("ul").text()).toContain("2026-11-05");
+
+    const $zh = load(renderToStaticMarkup(createElement(BenchmarkTable, {
+      kind: "submissions",
+      groups: groupRows([row], "none"),
+      groupBy: "none",
+      showRank: false,
+      sort: { key: "pass_rate", dir: "desc" },
+      onSort: () => {},
+      unit: "条",
+      locale: "zh",
+    })));
+    expect($zh("tbody").text()).toContain("匿名贡献者");
   });
 });
 

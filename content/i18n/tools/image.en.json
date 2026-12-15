@@ -1,0 +1,114 @@
+{
+  "comfyui": {
+    "tagline": "Node-graph local workbench for building image, video, audio, and 3D pipelines",
+    "summary": "ComfyUI represents generation as a node graph where loading checkpoints, prompting, sampling, and upscaling are wired together explicitly. Unlike form-based UIs, it exposes every intermediate step—steeper to learn, but fully controllable—and runs image, video, audio, and 3D models through the same graph or via API. GPL-3.0 open source, with v0.46.3 released on November 24, 2026 and official desktop apps for Windows, macOS, and Linux.",
+    "bestFor": "Users willing to learn node graphs for full control over reusable generation pipelines",
+    "highlights": [
+      "Official desktop app supports Windows, macOS (Apple Silicon), and Linux",
+      "Supports NVIDIA, Intel Arc, Apple Silicon, and a CPU-only backend",
+      "Single node system covers image, video, audio, and 3D models, with a programmatic API"
+    ],
+    "hardwareNote": "Official README states large models can run with as little as 4 GB VRAM and 8 GB RAM; CPU-only mode works but is slow. No official Docker image is provided."
+  },
+  "invoke": {
+    "tagline": "Canvas-first local image generation app for direct inpainting and outpainting",
+    "summary": "Invoke is a locally run, browser-accessed image generator centered on its Unified Canvas, handling text-to-image, image-to-image, inpainting, and outpainting on one canvas alongside a node workflow editor. Compared with ComfyUI, it puts common operations into canvas tools rather than requiring node graphs up front. Its website states the hosted platform has shut down and the founding team joined Adobe, leaving the free open-source edition under community maintenance; v7.0.0 stable shipped in December 2026.",
+    "bestFor": "Illustrators and designers who iterate on composition directly on a canvas",
+    "highlights": [
+      "Supports SD 1.5, SDXL, SD 3.5, Qwen Image, and the FLUX family",
+      "AMD GPUs are Linux-only; Docker images offer CUDA, ROCm, or CPU variants",
+      "Requires Windows 10+ or macOS 14+ (Apple Silicon only on Mac)"
+    ],
+    "hardwareNote": "Official VRAM guidelines: 4 GB for SD 1.5, 8 GB for SDXL, 10 GB for FLUX.1, and 24 GB for FLUX.2 Klein 9B; works on any Apple Silicon Mac with 16 GB+ RAM recommended.",
+    "license": "Apache-2.0 (repo also includes 3 third-party component licenses)"
+  },
+  "swarmui": {
+    "tagline": "Form-based generation UI backed by ComfyUI with an instant switch to raw node graphs",
+    "summary": "SwarmUI presents image generation as a straightforward form—fields for prompts, models, and parameters with no node-graph learning curve—while using an auto-installed ComfyUI backend that you can inspect anytime in the Comfy Workflow tab. It also runs video and audio models, is MIT-licensed, offers a one-click Windows installer, and supports Apple Silicon only on Mac. The latest release is 0.9.8-Beta from February 2026, with ongoing commits on main.",
+    "bestFor": "Users who prefer a classic form UI without giving up ComfyUI's ecosystem and workflows",
+    "highlights": [
+      "One-click installer on Windows, with launch scripts for Linux and Apple Silicon Macs",
+      "Requires .NET 8 and Python 3.11 or 3.12 (avoid Python 3.14+)",
+      "Formerly StableSwarmUI; 'Swarm' refers to pooling multiple GPUs for one user"
+    ],
+    "hardwareNote": "README lists no minimum VRAM requirement; actual usage depends on the selected model."
+  },
+  "sd-webui-forge": {
+    "tagline": "Improved fork of A1111 WebUI, now maintained via the community Forge Neo branch",
+    "summary": "Built on AUTOMATIC1111 WebUI, Forge preserves A1111's layout and workflow. After the original repo stopped receiving commits in June 2025, maintenance continued in Haoming02's Forge Neo fork, which adds newer image and video models like Qwen-Image and shipped v2.34 in December 2026. Licensed under AGPL-3.0 and focused on Windows, it drops several legacy features.",
+    "bestFor": "Former A1111 users who want to keep the familiar interface and habits",
+    "highlights": [
+      "Forge Neo drops SD2, SD3, DirectML, and bitsandbytes",
+      "README states issues for AMD GPUs and third-party extensions are not supported",
+      "Includes a separate Unix install guide for Linux/macOS and a Dockerfile in the repo"
+    ],
+    "hardwareNote": "Recommended stack is PyTorch 2.14 (CUDA 13.0) and Python 3.13; the README notes older GPUs incompatible with recent PyTorch require manual downgrades."
+  },
+  "krita-ai-diffusion": {
+    "tagline": "AI plugin for open-source painting app Krita for in-selection generation and editing",
+    "summary": "Krita AI Diffusion lets you draw a selection inside Krita, enter a prompt, and generate or edit imagery directly in place, with ControlNet guidance from line art, depth maps, poses, and more. It delegates inference to ComfyUI—either installed automatically or pointed at an existing server. GPL-3.0 licensed and requiring Krita 5.2.0+, its latest stable release is v1.53.0 (August 2026), while v1.54.0 for Krita 6 remains a prerelease.",
+    "bestFor": "Digital artists already using Krita who want in-place AI generation and retouching while painting",
+    "highlights": [
+      "Supports Flux 2, Z-Image, SD 1.5, SDXL, Illustrious, and more",
+      "ControlNet inputs include scribble, line art, Canny edge, pose, depth, normal, and segmentation",
+      "Recommends an NVIDIA GPU with 6 GB+ VRAM; also supports ROCm, Intel XPU, and MPS"
+    ],
+    "hardwareNote": "README recommends an NVIDIA GPU with at least 6 GB VRAM locally; CPU-only runs very slowly. Without a local GPU, you can connect to a remote server or the official cloud service."
+  },
+  "draw-things": {
+    "tagline": "Native local image generation app for iPhone, iPad, and Mac",
+    "summary": "Draw Things is an image generation app for iPhone, iPad, and Mac that works fully offline once models are downloaded, adding image-to-video, an infinite canvas, and on-device LoRA training. Only part of it is open source: the inference, sampler, and trainer code is on GitHub under GPL-3.0, while the rest is closed source. Local generation and LoRA training are free; the $8.99/month Draw Things+ plan is strictly for optional cloud compute.",
+    "bestFor": "Apple-only users who want local image generation without setting up a Python environment",
+    "highlights": [
+      "Single app spanning iOS, iPadOS, and macOS with on-device generation",
+      "Public repo covers only inference, sampling, and training code, plus a buildable macOS CLI",
+      "Offers a Linux server and Docker image for NVIDIA GPUs that the Apple apps can connect to"
+    ],
+    "license": "Proprietary (inference, sampling, and training code under GPL-3.0)"
+  },
+  "diffusers": {
+    "tagline": "Hugging Face Python library for running diffusion models in a few lines of code",
+    "summary": "Diffusers is Hugging Face's Python library that wraps diffusion models in DiffusionPipeline for text-to-image, image-to-image, inpainting, and LoRA adapters in just a few lines of code. It has no GUI, targeting scripted batch jobs and application integration across image, video, and audio models. Licensed under Apache-2.0, with v0.43.0 released in November 2026.",
+    "bestFor": "Developers integrating image generation into Python applications or batch scripts",
+    "highlights": [
+      "Pipelines cover text-to-image, image-to-image, and inpainting with LoRA adapter support",
+      "Supports weight quantization and CPU offloading to run large models on limited VRAM",
+      "Includes Modular Diffusers for composing custom modular generation pipelines"
+    ],
+    "hardwareNote": "Docs cover offloading and quantization to cut VRAM usage, plus an Apple Silicon MPS optimization guide."
+  },
+  "stability-matrix": {
+    "tagline": "Desktop manager for installing multiple image-gen UIs with a shared model library",
+    "summary": "Stability Matrix acts as a launcher and package manager for local image-generation apps, installing and updating ComfyUI, Forge, SwarmUI, and more in a few clicks with bundled Git and Python. It includes a built-in inference UI, downloads models from CivitAI and Hugging Face, and shares one checkpoint folder across all installed packages. Source code is AGPL-3.0 while official installers carry a separate EULA; v2.17.0 shipped in November 2026.",
+    "bestFor": "Beginners trying local image generation who want to skip manual Python and Git setup",
+    "highlights": [
+      "Installs ComfyUI, A1111, Forge, SD.Next, InvokeAI, SwarmUI, and others",
+      "Includes an inference UI, model browser, and shared checkpoint manager across packages",
+      "Installers for Windows, Linux, and Apple Silicon Macs, plus AUR support"
+    ],
+    "hardwareNote": "Handles installation and management only; hardware requirements depend on the installed packages and models.",
+    "license": "AGPL-3.0 (source); official binaries subject to EULA"
+  },
+  "fastsd-cpu": {
+    "tagline": "CPU image generator using few-step distilled models for GPU-less machines",
+    "summary": "FastSD CPU targets computers without a discrete GPU by pairing few-step distilled models like LCM and Turbo with Intel OpenVINO acceleration to make CPU-only generation usable. It provides a desktop UI, WebUI, and CLI, supports far fewer models than ComfyUI, starts at 2 GB RAM, and even runs on Raspberry Pi and Android Termux. MIT-licensed, with commits continuing in November 2026.",
+    "bestFor": "Users on integrated-graphics or CPU-only laptops who want a low-cost way to try local image generation",
+    "highlights": [
+      "Minimum RAM: 2 GB for LCM, 4 GB for LCM-LoRA, and 8 GB for FLUX.2 with OpenVINO",
+      "OpenVINO acceleration targets Intel hardware and is unsupported on Apple Silicon Macs",
+      "Supports newer models like FLUX.2-klein-4B alongside SD 1.5 and SDXL"
+    ],
+    "hardwareNote": "README minimum RAM: 2 GB for LCM, 4 GB for LCM-LoRA, 8 GB for FLUX.2 on OpenVINO; FLUX.1-schnell at 512px needs roughly 30 GB RAM."
+  },
+  "stable-diffusion-cpp": {
+    "tagline": "Pure C/C++ diffusion inference engine built on ggml with no PyTorch dependency",
+    "summary": "stable-diffusion.cpp reimplements diffusion inference in pure C/C++ on the same ggml backend as llama.cpp, free of Python and PyTorch dependencies, compiling to a CLI and a browser-accessible sd-server. It has no turnkey desktop app and is designed as an embeddable engine rather than a consumer tool. MIT-licensed, with daily builds continuing in November 2026.",
+    "bestFor": "Developers embedding image generation into C/C++ apps or deploying to lightweight environments",
+    "highlights": [
+      "Supports ckpt, safetensors, and GGUF formats, with conversion from weights to GGUF",
+      "Covers SD, SDXL, SD3, FLUX, Qwen Image, and video models like Wan",
+      "Supports LoRA, ControlNet, IP-Adapter, and Android execution via Termux"
+    ],
+    "hardwareNote": "Runs on CPU alone with speed determined by model size and hardware; optional CUDA, Vulkan, and Metal backends are available."
+  }
+}

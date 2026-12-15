@@ -2,8 +2,21 @@
 
 import { useId } from "react";
 
-export function AboutSeal({ className }: { className?: string }) {
+import type { Locale } from "@/lib/i18n/config";
+import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+
+export function AboutSeal({
+  className,
+  locale: explicitLocale,
+}: {
+  className?: string;
+  locale?: Locale;
+}) {
   const ringId = useId();
+  const contextLocale = useLocale();
+  const locale = explicitLocale ?? contextLocale;
+  const t = getCommonMessages(locale).aboutSeal;
 
   return (
     <svg
@@ -11,7 +24,7 @@ export function AboutSeal({ className }: { className?: string }) {
       width={180}
       height={180}
       role="img"
-      aria-label="EvoLocal Lab 编纂志印记"
+      aria-label={t.ariaLabel}
       className={className}
     >
       <circle
@@ -53,12 +66,12 @@ export function AboutSeal({ className }: { className?: string }) {
         y="86"
         textAnchor="middle"
         fill="currentColor"
-        fontFamily="var(--font-sans)"
-        fontSize="20"
+        fontFamily={locale === "zh" ? "var(--font-sans)" : "var(--font-mono)"}
+        fontSize={locale === "zh" ? "20" : "13"}
         fontWeight="600"
-        letterSpacing="2"
+        letterSpacing={locale === "zh" ? "2" : "2.2"}
       >
-        编纂志
+        {t.centerText}
       </text>
       <text
         x="90"
