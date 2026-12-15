@@ -6,8 +6,9 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import { AdminHeader } from "@/components/admin/admin-header";
 import { Button } from "@/components/ui/button";
-import { BrandLogo, BrandWordmark } from "@/components/ui/brand-logo";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { useMounted } from "@/lib/mounted";
+import { SITE } from "@/lib/site";
 import { getSupabaseBrowserClient, isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { AdminApiError, fetchAdminMe } from "@/modules/admin/client-api";
 import type { AdminProfile } from "@/modules/admin/client-types";
@@ -41,10 +42,10 @@ function GateShell({ children }: { children: ReactNode }) {
         <div className="page-container flex h-[72px] items-center gap-x-5">
           <Link
             href="/"
-            className="group/brand inline-flex items-center gap-2 text-[1.0625rem] leading-none whitespace-nowrap text-ink no-underline"
+            aria-label={`${SITE.name} 首页`}
+            className="inline-flex items-center leading-none whitespace-nowrap text-ink no-underline"
           >
-            <BrandLogo size={24} className="shrink-0" />
-            <BrandWordmark />
+            <BrandLogo className="h-[22px]" />
           </Link>
           <span className="font-mono text-xs leading-none tracking-[0.16em] text-ink-3 uppercase">管理后台</span>
         </div>

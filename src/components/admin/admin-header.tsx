@@ -5,9 +5,10 @@ import { LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 import { useMounted } from "@/lib/mounted";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BrandLogo, BrandWordmark } from "@/components/ui/brand-logo";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 const ITEMS = [
   { href: "/admin", label: "概览", exact: true },
@@ -62,10 +63,10 @@ export function AdminHeader({
       <div className="page-container flex flex-wrap items-center gap-x-5 gap-y-2 py-3 lg:h-[72px] lg:py-0">
         <Link
           href="/"
-          className="group/brand inline-flex items-center gap-2 text-[1.0625rem] leading-none whitespace-nowrap text-ink no-underline"
+          aria-label={`${SITE.name} 首页`}
+          className="inline-flex items-center leading-none whitespace-nowrap text-ink no-underline"
         >
-          <BrandLogo size={24} className="shrink-0" />
-          <BrandWordmark />
+          <BrandLogo className="h-[22px]" />
         </Link>
         <span className="font-mono text-xs leading-none tracking-[0.16em] text-ink-3 uppercase">管理后台</span>
 

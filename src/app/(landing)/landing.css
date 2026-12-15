@@ -58,7 +58,6 @@
 }
 
 .v-btn,
-.v-views button,
 .v-text-link {
   display: inline-flex;
   align-items: center;
@@ -205,64 +204,6 @@
   height: 100%;
 }
 
-.v-cloud-foot {
-  display: flex;
-  align-items: center;
-  margin-top: 10px;
-  gap: 12px;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.v-cloud-foot::before {
-  content: "";
-  flex: 1;
-  order: 1;
-  border-top: 1px solid var(--rule-strong);
-}
-
-.v-cloud-caption span {
-  color: var(--seal);
-  font-family: var(--font-mono);
-  margin-right: 6px;
-}
-
-.v-views {
-  display: flex;
-  align-items: center;
-  order: 2;
-  gap: 2px;
-}
-
-.v-views button {
-  min-width: 44px;
-  padding: 0 12px;
-  color: var(--ink-2);
-  position: relative;
-}
-
-.v-views button:hover,
-.v-views button[aria-pressed="true"] {
-  color: var(--seal);
-}
-
-.v-views button[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 10px 3px;
-  border-bottom: 2px solid;
-}
-
-.v-views .v-motion-toggle {
-  border-left: 1px solid var(--rule);
-  margin-left: 6px;
-}
-
-.vantage-root main .v-views svg {
-  width: 16px;
-  height: 16px;
-}
-
 .vantage-root .v-footer {
   margin-top: 0;
 }
@@ -344,16 +285,6 @@
   .v-cloud-viewport {
     height: clamp(258px, 81vw, 420px);
   }
-
-  .v-cloud-foot {
-    margin-top: 6px;
-    gap: 6px;
-  }
-
-  .v-views button {
-    padding-inline: 8px;
-    gap: 4px;
-  }
 }
 
 @media (max-width: 22rem) {
@@ -364,10 +295,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .v-views .v-motion-toggle {
-    display: none;
-  }
-
   .vantage-root main * {
     transition: none !important;
   }

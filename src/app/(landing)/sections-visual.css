@@ -69,7 +69,6 @@
 }
 
 .v-section-head,
-.v-original,
 .v-hw-caption {
   display: flex;
   align-items: center;
@@ -83,19 +82,6 @@
 
 .v-section-head h2 {
   font-size: clamp(30px, 3.3vw, 48px);
-}
-
-.v-original {
-  cursor: pointer;
-  min-height: 44px;
-  gap: 8px;
-  font-size: 0.875rem;
-}
-
-.v-original input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--seal);
 }
 
 .v-specimens {
@@ -176,14 +162,6 @@
     transparent 100%
   );
   transition: opacity 120ms;
-}
-
-.v-hardware:has(.v-original input:checked) .v-hw-effect {
-  cursor: auto;
-}
-
-.v-hardware:has(.v-original input:checked) :is(.ef-layer__canvas, .ef-layer__overlay) {
-  visibility: hidden;
 }
 
 .v-hardware h3 {

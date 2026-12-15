@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CLOUD_CAROUSEL_CYCLE_SEC, computeCarouselSplit } from "@/components/landing/vantage-cloud";
 import { generateDesktopGpuScene } from "@/modules/landing/cloud-geometry";
 import { drawCloud } from "@/modules/landing/cloud-renderer";
 
@@ -54,4 +55,14 @@ describe("landing hardware diagram", () => {
       }
     },
   );
+
+  it("loops smoothly between assembled and exploded states", () => {
+    expect(computeCarouselSplit(0)).toBe(0);
+    expect(computeCarouselSplit(2.9)).toBe(0);
+    expect(computeCarouselSplit(3.6)).toBeCloseTo(0.5, 5);
+    expect(computeCarouselSplit(4.2)).toBe(1);
+    expect(computeCarouselSplit(6.5)).toBe(1);
+    expect(computeCarouselSplit(7.8)).toBeCloseTo(0.5, 5);
+    expect(computeCarouselSplit(CLOUD_CAROUSEL_CYCLE_SEC)).toBe(0);
+  });
 });
