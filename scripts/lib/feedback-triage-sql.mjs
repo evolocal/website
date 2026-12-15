@@ -129,6 +129,38 @@ export function buildReplyFeedbackSql(options) {
   return buildReplyUpdateSql("reply", options);
 }
 
+/** @param {string | null | undefined} rawVersion */
+export function parseSupabaseMajorVersion(rawVersion) {
+  if (typeof rawVersion !== "string") return null;
+  const match = rawVersion.match(/\bv?(\d+)\.\d+\.\d+\b/);
+  if (!match) return null;
+  const major = Number.parseInt(match[1], 10);
+  return Number.isSafeInteger(major) ? major : null;
+}
+
+/**
+ * @param {{
+ *   workdir: string;
+ *   sqlPath: string;
+ *   mode: "read-only" | "write";
+ *   cliMajorVersion?: number | null;
+ * }} options
+ */
+export function buildSupabaseDbQueryArgs(options) {
+  if (options.mode !== "read-only" && options.mode !== "write") {
+    throw new Error(`非法的 Supabase 查询模式：${String(options.mode)}`);
+  }
+  const isLegacyV2 =
+    typeof options.cliMajorVersion === "number" &&
+    Number.isFinite(options.cliMajorVersion) &&
+    options.cliMajorVersion < 3;
+  if (isLegacyV2) {
+    return ["db", "query", "--linked", "--workdir", options.workdir, "-o", "json", "-f", options.sqlPath];
+  }
+  const modeFlag = options.mode === "read-only" ? "--read-only" : "--yes";
+  return ["db", "query", "--remote", modeFlag, "--workdir", options.workdir, "-o", "json", "-f", options.sqlPath];
+}
+
 /** @param {string} rawStdout */
 export function parseSupabaseQueryRows(rawStdout) {
   const trimmed = rawStdout.trim();

@@ -17,10 +17,12 @@ import {
   buildPullFeedbackSql,
   buildReplyFeedbackSql,
   buildResolveFeedbackSql,
+  buildSupabaseDbQueryArgs,
   normalizeMarkedTicket,
   normalizePulledTicket,
   normalizeRepliedTicket,
   parseProjectRefFromProjectsList,
+  parseSupabaseMajorVersion,
   parseSupabaseQueryRows,
 } from "../scripts/lib/feedback-triage-sql.mjs";
 import { renderTicketMarkdown, writePullSnapshot } from "../scripts/lib/feedback-triage-render.mjs";
@@ -337,6 +339,60 @@ describe("Supabase output parsing and ref resolution", () => {
       ],
     });
     expect(parseProjectRefFromProjectsList(listJson, "local-ai")).toBe("qyztxpuzteyninwldgps");
+  });
+
+  it("parses Supabase CLI major version and selects v3 --remote or legacy v2 --linked flags", () => {
+    expect(parseSupabaseMajorVersion("3.6.0\n")).toBe(3);
+    expect(parseSupabaseMajorVersion("v2.75.0")).toBe(2);
+    expect(parseSupabaseMajorVersion("2.75.0\nA new version of Supabase CLI is available: v3.6.0")).toBe(2);
+    expect(parseSupabaseMajorVersion("supabase 4.0.0-beta.1")).toBe(4);
+    expect(parseSupabaseMajorVersion("")).toBeNull();
+    expect(parseSupabaseMajorVersion(null)).toBeNull();
+
+    expect(
+      buildSupabaseDbQueryArgs({
+        workdir: "/tmp/w",
+        sqlPath: "/tmp/w/query.sql",
+        mode: "read-only",
+        cliMajorVersion: 3,
+      }),
+    ).toEqual(["db", "query", "--remote", "--read-only", "--workdir", "/tmp/w", "-o", "json", "-f", "/tmp/w/query.sql"]);
+
+    expect(
+      buildSupabaseDbQueryArgs({
+        workdir: "/tmp/w",
+        sqlPath: "/tmp/w/query.sql",
+        mode: "write",
+        cliMajorVersion: 3,
+      }),
+    ).toEqual(["db", "query", "--remote", "--yes", "--workdir", "/tmp/w", "-o", "json", "-f", "/tmp/w/query.sql"]);
+
+    expect(
+      buildSupabaseDbQueryArgs({
+        workdir: "/tmp/w",
+        sqlPath: "/tmp/w/query.sql",
+        mode: "read-only",
+        cliMajorVersion: null,
+      }),
+    ).toContain("--read-only");
+
+    expect(
+      buildSupabaseDbQueryArgs({
+        workdir: "/tmp/w",
+        sqlPath: "/tmp/w/query.sql",
+        mode: "write",
+        cliMajorVersion: 2,
+      }),
+    ).toEqual(["db", "query", "--linked", "--workdir", "/tmp/w", "-o", "json", "-f", "/tmp/w/query.sql"]);
+
+    expect(() =>
+      buildSupabaseDbQueryArgs({
+        workdir: "/tmp/w",
+        sqlPath: "/tmp/w/query.sql",
+        mode: "invalid" as "read-only",
+        cliMajorVersion: 3,
+      }),
+    ).toThrow(/非法/);
   });
 });
 
