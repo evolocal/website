@@ -13,6 +13,7 @@ const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
   "zh-svg-pelican": "1",
   "zh-context-speed": "2026",
   "zh-smoke": "3",
+  "zh-os-ops": "1",
 };
 const SUPPORTED_SCORERS = new Set(["phase2.v3", "phase2.v2", "phase2.v1"]);
 
