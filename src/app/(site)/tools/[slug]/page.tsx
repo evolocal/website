@@ -11,7 +11,6 @@ import { ToolRow } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { JsonLd } from "@/components/ui/json-ld";
-import { ListRow } from "@/components/ui/list-row";
 import { ArticleSkeleton } from "@/components/ui/skeleton";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { VerifyStamp } from "@/components/ui/stamp";
@@ -23,7 +22,7 @@ import {
   toolCategory,
 } from "@/modules/content/contracts";
 import { buildHref } from "@/modules/content/filters";
-import { getRelatedTools, getTool, getToolFeed, getTopicNames } from "@/modules/content/queries";
+import { getRelatedTools, getTool, getToolFeed } from "@/modules/content/queries";
 import { getToolLogo } from "@/modules/content/tool-logos";
 import { formatFullDate } from "@/lib/format";
 import { atRequestTime } from "@/lib/request-time";
@@ -77,11 +76,7 @@ async function ToolBody({ params }: Pick<Props, "params">) {
   const tool = await getTool(slug);
   if (!tool) notFound();
 
-  const [related, feed, topicNames] = await Promise.all([
-    getRelatedTools(tool),
-    getToolFeed(tool),
-    getTopicNames(tool.topicSlugs),
-  ]);
+  const [related, feed] = await Promise.all([getRelatedTools(tool), getToolFeed(tool)]);
   const category = toolCategory(tool.category);
   const canonical = `/tools/${slug}`;
 
@@ -200,7 +195,7 @@ async function ToolBody({ params }: Pick<Props, "params">) {
           </section>
         </div>
 
-        <aside className="space-y-12">
+        <aside>
           <section>
             <SectionHeading title="关键事实" />
             <table className="spec-table mt-3">
@@ -227,19 +222,6 @@ async function ToolBody({ params }: Pick<Props, "params">) {
                 <Fact label="信息核实于">{tool.verifiedAt ? formatFullDate(tool.verifiedAt) : "尚未标注"}</Fact>
               </tbody>
             </table>
-          </section>
-
-          <section>
-            <SectionHeading title="相关专题" />
-            {tool.topicSlugs.length === 0 ? (
-              <p className="mt-4 text-sm leading-relaxed text-ink-3">这个条目还没有归到任何专题。</p>
-            ) : (
-              <ul className="mt-3 border-t border-rule">
-                {tool.topicSlugs.map((topicSlug) => (
-                  <ListRow key={topicSlug} size="sm" href={`/topics/${topicSlug}`} title={topicNames[topicSlug] ?? topicSlug} />
-                ))}
-              </ul>
-            )}
           </section>
         </aside>
       </div>

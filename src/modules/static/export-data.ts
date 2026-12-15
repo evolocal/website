@@ -20,8 +20,6 @@ import type {
   StaticSiteMeta,
   StaticToolRecord,
   StaticToolsPayload,
-  StaticTopicRecord,
-  StaticTopicsPayload,
 } from "./types";
 
 export function renderStaticFeedXml(items: StaticFeedRecord[], siteUrl: string): string {
@@ -35,7 +33,6 @@ export function renderStaticBlogFeedXml(posts: StaticBlogRecord[], siteUrl: stri
 export function renderStaticSitemapXml(
   entries: {
     tools: Array<{ slug: string; updatedAt: Date }>;
-    topics: Array<{ slug: string; updatedAt: Date }>;
     posts?: Array<{ slug: string; updatedAt: Date }>;
   },
   siteUrl: string,
@@ -44,7 +41,7 @@ export function renderStaticSitemapXml(
   const urls: Array<{ loc: string; lastmod?: string; changefreq: string; priority: string }> = [
     { loc: `${siteUrl}/`, changefreq: "daily", priority: "1.0" },
     { loc: `${siteUrl}/directory`, changefreq: "daily", priority: "0.9" },
-    { loc: `${siteUrl}/topics`, changefreq: "weekly", priority: "0.9" },
+    { loc: `${siteUrl}/benchmarks`, changefreq: "daily", priority: "0.9" },
     { loc: `${siteUrl}/blog`, changefreq: "weekly", priority: "0.9" },
     { loc: `${siteUrl}/feed`, changefreq: "daily", priority: "0.8" },
     { loc: `${siteUrl}/about`, changefreq: "monthly", priority: "0.4" },
@@ -53,12 +50,6 @@ export function renderStaticSitemapXml(
       lastmod: tool.updatedAt.toISOString(),
       changefreq: "weekly",
       priority: "0.8",
-    })),
-    ...entries.topics.map((topic) => ({
-      loc: `${siteUrl}/topics/${topic.slug}`,
-      lastmod: topic.updatedAt.toISOString(),
-      changefreq: "weekly",
-      priority: "0.7",
     })),
     ...posts.map((post) => ({
       loc: `${siteUrl}/blog/${post.slug}`,
@@ -139,7 +130,6 @@ export function renderCloudflareHeaders(noindex = false): string {
 export interface ExportStaticResult {
   meta: StaticSiteMeta;
   toolSlugs: string[];
-  topicSlugs: string[];
   blogSlugs: string[];
 }
 
@@ -174,16 +164,7 @@ export async function exportStaticArtifacts(
       .where(publishedTool)
       .orderBy(desc(tools.featured), starsFirst, verifiedFirst, asc(tools.slug)),
     db
-      .select({
-        slug: topics.slug,
-        name: topics.name,
-        kicker: topics.kicker,
-        summary: topics.summary,
-        sortOrder: topics.sortOrder,
-        updatedAt: topics.updatedAt,
-        searchTitle: topics.searchTitle,
-        searchBody: topics.searchBody,
-      })
+      .select({ slug: topics.slug, name: topics.name })
       .from(topics)
       .where(eq(topics.published, true))
       .orderBy(asc(topics.sortOrder), asc(topics.id)),
@@ -249,17 +230,6 @@ export async function exportStaticArtifacts(
     searchBody: row.searchBody,
   }));
 
-  const staticTopics: StaticTopicRecord[] = topicRows.map((row) => ({
-    slug: row.slug,
-    name: row.name,
-    kicker: row.kicker,
-    summary: row.summary,
-    sortOrder: row.sortOrder,
-    updatedAt: row.updatedAt.toISOString(),
-    searchTitle: row.searchTitle,
-    searchBody: row.searchBody,
-  }));
-
   const staticFeed: StaticFeedRecord[] = feedRows.map((row) => ({
     id: row.id,
     sourceId: row.sourceId,
@@ -293,7 +263,7 @@ export async function exportStaticArtifacts(
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const topicNames = Object.fromEntries(staticTopics.map((topic) => [topic.slug, topic.name]));
+  const topicNames = Object.fromEntries(topicRows.map((topic) => [topic.slug, topic.name]));
 
   const staticBlog: StaticBlogRecord[] = blogPosts.map((post) => ({
     slug: post.slug,
@@ -313,9 +283,8 @@ export async function exportStaticArtifacts(
   const toolsPayload: StaticToolsPayload = {
     tools: staticTools,
     facets: toolFacets,
-    topics: staticTopics.map((topic) => ({ slug: topic.slug, name: topic.name })),
+    topics: topicRows,
   };
-  const topicsPayload: StaticTopicsPayload = { topics: staticTopics };
   const blogPayload: StaticBlogPayload = { posts: staticBlog };
   const feedPayload: StaticFeedPayload = {
     items: staticFeed,
@@ -335,7 +304,6 @@ export async function exportStaticArtifacts(
 
   await Promise.all([
     writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
-    writeFile(path.join(dataDir, "topics.json"), JSON.stringify(topicsPayload), "utf8"),
     writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayload), "utf8"),
     writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
     writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
@@ -346,7 +314,6 @@ export async function exportStaticArtifacts(
       renderStaticSitemapXml(
         {
           tools: toolRows.map((row) => ({ slug: row.slug, updatedAt: row.updatedAt })),
-          topics: topicRows.map((row) => ({ slug: row.slug, updatedAt: row.updatedAt })),
           posts: blogPosts.map((post) => ({ slug: post.slug, updatedAt: post.updatedAt })),
         },
         siteUrl,
@@ -360,7 +327,6 @@ export async function exportStaticArtifacts(
   return {
     meta,
     toolSlugs: staticTools.map((tool) => tool.slug),
-    topicSlugs: staticTopics.map((topic) => topic.slug),
     blogSlugs: staticBlog.map((post) => post.slug),
   };
 }

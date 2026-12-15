@@ -151,7 +151,7 @@ async function main() {
 
   try {
     await prepareStageDir();
-    const { meta, toolSlugs, topicSlugs, blogSlugs } = await exportStaticArtifacts(
+    const { meta, toolSlugs, blogSlugs } = await exportStaticArtifacts(
       db,
       path.join(STAGE_DIR, "public"),
       SITE_URL,
@@ -159,14 +159,13 @@ async function main() {
     await closeDatabase();
 
     const toolsEmpty = await configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/tools/[slug]", toolSlugs);
-    const topicsEmpty = await configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/topics/[slug]", topicSlugs);
     let blogEmpty = false;
     if (blogSlugs.length === 0) {
       await rm(path.join(STAGE_DIR, "src/app/(site)/blog/[slug]"), { recursive: true, force: true });
       blogEmpty = true;
     }
 
-    await runNextBuild(STAGE_DIR, toolsEmpty || topicsEmpty || blogEmpty);
+    await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty);
 
     await rm(OUT_DIR, { recursive: true, force: true });
     await cp(path.join(STAGE_DIR, "out"), OUT_DIR, { recursive: true });
@@ -175,7 +174,7 @@ async function main() {
     console.log(
       [
         `静态导出完成，用时 ${seconds}s → out/`,
-        `公开内容：${meta.counts.tools} 个工具、${meta.counts.topics} 篇专题、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
+        `公开内容：${meta.counts.tools} 个工具、${meta.counts.topics} 个专题分类、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
         `公开指纹：${meta.contentHash}`,
       ].join("\n"),
     );

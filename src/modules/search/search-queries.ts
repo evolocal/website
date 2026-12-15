@@ -145,15 +145,6 @@ export async function searchTools(db: Database, query: ParsedQuery, limit: numbe
     .limit(limit);
 }
 
-export async function searchTopics(db: Database, query: ParsedQuery, limit: number): Promise<TopicListItem[]> {
-  return db
-    .select(topicListColumns)
-    .from(topics)
-    .where(and(eq(topics.published, true), matchesQuery(topics.searchVector, query.tsquery)))
-    .orderBy(desc(relevanceScore(topics.searchVector, topics.searchTitleVector, query.tokens)), asc(topics.sortOrder), asc(topics.slug))
-    .limit(limit);
-}
-
 export async function searchFeedItems(
   db: Database,
   query: ParsedQuery,

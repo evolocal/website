@@ -56,7 +56,6 @@ async function SearchBody({ searchParams }: Pick<Props, "searchParams">) {
   const nothingFound =
     result !== null &&
     result.tools.length === 0 &&
-    result.topics.length === 0 &&
     result.posts.length === 0 &&
     result.items.length === 0;
   const pages = totalPages(result?.itemTotal ?? 0, PAGE_SIZE.searchItems);
@@ -95,19 +94,6 @@ async function SearchBody({ searchParams }: Pick<Props, "searchParams">) {
               <ul className="border-t border-rule">
                 {result.tools.map((tool) => (
                   <ToolRow key={tool.slug} tool={tool} />
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {result.topics.length > 0 && (
-            <section>
-              <SectionHeading title="技术方案" note={`${result.topics.length} 篇`} />
-              <ul className="border-t border-rule">
-                {result.topics.map((topic) => (
-                  <ListRow key={topic.slug} href={`/topics/${topic.slug}`} title={topic.name}>
-                    {topic.summary}
-                  </ListRow>
                 ))}
               </ul>
             </section>
@@ -161,7 +147,7 @@ async function SearchBody({ searchParams }: Pick<Props, "searchParams">) {
 export default function SearchPage({ searchParams }: Props) {
   return (
     <div className="page-container py-10 lg:py-14">
-      <SectionHeading as="h1" title="搜索" note="工具、技术方案、博客、动态" />
+      <SectionHeading as="h1" title="搜索" note="工具、博客、动态" />
       <Suspense fallback={<ListSkeleton rows={6} className="mt-8" />}>
         {IS_STATIC_EXPORT ? <StaticSearchView /> : <SearchBody searchParams={searchParams} />}
       </Suspense>

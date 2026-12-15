@@ -31,10 +31,10 @@ const PILLAR_BANDS = [
   },
   {
     index: "02",
-    href: "/topics",
-    title: "技术方案",
+    href: "/benchmarks",
+    title: "实测榜单",
     description:
-      "用长文与对比表讲清各条路线的取舍，涵盖新手入门、推理引擎、量化格式、硬件选型、本地知识库、编程 Agent、图像生成与语音。",
+      "汇集 InferYard 官方和社区的实测结果。按硬件、模型或推理引擎筛选，对比生成速度、题集通过率和资源占用。",
   },
   {
     index: "03",
@@ -137,7 +137,7 @@ const EXIT_CHANNELS = [
   {
     href: SITE.issuesUrl,
     name: "GitHub Issues",
-    desc: "提交条目勘误、硬件实测或专题建议",
+    desc: "提交条目勘误或工具收录建议",
     icon: MessageSquareWarning,
     kind: "external",
   },
@@ -169,7 +169,7 @@ export default function AboutPage() {
           </h1>
 
           <p className="ab-hero__lead">
-            {SITE.name} 只关注本地与自托管 AI。站内收敛为四块内容：可按条件筛选的工具目录、讲清取舍的技术方案、本站独家原创博客，以及持续跟进的一线动态。
+            {SITE.name} 关注本地与自托管 AI。你可以在工具目录里挑选应用，在实测榜单上对比模型表现，也可以阅读原创博客、追踪最新动态。
           </p>
         </div>
 
@@ -263,7 +263,7 @@ export default function AboutPage() {
               保持关注，欢迎反馈。
             </h2>
             <p className="ab-close__sub">
-              可以通过 RSS 持续跟进更新，或在 GitHub 提交条目勘误、硬件实测与新专题建议。
+              可以通过 RSS 持续跟进更新，或在 GitHub 提交条目勘误和工具收录建议。
             </p>
           </div>
 

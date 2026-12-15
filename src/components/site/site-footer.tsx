@@ -5,24 +5,24 @@ import "./site-chrome.css";
 import { FooterWordmark } from "@/components/site/footer-wordmark";
 import { BrandLogo, BrandWordmark } from "@/components/ui/brand-logo";
 import { asRoute } from "@/lib/routes";
-import { SITE } from "@/lib/site";
+import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL, SITE } from "@/lib/site";
 
 const FOOTER_COLUMNS = [
   {
     heading: "导航",
     links: [
       { href: "/directory", label: "工具目录" },
-      { href: "/topics", label: "技术方案" },
+      { href: "/benchmarks", label: "实测榜单" },
       { href: "/blog", label: "博客" },
       { href: "/feed", label: "最新动态" },
     ],
   },
   {
-    heading: "指南",
+    heading: "InferYard",
     links: [
-      { href: "/topics/getting-started", label: "新手入门" },
-      { href: "/topics/hardware-guide", label: "硬件选型" },
-      { href: "/topics/quantization-formats", label: "量化格式" },
+      { href: "/#inferyard", label: "项目介绍" },
+      { href: INFERYARD_DOWNLOAD_URL, label: "下载 Studio", external: true },
+      { href: INFERYARD_REPO_URL, label: "GitHub", external: true },
     ],
   },
   {

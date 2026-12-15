@@ -6,7 +6,7 @@ import type {
   PricingModel,
   SourceTrust,
 } from "@/modules/content/contracts";
-import type { FeedFacets, FeedItemListItem, ToolFacets, ToolListItem, TopicListItem } from "@/modules/content/queries";
+import type { FeedFacets, FeedItemListItem, ToolFacets, ToolListItem } from "@/modules/content/queries";
 
 export interface StaticToolRecord {
   slug: string;
@@ -22,17 +22,6 @@ export interface StaticToolRecord {
   featured: boolean;
   verifiedAt: string | null;
   topicSlugs: string[];
-  searchTitle: string;
-  searchBody: string;
-}
-
-export interface StaticTopicRecord {
-  slug: string;
-  name: string;
-  kicker: string;
-  summary: string;
-  sortOrder: number;
-  updatedAt: string;
   searchTitle: string;
   searchBody: string;
 }
@@ -84,10 +73,6 @@ export interface StaticFeedPayload {
   topicNames: Record<string, string>;
 }
 
-export interface StaticTopicsPayload {
-  topics: StaticTopicRecord[];
-}
-
 export interface StaticBlogPayload {
   posts: StaticBlogRecord[];
 }
@@ -119,17 +104,6 @@ export function toToolListItem(record: StaticToolRecord): ToolListItem {
     featured: record.featured,
     verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
     topicSlugs: record.topicSlugs,
-  };
-}
-
-export function toTopicListItem(record: StaticTopicRecord): TopicListItem {
-  return {
-    slug: record.slug,
-    name: record.name,
-    kicker: record.kicker,
-    summary: record.summary,
-    sortOrder: record.sortOrder,
-    updatedAt: new Date(record.updatedAt),
   };
 }
 

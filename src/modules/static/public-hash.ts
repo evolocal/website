@@ -66,18 +66,10 @@ export async function computePublicContentHash(
       .where(eq(tools.published, true))
       .orderBy(asc(tools.slug)),
     db
-      .select({
-        slug: topics.slug,
-        name: topics.name,
-        kicker: topics.kicker,
-        summary: topics.summary,
-        body: topics.body,
-        sortOrder: topics.sortOrder,
-        updatedAt: topics.updatedAt,
-      })
+      .select({ slug: topics.slug, name: topics.name })
       .from(topics)
       .where(eq(topics.published, true))
-      .orderBy(asc(topics.sortOrder), asc(topics.slug)),
+      .orderBy(asc(topics.sortOrder), asc(topics.id)),
     readAllBlogPosts(),
     db
       .select({
@@ -112,10 +104,7 @@ export async function computePublicContentHash(
       verifiedAt: row.verifiedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),
     })),
-    topics: topicRows.map((row) => ({
-      ...row,
-      updatedAt: row.updatedAt.toISOString(),
-    })),
+    topics: topicRows,
     posts: blogPosts.map((post) => ({
       slug: post.slug,
       issueNumber: post.issueNumber,

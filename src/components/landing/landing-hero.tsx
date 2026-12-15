@@ -2,6 +2,7 @@ import { ArrowRight, ChartNoAxesColumn } from "lucide-react";
 import Link from "next/link";
 
 import { VantageCloud } from "@/components/landing/vantage-cloud";
+import { SITE } from "@/lib/site";
 
 export function LandingHero() {
   return (
@@ -13,9 +14,7 @@ export function LandingHero() {
             <br />
             自己的设备上
           </h1>
-          <p className="v-hero__lead">
-            探索本地 AI 工具，对比真实设备上的推理表现，找到适合你硬件的开源模型与部署方案。
-          </p>
+          <p className="v-hero__lead">{SITE.description}</p>
           <div className="v-hero__actions">
             <Link href="/directory" className="v-btn">
               探索工具目录 <ArrowRight aria-hidden />

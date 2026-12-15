@@ -142,22 +142,12 @@ export function TopicEditView({ id }: { id?: number }) {
             : "新增技术方案专题"
         }
         links={
-          <>
-            <Link
-              href="/admin/topics"
-              className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
-            >
-              返回专题列表
-            </Link>
-            {topic?.published && (
-              <Link
-                href={asRoute(`/topics/${topic.slug}`)}
-                className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
-              >
-                查看公开页
-              </Link>
-            )}
-          </>
+          <Link
+            href="/admin/topics"
+            className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
+          >
+            返回专题列表
+          </Link>
         }
       />
 

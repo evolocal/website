@@ -17,7 +17,7 @@ interface SearchFormProps {
 export function SearchForm({
   action,
   defaultValue = "",
-  placeholder = "搜索工具、专题、动态",
+  placeholder = "搜索工具、博客、动态",
   className,
   hiddenParams,
   onSubmitQuery,

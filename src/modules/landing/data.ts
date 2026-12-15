@@ -1,5 +1,5 @@
 export interface LandingEntry {
-  href: "/directory" | "/benchmarks" | "/topics" | "/feed";
+  href: "/directory" | "/benchmarks" | "#inferyard" | "/feed";
   title: string;
   detail: string;
 }
@@ -13,12 +13,12 @@ export const LANDING_ENTRIES: readonly LandingEntry[] = [
   {
     href: "/benchmarks",
     title: "实测榜单",
-    detail: "对比推理速度和题集通过率",
+    detail: "对比模型速度、质量和资源占用",
   },
   {
-    href: "/topics",
-    title: "技术方案",
-    detail: "从模型量化到本地知识库搭建",
+    href: "#inferyard",
+    title: "InferYard",
+    detail: "按硬件推荐模型，支持多种引擎",
   },
   {
     href: "/feed",

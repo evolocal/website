@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { LANDING_ENTRIES, type LandingEntry } from "@/modules/landing/data";
@@ -19,7 +19,7 @@ function EntryDiagram({ href }: Pick<LandingEntry, "href">) {
           <path d={`M0 ${9 - height}l9 5 9 -5M9 14v-${height}`} />
         </g>
       ));
-    case "/topics":
+    case "#inferyard":
       return (
         <>
           <path d="M32 11v10L13 31M32 21l19 10M13 36l19 10 19-10" strokeDasharray="3 2" />
@@ -47,7 +47,11 @@ export function LandingEntries() {
               <svg className="v-diagram" viewBox="0 0 66 48" fill="none" stroke="currentColor" aria-hidden>
                 <EntryDiagram href={item.href} />
               </svg>
-              <ArrowUpRight className="v-entries__arrow" aria-hidden />
+              {item.href === "#inferyard" ? (
+                <ArrowDown className="v-entries__arrow" aria-hidden />
+              ) : (
+                <ArrowUpRight className="v-entries__arrow" aria-hidden />
+              )}
               <span className="v-entries__name">{item.title}</span>
               <span className="v-entries__detail">{item.detail}</span>
             </Link>
