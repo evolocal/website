@@ -5,15 +5,21 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  FEEDBACK_TRIAGE_USAGE,
   extractProjectRefFromUrl,
+  normalizeAdminReply,
   parseFeedbackTriageArgs,
   parseInferYardIssueUrl,
+  validateGitHubLogin,
 } from "../scripts/lib/feedback-triage-args.mjs";
 import {
   buildMarkInvestigatingSql,
   buildPullFeedbackSql,
+  buildReplyFeedbackSql,
+  buildResolveFeedbackSql,
   normalizeMarkedTicket,
   normalizePulledTicket,
+  normalizeRepliedTicket,
   parseProjectRefFromProjectsList,
   parseSupabaseQueryRows,
 } from "../scripts/lib/feedback-triage-sql.mjs";
@@ -105,6 +111,111 @@ describe("parseFeedbackTriageArgs", () => {
       /evolocal\/inferyard/,
     );
   });
+
+  it("parses resolve and reply with batch IDs, markdown reply text, and optional metadata", () => {
+    const resolved = parseFeedbackTriageArgs([
+      "resolve",
+      "--id",
+      "9,2",
+      "--id=9",
+      "--reply",
+      "- 已在 v0.9.2 修复\r\n- 请升级重试  ",
+      "--replied-by",
+      "Sunny0826",
+      "--dry-run",
+      "--json",
+    ]);
+    expect(resolved.command).toBe("resolve");
+    if (resolved.command !== "resolve") return;
+    expect(resolved.ids).toEqual([2, 9]);
+    expect(resolved.reply).toBe("- 已在 v0.9.2 修复\n- 请升级重试");
+    expect(resolved.repliedBy).toBe("Sunny0826");
+    expect(resolved.dryRun).toBe(true);
+    expect(resolved.json).toBe(true);
+
+    const replied = parseFeedbackTriageArgs([
+      "reply",
+      "--id",
+      "7",
+      "--reply=请补充启动日志",
+      "--issue-url",
+      "https://github.com/evolocal/inferyard/issues/612",
+    ]);
+    expect(replied.command).toBe("reply");
+    if (replied.command !== "reply") return;
+    expect(replied.ids).toEqual([7]);
+    expect(replied.reply).toBe("请补充启动日志");
+    expect(replied.issueUrl).toEqual({
+      repo: "evolocal/inferyard",
+      issueNumber: 612,
+      url: "https://github.com/evolocal/inferyard/issues/612",
+    });
+
+    const helpOpts = parseFeedbackTriageArgs(["resolve", "--help"]);
+    expect(helpOpts.command).toBe("resolve");
+    expect(helpOpts.help).toBe(true);
+    expect(FEEDBACK_TRIAGE_USAGE).toContain("feedback:resolve");
+    expect(FEEDBACK_TRIAGE_USAGE).toContain("feedback:reply");
+  });
+
+  it("reads UTF-8 reply from --reply-file and enforces mutual exclusion", () => {
+    const dir = makeTempDir();
+    const replyPath = join(dir, "reply.md");
+    writeFileSync(replyPath, "第一行说明\r\n第二行补充\r第三行 🚀\n\n", "utf8");
+
+    const parsed = parseFeedbackTriageArgs(["reply", "--id", "5", "--reply-file", replyPath]);
+    expect(parsed.command).toBe("reply");
+    if (parsed.command !== "reply") return;
+    expect(parsed.reply).toBe("第一行说明\n第二行补充\n第三行 🚀");
+    expect(parsed.replyFile).toBe(replyPath);
+
+    expect(() =>
+      parseFeedbackTriageArgs(["resolve", "--id", "5", "--reply", "文本", "--reply-file", replyPath]),
+    ).toThrow(/互斥/);
+    expect(() => parseFeedbackTriageArgs(["resolve", "--id", "5"])).toThrow(/--reply 或 --reply-file/);
+    expect(() => parseFeedbackTriageArgs(["reply", "--id", "5", "--reply-file", join(dir, "missing.txt")])).toThrow(
+      /无法读取 --reply-file/,
+    );
+
+    const invalidUtf8Path = join(dir, "invalid.bin");
+    writeFileSync(invalidUtf8Path, Buffer.from([0xff, 0xfe, 0x00, 0x80]));
+    expect(() => parseFeedbackTriageArgs(["reply", "--id", "5", "--reply-file", invalidUtf8Path])).toThrow(
+      /UTF-8/,
+    );
+  });
+
+  it("enforces admin reply code-point bounds (1..2000), replied-by format, and batch issue-url guard", () => {
+    expect(() => normalizeAdminReply("")).toThrow(/不能为空/);
+    expect(() => normalizeAdminReply("   \r\n\t ")).toThrow(/不能为空/);
+    expect(() => normalizeAdminReply("a\0b")).toThrow(/NUL/);
+    expect(normalizeAdminReply("a".repeat(2000))).toHaveLength(2000);
+    expect(() => normalizeAdminReply("a".repeat(2001))).toThrow(/不能超过 2000 字/);
+    expect(normalizeAdminReply("🚀".repeat(2000))).toBe("🚀".repeat(2000));
+    expect(() => normalizeAdminReply("🚀".repeat(2001))).toThrow(/不能超过 2000 字/);
+
+    expect(validateGitHubLogin("a")).toBe("a");
+    expect(validateGitHubLogin("evo-local-123")).toBe("evo-local-123");
+    expect(validateGitHubLogin(`a${"b".repeat(38)}`)).toHaveLength(39);
+    expect(() => validateGitHubLogin(`a${"b".repeat(39)}`)).toThrow(/--replied-by/);
+    expect(() => validateGitHubLogin("-leading")).toThrow(/--replied-by/);
+    expect(() => validateGitHubLogin("@sunny0826")).toThrow(/--replied-by/);
+    expect(() => validateGitHubLogin("bad_login")).toThrow(/--replied-by/);
+    expect(() => validateGitHubLogin("a' OR '1'='1")).toThrow(/--replied-by/);
+
+    for (const subcmd of ["resolve", "reply"] as const) {
+      expect(() =>
+        parseFeedbackTriageArgs([
+          subcmd,
+          "--id",
+          "1,2",
+          "--reply",
+          "已定位问题",
+          "--issue-url",
+          "https://github.com/evolocal/inferyard/issues/99",
+        ]),
+      ).toThrow(/单个 --id/);
+    }
+  });
 });
 
 describe("SQL builders", () => {
@@ -139,6 +250,68 @@ describe("SQL builders", () => {
     expect(sql).toContain("AND \"source\" IN ('studio', 'cli')");
     expect(sql).toContain("AND \"status\" = 'open'");
     expect(sql).toContain("RETURNING");
+  });
+
+  it("builds controlled resolve SQL with status transition, safe escaping, and source/status guards", () => {
+    const sql = buildResolveFeedbackSql({
+      ids: [1, 3],
+      reply: "It's fixed in C:\\inferyard\\bin\r\n第二行 'quoted' \\'test",
+      repliedBy: "Sunny0826",
+    });
+    expect(sql).toContain('UPDATE "public"."feedback_tickets"');
+    expect(sql).toContain("\"status\" = 'resolved'");
+    expect(sql).toContain(
+      "\"admin_reply\" = E'It''s fixed in C:\\\\inferyard\\\\bin\\n第二行 ''quoted'' \\\\''test'",
+    );
+    expect(sql).toContain('"admin_replied_at" = now()');
+    expect(sql).toContain('"updated_at" = now()');
+    expect(sql).toContain("\"admin_replied_by\" = 'Sunny0826'");
+    expect(sql).not.toContain('"github_issue_url" =');
+    expect(sql).toContain('WHERE "id" IN (1, 3)');
+    expect(sql).toContain("AND \"source\" IN ('studio', 'cli')");
+    expect(sql).toContain("AND \"status\" IN ('open', 'investigating')");
+    expect(sql).toContain(
+      'RETURNING "id", "status", "source", "admin_reply", "admin_replied_at", "admin_replied_by", "github_issue_url", "updated_at";',
+    );
+  });
+
+  it("builds controlled reply SQL without changing status and supports optional issue link", () => {
+    const sql = buildReplyFeedbackSql({
+      ids: [2],
+      reply: "请提供 'inferyard doctor' 输出",
+      issueUrl: {
+        repo: "evolocal/inferyard",
+        issueNumber: 620,
+        url: "https://github.com/evolocal/inferyard/issues/620",
+      },
+    });
+    expect(sql).toContain('UPDATE "public"."feedback_tickets"');
+    expect(sql).not.toContain('"status" =');
+    expect(sql).toContain("\"admin_reply\" = '请提供 ''inferyard doctor'' 输出'");
+    expect(sql).toContain('"admin_replied_at" = now()');
+    expect(sql).toContain('"updated_at" = now()');
+    expect(sql).not.toContain('"admin_replied_by" =');
+    expect(sql).toContain("\"github_issue_repo\" = 'evolocal/inferyard'");
+    expect(sql).toContain('"github_issue_number" = 620');
+    expect(sql).toContain("\"github_issue_url\" = 'https://github.com/evolocal/inferyard/issues/620'");
+    expect(sql).toContain('WHERE "id" IN (2)');
+    expect(sql).toContain("AND \"source\" IN ('studio', 'cli')");
+    expect(sql).toContain("AND \"status\" IN ('open', 'investigating')");
+    expect(sql).toContain(
+      'RETURNING "id", "status", "source", "admin_reply", "admin_replied_at", "admin_replied_by", "github_issue_url", "updated_at";',
+    );
+
+    expect(() =>
+      buildReplyFeedbackSql({
+        ids: [2, 3],
+        reply: "测试",
+        issueUrl: {
+          repo: "evolocal/inferyard",
+          issueNumber: 620,
+          url: "https://github.com/evolocal/inferyard/issues/620",
+        },
+      }),
+    ).toThrow(/单个 --id/);
   });
 });
 
@@ -238,5 +411,56 @@ describe("Snapshot rendering and normalization", () => {
     });
     expect(marked.id).toBe(42);
     expect(marked.status).toBe("investigating");
+
+    const replied = normalizeRepliedTicket({
+      id: "42",
+      status: "resolved",
+      source: "cli",
+      admin_reply: "已在 v0.9.2 修复",
+      admin_replied_at: "2026-12-15T02:10:00Z",
+      admin_replied_by: "Sunny0826",
+      github_issue_url: "https://github.com/evolocal/inferyard/issues/620",
+      updated_at: "2026-12-15T02:10:00Z",
+    });
+    expect(replied).toEqual({
+      id: 42,
+      status: "resolved",
+      source: "cli",
+      admin_reply: "已在 v0.9.2 修复",
+      admin_replied_at: "2026-12-15T02:10:00Z",
+      admin_replied_by: "Sunny0826",
+      github_issue_url: "https://github.com/evolocal/inferyard/issues/620",
+      updated_at: "2026-12-15T02:10:00Z",
+    });
+
+    const repliedAnonymous = normalizeRepliedTicket({
+      id: 43,
+      status: "investigating",
+      source: "studio",
+      admin_reply: "请补充日志",
+      admin_replied_at: "2026-12-15T02:11:00Z",
+      admin_replied_by: null,
+      github_issue_url: "",
+      updated_at: "2026-12-15T02:11:00Z",
+    });
+    expect(repliedAnonymous.admin_replied_by).toBeNull();
+    expect(repliedAnonymous.github_issue_url).toBeNull();
+
+    expect(() =>
+      normalizeRepliedTicket({
+        id: 44,
+        status: "resolved",
+        source: "web",
+        admin_reply: "should reject",
+      }),
+    ).toThrow(/非 InferYard/);
+    expect(() =>
+      normalizeRepliedTicket({
+        id: 44,
+        status: "invalid_status",
+        source: "studio",
+        admin_reply: "should reject",
+      }),
+    ).toThrow(/未知状态/);
   });
 });
