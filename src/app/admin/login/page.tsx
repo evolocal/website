@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { AdminLoginCard } from "@/components/admin/admin-login-card";
-import { BrandLogo, BrandWordmark } from "@/components/ui/brand-logo";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { title: "登录管理后台", robots: { index: false, follow: false } };
 
@@ -14,10 +15,10 @@ export default function AdminLoginPage() {
         <div className="page-container flex h-[72px] items-center gap-x-5">
           <Link
             href="/"
-            className="group/brand inline-flex items-center gap-2 text-[1.0625rem] leading-none whitespace-nowrap text-ink no-underline"
+            aria-label={`${SITE.name} 首页`}
+            className="inline-flex items-center leading-none whitespace-nowrap text-ink no-underline"
           >
-            <BrandLogo size={24} className="shrink-0" />
-            <BrandWordmark />
+            <BrandLogo className="h-[22px]" />
           </Link>
           <span className="font-mono text-xs leading-none tracking-[0.16em] text-ink-3 uppercase">管理后台</span>
         </div>

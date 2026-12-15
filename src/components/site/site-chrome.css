@@ -109,8 +109,6 @@
 .v-nav__brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.1875rem;
   color: var(--vc-ink);
   text-decoration: none;
   white-space: nowrap;
@@ -118,7 +116,7 @@
 
 .v-nav__logo {
   flex-shrink: 0;
-  display: block;
+  height: 26px;
 }
 
 .v-nav__links {
@@ -224,15 +222,13 @@
 .v-footer__brand-col {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   max-width: 28ch;
 }
 
 .v-footer__brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.0625rem;
   color: var(--vc-ink);
   text-decoration: none;
   white-space: nowrap;
@@ -241,7 +237,7 @@
 
 .v-footer__brand-logo {
   flex-shrink: 0;
-  display: block;
+  height: 36px;
 }
 
 .v-footer__bio {
@@ -413,6 +409,10 @@
     margin-top: 56px;
     padding-top: 40px;
   }
+
+  .v-footer__brand-logo {
+    height: 30px;
+  }
 }
 
 @media (max-width: 32rem) {
@@ -424,15 +424,14 @@
     max-width: 8.5rem;
   }
 
-  .v-nav__inner:has(.v-nav__end > :nth-child(3)) .font-brand {
-    display: none;
+  .v-nav__logo {
+    height: 21px;
   }
 }
 
 @media (max-width: 22rem) {
-  .v-nav__brand {
-    font-size: 1rem;
-    gap: 6px;
+  .v-nav__logo {
+    height: 18px;
   }
 }
 
