@@ -65,7 +65,22 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
       await pg.start();
       await pg.createDatabase("seed_test");
       const url = `postgres://postgres:postgres@127.0.0.1:${port}/seed_test`;
+      // pg-pool.end() resolves before underlying client.end() sockets finish closing,
+      // which races with pg.stop() and triggers an unhandled 57P01 error on idle clients.
       const pool = new Pool({ connectionString: url, max: 2 });
+      let activeClients = 0;
+      let isClosing = false;
+      let notifyDrained: (() => void) | null = null;
+      pool.on("connect", () => {
+        activeClients += 1;
+      });
+      pool.on("remove", () => {
+        activeClients = Math.max(0, activeClients - 1);
+        if (activeClients === 0) notifyDrained?.();
+      });
+      pool.on("error", (error) => {
+        if (!isClosing) throw error;
+      });
       const db = drizzle({ client: pool, schema });
 
       try {
@@ -188,7 +203,18 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
           .where(eq(schema.tools.slug, "legacy-tool"));
         expect(remainingLegacy).toEqual([]);
       } finally {
+        isClosing = true;
         await pool.end();
+        if (activeClients > 0) {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 2_000);
+            notifyDrained = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            if (activeClients === 0) notifyDrained();
+          });
+        }
         await pg.stop();
         fs.rmSync(dataDir, { recursive: true, force: true });
       }
