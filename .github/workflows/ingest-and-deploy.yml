@@ -53,6 +53,7 @@ jobs:
         run: npm run ingest -- --cron
 
       - name: Run AI triage & Chinese draft enrichment
+        id: triage
         continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -63,6 +64,18 @@ jobs:
           LLM_TRIAGE_MODE: ${{ secrets.LLM_TRIAGE_MODE }}
           LLM_TRIAGE_MAX_APPROVE: ${{ secrets.LLM_TRIAGE_MAX_APPROVE }}
         run: npm run triage
+
+      - name: Surface AI triage failure warning
+        if: steps.triage.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::warning title=Daily AI triage failed::npm run triage failed (non-blocking for static deploy); inspect logs and verify LLM credentials/provider."
+          {
+            echo "### Daily AI Triage Warning"
+            echo ""
+            echo "- \`npm run triage\` exited with an error. Static site deployment continued to avoid blocking published content updates."
+            echo "- Check the \`Run AI triage & Chinese draft enrichment\` step logs and LLM API status."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check public content fingerprint
         id: fingerprint
