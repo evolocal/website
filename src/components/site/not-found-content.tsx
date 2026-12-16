@@ -23,12 +23,12 @@ export function NotFoundContent({ locale = DEFAULT_LOCALE }: { locale?: Locale }
         <span className="font-mono text-xs leading-5 tracking-[0.16em] text-ink-3">404</span>
       </div>
       <p className="mt-4 max-w-[48ch] text-[15px] leading-relaxed text-ink-2">{t.description}</p>
-      <ul className="mt-8 flex flex-wrap gap-3">
+      <ul className="mt-rel-section flex flex-wrap gap-rel-group">
         {entries.map((item) => (
           <li key={item.href}>
             <Link
               href={asRoute(item.href)}
-              className="inline-flex items-center border border-ink px-3 py-1.5 text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+              className="inline-flex items-center border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
             >
               {item.label}
             </Link>

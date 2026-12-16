@@ -134,7 +134,7 @@ export async function BlogPostPageView({
         <header data-header-banner className="blog-header">
           <div className="blog-header__top">
             <nav aria-label={t.breadcrumbAria}>
-              <ol className="flex flex-wrap items-center gap-1.5 font-mono text-xs leading-5 text-ink-3">
+              <ol className="flex flex-wrap items-center gap-rel-atomic font-mono text-xs leading-5 text-ink-3">
                 <li>
                   <Link href={asRoute(blogPath)} className="hover:text-ink">
                     {t.headingTitle}
@@ -186,7 +186,7 @@ export async function BlogPostPageView({
                 {post.tags.map((tag) => (
                   <li
                     key={tag}
-                    className="border border-rule px-2 py-0.5 font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
+                    className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
                   >
                     {tag}
                   </li>
@@ -223,7 +223,7 @@ export async function BlogPostPageView({
                       <span className="block font-mono text-[11px] leading-4 tracking-[0.14em] text-ink-3">
                         {t.olderPost} · {formatIssueNumber(older.issueNumber)}
                       </span>
-                      <span className="mt-1.5 block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">
+                      <span className="mt-rel-tight block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">
                         {older.title}
                       </span>
                     </Link>
@@ -239,7 +239,7 @@ export async function BlogPostPageView({
                       <span className="block font-mono text-[11px] leading-4 tracking-[0.14em] text-ink-3">
                         {t.newerPost} · {formatIssueNumber(newer.issueNumber)}
                       </span>
-                      <span className="mt-1.5 block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">
+                      <span className="mt-rel-tight block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">
                         {newer.title}
                       </span>
                     </Link>

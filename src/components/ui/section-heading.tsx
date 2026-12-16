@@ -20,7 +20,7 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        "flex flex-col gap-y-1.5 border-b border-rule-strong pb-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4",
+        "flex flex-col gap-y-rel-tight border-b border-rule-strong pb-rel-tight sm:flex-row sm:items-baseline sm:justify-between sm:gap-rel-cluster",
         className,
       )}
     >
@@ -35,7 +35,7 @@ export function SectionHeading({
         {title}
       </Heading>
       {(note || actions) && (
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 font-mono text-xs leading-5 tracking-[0.08em] text-ink-3 sm:shrink-0">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-rel-tight font-mono text-xs leading-5 tracking-[0.08em] text-ink-3 sm:shrink-0">
           {note}
           {actions}
         </div>

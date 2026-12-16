@@ -124,14 +124,14 @@ function FeedbackTicketRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-semibold text-ink-3">#{item.id}</span>
           <h3 className="text-base font-semibold text-ink">{item.title}</h3>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-2">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-2">
             {getFeedbackCategoryLabel(item.category, locale)}
           </span>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-3">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-3">
             {getFeedbackSourceLabel(item.source, locale)}
           </span>
           {item.error_code && (
-            <span className="border border-amber px-1.5 py-0.5 font-mono text-xs text-amber">
+            <span className="border border-amber px-inset-micro-x py-inset-micro-y font-mono text-xs text-amber">
               {item.error_code}
             </span>
           )}
@@ -186,7 +186,7 @@ function FeedbackTicketRow({
             href={item.github_issue_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 border border-seal px-2.5 py-1 font-mono text-xs text-seal no-underline transition-colors hover:bg-seal-tint"
+            className="inline-flex items-center gap-rel-atomic border border-seal px-inset-control-compact-x py-inset-control-compact-y font-mono text-xs text-seal no-underline transition-colors hover:bg-seal-tint"
           >
             <span>
               {t.githubIssuePrefix}
@@ -230,10 +230,10 @@ function FeedbackTicketRow({
             {t.deleteButton}
           </Button>
         ) : (
-          <div className="space-y-3 border border-red/40 bg-red-tint p-3">
+          <div className="space-y-rel-group border border-red/40 bg-red-tint p-inset-nested-sm">
             <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
             {deleteError && (
-              <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
+              <p role="alert" className="border border-red/40 bg-paper px-inset-nested-sm py-inset-control-compact-y text-xs text-red">
                 {t.deleteActionFailed(deleteError)}
               </p>
             )}

@@ -1,13 +1,13 @@
 .v-inferyard {
-  scroll-margin-top: 72px;
+  scroll-margin-top: var(--layout-nav-height);
 }
 
 .v-inferyard__grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: center;
-  gap: clamp(36px, 6vw, 96px);
-  padding-block: clamp(48px, 6vw, 88px);
+  gap: clamp(var(--space-9), 6vw, var(--space-24));
+  padding-block: clamp(var(--space-rel-chapter), 6vw, 88px);
   border-bottom: 1px solid var(--rule-strong);
 }
 
@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 16px;
+  gap: 0 var(--space-rel-cluster);
 }
 
 .v-inferyard h2 {
@@ -24,7 +24,7 @@
 }
 
 .v-inferyard p {
-  margin-block: 20px 24px;
+  margin-block: var(--space-5) var(--space-rel-block);
   color: var(--ink-2);
   font-size: clamp(16px, 1.25vw, 18px);
   line-height: 1.8;
@@ -32,11 +32,11 @@
 }
 
 .v-inferyard__actions {
-  gap: 8px 24px;
+  gap: var(--space-rel-tight) var(--space-rel-block);
 }
 
 .v-inferyard__platforms {
-  margin-top: 12px;
+  margin-top: var(--space-rel-group);
   font: 0.8125rem/1.6 var(--font-mono);
   color: var(--ink-2);
 }
@@ -46,7 +46,7 @@
 }
 
 .v-inferyard__features > div {
-  padding-block: 16px;
+  padding-block: var(--space-inset-nested);
 }
 
 .v-inferyard__features > div + div {
@@ -56,7 +56,7 @@
 .v-inferyard__features dt {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-rel-group);
   font-size: 1.125rem;
   font-weight: 500;
 }
@@ -74,7 +74,7 @@
 }
 
 .v-inferyard__features dd {
-  margin: 4px 0 0 30px;
+  margin: var(--space-rel-atomic) 0 0 var(--space-8);
   color: var(--ink-2);
   font-size: 0.9375rem;
   line-height: 1.7;
@@ -84,14 +84,14 @@
 @media (max-width: 60rem) {
   .v-inferyard__grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: var(--space-rel-section);
   }
 }
 
 @media (max-width: 34rem) {
   .v-inferyard__title,
   .v-inferyard__actions {
-    column-gap: 12px;
+    column-gap: var(--space-rel-group);
   }
 }
 

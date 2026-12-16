@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { pagination } from "@/modules/content/filters";
 
 const linkClass =
-  "inline-flex h-9 min-w-9 items-center justify-center px-2 font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-seal";
+  "inline-flex h-9 min-w-9 items-center justify-center px-inset-micro-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-seal";
 
 const arrowClass =
   "inline-flex h-11 w-11 items-center justify-center rounded-none border border-rule-strong text-ink transition-colors hover:border-ink";
@@ -24,7 +24,7 @@ export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE 
   const t = getCommonMessages(locale).pagination;
 
   return (
-    <nav aria-label={t.navAria} className="mt-6 flex items-center gap-2">
+    <nav aria-label={t.navAria} className="mt-rel-block flex items-center gap-rel-tight">
       {page > 1 ? (
         <a href={hrefFor(page - 1)} className={arrowClass} rel="prev">
           <ChevronLeft className="h-5 w-5" strokeWidth={1.5} aria-hidden />
@@ -47,7 +47,7 @@ export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE 
           <span
             key={entry}
             aria-current="page"
-            className="inline-flex h-9 min-w-9 items-center justify-center bg-ink px-2 font-mono text-[13px] text-paper"
+            className="inline-flex h-9 min-w-9 items-center justify-center bg-ink px-inset-micro-x font-mono text-[13px] text-paper"
           >
             {entry}
           </span>

@@ -55,7 +55,7 @@ export function AuthNavControl() {
     return (
       <Link
         href={asRoute(meHref)}
-        className="inline-flex h-8 items-center border border-rule px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
+        className="inline-flex h-8 items-center border border-rule px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
       >
         @{login}
       </Link>
@@ -70,7 +70,7 @@ export function AuthNavControl() {
         setBusy(true);
         void signInWithGitHub(meHref).catch(() => setBusy(false));
       }}
-      className="inline-flex h-8 cursor-pointer items-center border border-rule bg-transparent px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:opacity-50"
+      className="inline-flex h-8 cursor-pointer items-center border border-rule bg-transparent px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:opacity-50"
     >
       {busy ? t.redirecting : t.signInGitHub}
     </button>

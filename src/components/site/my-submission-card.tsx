@@ -122,10 +122,10 @@ export function SubmissionCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-ink">{item.artifact_id}</span>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-2">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-2">
             {item.engine} / {item.backend}
           </span>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-3">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-3">
             {item.suite}@{item.bundle_version} · {t.reasoningTag(item.reasoning_mode)}
           </span>
         </div>
@@ -202,10 +202,10 @@ export function SubmissionCard({
               {t.deleteButton}
             </Button>
           ) : (
-            <div className="space-y-3 border border-red/40 bg-red-tint p-3">
+            <div className="space-y-rel-group border border-red/40 bg-red-tint p-inset-nested-sm">
               <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
               {deleteError && (
-                <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
+                <p role="alert" className="border border-red/40 bg-paper px-inset-nested-sm py-inset-control-compact-y text-xs text-red">
                   {t.deleteActionFailed(deleteError)}
                 </p>
               )}
@@ -278,7 +278,7 @@ export function SubmissionCard({
               </button>
             )}
             {canWithdraw && confirmWithdraw && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-rel-tight">
                 <button
                   type="button"
                   disabled={withdrawing}

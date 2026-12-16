@@ -218,11 +218,11 @@ export function RunsView() {
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
-                <th className="py-2.5 pr-4">GitHub 账号</th>
-                <th className="py-2.5 pr-4">GitHub ID</th>
-                <th className="py-2.5 pr-4">备注</th>
-                <th className="py-2.5 pr-4">状态</th>
-                <th className="py-2.5 text-right">操作</th>
+                <th className="py-inset-row-y pr-4">GitHub 账号</th>
+                <th className="py-inset-row-y pr-4">GitHub ID</th>
+                <th className="py-inset-row-y pr-4">备注</th>
+                <th className="py-inset-row-y pr-4">状态</th>
+                <th className="py-inset-row-y text-right">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule font-mono text-xs">
@@ -230,18 +230,18 @@ export function RunsView() {
                 const isSelf = row.github_id === admin.githubId;
                 return (
                   <tr key={row.id}>
-                    <td className="py-2.5 pr-4 text-ink">
+                    <td className="py-inset-row-y pr-4 text-ink">
                       @{row.github_login}
                       {isSelf && <span className="ml-2 text-seal">（当前账号）</span>}
                     </td>
-                    <td className="py-2.5 pr-4 text-ink-2">{row.github_id}</td>
-                    <td className="py-2.5 pr-4 font-sans text-ink-2">{row.note || "—"}</td>
-                    <td className="py-2.5 pr-4">
+                    <td className="py-inset-row-y pr-4 text-ink-2">{row.github_id}</td>
+                    <td className="py-inset-row-y pr-4 font-sans text-ink-2">{row.note || "—"}</td>
+                    <td className="py-inset-row-y pr-4">
                       <span className={row.enabled ? "text-seal" : "text-ink-3"}>
                         {row.enabled ? "已启用" : "已停用"}
                       </span>
                     </td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-inset-row-y text-right">
                       <Button
                         variant="outline"
                         size="sm"

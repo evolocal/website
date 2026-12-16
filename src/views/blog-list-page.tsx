@@ -64,7 +64,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
         actions={
           <a
             href={rssPath}
-            className="inline-flex items-center gap-1.5 text-seal transition-colors hover:underline"
+            className="inline-flex items-center gap-rel-atomic text-seal transition-colors hover:underline"
           >
             <Rss size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>{t.subscribeRss}</span>
@@ -124,7 +124,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
                   {lead.tags.map((tag) => (
                     <li
                       key={tag}
-                      className="border border-rule px-2 py-0.5 font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
+                      className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
                     >
                       {tag}
                     </li>
@@ -136,7 +136,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
 
               <Link
                 href={asRoute(localizePath(`/blog/${lead.slug}`, locale))}
-                className="inline-flex items-center gap-1.5 font-mono text-xs leading-5 tracking-[0.08em] text-seal transition-colors hover:text-ink hover:underline sm:shrink-0"
+                className="inline-flex items-center gap-rel-atomic font-mono text-xs leading-5 tracking-[0.08em] text-seal transition-colors hover:text-ink hover:underline sm:shrink-0"
               >
                 <span>{t.readArticle}</span>
                 <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />

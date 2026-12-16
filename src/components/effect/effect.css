@@ -42,8 +42,8 @@
 
   width: min(420px, 100%);
   margin-inline: auto;
-  margin-top: var(--space-md, 16px);
-  padding: var(--space-xs, 8px) var(--space-md, 16px) var(--space-sm, 12px);
+  margin-top: var(--space-rel-cluster);
+  padding: var(--space-rel-tight) var(--space-inset-nested) var(--space-inset-nested-sm);
   border-radius: 12px;
   border: var(--rule-hair, 1px) solid var(--ef-rule);
   background: var(--ef-bg);
@@ -54,7 +54,7 @@
   display: grid;
   grid-template-columns: 136px minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-sm, 12px);
+  gap: var(--space-rel-group);
   min-height: 46px;
   border-bottom: var(--rule-hair, 1px) solid color-mix(in oklab, var(--ef-rule) 65%, transparent);
 }
@@ -72,21 +72,21 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
+  gap: var(--space-rel-atomic);
+  padding: var(--space-inset-micro-y);
   border-radius: 8px;
   background: var(--ef-track);
 }
 
 .ef-seg__pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 4.5px);
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
   border-radius: 6px;
   background: var(--ef-accent);
-  transform: translateX(calc(var(--seg-idx, 0) * (100% + 3px)));
+  transform: translateX(calc(var(--seg-idx, 0) * (100% + 4px)));
   transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
 }
@@ -95,7 +95,7 @@
   position: relative;
   z-index: 1;
   min-height: 28px;
-  padding: 0 var(--space-xs, 8px);
+  padding: 0 var(--space-inset-micro-x);
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -119,7 +119,7 @@
 .ef-swatches {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-rel-tight);
 }
 
 .ef-swatch {
@@ -149,7 +149,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 52px;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-rel-group);
   height: 34px;
 }
 
@@ -199,7 +199,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(100% - 62px);
+  width: calc(100% - 64px);
   margin: 0;
   opacity: 0;
   cursor: ew-resize;
@@ -228,12 +228,12 @@
 .ef-panel__foot {
   display: flex;
   justify-content: flex-end;
-  padding-top: var(--space-xs, 8px);
+  padding-top: var(--space-rel-tight);
 }
 
 .ef-reset-btn {
   min-height: 32px;
-  padding: 0 var(--space-sm, 12px);
+  padding: 0 var(--space-inset-control-compact-x);
   border: var(--rule-hair, 1px) solid var(--ef-border);
   border-radius: var(--radius-pill, 999px);
   background: transparent;
@@ -253,7 +253,7 @@
 @media (max-width: 30rem) {
   .ef-row {
     grid-template-columns: 112px minmax(0, 1fr);
-    gap: var(--space-xs, 8px);
+    gap: var(--space-rel-tight);
   }
 }
 

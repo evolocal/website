@@ -1,12 +1,12 @@
 /* Article end (help card + prev/next) and narrow-screen bottom bar + dialog sheet */
 
 .docs-end {
-  margin-top: 64px;
+  margin-top: var(--space-rel-band);
 }
 
 .docs-help {
   border: 1px solid var(--rule-strong);
-  padding: 24px;
+  padding: var(--space-inset-surface);
 }
 
 .docs-help__title {
@@ -19,7 +19,7 @@
 }
 
 .docs-help__desc {
-  margin: 8px 0 0;
+  margin: var(--space-rel-tight) 0 0;
   max-width: 58ch;
   font-size: 0.9375rem;
   line-height: 1.65;
@@ -29,19 +29,19 @@
 
 .docs-help__channels {
   list-style: none;
-  margin: 20px 0 0;
+  margin: var(--space-5) 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-rel-group);
 }
 
 .docs-help__channel {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-rel-atomic);
   height: 100%;
-  padding: 12px 14px;
+  padding: var(--space-inset-nested-sm) var(--space-inset-nested);
   border: 1px solid var(--rule);
   color: var(--ink);
   text-decoration: none;
@@ -58,7 +58,7 @@
 .docs-help__channel-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-rel-tight);
 }
 
 .docs-help__icon {
@@ -89,18 +89,18 @@
 }
 
 .docs-pager {
-  margin-top: 32px;
-  padding-top: 24px;
+  margin-top: var(--space-rel-section);
+  padding-top: var(--space-rel-block);
   border-top: 1px solid var(--rule-strong);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: var(--space-rel-block);
 }
 
 .docs-pager__link {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-rel-atomic);
   text-decoration: none;
   color: var(--ink);
 }
@@ -113,7 +113,7 @@
 .docs-pager__label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-rel-atomic);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.4;
@@ -155,10 +155,10 @@
 .docs-mobile-bar__btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-rel-tight);
   min-width: 0;
   min-height: var(--docs-bottom-bar-height);
-  padding: 0 16px;
+  padding: 0 var(--space-inset-control-x);
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -252,8 +252,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px 10px 18px;
+  gap: var(--space-rel-group);
+  padding: var(--space-inset-row-compact-y) var(--space-inset-nested-sm) var(--space-inset-row-compact-y) var(--space-inset-nested);
   border-bottom: 1px solid var(--rule);
   flex-shrink: 0;
 }
@@ -287,18 +287,18 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 18px 24px;
+  padding: var(--space-inset-surface-sm) var(--space-inset-surface-sm) var(--space-inset-surface);
 }
 
 .docs-sheet__group + .docs-sheet__group {
-  margin-top: 22px;
-  padding-top: 18px;
+  margin-top: var(--space-rel-block);
+  padding-top: var(--space-rel-cluster);
   border-top: 1px solid var(--rule);
 }
 
 .docs-sheet__group-label {
-  margin: 0 0 8px;
-  padding-left: 12px;
+  margin: 0 0 var(--space-rel-tight);
+  padding-left: var(--space-inset-nested-sm);
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.14em;
@@ -321,9 +321,9 @@
 .docs-sheet__link {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--space-rel-group);
   min-height: 48px;
-  padding: 12px;
+  padding: var(--space-inset-row-y);
   border-left: 2px solid transparent;
   font-size: 1rem;
   line-height: 1.45;
@@ -342,7 +342,7 @@
   align-items: center;
   min-height: 46px;
   margin-left: -1px;
-  padding: 10px 12px 10px 16px;
+  padding: var(--space-inset-row-y) var(--space-inset-nested-sm) var(--space-inset-row-y) var(--space-inset-nested);
   border-left: 2px solid transparent;
   font-size: 0.9375rem;
   line-height: 1.45;
@@ -351,7 +351,7 @@
 }
 
 .docs-sheet__outline li[data-level="3"] .docs-sheet__outline-link {
-  padding-left: 28px;
+  padding-left: var(--space-7);
   font-size: 0.875rem;
 }
 
@@ -380,7 +380,7 @@
 
 @media (max-width: 40rem) {
   .docs-help {
-    padding: 18px;
+    padding: var(--space-inset-surface-sm);
   }
 }
 

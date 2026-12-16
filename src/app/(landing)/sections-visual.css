@@ -15,7 +15,7 @@
   grid-template-columns: 1fr auto;
   align-items: start;
   align-content: start;
-  padding: 24px clamp(16px, 2vw, 32px);
+  padding: var(--space-inset-surface) clamp(var(--space-4), 2vw, var(--space-8));
   text-decoration: none;
   transition: background-color 150ms;
 }
@@ -40,12 +40,12 @@
 .v-entries__name {
   font-size: 1.25rem;
   font-weight: 500;
-  margin-top: 14px;
+  margin-top: var(--space-rel-cluster);
 }
 
 .v-entries__detail {
   font-size: 0.875rem;
-  margin-top: 4px;
+  margin-top: var(--space-rel-atomic);
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -65,19 +65,19 @@
 }
 
 .v-hardware {
-  padding-block: clamp(60px, 7.5vw, 112px) 72px;
+  padding-block: clamp(60px, 7.5vw, 112px) var(--space-18);
 }
 
 .v-section-head,
 .v-hw-caption {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: var(--space-rel-block);
 }
 
 .v-section-head {
   justify-content: space-between;
-  margin-bottom: 32px;
+  margin-bottom: var(--space-rel-section);
 }
 
 .v-section-head h2 {
@@ -87,14 +87,14 @@
 .v-specimens {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(18px, 2vw, 32px);
+  gap: 0 clamp(var(--space-4), 2vw, var(--space-8));
 }
 
 .v-hw-plate {
   display: grid;
   grid-template-rows: subgrid;
   grid-row: span 6;
-  scroll-margin-top: 96px;
+  scroll-margin-top: var(--layout-sticky-top);
   min-width: 0;
   align-items: start;
 }
@@ -104,7 +104,7 @@
   font-size: 0.8125rem;
   justify-content: space-between;
   border-top: 1px solid var(--ink);
-  padding-block: 14px;
+  padding-block: var(--space-inset-row-y);
 }
 
 .v-hw-caption span {
@@ -169,11 +169,11 @@
 }
 
 .v-hw-plate h3 {
-  margin-top: 24px;
+  margin-top: var(--space-rel-block);
 }
 
 .v-hw-summary {
-  margin-block: 12px 20px;
+  margin-block: var(--space-rel-group) var(--space-5);
   color: var(--ink-2);
   line-height: 1.75;
   text-wrap: pretty;
@@ -189,9 +189,9 @@
 .v-hw-specs > div {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 14px;
+  gap: var(--space-rel-cluster);
   border-bottom: 1px solid var(--rule);
-  padding-block: 12px;
+  padding-block: var(--space-inset-row-y);
   font-size: 0.875rem;
 }
 
@@ -201,20 +201,20 @@
 
 .v-hw-plate .v-text-link {
   justify-self: start;
-  margin-top: 10px;
+  margin-top: var(--space-rel-group);
 }
 
 .v-guide {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  margin-top: 72px;
+  margin-top: var(--space-18);
   border-top: 1px solid var(--rule-strong);
-  padding-top: 32px;
-  gap: 32px;
+  padding-top: var(--space-rel-section);
+  gap: var(--space-rel-section);
 }
 
 .v-guide h3 {
-  margin: 12px 0;
+  margin: var(--space-rel-group) 0;
 }
 
 .v-guide details {
@@ -251,7 +251,7 @@
 
 .v-guide p {
   color: var(--ink-2);
-  padding-bottom: 20px;
+  padding-bottom: var(--space-5);
   max-width: 38em;
 }
 
@@ -270,13 +270,13 @@
 
   .v-specimens {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 44px;
+    row-gap: var(--space-11);
   }
 
   .v-hw-plate {
     grid-row: auto;
     grid-template: auto auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 24px;
+    gap: 0 var(--space-rel-block);
   }
 
   .v-hw-caption {
@@ -294,7 +294,7 @@
 
 @media (max-width: 44rem) {
   .v-entries__link {
-    padding: 16px 12px;
+    padding: var(--space-inset-surface-sm) var(--space-inset-nested-sm);
   }
 
   .vantage-root main .v-diagram {
@@ -304,7 +304,7 @@
 
   .v-entries__name {
     font-size: 1.125rem;
-    margin-top: 8px;
+    margin-top: var(--space-rel-tight);
   }
 
   .v-entries__detail {
@@ -313,14 +313,14 @@
   }
 
   .v-hardware {
-    padding-block: 48px;
+    padding-block: var(--space-rel-chapter);
   }
 
   .v-section-head {
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: var(--space-rel-tight);
+    margin-bottom: var(--space-rel-group);
   }
 
   .v-hw-plate {
@@ -328,21 +328,21 @@
   }
 
   .v-hw-plate h3 {
-    margin-top: 20px;
+    margin-top: var(--space-5);
   }
 
   .v-specimens {
-    row-gap: 32px;
+    row-gap: var(--space-rel-section);
   }
 
   .v-guide {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    margin-top: 40px;
-    padding-top: 20px;
+    gap: var(--space-rel-tight);
+    margin-top: var(--space-rel-split);
+    padding-top: var(--space-5);
   }
 
   .v-guide h3 {
-    margin-bottom: 4px;
+    margin-bottom: var(--space-rel-atomic);
   }
 }

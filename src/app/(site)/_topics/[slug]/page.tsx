@@ -109,7 +109,7 @@ async function TopicBody({ params }: Pick<Props, "params">) {
         banner={
           <>
             <nav aria-label="面包屑">
-              <ol className="flex flex-wrap items-center gap-1.5 font-mono text-xs leading-5 text-ink-3">
+              <ol className="flex flex-wrap items-center gap-rel-atomic font-mono text-xs leading-5 text-ink-3">
                 <li>
                   <Link href={asRoute("/topics")} className="hover:text-ink">
                     技术方案

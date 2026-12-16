@@ -30,7 +30,7 @@ export function FeedbackDiagnosticsBox({
 
   return (
     <section aria-label="诊断信息" className="border border-rule bg-ink/[0.02]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-rel-tight border-b border-rule px-inset-nested py-inset-row-y">
         <div className="flex items-center gap-2 font-mono text-xs text-ink-2">
           <Terminal size={14} strokeWidth={1.5} className="text-ink-3" aria-hidden="true" />
           <span>诊断信息</span>
@@ -72,13 +72,13 @@ export function FeedbackDiagnosticsBox({
       </div>
 
       {summary.hasStructuredContent && (
-        <div className="space-y-3.5 px-4 py-3.5">
+        <div className="space-y-rel-cluster p-inset-nested">
           {summary.errorHeadline && (
-            <div className="flex items-start gap-2.5 border-l-2 border-l-amber bg-amber/[0.08] px-3 py-2 text-sm leading-relaxed text-ink">
+            <div className="flex items-start gap-rel-group border-l-2 border-l-amber bg-amber/[0.08] px-inset-nested-sm py-inset-row-compact-y text-sm leading-relaxed text-ink">
               <AlertTriangle
                 size={15}
                 strokeWidth={1.5}
-                className="mt-0.5 shrink-0 text-amber"
+                className="mt-rel-atomic shrink-0 text-amber"
                 aria-hidden="true"
               />
               <span className="break-words">{summary.errorHeadline}</span>
@@ -88,7 +88,7 @@ export function FeedbackDiagnosticsBox({
           {summary.limitations.length > 0 && (
             <div>
               <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3">限制原因</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[13px] leading-relaxed text-ink-2">
+              <ul className="mt-rel-tight list-disc space-y-rel-atomic pl-4 text-[13px] leading-relaxed text-ink-2">
                 {summary.limitations.map((reason) => (
                   <li key={reason}>{reason}</li>
                 ))}
@@ -99,7 +99,7 @@ export function FeedbackDiagnosticsBox({
           {summary.errorDetailText && (
             <div>
               <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3">错误详情</p>
-              <p className="mt-1.5 break-words border border-rule bg-paper px-3 py-2 font-mono text-xs leading-5 text-ink">
+              <p className="mt-rel-tight break-words border border-rule bg-paper px-inset-nested-sm py-inset-row-compact-y font-mono text-xs leading-5 text-ink">
                 {summary.errorDetailText}
               </p>
             </div>
@@ -108,7 +108,7 @@ export function FeedbackDiagnosticsBox({
           {summary.errorDetails.length > 0 && (
             <div>
               <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3">错误详情</p>
-              <dl className="mt-1.5 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+              <dl className="mt-rel-tight grid gap-x-rel-cluster gap-y-rel-tight sm:grid-cols-2">
                 {summary.errorDetails.map((entry) => (
                   <div key={entry.key} className="min-w-0 font-mono text-xs">
                     <dt className="inline text-ink-3">{entry.label}：</dt>
@@ -141,14 +141,14 @@ export function FeedbackDiagnosticsBox({
                   )}
                 </button>
               </div>
-              <pre className="mt-1.5 max-h-52 overflow-auto border border-rule bg-paper p-3 font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
+              <pre className="mt-rel-tight max-h-52 overflow-auto border border-rule bg-paper p-inset-nested-sm font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
                 {summary.logTail}
               </pre>
             </div>
           )}
 
           {summary.extraEnv.length > 0 && (
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 border-t border-rule/80 pt-2.5 font-mono text-[11px] text-ink-3">
+            <dl className="flex flex-wrap gap-x-rel-cluster gap-y-rel-atomic border-t border-rule/80 pt-rel-group font-mono text-[11px] text-ink-3">
               {summary.extraEnv.map((entry) => (
                 <div key={entry.key}>
                   <dt className="inline">{entry.label} </dt>

@@ -231,7 +231,7 @@ export function TopicEditView({ id }: { id?: number }) {
               {missingSections.length === 0 ? (
                 <p className="font-mono text-xs text-seal">已齐备全部 6 个推荐二级标题。</p>
               ) : (
-                <div className="space-y-1.5 text-xs">
+                <div className="space-y-rel-tight text-xs">
                   <p className="text-amber">缺少以下二级标题（不阻断保存）：</p>
                   <ul className="list-disc pl-4 font-mono text-ink-2">
                     {missingSections.map((sec) => (

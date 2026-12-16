@@ -32,7 +32,7 @@ export function ListRow({
   const compact = size === "sm";
   const content = (
     <div className="min-w-0 flex-1">
-      <div className="flex items-baseline gap-3">
+      <div className="flex items-baseline gap-rel-group">
         {leading}
         <Link
           href={asRoute(href)}
@@ -47,7 +47,7 @@ export function ListRow({
         </Link>
       </div>
       {children && (
-        <p className={cn("mt-0.5 max-w-[64ch] text-pretty text-ink-2", compact ? "text-[13px] leading-5" : "text-sm leading-relaxed")}>
+        <p className={cn("mt-rel-atomic max-w-[64ch] text-pretty text-ink-2", compact ? "text-[13px] leading-5" : "text-sm leading-relaxed")}>
           {children}
         </p>
       )}
@@ -56,15 +56,15 @@ export function ListRow({
 
   return (
     // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
-    <li className={cn("group @container border-b border-rule", compact ? "py-2" : "py-2.5 sm:py-3", className)}>
-      <div className="grid grid-cols-1 gap-y-0.5 @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-4">
+    <li className={cn("group @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
+      <div className="grid grid-cols-1 gap-y-rel-atomic @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster">
         {media ? (
-          <div className={cn("flex min-w-0", children ? "items-start gap-3.5" : "items-center gap-2.5")}>
+          <div className={cn("flex min-w-0", children ? "items-start gap-rel-cluster" : "items-center gap-rel-group")}>
             <Link
               href={asRoute(href)}
               tabIndex={-1}
               aria-hidden="true"
-              className={cn("shrink-0", children ? "mt-0.5" : "")}
+              className={cn("shrink-0", children ? "mt-rel-atomic" : "")}
             >
               {media}
             </Link>
@@ -76,7 +76,7 @@ export function ListRow({
         {folio !== undefined && (
           <span
             className={cn(
-              "font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-4",
+              "font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-inset-nested",
               compact ? "text-xs leading-6 @md:whitespace-nowrap" : "text-[13px] leading-6 @md:w-64 @md:whitespace-normal",
             )}
           >

@@ -52,7 +52,7 @@ export function BenchmarksTabs({
       role="tablist"
       aria-label={t.tablistAria}
       onKeyDown={onKeyDown}
-      className="flex gap-6 overflow-x-auto border-b border-rule-strong"
+      className="flex gap-rel-block overflow-x-auto border-b border-rule-strong"
     >
       {items.map((item) => {
         const selected = item.id === active;
@@ -69,7 +69,7 @@ export function BenchmarksTabs({
             aria-controls={benchmarkPanelId(item.id)}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`-mb-px inline-flex shrink-0 cursor-pointer items-baseline gap-1.5 border-b-2 py-2.5 text-sm transition-colors duration-150 ${
+            className={`-mb-px inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
               selected ? "border-seal text-ink" : "border-transparent text-ink-3 hover:text-ink"
             }`}
           >

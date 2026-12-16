@@ -6,10 +6,10 @@ import "./tool-logo.css";
 export type ToolLogoSize = "xs" | "sm" | "md" | "lg";
 
 const SIZE_CONFIG: Record<ToolLogoSize, { box: string; imgSize: number; text: string }> = {
-  xs: { box: "h-6 w-6 p-[2px]", imgSize: 20, text: "text-[10px]" },
-  sm: { box: "h-8 w-8 p-[3px]", imgSize: 26, text: "text-[11px]" },
-  md: { box: "h-10 w-10 p-1", imgSize: 32, text: "text-xs" },
-  lg: { box: "h-13 w-13 p-1.5 sm:h-14 sm:w-14", imgSize: 44, text: "text-sm" },
+  xs: { box: "h-6 w-6 p-0", imgSize: 20, text: "text-[10px]" },
+  sm: { box: "h-8 w-8 p-inset-micro-tight-x", imgSize: 24, text: "text-[11px]" },
+  md: { box: "h-10 w-10 p-inset-micro-tight-x", imgSize: 32, text: "text-xs" },
+  lg: { box: "h-13 w-13 p-inset-micro-x sm:h-14 sm:w-14", imgSize: 40, text: "text-sm" },
 };
 
 export interface ToolLogoProps {

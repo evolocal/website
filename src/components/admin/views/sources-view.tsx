@@ -107,7 +107,7 @@ function SourcesListView() {
                       {row.name}
                     </Link>
                     {row.last_error && (
-                      <p className="mt-0.5 max-w-xs truncate font-mono text-xs text-red" title={row.last_error}>
+                      <p className="mt-rel-atomic max-w-xs truncate font-mono text-xs text-red" title={row.last_error}>
                         {row.last_error}
                       </p>
                     )}

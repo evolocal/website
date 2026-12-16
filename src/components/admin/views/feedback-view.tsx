@@ -245,7 +245,7 @@ export function FeedbackView() {
                 key={tab.key}
                 type="button"
                 onClick={() => navigateWith({ status: tab.key })}
-                className={`inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 font-mono text-xs tracking-[0.04em] transition-colors duration-150 ${
+                className={`inline-flex cursor-pointer items-center gap-rel-tight border px-inset-control-compact-x py-inset-control-y font-mono text-xs tracking-[0.04em] transition-colors duration-150 ${
                   active
                     ? "border-ink bg-ink text-paper"
                     : "border-rule bg-transparent text-ink-2 hover:border-ink hover:text-ink"
@@ -268,7 +268,7 @@ export function FeedbackView() {
 
         <form
           onSubmit={handleApplyFilters}
-          className="grid gap-2.5 sm:grid-cols-[140px_165px_minmax(0,1fr)_auto]"
+          className="grid gap-rel-group sm:grid-cols-[140px_165px_minmax(0,1fr)_auto]"
         >
           <Select
             value={sourceParam}

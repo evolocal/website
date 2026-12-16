@@ -3,7 +3,7 @@
 .article-body > .article-figure,
 .article-body > .article-diagram {
   max-width: none;
-  margin-block: 1.75rem;
+  margin-block: var(--space-7);
 }
 
 .article-figure__frame {
@@ -18,7 +18,7 @@
 }
 
 .article-figure__caption {
-  margin-top: 0.6rem;
+  margin-top: var(--space-rel-tight);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.6;
@@ -34,7 +34,7 @@
 }
 
 .article-diagram__canvas {
-  padding: 1.5rem;
+  padding: var(--space-inset-surface);
 }
 
 /* Pipeline layout: compact input bar -> side-by-side core stages -> compact output bar */
@@ -48,17 +48,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.35rem 0.75rem;
+  gap: var(--space-rel-atomic) var(--space-rel-group);
   border: 1px solid var(--rule-strong);
   background: var(--paper);
-  padding: 0.7rem 1rem;
+  padding: var(--space-inset-nested-sm) var(--space-inset-nested);
 }
 
 .article-flow__badge {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.45rem;
+  padding: var(--space-0) var(--space-inset-micro-x);
   background: var(--ink);
   color: var(--paper);
   font-family: var(--font-mono);
@@ -150,7 +150,7 @@
   min-width: 0;
   border: 1px solid var(--rule-strong);
   background: var(--paper);
-  padding: 1rem 1.15rem;
+  padding: var(--space-inset-nested);
   display: flex;
   flex-direction: column;
 }
@@ -163,7 +163,7 @@
 .article-flow__head {
   display: flex;
   align-items: baseline;
-  gap: 0.55rem;
+  gap: var(--space-rel-tight);
 }
 
 .article-flow__num {
@@ -187,10 +187,10 @@
 }
 
 .article-flow__desc-list {
-  margin-top: 0.4rem;
+  margin-top: var(--space-rel-tight);
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: var(--space-rel-atomic);
 }
 
 .article-flow__desc {
@@ -201,19 +201,19 @@
 }
 
 .article-flow__specs {
-  margin: 0.85rem 0 0;
-  padding-top: 0.65rem;
+  margin: var(--space-rel-group) 0 0;
+  padding-top: var(--space-rel-group);
   border-top: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-rel-tight);
 }
 
 .article-flow__spec-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-rel-group);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
@@ -237,18 +237,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: var(--space-rel-atomic);
   color: var(--seal);
 }
 
 .article-flow__connector--lr {
   flex-direction: column;
-  padding-inline: 0.45rem;
+  padding-inline: var(--space-rel-tight);
 }
 
 .article-flow__connector--td {
   flex-direction: row;
-  padding-block: 0.25rem;
+  padding-block: var(--space-rel-atomic);
 }
 
 .article-flow__connector--lr .article-flow__arrow--v {
@@ -268,7 +268,7 @@
 
 /* Structured reference list and inline citation markers */
 .article-body a.article-cite {
-  margin-left: 0.15em;
+  margin-left: var(--space-rel-atomic);
   font-family: var(--font-mono);
   font-size: 0.72em;
   line-height: 1;
@@ -282,7 +282,7 @@
 }
 
 .article-body p.article-refs-heading {
-  margin-top: 1.5rem;
+  margin-top: var(--space-rel-block);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
@@ -293,20 +293,20 @@
 
 .article-body ul.article-refs {
   list-style: none;
-  margin-top: 0.75rem;
+  margin-top: var(--space-rel-group);
   padding: 0;
   border-top: 1px solid var(--rule);
 }
 
 .article-body li.article-ref {
   margin-top: 0;
-  padding: 0.55rem 0;
+  padding: var(--space-inset-row-compact-y) 0;
   border-bottom: 1px solid var(--rule);
-  scroll-margin-top: calc(var(--vc-nav-height, 72px) + 24px);
+  scroll-margin-top: var(--layout-sticky-top);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.75rem;
+  gap: var(--space-rel-atomic) var(--space-rel-group);
   font-size: 0.875rem;
   line-height: 1.6;
 }
@@ -338,7 +338,7 @@
 
 @media (max-width: 48rem) {
   .article-diagram__canvas {
-    padding: 1rem;
+    padding: var(--space-inset-surface-sm);
   }
 
   .article-pipeline__stages,
@@ -353,7 +353,7 @@
 
   .article-flow__connector--lr {
     flex-direction: row;
-    padding: 0.25rem 0;
+    padding: var(--space-rel-atomic) 0;
   }
 
   .article-flow__connector--lr .article-flow__arrow--h {

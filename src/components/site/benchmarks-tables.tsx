@@ -74,11 +74,11 @@ function DesktopTable({
       <table className="w-full border-collapse border-y border-ink text-left text-sm">
         <thead>
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
-            {rankColumn && <th className="w-10 whitespace-nowrap py-2.5 pl-1 pr-3 font-normal">#</th>}
-            <th className={`whitespace-nowrap py-2.5 pr-4 font-normal ${rankColumn ? "" : "pl-1"}`}>
+            {rankColumn && <th className="w-10 whitespace-nowrap py-inset-row-y pl-1 pr-3 font-normal">#</th>}
+            <th className={`whitespace-nowrap py-inset-row-y pr-4 font-normal ${rankColumn ? "" : "pl-1"}`}>
               {t.modelAuthor}
             </th>
-            <th className="whitespace-nowrap py-2.5 pr-4 font-normal">{t.hardwareEngine}</th>
+            <th className="whitespace-nowrap py-inset-row-y pr-4 font-normal">{t.hardwareEngine}</th>
             <SortHeader label={labels.pass} sortKey="pass_rate" sort={sort} onSort={onSort} className="w-32 pr-4" />
             <SortHeader label={labels.speed} sortKey="speed" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.memory} sortKey="memory" sort={sort} onSort={onSort} className="w-28 pr-4" />
@@ -101,7 +101,7 @@ function DesktopTable({
               <Fragment key={group.key}>
                 {dimension && (
                   <tr className="border-b border-rule bg-seal-tint/20">
-                    <td colSpan={columnCount} className="px-1 py-2.5">
+                    <td colSpan={columnCount} className="px-inset-micro-tight-x py-inset-row-y">
                       <GroupHeading group={group} groupBy={groupBy} locale={locale} />
                     </td>
                   </tr>
@@ -119,14 +119,14 @@ function DesktopTable({
                     >
                       {rankColumn && (
                         <td
-                          className={`whitespace-nowrap py-3.5 pl-1 pr-3 align-top font-mono text-xs tabular-nums ${
+                          className={`whitespace-nowrap py-inset-nested pl-1 pr-3 align-top font-mono text-xs tabular-nums ${
                             rank !== null ? rankClass(rank) : ""
                           }`}
                         >
                           {rank !== null ? formatRank(rank) : ""}
                         </td>
                       )}
-                      <td className={`min-w-[220px] py-3.5 pr-4 align-top ${rankColumn ? "" : "pl-1"}`}>
+                      <td className={`min-w-[220px] py-inset-nested pr-4 align-top ${rankColumn ? "" : "pl-1"}`}>
                         {sameModel ? (
                           <span className="pl-4 font-mono text-[11px] text-ink-3">{t.sameModel}</span>
                         ) : (
@@ -142,22 +142,22 @@ function DesktopTable({
                           />
                         )}
                       </td>
-                      <td className="min-w-[180px] py-3.5 pr-4 align-top">
+                      <td className="min-w-[180px] py-inset-nested pr-4 align-top">
                         <HardwareBlock row={row} locale={locale} />
                       </td>
-                      <td className="w-32 py-3.5 pr-4 align-top">
+                      <td className="w-32 py-inset-nested pr-4 align-top">
                         <PassRateBlock row={row} />
                       </td>
-                      <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
+                      <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
                         <SpeedBlock row={row} />
                       </td>
-                      <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
+                      <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
                         <ResourceBlock row={row} locale={locale} />
                       </td>
-                      <td className="w-28 whitespace-nowrap py-3.5 pr-4 align-top">
+                      <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
                         <LatencyBlock row={row} />
                       </td>
-                      <td className="whitespace-nowrap py-3.5 pr-1 align-top">
+                      <td className="whitespace-nowrap py-inset-nested pr-1 align-top">
                         <TrailingBlock row={row} kind={kind} locale={locale} />
                       </td>
                     </tr>

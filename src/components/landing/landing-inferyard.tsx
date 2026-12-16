@@ -39,7 +39,7 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
             <ButtonAnchor
               href={INFERYARD_REPO_URL}
               title="Star InferYard on GitHub"
-              className="h-11 gap-1.5 border-rule-strong px-2 font-sans text-sm tracking-normal text-seal normal-case hover:border-seal hover:bg-seal-tint hover:text-seal @md:px-3"
+              className="h-11 gap-rel-atomic border-rule-strong px-inset-micro-x font-sans text-sm tracking-normal text-seal normal-case hover:border-seal hover:bg-seal-tint hover:text-seal @md:px-inset-control-compact-x"
             >
               <Star aria-hidden />
               <span>

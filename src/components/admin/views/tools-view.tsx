@@ -173,11 +173,11 @@ function ToolsListView() {
                       {row.name}
                     </Link>
                     {row.featured && (
-                      <span className="ml-2 border border-seal px-1 py-0.5 font-mono text-[10px] text-seal">
+                      <span className="ml-2 border border-seal px-inset-micro-x py-inset-micro-y font-mono text-[10px] text-seal">
                         精选
                       </span>
                     )}
-                    <p className="mt-0.5 text-xs text-ink-3">{row.tagline}</p>
+                    <p className="mt-rel-atomic text-xs text-ink-3">{row.tagline}</p>
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs text-ink-2">
                     {toolCategory(row.category).label}

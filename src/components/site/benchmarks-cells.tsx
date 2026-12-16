@@ -18,7 +18,7 @@ export function PassRateBlock({ row }: { row: BenchmarkRow }) {
   if (pct === null) return <span className="font-mono text-xs text-ink-3">—</span>;
   return (
     <div className="w-28">
-      <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+      <div className="flex items-baseline gap-rel-tight font-mono tabular-nums">
         <span className="text-sm text-ink">{pct.toFixed(1)}%</span>
         {row.passed !== null && row.total !== null ? (
           <span className="text-[11px] text-ink-3">
@@ -26,7 +26,7 @@ export function PassRateBlock({ row }: { row: BenchmarkRow }) {
           </span>
         ) : null}
       </div>
-      <div className="mt-1.5 h-[2px] w-full bg-rule">
+      <div className="mt-rel-tight h-[2px] w-full bg-rule">
         <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
       </div>
     </div>
@@ -47,7 +47,7 @@ export function SpeedBlock({ row }: { row: BenchmarkRow }) {
         {row.speed.toFixed(1)}
         <span className="ml-1 text-[11px] text-ink-3">tok/s</span>
       </div>
-      <div className="mt-0.5 text-[11px] text-ink-3">
+      <div className="mt-rel-atomic text-[11px] text-ink-3">
         {row.speedMetric === "output_tps" ? "output" : "decode"}
         {row.speedRange ? ` · ${row.speedRange}` : ""}
       </div>
@@ -61,7 +61,7 @@ export function LatencyBlock({ row }: { row: BenchmarkRow }) {
   return (
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">{formatLatency(row.latencyP50Ms)}</div>
-      <div className="mt-0.5 text-[11px] text-ink-3">
+      <div className="mt-rel-atomic text-[11px] text-ink-3">
         P50{row.latencyP95Ms !== null ? ` · P95 ${formatLatency(row.latencyP95Ms)}` : ""}
       </div>
     </div>
@@ -105,7 +105,7 @@ export function HardwareBlock({
   return (
     <div className="min-w-0">
       <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-xs text-ink-2">
+      <div className="mt-rel-atomic flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>
         {context && <span>{context}</span>}
@@ -172,7 +172,7 @@ export function TrailingBlock({
           <span className="text-ink-3">{t.anonymousContributor}</span>
         )}
       </div>
-      <div className="mt-0.5 text-[11px] text-ink-3">{formatDateCell(row.date)}</div>
+      <div className="mt-rel-atomic text-[11px] text-ink-3">{formatDateCell(row.date)}</div>
     </div>
   );
 }

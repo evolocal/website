@@ -232,7 +232,7 @@ export function DashboardView() {
                       </div>
                       {triage?.verdict && (
                         <span
-                          className={`border px-1.5 py-0.5 font-mono text-[11px] uppercase ${
+                          className={`border px-inset-micro-x py-inset-micro-y font-mono text-[11px] uppercase ${
                             triage.verdict === "approve"
                               ? "border-seal text-seal"
                               : triage.verdict === "reject"

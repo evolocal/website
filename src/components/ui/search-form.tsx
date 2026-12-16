@@ -63,7 +63,7 @@ export function SearchForm({
         placeholder={placeholder ?? t.defaultPlaceholder}
         autoComplete="off"
         className={cn(
-          "h-9 w-full border border-ink bg-transparent pr-3 pl-9 text-sm leading-9 text-ink",
+          "h-9 w-full border border-ink bg-transparent pr-inset-control-compact-x pl-9 text-sm leading-9 text-ink",
           "placeholder:text-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-seal",
           "[&::-webkit-search-cancel-button]:appearance-none",
         )}

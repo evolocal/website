@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const controlClass =
-  "w-full border border-rule-strong bg-transparent px-3 text-[15px] leading-6 text-ink " +
+  "w-full border border-rule-strong bg-transparent px-inset-control-compact-x text-[15px] leading-6 text-ink " +
   "placeholder:text-ink-3 focus:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-seal " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -22,7 +22,7 @@ export function Textarea({ className, invalid, ...props }: ComponentProps<"texta
   return (
     <textarea
       aria-invalid={invalid || undefined}
-      className={cn(controlClass, "block py-2 leading-relaxed", invalid && "border-red", className)}
+      className={cn(controlClass, "block py-inset-control-y leading-relaxed", invalid && "border-red", className)}
       {...props}
     />
   );
@@ -63,7 +63,7 @@ export function Label({ className, ...props }: ComponentProps<"label">) {
 
 export function CheckboxField({ className, children, ...props }: ComponentProps<"input"> & { children: ReactNode }) {
   return (
-    <label className={cn("flex cursor-pointer items-center gap-2 text-sm leading-6 text-ink", className)}>
+    <label className={cn("flex cursor-pointer items-center gap-rel-tight text-sm leading-6 text-ink", className)}>
       <Checkbox {...props} />
       <span>{children}</span>
     </label>
@@ -90,11 +90,11 @@ export function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-[13px] leading-5 text-red" role="alert">
+        <p className="mt-rel-atomic text-[13px] leading-5 text-red" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-1.5 text-[13px] leading-5 text-ink-3">{hint}</p>
+        <p className="mt-rel-atomic text-[13px] leading-5 text-ink-3">{hint}</p>
       ) : null}
     </div>
   );

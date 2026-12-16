@@ -97,7 +97,7 @@ export function MobileCards({
                 return (
                   <li key={row.key} className={`flex gap-3 ${sameModel ? "border-l border-rule pl-3" : ""}`}>
                     {rank !== null && (
-                      <span className={`pt-0.5 font-mono text-xs tabular-nums ${rankClass(rank)}`}>
+                      <span className={`pt-rel-atomic font-mono text-xs tabular-nums ${rankClass(rank)}`}>
                         {formatRank(rank)}
                       </span>
                     )}

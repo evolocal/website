@@ -50,14 +50,14 @@ export function FeedbackListItem({
       type="button"
       onClick={onSelect}
       aria-current={selected ? "true" : undefined}
-      className={`group block w-full cursor-pointer border-b border-rule border-l-[3px] px-4 py-3.5 text-left transition-colors duration-150 last:border-b-0 focus-visible:outline-offset-[-2px] ${
+      className={`group block w-full cursor-pointer border-b border-rule border-l-[3px] px-inset-nested py-inset-row-y text-left transition-colors duration-150 last:border-b-0 focus-visible:outline-offset-[-2px] ${
         selected
           ? "border-l-seal bg-paper"
           : "border-l-transparent bg-transparent hover:bg-paper/75"
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex items-center justify-between gap-rel-tight">
+        <div className="flex min-w-0 items-center gap-rel-tight">
           <span
             className={`h-[7px] w-[7px] shrink-0 rounded-full ${statusStyle.dot}`}
             title={FEEDBACK_STATUS_LABEL[item.status]}
@@ -69,13 +69,13 @@ export function FeedbackListItem({
           </span>
           {showStatusBadge && (
             <span
-              className={`border px-1.5 py-0.5 font-mono text-[10px] leading-none ${statusStyle.badge}`}
+              className={`border px-inset-micro-x py-inset-micro-y font-mono text-[10px] leading-none ${statusStyle.badge}`}
             >
               {FEEDBACK_STATUS_LABEL[item.status]}
             </span>
           )}
           {hasUnsavedDraft && (
-            <span className="bg-amber/15 px-1.5 py-0.5 font-mono text-[10px] leading-none text-amber">
+            <span className="bg-amber/15 px-inset-micro-x py-inset-micro-y font-mono text-[10px] leading-none text-amber">
               草稿
             </span>
           )}
@@ -90,7 +90,7 @@ export function FeedbackListItem({
       </div>
 
       <strong
-        className={`mt-1.5 line-clamp-1 text-[14px] leading-snug font-semibold ${
+        className={`mt-rel-tight line-clamp-1 text-[14px] leading-snug font-semibold ${
           selected ? "text-ink" : "text-ink/90 group-hover:text-ink"
         }`}
       >
@@ -98,7 +98,7 @@ export function FeedbackListItem({
       </strong>
 
       <p
-        className={`mt-1 line-clamp-1 text-xs leading-5 ${
+        className={`mt-rel-atomic line-clamp-1 text-xs leading-5 ${
           preview.kind === "description"
             ? "text-ink-2"
             : preview.kind === "diagnostic"
@@ -112,10 +112,10 @@ export function FeedbackListItem({
         {preview.text}
       </p>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+      <div className="mt-rel-group flex items-center justify-between gap-rel-tight">
+        <div className="flex min-w-0 items-center gap-rel-tight overflow-hidden">
           {item.error_code && (
-            <span className="shrink-0 bg-amber/12 px-1.5 py-0.5 font-mono text-[11px] leading-none text-amber">
+            <span className="shrink-0 bg-amber/12 px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-amber">
               {item.error_code}
             </span>
           )}
@@ -126,7 +126,7 @@ export function FeedbackListItem({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-rel-tight">
           {hasDiagnostics && (
             <span className="text-ink-3/80" title="附带诊断信息">
               <Terminal size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -134,7 +134,7 @@ export function FeedbackListItem({
           )}
           {item.github_issue_url && (
             <span
-              className="inline-flex items-center gap-0.5 bg-seal-tint px-1.5 py-0.5 font-mono text-[10px] leading-none text-seal"
+              className="inline-flex items-center gap-rel-atomic bg-seal-tint px-inset-micro-x py-inset-micro-y font-mono text-[10px] leading-none text-seal"
               title={item.github_issue_url}
             >
               <Link2 size={11} strokeWidth={1.5} aria-hidden="true" />
@@ -143,7 +143,7 @@ export function FeedbackListItem({
           )}
           {hasReply && (
             <span
-              className="inline-flex items-center gap-0.5 border border-ink/25 bg-ink/[0.05] px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink"
+              className="inline-flex items-center gap-rel-atomic border border-ink/25 bg-ink/[0.05] px-inset-micro-x py-inset-micro-y font-mono text-[10px] leading-none text-ink"
               title="已有管理员回复"
             >
               <MessageSquareText size={11} strokeWidth={1.5} aria-hidden="true" />

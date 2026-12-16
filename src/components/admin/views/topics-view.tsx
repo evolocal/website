@@ -104,7 +104,7 @@ function TopicsListView() {
                     >
                       {row.name}
                     </Link>
-                    <p className="mt-0.5 font-mono text-xs text-ink-3">{row.slug}</p>
+                    <p className="mt-rel-atomic font-mono text-xs text-ink-3">{row.slug}</p>
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs text-ink-2">{row.kicker}</td>
                   <td className="py-3 pr-4 font-mono text-xs text-ink-3">{formatShortDate(row.updated_at)}</td>
