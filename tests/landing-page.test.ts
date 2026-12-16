@@ -41,6 +41,8 @@ describe("官网首页（默认英文 + /zh 中文）", () => {
     const section = $("main section#inferyard");
     expect(section.find("h2").text()).toContain("InferYard");
     expect(section.find("p").text()).toContain("EvoLocal Lab community");
+    expect(section.find("p").text()).toContain("inferyard CLI");
+    expect($zh("main section#inferyard p").text()).toContain("inferyard CLI");
     expect(section.find(`a[href="${INFERYARD_REPO_URL}"]`).text()).toContain("Star on GitHub");
     expect(section.find(`a[href="${INFERYARD_DOWNLOAD_URL}"]`)).toHaveLength(1);
     expect(section.find('a[href="/benchmarks"]')).toHaveLength(1);

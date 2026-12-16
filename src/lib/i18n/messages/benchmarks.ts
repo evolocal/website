@@ -103,7 +103,8 @@ const EN_MESSAGES = {
     step1Win: ".exe for Windows",
     step1Linux: ".tar.gz for Linux",
     step1Sep: ", ",
-    step1End: ".",
+    step1End:
+      ". The package includes the matching inferyard CLI, kept in sync automatically with Studio updates.",
     step2Title: "Run a benchmark",
     step2BeforeNav: "Open Studio and install a model and engine under ",
     step2Nav: "Models → Recommended",
@@ -318,7 +319,7 @@ const ZH_MESSAGES: BenchmarksMessages = {
     step1Win: "Windows 选 .exe",
     step1Linux: "Linux 选 .tar.gz",
     step1Sep: "，",
-    step1End: "。",
+    step1End: "。安装包已内置同版本 inferyard CLI，随 Studio 更新自动同步。",
     step2Title: "运行测评",
     step2BeforeNav: "打开 Studio，在",
     step2Nav: "「模型 → 推荐」",
