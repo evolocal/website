@@ -151,7 +151,7 @@ function QueueListView() {
               key={tab}
               type="button"
               onClick={() => navigate({ status: tab, page: 1 })}
-              className={`cursor-pointer border px-3 py-1.5 font-mono text-xs tracking-[0.08em] transition-colors ${
+              className={`cursor-pointer border px-inset-control-compact-x py-inset-control-y font-mono text-xs tracking-[0.08em] transition-colors ${
                 active
                   ? "border-ink bg-ink text-paper"
                   : "border-rule text-ink-2 hover:border-ink hover:text-ink"
@@ -279,7 +279,7 @@ function QueueListView() {
           {items.map((item) => {
             const triage = extractTriage(item.raw);
             return (
-              <div key={item.id} className="flex flex-wrap items-start gap-3 py-3.5">
+              <div key={item.id} className="flex flex-wrap items-start gap-rel-group py-inset-nested">
                 {status === "pending" && (
                   <Checkbox
                     className="mt-1"
@@ -304,7 +304,7 @@ function QueueListView() {
                     </Link>
                     {triage?.verdict && (
                       <span
-                        className={`border px-1.5 py-0.5 font-mono text-[11px] uppercase ${
+                        className={`border px-inset-micro-x py-inset-micro-y font-mono text-[11px] uppercase ${
                           triage.verdict === "approve"
                             ? "border-seal text-seal"
                             : triage.verdict === "reject"
@@ -317,18 +317,18 @@ function QueueListView() {
                     )}
                   </div>
                   {item.title_zh && item.title_zh !== item.title && (
-                    <p className="mt-0.5 text-xs text-ink-3">{item.title}</p>
+                    <p className="mt-rel-atomic text-xs text-ink-3">{item.title}</p>
                   )}
                   {item.summary_zh && (
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-2">{item.summary_zh}</p>
+                    <p className="mt-rel-atomic line-clamp-2 text-xs leading-relaxed text-ink-2">{item.summary_zh}</p>
                   )}
-                  <p className="mt-1.5 font-mono text-xs text-ink-3">
+                  <p className="mt-rel-tight font-mono text-xs text-ink-3">
                     {item.source_name} · {FEED_ITEM_TYPE_LABELS[item.item_type]} · 分数 {item.score} ·{" "}
                     {formatShortDate(item.published_at)}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-1.5">
+                <div className="flex shrink-0 flex-wrap gap-rel-tight">
                   {status === "pending" && (
                     <>
                       <Button

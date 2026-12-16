@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./spacing.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -120,17 +121,13 @@
       radial-gradient(56rem 40rem at 0% 100%, var(--paper-green), transparent 70%);
   }
 
-  h1,
-  h2,
-  h3,
-  h4 {
+  h1, h2, h3, h4 {
     font-synthesis: none;
     font-style: normal;
   }
 
   /* SchibstedGrotesk 仅声明 400 字重且全局关闭 font-synthesis，此处单独允许加粗合成。 */
-  strong,
-  b {
+  strong, b {
     font-synthesis: weight;
   }
 
@@ -149,10 +146,7 @@
     caret-color: var(--seal);
   }
 
-  button,
-  input,
-  select,
-  textarea {
+  button, input, select, textarea {
     font: inherit;
     color: inherit;
   }
@@ -195,12 +189,7 @@
   }
 }
 
-em,
-i,
-cite,
-var,
-address,
-dfn {
+em, i, cite, var, address, dfn {
   font-style: normal;
 }
 
@@ -216,16 +205,8 @@ dfn {
 @utility page-container {
   margin-inline: auto;
   width: 100%;
-  max-width: 84rem;
-  padding-inline: 1.25rem;
-
-  @media (min-width: 40rem) {
-    padding-inline: 2.5rem;
-  }
-
-  @media (min-width: 64rem) {
-    padding-inline: 5rem;
-  }
+  max-width: var(--layout-container);
+  padding-inline: var(--space-inset-page-x);
 }
 
 .crop-mark {
@@ -292,11 +273,11 @@ dfn {
 .article-body h2,
 .article-body h3,
 .article-body h4 {
-  scroll-margin-top: calc(var(--vc-nav-height, 72px) + 24px);
+  scroll-margin-top: var(--layout-sticky-top);
 }
 
 .article-body > * + * {
-  margin-top: 1.15em;
+  margin-top: var(--space-5);
 }
 
 .article-body h2 {
@@ -306,13 +287,13 @@ dfn {
   line-height: 1.3;
   letter-spacing: -0.02em;
   text-wrap: balance;
-  margin-top: 2.5em;
-  padding-bottom: 0.45em;
+  margin-top: var(--space-rel-chapter);
+  padding-bottom: var(--space-rel-group);
   border-bottom: 1px solid var(--rule-strong);
 }
 
 .article-body > h2:first-child {
-  margin-top: 0;
+  margin-top: var(--space-0);
 }
 
 .article-body h3 {
@@ -320,18 +301,18 @@ dfn {
   font-size: 1.125rem;
   line-height: 1.45;
   letter-spacing: -0.01em;
-  margin-top: 1.85em;
-  padding-left: 0.7rem;
+  margin-top: var(--space-rel-section);
+  padding-left: var(--space-inset-nested-sm);
   border-left: 2px solid var(--seal);
 }
 
 .article-body h2 + h3 {
-  margin-top: 1.35em;
+  margin-top: var(--space-rel-block);
 }
 
 .article-body ul,
 .article-body ol {
-  padding-left: 1.45em;
+  padding-left: var(--space-6);
 }
 
 .article-body ul {
@@ -343,7 +324,7 @@ dfn {
 }
 
 .article-body li + li {
-  margin-top: 0.55em;
+  margin-top: var(--space-rel-tight);
 }
 
 .article-body li::marker {
@@ -377,7 +358,7 @@ dfn {
   font-family: var(--font-mono);
   font-size: 0.84em;
   background: var(--seal-tint);
-  padding: 0.12em 0.36em;
+  padding: var(--space-0) var(--space-inset-micro-tight-x);
   overflow-wrap: break-word;
 }
 
@@ -387,20 +368,20 @@ dfn {
   line-height: 1.65;
   border: 1px solid var(--rule-strong);
   background: color-mix(in oklab, var(--ink) 2.5%, transparent);
-  padding: 1em 1.25em;
+  padding: var(--space-inset-nested);
   overflow-x: auto;
 }
 
 .article-body pre code {
   font-size: inherit;
   background: none;
-  padding: 0;
+  padding: var(--space-0);
   overflow-wrap: normal;
 }
 
 .article-body blockquote {
   border-left: 2px solid var(--rule-strong);
-  padding-left: 1.15em;
+  padding-left: var(--space-inset-nested);
   color: var(--ink-2);
 }
 
@@ -415,7 +396,7 @@ dfn {
 }
 
 .article-body .table-wrap {
-  margin-block: 1.5rem;
+  margin-block: var(--space-rel-block);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -437,7 +418,7 @@ dfn {
 .spec-table td {
   text-align: left;
   vertical-align: top;
-  padding: 0.65rem 0.75rem;
+  padding: var(--space-inset-row-y) var(--space-inset-nested-sm);
   border-bottom: 1px solid var(--rule);
 }
 

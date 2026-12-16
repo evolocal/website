@@ -62,9 +62,9 @@ export async function buildToolDetailMetadata(
 
 function Credit({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="border-l border-rule px-2.5 py-2 first:border-l-0 sm:px-3">
+    <div className="border-l border-rule px-inset-nested-sm py-inset-row-compact-y first:border-l-0">
       <dt className="text-xs leading-[15px] tracking-[0.08em] text-ink-3">{label}</dt>
-      <dd className="mt-0.5 text-xs leading-[15px] text-ink">{children}</dd>
+      <dd className="mt-rel-atomic text-xs leading-[15px] text-ink">{children}</dd>
     </div>
   );
 }
@@ -116,7 +116,7 @@ async function ToolBody({
       />
 
       <nav aria-label={d.breadcrumbAria}>
-        <ol className="flex flex-wrap items-center gap-1.5 font-mono text-xs leading-5 text-ink-3">
+        <ol className="flex flex-wrap items-center gap-rel-atomic font-mono text-xs leading-5 text-ink-3">
           <li>
             <Link href={asRoute(directoryPath)} className="hover:text-ink">
               {t.directory.headingTitle}
@@ -138,7 +138,7 @@ async function ToolBody({
         </ol>
       </nav>
 
-      <header className="relative mt-9 border border-rule-strong px-6 py-10 sm:px-10 sm:py-12 lg:pr-40">
+      <header className="relative mt-9 border border-rule-strong px-inset-plate py-8 sm:py-10 lg:px-10 lg:py-12 lg:pr-40">
         <CropMarks />
         <VerifyStamp
           date={tool.verifiedAt}
@@ -153,7 +153,7 @@ async function ToolBody({
                 {tool.name}
               </h1>
               {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
-                <span className="bg-ink px-2 py-0.5 font-mono text-xs leading-5 tracking-[0.08em] text-paper">
+                <span className="bg-ink px-inset-micro-x py-inset-micro-y font-mono text-xs leading-5 tracking-[0.08em] text-paper">
                   {d.communityBadge}
                 </span>
               )}
@@ -202,7 +202,7 @@ async function ToolBody({
             <ul className="mt-5 space-y-3">
               {tool.highlights.map((highlight) => (
                 <li key={highlight} className="flex gap-3">
-                  <span className="mt-[0.72em] h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
+                  <span className="mt-rel-tight h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
                   <p className="max-w-[62ch] text-[15px] leading-[1.8]">{highlight}</p>
                 </li>
               ))}
@@ -244,12 +244,12 @@ async function ToolBody({
                 </Fact>
                 {tool.stars !== null && (
                   <Fact label={d.factStars}>
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-rel-atomic">
                       <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
                       {tool.stars.toLocaleString("en-US")}
                     </span>
                     {tool.starsFetchedAt && (
-                      <span className="mt-0.5 block text-xs leading-5 text-ink-3">
+                      <span className="mt-rel-atomic block text-xs leading-5 text-ink-3">
                         {d.starsFetchedAt(formatFullDate(tool.starsFetchedAt, locale))}
                       </span>
                     )}

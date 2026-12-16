@@ -23,9 +23,9 @@ import type {
 import type { BenchmarkViewState } from "@/modules/community/benchmark-url-state";
 
 const CHIP_ACTIVE =
-  "cursor-pointer bg-seal-tint px-2.5 py-1 text-ink transition-colors duration-150";
+  "cursor-pointer bg-seal-tint px-inset-control-compact-x py-inset-control-compact-y text-ink transition-colors duration-150";
 const CHIP_IDLE =
-  "cursor-pointer px-2.5 py-1 text-ink-3 transition-colors duration-150 hover:text-ink";
+  "cursor-pointer px-inset-control-compact-x py-inset-control-compact-y text-ink-3 transition-colors duration-150 hover:text-ink";
 
 const GROUP_OPTIONS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
 const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
@@ -113,8 +113,8 @@ export function BenchmarksToolbar({
   );
 
   return (
-    <div className="space-y-3 pt-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-rel-group pt-rel-cluster">
+      <div className="flex flex-wrap items-center gap-rel-tight">
         <div className="relative min-w-[240px] flex-1">
           <Search
             aria-hidden="true"
@@ -132,14 +132,14 @@ export function BenchmarksToolbar({
         </div>
         <Link
           href={asRoute(localizePath("/me", locale))}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-ink bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors duration-100 hover:bg-transparent hover:text-ink"
+          className="inline-flex h-9 shrink-0 items-center gap-rel-atomic border border-ink bg-ink px-inset-control-x font-mono text-xs text-paper no-underline transition-colors duration-100 hover:bg-transparent hover:text-ink"
         >
           {t.manageSubmissions}
           <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
         </Link>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-rel-tight">
         <FacetSelect
           label={t.hardwareFilterAria}
           allLabel={t.allHardware}
@@ -199,7 +199,7 @@ export function BenchmarksToolbar({
                 type="button"
                 aria-pressed={state.platform === val}
                 onClick={() => onChange({ platform: val })}
-                className={`${state.platform === val ? CHIP_ACTIVE : CHIP_IDLE} inline-flex items-center gap-1.5`}
+                className={`${state.platform === val ? CHIP_ACTIVE : CHIP_IDLE} inline-flex items-center gap-rel-atomic`}
               >
                 {val !== "all" ? <PlatformLogo platform={val} /> : null}
                 <span>{label}</span>

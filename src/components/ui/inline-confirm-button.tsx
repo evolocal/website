@@ -41,14 +41,14 @@ export function InlineConfirmButton({
   }
 
   return (
-    <div className="space-y-3 border border-red/40 bg-red-tint p-3">
+    <div className="space-y-rel-group border border-red/40 bg-red-tint p-inset-nested-sm">
       {warning && <p className="text-xs leading-relaxed text-red">{warning}</p>}
       {error && (
-        <p role="alert" className="border border-red/40 bg-paper px-2.5 py-1.5 text-xs text-red">
+        <p role="alert" className="border border-red/40 bg-paper px-inset-nested-sm py-inset-control-compact-y text-xs text-red">
           {locale === "zh" ? `操作失败：${error}` : `Action failed: ${error}`}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-rel-tight">
         <Button
           variant="danger"
           size="sm"

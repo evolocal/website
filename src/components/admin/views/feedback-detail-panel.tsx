@@ -99,7 +99,7 @@ export function FeedbackDetailPanel({
             <button
               type="button"
               onClick={onMobileBack}
-              className="mr-1 inline-flex cursor-pointer items-center gap-1 border border-rule px-2 py-0.5 text-ink hover:border-ink lg:hidden"
+              className="mr-1 inline-flex cursor-pointer items-center gap-rel-atomic border border-rule px-inset-micro-x py-inset-control-compact-y text-ink hover:border-ink lg:hidden"
             >
               <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
               列表
@@ -146,13 +146,13 @@ export function FeedbackDetailPanel({
           )}
         </div>
 
-        <h2 className="mt-2.5 text-xl leading-snug tracking-[-0.015em] text-balance text-ink">
+        <h2 className="mt-rel-group text-xl leading-snug tracking-[-0.015em] text-balance text-ink">
           <strong>{item.title}</strong>
         </h2>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-rel-cluster flex flex-wrap items-center gap-rel-tight">
           <span className="font-mono text-[11px] tracking-[0.06em] text-ink-3">处理状态</span>
-          <div className="inline-flex flex-wrap gap-1.5" role="group" aria-label="切换工单处理状态">
+          <div className="inline-flex flex-wrap gap-rel-tight" role="group" aria-label="切换工单处理状态">
             {FEEDBACK_STATUSES.map((s) => {
               const active = s === item.status;
               const style = FEEDBACK_STATUS_STYLE[s];
@@ -164,7 +164,7 @@ export function FeedbackDetailPanel({
                   aria-pressed={active}
                   disabled={statusSaving !== null}
                   onClick={() => void handleStatusChange(s)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 font-mono text-xs transition-colors duration-150 disabled:cursor-wait ${
+                  className={`inline-flex cursor-pointer items-center gap-rel-atomic border px-inset-control-compact-x py-inset-control-compact-y font-mono text-xs transition-colors duration-150 disabled:cursor-wait ${
                     active
                       ? style.segmentActive
                       : "border-rule bg-transparent text-ink-2 hover:border-ink hover:text-ink"
@@ -181,11 +181,11 @@ export function FeedbackDetailPanel({
         </div>
 
         {hasEnvBar && (
-          <dl className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule/75 pt-3 font-mono text-xs">
+          <dl className="mt-rel-cluster flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-tight border-t border-rule/75 pt-rel-group font-mono text-xs">
             {item.error_code && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-rel-atomic">
                 <dt className="sr-only">错误码</dt>
-                <dd className="bg-amber/12 px-2 py-0.5 text-amber">{item.error_code}</dd>
+                <dd className="bg-amber/12 px-inset-micro-x py-inset-micro-y text-amber">{item.error_code}</dd>
               </div>
             )}
             {item.app_version && (
@@ -221,11 +221,11 @@ export function FeedbackDetailPanel({
         <section aria-label="用户描述">
           <p className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">用户描述</p>
           {item.description.trim() ? (
-            <div className="mt-2 border-l-2 border-l-seal bg-ink/[0.025] px-4 py-3.5 text-[15px] leading-7 text-pretty whitespace-pre-wrap text-ink">
+            <div className="mt-rel-tight border-l-2 border-l-seal bg-ink/[0.025] p-inset-nested text-[15px] leading-7 text-pretty whitespace-pre-wrap text-ink">
               {item.description}
             </div>
           ) : (
-            <p className="mt-1.5 text-sm text-ink-3">
+            <p className="mt-rel-tight text-sm text-ink-3">
               用户未填写文字说明{hasDiagnostics ? "，请结合下方诊断信息排查。" : "。"}
             </p>
           )}
@@ -279,7 +279,7 @@ export function FeedbackDetailPanel({
             className="mt-2 bg-paper text-sm"
           />
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-rel-group flex flex-wrap items-center justify-between gap-rel-tight">
             <div className="flex items-center gap-2">
               <Button
                 variant="solid"

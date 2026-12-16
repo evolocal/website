@@ -59,14 +59,14 @@ export function CommunityToolSpotlight({
   return (
     <section
       aria-label={t.ariaLabel}
-      className="relative mt-7 border border-ink px-5 py-5 sm:px-7 sm:py-6"
+      className="relative mt-7 border border-ink p-inset-surface"
     >
       <CropMarks />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
         <div className="tool-logo-trigger flex min-w-0 items-start gap-4">
           <ToolLogo slug={item.slug} name={item.name} size="lg" eager />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-rel-group gap-y-rel-atomic">
               <h2 className="font-display text-[22px] leading-7 tracking-[-0.02em] text-ink">
                 {hasDetailPage ? (
                   <Link href={detailHref} className="transition-colors duration-150 hover:text-seal">
@@ -76,7 +76,7 @@ export function CommunityToolSpotlight({
                   item.name
                 )}
               </h2>
-              <span className="bg-ink px-1.5 py-0.5 font-mono text-[11px] leading-4 tracking-[0.08em] text-paper">
+              <span className="bg-ink px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-4 tracking-[0.08em] text-paper">
                 {t.badge}
               </span>
               <span className="font-mono text-xs leading-5 tracking-[0.06em] text-seal">
@@ -84,20 +84,20 @@ export function CommunityToolSpotlight({
               </span>
             </div>
 
-            <p className="mt-1.5 max-w-[60ch] text-[15px] leading-relaxed text-ink-2 text-pretty">
+            <p className="mt-rel-tight max-w-[60ch] text-[15px] leading-relaxed text-ink-2 text-pretty">
               {item.tagline}
             </p>
 
-            <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs leading-5 text-ink-3">
+            <ul className="mt-rel-group flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic font-mono text-xs leading-5 text-ink-3">
               <li>{platformSummary(item.platforms, 3, locale)}</li>
               {t.pillars.map((pillar) => (
-                <li key={pillar} className="inline-flex items-center gap-1.5">
+                <li key={pillar} className="inline-flex items-center gap-rel-atomic">
                   <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
                   <span>{pillar}</span>
                 </li>
               ))}
               {item.stars !== null && (
-                <li className="inline-flex items-center gap-1 text-ink-2">
+                <li className="inline-flex items-center gap-rel-atomic text-ink-2">
                   <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
                   <span>{item.stars.toLocaleString("en-US")}</span>
                 </li>
@@ -106,7 +106,7 @@ export function CommunityToolSpotlight({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
+        <div className="flex flex-wrap items-center gap-rel-group lg:shrink-0">
           {hasDetailPage && (
             <ButtonLink href={detailHref} variant="solid" size="sm">
               {t.viewDetails}

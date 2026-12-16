@@ -101,7 +101,7 @@ export function ExpandToggle({
       type="button"
       aria-expanded={expanded}
       onClick={onToggle}
-      className="mt-2 inline-flex cursor-pointer items-center gap-1 font-mono text-[11px] text-ink-3 transition-colors duration-150 hover:text-seal"
+      className="mt-rel-tight inline-flex cursor-pointer items-center gap-rel-atomic font-mono text-[11px] text-ink-3 transition-colors duration-150 hover:text-seal"
     >
       <ChevronDown
         aria-hidden="true"
@@ -132,7 +132,7 @@ export function GroupHeading({
   const label =
     groupBy === "quant" && group.key === UNLABELED_QUANT ? t.toolbar.unlabeledQuant : group.label;
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <div className="flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic">
       <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{prefix}</span>
       <span className="text-[15px] text-ink">{label}</span>
       <span className="font-mono text-[11px] text-ink-3">
@@ -160,12 +160,12 @@ export function SortHeader({
   return (
     <th
       aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-      className={`whitespace-nowrap py-2.5 font-normal ${className}`}
+      className={`whitespace-nowrap py-inset-row-y font-normal ${className}`}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-1 tracking-[0.12em] transition-colors duration-150 hover:text-ink ${
+        className={`inline-flex cursor-pointer items-center gap-rel-atomic tracking-[0.12em] transition-colors duration-150 hover:text-ink ${
           active ? "text-ink" : ""
         }`}
       >

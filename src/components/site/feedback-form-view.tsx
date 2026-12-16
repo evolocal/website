@@ -287,7 +287,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t.titlePlaceholder}
-            className="mt-1.5"
+            className="mt-rel-tight"
           />
         </Field>
 
@@ -312,7 +312,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t.descriptionPlaceholders[category]}
-            className="mt-1.5"
+            className="mt-rel-tight"
           />
         </Field>
 
@@ -321,7 +321,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             type="button"
             aria-expanded={showEnv}
             onClick={() => setShowEnv((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs tracking-[0.06em] text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex cursor-pointer items-center gap-rel-atomic font-mono text-xs tracking-[0.06em] text-ink-2 transition-colors hover:text-ink"
           >
             <ChevronDown
               size={14}
@@ -340,7 +340,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
                   value={errorCode}
                   onChange={(e) => setErrorCode(e.target.value)}
                   placeholder={t.errorCodePlaceholder}
-                  className="mt-1.5 font-mono text-xs"
+                  className="mt-rel-tight font-mono text-xs"
                 />
               </Field>
               <Field htmlFor="feedback-app-version" label={t.appVersionLabel}>
@@ -349,7 +349,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
                   value={appVersion}
                   onChange={(e) => setAppVersion(e.target.value)}
                   placeholder={t.appVersionPlaceholder}
-                  className="mt-1.5 font-mono text-xs"
+                  className="mt-rel-tight font-mono text-xs"
                 />
               </Field>
               <Field htmlFor="feedback-os" label={t.osLabel}>
@@ -358,7 +358,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
                   value={osPlatform}
                   onChange={(e) => setOsPlatform(e.target.value)}
                   placeholder={t.osPlaceholder}
-                  className="mt-1.5 text-sm"
+                  className="mt-rel-tight text-sm"
                 />
               </Field>
               <Field htmlFor="feedback-hardware" label={t.hardwareLabel}>
@@ -367,7 +367,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
                   value={hardwareLabel}
                   onChange={(e) => setHardwareLabel(e.target.value)}
                   placeholder={t.hardwarePlaceholder}
-                  className="mt-1.5 text-sm"
+                  className="mt-rel-tight text-sm"
                 />
               </Field>
             </div>

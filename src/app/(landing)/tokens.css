@@ -19,15 +19,15 @@
   --radius-pill: 0;
   --rule-hair: 1px;
 
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 16px;
+  --space-xs: var(--space-rel-tight);
+  --space-sm: var(--space-rel-group);
+  --space-md: var(--space-rel-cluster);
 
   --dur-micro: 120ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --container: 1440px;
-  --gutter: 64px;
+  --container: var(--layout-container);
+  --gutter: var(--space-inset-page-x);
 }
 
 .dark .vantage-root {
@@ -35,16 +35,4 @@
   --color-paper-3: color-mix(in oklab, var(--paper) 88%, var(--ink) 12%);
   --color-control-border: color-mix(in oklab, var(--ink-3) 76%, var(--paper) 24%);
   --color-accent-hi: color-mix(in oklab, var(--seal) 88%, var(--ink) 12%);
-}
-
-@media (max-width: 60rem) {
-  .vantage-root {
-    --gutter: 24px;
-  }
-}
-
-@media (max-width: 40rem) {
-  .vantage-root {
-    --gutter: 16px;
-  }
 }

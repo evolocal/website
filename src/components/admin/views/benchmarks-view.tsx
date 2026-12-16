@@ -62,14 +62,14 @@ function BenchmarkCard({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-semibold text-ink">#{item.id}</span>
           <span className="font-mono text-sm text-ink">{item.artifact_id}</span>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-2">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-2">
             {item.engine} / {item.backend}
           </span>
-          <span className="border border-rule px-1.5 py-0.5 font-mono text-xs text-ink-3">
+          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-3">
             {item.suite}@{item.bundle_version} · 推理:{item.reasoning_mode}
           </span>
           {item.binding_confidence === "unmatched_local" && (
-            <span className="border border-amber px-1.5 py-0.5 font-mono text-xs text-amber">
+            <span className="border border-amber px-inset-micro-x py-inset-micro-y font-mono text-xs text-amber">
               unmatched_local
             </span>
           )}
@@ -223,7 +223,7 @@ export function BenchmarksView() {
               key={tab}
               type="button"
               onClick={() => router.push(asRoute(`/admin/benchmarks?status=${tab}`))}
-              className={`cursor-pointer border px-3 py-1.5 font-mono text-xs tracking-[0.08em] transition-colors ${
+              className={`cursor-pointer border px-inset-control-compact-x py-inset-control-y font-mono text-xs tracking-[0.08em] transition-colors ${
                 active
                   ? "border-ink bg-ink text-paper"
                   : "border-rule text-ink-2 hover:border-ink hover:text-ink"

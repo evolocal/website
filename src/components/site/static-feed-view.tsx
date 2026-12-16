@@ -258,7 +258,7 @@ export function StaticFeedView({
           {chips.length > 0 && (
             <Link
               href={asRoute(feedPath)}
-              className="mt-4 inline-flex items-center gap-1.5 border border-ink px-3 py-1.5 text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+              className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
             >
               <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
               {t.common.clearFilters}

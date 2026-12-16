@@ -38,7 +38,7 @@ export interface FilterGroupData {
 function FilterGroup({ title, options, active }: FilterGroupData) {
   return (
     <div>
-      <h2 className="token-label border-b border-rule pb-2 text-ink-3">{title}</h2>
+      <h2 className="token-label border-b border-rule pb-rel-tight text-ink-3">{title}</h2>
       <ul>
         {options.map((option) => {
           const isActive = option.value !== "" && active === option.value;
@@ -49,7 +49,7 @@ function FilterGroup({ title, options, active }: FilterGroupData) {
                 aria-current={isActive ? "true" : undefined}
                 title={option.hint}
                 className={cn(
-                  "flex items-baseline gap-2.5 py-1.5 text-sm leading-6 transition-colors hover:text-seal",
+                  "flex items-baseline gap-rel-tight py-inset-row-compact-y text-sm leading-6 transition-colors hover:text-seal",
                   isActive ? "font-medium text-ink" : "text-ink-2",
                 )}
               >
@@ -74,7 +74,7 @@ function FilterGroup({ title, options, active }: FilterGroupData) {
 
 export function FilterPanel({ groups, className }: { groups: FilterGroupData[]; className?: string }) {
   return (
-    <div className={cn("space-y-8", className)}>
+    <div className={cn("space-y-rel-section", className)}>
       {groups.map((group) => (
         <FilterGroup key={group.title} {...group} />
       ))}
@@ -95,12 +95,12 @@ export function ActiveFilters({
   const removeFilterSr = getContentMessages(locale).common.removeFilterSr;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-rel-tight">
       {chips.map((chip) => (
         <a
           key={chip.key}
           href={chip.href}
-          className="inline-flex max-w-full items-center gap-1.5 bg-seal-tint/70 px-2 py-0.5 text-[13px] leading-5 text-ink hover:bg-seal-tint"
+          className="inline-flex max-w-full items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
         >
           <span className="truncate">{chip.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
@@ -122,13 +122,13 @@ export function SortLinks({
   options: Array<{ value: string; label: string; href: string }>;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-1">
+    <div role="group" aria-label={label} className="flex items-center gap-rel-atomic">
       {options.map((option) =>
         option.value === current ? (
           <span
             key={option.value}
             aria-current="true"
-            className="inline-flex h-8 items-center bg-ink px-2.5 font-mono text-[13px] leading-5 text-paper"
+            className="inline-flex h-8 items-center bg-ink px-inset-control-compact-x font-mono text-[13px] leading-5 text-paper"
           >
             {option.label}
           </span>
@@ -136,7 +136,7 @@ export function SortLinks({
           <Link
             key={option.value}
             href={asRoute(option.href)}
-            className="inline-flex h-8 items-center px-2.5 font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex h-8 items-center px-inset-control-compact-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-ink"
           >
             {option.label}
           </Link>

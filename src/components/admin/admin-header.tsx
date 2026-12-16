@@ -23,7 +23,7 @@ const ITEMS = [
 
 function NavList({ pathname }: { pathname: string | null }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-6 gap-y-1">
+    <ul className="flex flex-wrap items-center gap-x-rel-block gap-y-rel-atomic">
       {ITEMS.map((item) => {
         const active = pathname !== null && ("exact" in item ? pathname === item.href : pathname.startsWith(item.href));
         return (
@@ -32,7 +32,7 @@ function NavList({ pathname }: { pathname: string | null }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex py-2 font-mono text-xs leading-none tracking-[0.16em] uppercase transition-colors hover:text-ink",
+                "inline-flex py-inset-control-y font-mono text-xs leading-none tracking-[0.16em] uppercase transition-colors hover:text-ink",
                 active ? "text-ink underline underline-offset-[6px]" : "text-bar-muted",
               )}
             >
@@ -74,11 +74,11 @@ export function AdminHeader({
           {useMounted() ? <NavWithPathname /> : <NavList pathname={null} />}
         </nav>
 
-        <div className="order-2 ml-auto flex items-center gap-2 sm:order-3">
+        <div className="order-2 ml-auto flex items-center gap-rel-tight sm:order-3">
           {adminLogin && (
             <Link
               href="/me"
-              className="hidden border border-rule px-2 py-1 font-mono text-xs leading-none text-ink-2 no-underline transition-colors hover:border-ink hover:text-ink sm:inline-flex"
+              className="hidden border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs leading-none text-ink-2 no-underline transition-colors hover:border-ink hover:text-ink sm:inline-flex"
             >
               @{adminLogin}
             </Link>
@@ -89,7 +89,7 @@ export function AdminHeader({
               type="button"
               disabled={signingOut}
               onClick={() => void onSignOut()}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 px-3 font-mono text-xs leading-none tracking-[0.16em] text-bar-muted uppercase transition-colors hover:text-ink disabled:opacity-50"
+              className="inline-flex h-9 cursor-pointer items-center gap-rel-atomic px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.16em] text-bar-muted uppercase transition-colors hover:text-ink disabled:opacity-50"
             >
               <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden />
               {signingOut ? "退出中" : "退出登录"}

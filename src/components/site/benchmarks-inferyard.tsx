@@ -40,7 +40,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           title={t.starTitle}
           variant="ghost"
           size="sm"
-          className="h-11 shrink-0 gap-1.5 px-0 text-xs tracking-normal text-ink-2 normal-case hover:bg-transparent hover:underline lg:h-8"
+          className="h-11 shrink-0 gap-rel-atomic px-0 text-xs tracking-normal text-ink-2 normal-case hover:bg-transparent hover:underline lg:h-8"
         >
           <Star size={15} strokeWidth={1.5} aria-hidden />
           <span>
@@ -58,7 +58,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           href={INFERYARD_DOWNLOAD_URL}
           size="sm"
           variant="solid"
-          className="h-11 gap-1.5 tracking-normal normal-case lg:h-9"
+          className="h-11 gap-rel-tight tracking-normal normal-case lg:h-9"
         >
           <Download size={16} strokeWidth={1.5} aria-hidden />
           <span>
@@ -68,7 +68,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           </span>
         </ButtonAnchor>
         <details className="group">
-          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 text-[13px] text-seal underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-rel-atomic text-[13px] text-seal underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
             {t.howToSummary}
             <ChevronDown
               size={15}

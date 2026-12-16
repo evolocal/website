@@ -67,7 +67,7 @@ function PlatformLinks({
             target="_blank"
             rel="noopener noreferrer"
             title={t.platformTitle(labels.full, src.repo)}
-            className="inline-flex items-center gap-1 border border-rule-strong px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-2 no-underline transition-colors duration-150 hover:border-seal hover:bg-seal-tint/60 hover:text-seal"
+            className="inline-flex items-center gap-rel-atomic border border-rule-strong px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2 no-underline transition-colors duration-150 hover:border-seal hover:bg-seal-tint/60 hover:text-seal"
           >
             <PlatformLogo platform={src.platform} className="h-3 w-3" />
             <span>{labels.short}</span>
@@ -114,19 +114,19 @@ export function ModelIdentity({
 
   return (
     <div className="min-w-0">
-      <div className={`flex flex-wrap items-baseline ${compact ? "gap-1.5" : "gap-2"}`}>
+      <div className={`flex flex-wrap items-baseline ${compact ? "gap-rel-atomic" : "gap-rel-tight"}`}>
         <span className={titleClass} title={artifactId}>
           {displayTitle}
         </span>
         {quantization ? (
-          <span className="bg-seal-tint/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-2">
+          <span className="bg-seal-tint/60 px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
             {quantization}
           </span>
         ) : null}
       </div>
       {showMetaRow ? (
         <div
-          className={`${compact ? "mt-1" : "mt-1.5"} flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3`}
+          className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3`}
           title={artifactId}
         >
           {authors.primary ? (

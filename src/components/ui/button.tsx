@@ -9,7 +9,7 @@ import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap font-mono text-[13px] leading-none tracking-[0.08em] uppercase transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex cursor-pointer items-center justify-center gap-rel-tight whitespace-nowrap font-mono text-[13px] leading-none tracking-[0.08em] uppercase transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -20,8 +20,8 @@ const buttonVariants = cva(
         danger: "border border-red text-red hover:bg-red hover:text-paper",
       },
       size: {
-        sm: "h-8 px-3",
-        md: "h-10 px-4",
+        sm: "h-8 px-inset-control-compact-x",
+        md: "h-10 px-inset-control-x",
         lg: "h-11 px-5",
       },
     },

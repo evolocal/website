@@ -23,7 +23,7 @@ function MountedLanguageLink({ targetLocale }: { targetLocale: "en" | "zh" }) {
       href={asRoute(href)}
       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
       aria-label={t.language.ariaLabel}
-      className="inline-flex h-8 items-center border border-rule px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
+      className="inline-flex h-8 items-center border border-rule px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
     >
       {t.language.shortTarget}
     </Link>
@@ -43,7 +43,7 @@ export function LanguageToggle({ fallbackHref }: { fallbackHref?: string }) {
         href={asRoute(href)}
         hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
         aria-label={t.language.ariaLabel}
-        className="inline-flex h-8 items-center border border-rule px-2.5 font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
+        className="inline-flex h-8 items-center border border-rule px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
       >
         {t.language.shortTarget}
       </Link>

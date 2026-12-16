@@ -66,7 +66,7 @@ function GalleryCard({
         onClick={(event) => onOpen(row, event.currentTarget)}
         aria-haspopup="dialog"
         aria-label={t.zoomAria(caption)}
-        className="group block aspect-square w-full cursor-zoom-in bg-canvas p-3 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
+        className="group block aspect-square w-full cursor-zoom-in bg-canvas p-inset-nested-sm focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -77,7 +77,7 @@ function GalleryCard({
           className="h-full w-full object-contain"
         />
       </button>
-      <div className="flex flex-1 flex-col gap-2 border-t border-rule px-3 py-2.5">
+      <div className="flex flex-1 flex-col gap-rel-tight border-t border-rule p-inset-nested-sm">
         <ModelIdentity
           artifactId={row.artifact_id}
           title={meta?.title}

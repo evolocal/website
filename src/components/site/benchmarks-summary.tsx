@@ -19,10 +19,10 @@ function Stat({
   accent?: boolean;
 }) {
   return (
-    <div className="min-w-0 bg-paper px-4 py-4 sm:px-5">
+    <div className="min-w-0 bg-paper px-inset-nested py-inset-nested sm:px-5">
       <dt className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{label}</dt>
-      <dd className={`mt-1.5 font-mono text-2xl tabular-nums ${accent ? "text-seal" : "text-ink"}`}>{value}</dd>
-      <p className="mt-1 truncate text-xs text-ink-2" title={title}>
+      <dd className={`mt-rel-tight font-mono text-2xl tabular-nums ${accent ? "text-seal" : "text-ink"}`}>{value}</dd>
+      <p className="mt-rel-atomic truncate text-xs text-ink-2" title={title}>
         {note}
       </p>
     </div>

@@ -26,8 +26,8 @@
   bottom: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
+  gap: var(--space-rel-atomic);
+  padding: var(--space-inset-micro-y) var(--space-inset-micro-x);
   background: var(--ink);
   color: var(--paper);
   font-family: var(--font-mono);
@@ -78,7 +78,7 @@
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
-  padding: clamp(16px, 3vw, 32px);
+  padding: var(--space-inset-plate);
   border: 0;
   background: color-mix(in oklab, var(--paper) 94%, transparent);
   -webkit-backdrop-filter: blur(8px);
@@ -103,7 +103,7 @@
   flex-direction: column;
   width: fit-content;
   max-width: min(94vw, 1440px);
-  max-height: calc(100dvh - clamp(32px, 6vw, 64px));
+  max-height: calc(100dvh - var(--space-inset-plate) * 2);
   border: 1px solid var(--rule-strong);
   background: var(--paper);
 }
@@ -112,9 +112,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-rel-cluster);
   min-height: 44px;
-  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  padding: var(--space-inset-row-compact-y) var(--space-inset-nested-sm) var(--space-inset-row-compact-y) var(--space-inset-nested);
   border-bottom: 1px solid var(--rule);
   flex-shrink: 0;
 }
@@ -134,16 +134,16 @@
 .article-lightbox__actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-rel-tight);
   flex-shrink: 0;
 }
 
 .article-lightbox__btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-rel-atomic);
   height: 30px;
-  padding: 0 10px;
+  padding: 0 var(--space-inset-control-compact-x);
   border: 1px solid var(--rule-strong);
   background: transparent;
   color: var(--ink);
@@ -173,7 +173,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 1rem;
+  padding: var(--space-inset-nested);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -210,7 +210,7 @@
 
 @media (max-width: 40rem) {
   .article-lightbox {
-    padding: 12px;
+    padding: var(--space-inset-nested-sm);
   }
 
   .article-lightbox__plate {
@@ -219,7 +219,7 @@
   }
 
   .article-lightbox__bar {
-    padding: 0.45rem 0.6rem 0.45rem 0.75rem;
+    padding: var(--space-inset-row-compact-y) var(--space-inset-micro-x) var(--space-inset-row-compact-y) var(--space-inset-nested-sm);
   }
 
   .article-lightbox__btn-text--hide-sm {
@@ -227,6 +227,6 @@
   }
 
   .article-lightbox__stage {
-    padding: 0.65rem;
+    padding: var(--space-inset-nested-sm);
   }
 }

@@ -41,7 +41,7 @@
   left: 16px;
   top: -100px;
   z-index: 500;
-  padding: 8px 16px;
+  padding: var(--space-inset-control-y) var(--space-inset-control-x);
   background: var(--ink);
   color: var(--paper);
 }
@@ -63,7 +63,7 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  gap: 8px;
+  gap: var(--space-rel-tight);
   cursor: pointer;
   text-decoration: none;
   transition: background-color 150ms, border-color 150ms, color 150ms;
@@ -71,8 +71,8 @@
 
 .v-btn {
   min-height: 50px;
-  padding: 0 22px;
-  gap: 20px;
+  padding: 0 var(--space-6);
+  gap: var(--space-5);
   border: 1px solid var(--seal);
   background: var(--seal);
   color: var(--paper);
@@ -84,7 +84,7 @@
 }
 
 .v-btn--line {
-  gap: 10px;
+  gap: var(--space-rel-group);
   background: transparent;
   color: var(--ink);
   border-color: var(--ink-3);
@@ -127,12 +127,12 @@
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: center;
-  gap: 36px;
-  padding-block: clamp(28px, calc(10svh - 44px), 64px);
+  gap: var(--space-9);
+  padding-block: var(--space-12);
 }
 
 .v-hero__copy {
-  padding-bottom: 20px;
+  padding-bottom: var(--space-5);
 }
 
 .v-hero h1 {
@@ -150,7 +150,7 @@
 }
 
 .v-hero__lead {
-  margin: 26px 0 0;
+  margin: var(--space-rel-block) 0 0;
   max-width: 24em;
   text-wrap: balance;
   font-size: clamp(17px, 1.35vw, 20px);
@@ -162,8 +162,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 36px;
+  gap: var(--space-rel-cluster);
+  margin-top: var(--space-9);
 }
 
 .v-cloud-stage {
@@ -223,27 +223,27 @@
   }
 
   .vantage-root .v-nav__inner {
-    gap: 8px;
+    gap: var(--space-rel-tight);
   }
 
   .vantage-root .v-nav__end {
-    gap: 6px;
+    gap: var(--space-rel-tight);
     white-space: nowrap;
   }
 
   .v-hero__grid {
-    gap: 16px;
+    gap: var(--space-rel-cluster);
   }
 
   .v-hero__actions {
-    gap: 8px;
+    gap: var(--space-rel-tight);
   }
 
   .v-btn {
     min-height: 46px;
     font-size: 0.9375rem;
-    padding: 0 14px;
-    gap: 8px;
+    padding: 0 var(--space-inset-control-x);
+    gap: var(--space-rel-tight);
   }
 
   .v-cloud-viewport {
@@ -259,8 +259,8 @@
 
   .v-hero__grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    padding-block: 32px 22px;
+    gap: var(--space-rel-section);
+    padding-block: var(--space-rel-section) var(--space-rel-block);
   }
 
   .v-hero__copy {
@@ -272,14 +272,14 @@
   }
 
   .v-hero__lead {
-    margin-top: 16px;
+    margin-top: var(--space-rel-cluster);
     font-size: 1rem;
     line-height: 1.65;
     max-width: 32em;
   }
 
   .v-hero__actions {
-    margin-top: 22px;
+    margin-top: var(--space-rel-block);
   }
 
   .v-cloud-viewport {
@@ -290,7 +290,7 @@
 @media (max-width: 22rem) {
   .v-btn {
     font-size: 0.875rem;
-    padding-inline: 12px;
+    padding-inline: var(--space-inset-control-compact-x);
   }
 }
 

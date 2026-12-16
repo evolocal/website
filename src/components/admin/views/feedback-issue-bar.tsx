@@ -87,15 +87,15 @@ export function FeedbackIssueBar({
 
   return (
     <div className="border-t border-rule pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-rel-group">
+        <div className="flex items-center gap-rel-tight">
           <span className="font-mono text-xs text-ink-3">GitHub Issue</span>
           {item.github_issue_url ? (
             <a
               href={item.github_issue_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 border border-seal/45 bg-seal-tint/50 px-2.5 py-1 font-mono text-xs text-seal no-underline transition-colors hover:border-seal hover:bg-seal-tint"
+              className="inline-flex items-center gap-rel-atomic border border-seal/45 bg-seal-tint/50 px-inset-control-compact-x py-inset-control-compact-y font-mono text-xs text-seal no-underline transition-colors hover:border-seal hover:bg-seal-tint"
             >
               <Link2 size={14} strokeWidth={1.5} aria-hidden="true" />
               <span>
@@ -204,7 +204,7 @@ export function FeedbackIssueBar({
       )}
 
       {fallbackUrl && !item.github_issue_url && (
-        <p className="mt-2.5 border border-rule bg-paper px-3 py-2 font-mono text-xs leading-5 text-ink-2">
+        <p className="mt-rel-group border border-rule bg-paper px-inset-nested-sm py-inset-row-compact-y font-mono text-xs leading-5 text-ink-2">
           已打开预填页面（若被拦截可{" "}
           <a
             href={fallbackUrl}

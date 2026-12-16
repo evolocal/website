@@ -25,18 +25,18 @@ export function FilterLayout({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="relative mt-8 grid items-start gap-x-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+    <div className="relative mt-rel-section grid items-start gap-x-rel-split lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       <span aria-hidden className="absolute inset-y-0 left-[calc(17rem+1.25rem)] hidden w-px bg-rule-strong lg:block" />
 
       <div className="contents">
-        <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-strong pb-2 lg:col-start-2 lg:row-start-1">
+        <div className="flex min-h-9 flex-wrap items-center gap-x-rel-cluster gap-y-rel-tight border-b border-rule-strong pb-rel-tight lg:col-start-2 lg:row-start-1">
           {summary}
           <button
             type="button"
             aria-expanded={open}
             aria-controls="filters"
             onClick={() => setOpen((value) => !value)}
-            className="inline-flex cursor-pointer items-center gap-1 border border-ink px-2.5 py-0.5 text-[13px] leading-5 text-ink transition-colors hover:bg-ink hover:text-paper lg:hidden"
+            className="inline-flex cursor-pointer items-center gap-rel-atomic border border-ink px-inset-control-compact-x py-inset-control-compact-y text-[13px] leading-5 text-ink transition-colors hover:bg-ink hover:text-paper lg:hidden"
           >
             <ChevronDown
               className={cn("h-3.5 w-3.5 transition-transform duration-150", open && "rotate-180")}
