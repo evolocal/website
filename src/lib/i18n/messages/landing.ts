@@ -50,7 +50,7 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
     entriesAria: "Start here",
     inferyard: {
       description:
-        "InferYard is an open-source local AI workbench built by the EvoLocal Lab community. Pick models for your machine, launch local inference servers, and share real benchmark results with peers on similar hardware.",
+        "InferYard is an open-source local AI workbench built by the EvoLocal Lab community. Pick models for your machine, launch local inference servers, and share real benchmark results with peers on similar hardware. Studio ships with the matching inferyard CLI, kept in sync automatically.",
       downloadPrefix: "Download",
       downloadProduct: "Studio",
       viewBenchmarks: "View Benchmarks",
@@ -88,7 +88,7 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
     entriesAria: "从这里开始",
     inferyard: {
       description:
-        "InferYard 是 EvoLocal Lab 社区开发的开源 AI 工作台。用它挑选模型、启动本地推理服务，还能把实测结果分享给使用同款硬件的人。",
+        "InferYard 是 EvoLocal Lab 社区开发的开源 AI 工作台。用它挑选模型、启动本地推理服务，还能把实测结果分享给使用同款硬件的人。下载 Studio 即内置同版本 inferyard CLI，随更新自动同步。",
       downloadPrefix: "下载",
       downloadProduct: "Studio",
       viewBenchmarks: "查看实测榜单",

@@ -73,6 +73,7 @@ it("实测榜单中英文均提供 Studio 下载与 Star 入口，展开后展�
   const guideEn = $en("details");
   expect(guideEn.is("[open]")).toBe(false);
   expect(guideEn.find("summary").text()).toMatch(/upload/i);
+  expect(guideEn.text()).toContain("inferyard CLI");
   expect(guideEn.text()).toContain("New Benchmark");
   expect(guideEn.text()).toContain("Push to Community");
   expect(guideEn.find('a[href="/me"]')).toHaveLength(1);
@@ -80,6 +81,7 @@ it("实测榜单中英文均提供 Studio 下载与 Star 入口，展开后展�
   const $zh = load(renderToStaticMarkup(createElement(InferYardGuide, { locale: "zh" })));
   const guideZh = $zh("details");
   expect(guideZh.find("summary").text()).toContain("上传");
+  expect(guideZh.text()).toContain("inferyard CLI");
   expect(guideZh.text()).toContain("新建测评");
   expect(guideZh.text()).toContain("推送到社区");
   expect(guideZh.find('a[href="/zh/me"]')).toHaveLength(1);

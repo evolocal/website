@@ -4,7 +4,7 @@
     "summary": "InferYard is EvoLocal Lab's open-source workbench for benchmarking and managing local LLMs, offering the Studio desktop app, inferyard CLI, and inferyardd remote agent. It recommends models and engines for your hardware, installs and manages inference engines in one click, runs deterministic evaluations using a human-reviewed frozen Chinese test set and long-context speed benchmarks, records live resource curves, seals raw evidence bundles, and optionally publishes results to the community leaderboard. MIT-licensed.",
     "bestFor": "Users who want to measure local model quality and speed on their own hardware and pick engines and settings accordingly",
     "highlights": [
-      "Includes the Studio desktop workbench and standalone CLI across macOS, Windows, and Linux",
+      "Studio desktop workbench includes the matching inferyard CLI across macOS, Windows, and Linux",
       "Deterministic scoring on a frozen Chinese benchmark set, logging throughput, memory, and thermal curves with sealed evidence",
       "Hardware-aware model and engine recommendations, multi-machine remote management, and optional community leaderboard sharing"
     ],
