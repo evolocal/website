@@ -4,7 +4,7 @@ import path from "node:path";
 import { count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import EmbeddedPostgres from "embedded-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { describe, expect, it } from "vitest";
 
 import * as schema from "@/db/schema";
@@ -65,7 +65,21 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
       await pg.start();
       await pg.createDatabase("seed_test");
       const url = `postgres://postgres:postgres@127.0.0.1:${port}/seed_test`;
+      // pg-pool.end() resolves before underlying client.end() sockets finish closing,
+      // which races with pg.stop() and triggers an unhandled 57P01 error on idle clients.
       const pool = new Pool({ connectionString: url, max: 2 });
+      const activeClients = new Set<PoolClient>();
+      let notifyDrained: (() => void) | null = null;
+      pool.on("connect", (client) => {
+        activeClients.add(client);
+      });
+      pool.on("remove", (client) => {
+        activeClients.delete(client);
+        if (activeClients.size === 0) notifyDrained?.();
+      });
+      pool.on("error", (error) => {
+        if (!pool.ending || (error as { code?: string }).code !== "57P01") throw error;
+      });
       const db = drizzle({ client: pool, schema });
 
       try {
@@ -189,6 +203,15 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
         expect(remainingLegacy).toEqual([]);
       } finally {
         await pool.end();
+        if (activeClients.size > 0) {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 2_000);
+            notifyDrained = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          });
+        }
         await pg.stop();
         fs.rmSync(dataDir, { recursive: true, force: true });
       }
