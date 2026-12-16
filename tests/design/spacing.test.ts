@@ -129,6 +129,16 @@ describe("Gestalt 4px spacing token system", () => {
       expect(isExactMultipleOf4(px), `${layoutKey} resolved to ${px}px, expected multiple of 4px`).toBe(true);
     }
 
+    expect(resolvePx(base["--layout-container"]!, base)).toBe(1440);
+    expect(resolvePx(base["--layout-container-reading"]!, base)).toBe(1152);
+    expect(resolvePx(base["--space-inset-page-x"]!, base)).toBe(16);
+
+    const mediaByCondition = new Map(mediaBlocks.map((b) => [b.condition, b.tokens]));
+    const tabletTokens = { ...base, ...mediaByCondition.get("(min-width: 40rem)") };
+    const desktopTokens = { ...tabletTokens, ...mediaByCondition.get("(min-width: 60rem)") };
+    expect(resolvePx(tabletTokens["--space-inset-page-x"]!, tabletTokens)).toBe(24);
+    expect(resolvePx(desktopTokens["--space-inset-page-x"]!, desktopTokens)).toBe(64);
+
     expect(mediaBlocks.length).toBeGreaterThanOrEqual(3);
     for (const block of mediaBlocks) {
       const merged = { ...base, ...block.tokens };
@@ -171,17 +181,51 @@ describe("Gestalt 4px spacing token system", () => {
     }
   });
 
-  it("enforces Gestalt Common Region nested containment invariants", () => {
+  it("enforces Gestalt Common Region nested containment invariants across all breakpoints", () => {
+    const mediaByCondition = new Map(mediaBlocks.map((b) => [b.condition, b.tokens]));
+    const stages: Array<{ name: string; tokens: Record<string, string> }> = [
+      { name: "mobile (<40rem)", tokens: base },
+      { name: "tablet (40rem..60rem)", tokens: { ...base, ...mediaByCondition.get("(min-width: 40rem)") } },
+      {
+        name: "desktop (>=60rem)",
+        tokens: {
+          ...base,
+          ...mediaByCondition.get("(min-width: 40rem)"),
+          ...mediaByCondition.get("(min-width: 60rem)"),
+        },
+      },
+    ];
+
+    for (const stage of stages) {
+      const px = (name: string) => resolvePx(stage.tokens[name]!, stage.tokens);
+
+      expect(px("--space-inset-page-x"), `${stage.name} L0 >= L1 plate`).toBeGreaterThanOrEqual(
+        px("--space-inset-plate"),
+      );
+      expect(px("--space-inset-plate"), `${stage.name} L1 plate >= surface`).toBeGreaterThanOrEqual(
+        px("--space-inset-surface"),
+      );
+      expect(px("--space-inset-surface"), `${stage.name} L1 surface >= surface-sm`).toBeGreaterThanOrEqual(
+        px("--space-inset-surface-sm"),
+      );
+      expect(px("--space-inset-surface-sm"), `${stage.name} L1 surface-sm >= nested`).toBeGreaterThanOrEqual(
+        px("--space-inset-nested"),
+      );
+      expect(px("--space-inset-nested"), `${stage.name} L2 nested >= nested-sm`).toBeGreaterThanOrEqual(
+        px("--space-inset-nested-sm"),
+      );
+      expect(px("--space-inset-nested-sm"), `${stage.name} L2 nested-sm >= control-y`).toBeGreaterThanOrEqual(
+        px("--space-inset-control-y"),
+      );
+      expect(px("--space-inset-control-y"), `${stage.name} L3 control-y >= micro-y`).toBeGreaterThanOrEqual(
+        px("--space-inset-micro-y"),
+      );
+      expect(px("--space-inset-surface"), `${stage.name} surface >= rel-group`).toBeGreaterThanOrEqual(
+        px("--space-rel-group"),
+      );
+    }
+
     const px = (name: string) => resolvePx(base[name]!, base);
-
-    expect(px("--space-inset-plate")).toBeGreaterThanOrEqual(px("--space-inset-surface"));
-    expect(px("--space-inset-surface")).toBeGreaterThan(px("--space-inset-surface-sm"));
-    expect(px("--space-inset-surface-sm")).toBeGreaterThanOrEqual(px("--space-inset-nested"));
-    expect(px("--space-inset-nested")).toBeGreaterThanOrEqual(px("--space-inset-nested-sm"));
-    expect(px("--space-inset-nested-sm")).toBeGreaterThanOrEqual(px("--space-inset-control-y"));
-    expect(px("--space-inset-control-y")).toBeGreaterThanOrEqual(px("--space-inset-micro-y"));
-
-    expect(px("--space-inset-surface")).toBeGreaterThanOrEqual(px("--space-rel-group"));
     expect(px("--space-inset-control-x")).toBeGreaterThanOrEqual(px("--space-inset-control-compact-x"));
     expect(px("--space-inset-control-compact-x")).toBeGreaterThanOrEqual(px("--space-inset-control-y"));
     expect(px("--space-inset-micro-x")).toBeGreaterThanOrEqual(px("--space-inset-micro-tight-x"));
@@ -222,7 +266,7 @@ describe("Gestalt 4px spacing token system", () => {
     const cssFiles = walkFiles(SRC_DIR, [".css"]);
     const declRe =
       /(?:^|[;{}])\s*((?:padding|margin|scroll-margin|scroll-padding)(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|(?:row-|column-)?gap)\s*:\s*([^;{}]+)/gi;
-    const lengthRe = /(-?\d*\.?\d+)(px|rem|em)\b/gi;
+    const lengthRe = /(-?\d*\.?\d+)(px|rem|em|vw|vh|svw|svh|lvw|lvh|dvw|dvh|vmin|vmax)\b/gi;
 
     const violations: string[] = [];
 

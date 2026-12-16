@@ -15,7 +15,7 @@
   grid-template-columns: 1fr auto;
   align-items: start;
   align-content: start;
-  padding: var(--space-inset-surface) clamp(var(--space-4), 2vw, var(--space-8));
+  padding: var(--space-inset-surface) var(--space-inset-plate);
   text-decoration: none;
   transition: background-color 150ms;
 }
@@ -65,7 +65,7 @@
 }
 
 .v-hardware {
-  padding-block: clamp(60px, 7.5vw, 112px) var(--space-18);
+  padding-block: var(--space-24) var(--space-18);
 }
 
 .v-section-head,
@@ -87,7 +87,7 @@
 .v-specimens {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(var(--space-4), 2vw, var(--space-8));
+  gap: 0 var(--space-rel-section);
 }
 
 .v-hw-plate {
@@ -266,6 +266,10 @@
 
   .v-entries li:nth-child(n + 3) {
     border-top: 1px solid var(--rule);
+  }
+
+  .v-hardware {
+    padding-block: var(--space-16) var(--space-12);
   }
 
   .v-specimens {

@@ -19,10 +19,16 @@
 .docs-grid {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr) 208px;
-  gap: clamp(var(--space-7), 3vw, var(--space-rel-chapter));
+  gap: var(--space-rel-chapter);
   align-items: start;
   padding-top: var(--space-rel-block);
   padding-bottom: var(--space-rel-cluster);
+}
+
+@media (max-width: 80rem) {
+  .docs-grid {
+    gap: var(--space-rel-section);
+  }
 }
 
 .docs-main {

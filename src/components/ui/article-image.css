@@ -78,7 +78,7 @@
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: var(--space-inset-plate);
   border: 0;
   background: color-mix(in oklab, var(--paper) 94%, transparent);
   -webkit-backdrop-filter: blur(8px);
@@ -103,7 +103,7 @@
   flex-direction: column;
   width: fit-content;
   max-width: min(94vw, 1440px);
-  max-height: calc(100dvh - clamp(32px, 6vw, 64px));
+  max-height: calc(100dvh - var(--space-inset-plate) * 2);
   border: 1px solid var(--rule-strong);
   background: var(--paper);
 }

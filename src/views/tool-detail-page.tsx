@@ -138,7 +138,7 @@ async function ToolBody({
         </ol>
       </nav>
 
-      <header className="relative mt-9 border border-rule-strong px-6 py-10 sm:px-10 sm:py-12 lg:pr-40">
+      <header className="relative mt-9 border border-rule-strong px-inset-plate py-8 sm:py-10 lg:px-10 lg:py-12 lg:pr-40">
         <CropMarks />
         <VerifyStamp
           date={tool.verifiedAt}

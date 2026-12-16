@@ -59,7 +59,7 @@ export function CommunityToolSpotlight({
   return (
     <section
       aria-label={t.ariaLabel}
-      className="relative mt-7 border border-ink px-5 py-5 sm:px-7 sm:py-6"
+      className="relative mt-7 border border-ink p-inset-surface"
     >
       <CropMarks />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">

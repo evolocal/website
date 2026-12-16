@@ -39,8 +39,8 @@
   --space-inset-page-y: var(--space-10);
   --space-footer-gap: var(--space-14);
 
-  --space-inset-plate: var(--space-8);
-  --space-inset-surface: var(--space-6);
+  --space-inset-plate: var(--space-4);
+  --space-inset-surface: var(--space-4);
   --space-inset-surface-sm: var(--space-4);
 
   --space-inset-nested: var(--space-4);
@@ -61,6 +61,8 @@
 @media (min-width: 40rem) {
   :root {
     --space-inset-page-x: var(--space-6);
+    --space-inset-plate: var(--space-6);
+    --space-inset-surface: var(--space-6);
     --space-footer-gap: var(--space-20);
   }
 }
@@ -68,6 +70,7 @@
 @media (min-width: 60rem) {
   :root {
     --space-inset-page-x: var(--space-16);
+    --space-inset-plate: var(--space-8);
     --space-footer-gap: var(--space-30);
   }
 }

@@ -34,8 +34,8 @@
 | L0 页面壳 | `--space-inset-page-x` | `inset-page-x` | 16 / 24 / 64px | 全站左右页边（`<40rem` / `40rem` / `60rem`） |
 | L0 页面壳 | `--space-inset-page-y` | `inset-page-y` | 40 / 56px | 页面上下留白（`<64rem` / `64rem`） |
 | L0 页面壳 | `--space-footer-gap` | — | 56 / 80 / 120px | 主内容到页脚顶距（`<40rem` / `40rem` / `60rem`） |
-| L1 主面 | `--space-inset-plate` | `inset-plate` | 32px | 重点图版、特性展示面 |
-| L1 主面 | `--space-inset-surface` | `inset-surface` | 24px | 标准卡片、面板、对话框、帮助框 |
+| L1 主面 | `--space-inset-plate` | `inset-plate` | 16 / 24 / 32px | 重点图版、特性展示面（`<40rem` / `40rem` / `60rem`，始终 `<= L0`） |
+| L1 主面 | `--space-inset-surface` | `inset-surface` | 16 / 24 / 24px | 标准卡片、面板、对话框、帮助框（`<40rem` / `40rem` / `60rem`，始终 `<= L0`） |
 | L1 主面 | `--space-inset-surface-sm` | `inset-surface-sm` | 16px | 窄屏/紧凑主面 |
 | L2 嵌套区与行 | `--space-inset-nested` | `inset-nested` | 16px | 嵌套井、KPI 格、代码块、引文缩进、宽舒测评行 |
 | L2 嵌套区与行 | `--space-inset-nested-sm` | `inset-nested-sm` | 12px | 紧凑嵌套格、表格单元格、画廊元信息区 |
@@ -49,7 +49,7 @@
 | L4 微标签 | `--space-inset-micro-tight-x` | `inset-micro-tight-x` | 4px | 紧凑行内代码/快捷键/Logo 内边距 |
 | L4 微标签 | `--space-inset-micro-y` | `inset-micro-y` | 4px | 带背景或描边微标签上下内边距 |
 
-**阅读宽度。** 专题正文里每个块（段落、列表、引文、标题）最宽 612px，即 17px 正文下 36 个汉字；对比表不受这个限制。首页导读最宽 42rem；列表行的描述和条目说明最宽 64ch；空状态与出错页的说明最宽 48–52ch；关于页整页最宽 44rem；技术方案列表最宽 48rem。标题与图版名称/定位语用 `text-wrap: balance`，导读、段落和列表描述用 `text-wrap: pretty`。
+**阅读宽度。** 专题正文里每个块（段落、列表、引文、标题）最宽 612px，即 17px 正文下 36 个汉字；对比表不受这个限制。首页导读最宽 42rem；列表行的描述和条目说明最宽 64ch；空状态与出错页的说明最宽 48–52ch；技术方案列表最宽 48rem。标题与图版名称/定位语用 `text-wrap: balance`，导读、段落和列表描述用 `text-wrap: pretty`。
 
 **视口断点。** 用到 Tailwind 默认断点里的三个：`sm` 640px、`lg` 1024px、`xl` 1280px。
 

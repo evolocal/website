@@ -435,10 +435,6 @@
 }
 
 @media (max-width: 48rem) {
-  .ab-polarity__pane {
-    padding: var(--space-inset-surface) var(--space-5);
-  }
-
   .ab-close__link {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-rel-atomic) var(--space-rel-group);

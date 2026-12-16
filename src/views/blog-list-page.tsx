@@ -89,7 +89,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
         </div>
       ) : (
         <>
-          <article className="relative mt-8 border border-rule-strong p-6 sm:p-8">
+          <article className="relative mt-8 border border-rule-strong p-inset-plate">
             <CropMarks />
 
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
