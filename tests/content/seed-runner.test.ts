@@ -4,7 +4,7 @@ import path from "node:path";
 import { count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import EmbeddedPostgres from "embedded-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { describe, expect, it } from "vitest";
 
 import * as schema from "@/db/schema";
@@ -68,18 +68,17 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
       // pg-pool.end() resolves before underlying client.end() sockets finish closing,
       // which races with pg.stop() and triggers an unhandled 57P01 error on idle clients.
       const pool = new Pool({ connectionString: url, max: 2 });
-      let activeClients = 0;
-      let isClosing = false;
+      const activeClients = new Set<PoolClient>();
       let notifyDrained: (() => void) | null = null;
-      pool.on("connect", () => {
-        activeClients += 1;
+      pool.on("connect", (client) => {
+        activeClients.add(client);
       });
-      pool.on("remove", () => {
-        activeClients = Math.max(0, activeClients - 1);
-        if (activeClients === 0) notifyDrained?.();
+      pool.on("remove", (client) => {
+        activeClients.delete(client);
+        if (activeClients.size === 0) notifyDrained?.();
       });
       pool.on("error", (error) => {
-        if (!isClosing) throw error;
+        if (!pool.ending || (error as { code?: string }).code !== "57P01") throw error;
       });
       const db = drizzle({ client: pool, schema });
 
@@ -203,16 +202,14 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
           .where(eq(schema.tools.slug, "legacy-tool"));
         expect(remainingLegacy).toEqual([]);
       } finally {
-        isClosing = true;
         await pool.end();
-        if (activeClients > 0) {
+        if (activeClients.size > 0) {
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, 2_000);
             notifyDrained = () => {
               clearTimeout(timer);
               resolve();
             };
-            if (activeClients === 0) notifyDrained();
           });
         }
         await pg.stop();
