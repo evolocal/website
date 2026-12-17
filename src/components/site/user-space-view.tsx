@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
@@ -199,7 +200,8 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                       {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs text-ink">
-                      {row.pass_rate !== null ? `${(row.pass_rate * 100).toFixed(1)}%` : "—"}
+                      <div>{row.pass_rate !== null ? `${(row.pass_rate * 100).toFixed(1)}%` : "—"}</div>
+                      <OsInlineBreakdown scores={row.category_scores} className="mt-rel-atomic" />
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
                       {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}

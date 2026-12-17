@@ -1,5 +1,6 @@
 import type {
   BindingConfidence,
+  CategoryScoresRecord,
   ReasoningMode,
   SpeedMetric,
   SubmissionStatus,
@@ -94,6 +95,7 @@ export interface AdminBenchmarkRow {
   reject_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
+  category_scores?: CategoryScoresRecord | null;
 }
 
 export interface AdminToolSummaryRow {

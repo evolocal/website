@@ -18,6 +18,7 @@ import {
 
 import type {
   BindingConfidence,
+  CategoryScoresRecord,
   ReasoningMode,
   SpeedMetric,
   SubmissionStatus,
@@ -316,6 +317,7 @@ export const benchmarkSubmissions = pgTable(
     latencyP50Ms: doublePrecision("latency_p50_ms"),
     latencyP95Ms: doublePrecision("latency_p95_ms"),
     contextSize: integer("context_size"),
+    categoryScores: jsonb("category_scores").$type<CategoryScoresRecord | null>(),
     hardwareLabel: text("hardware_label").notNull(),
     hardwareClass: text("hardware_class").notNull(),
     sourceManifestSha256: text("source_manifest_sha256").notNull(),
@@ -363,6 +365,10 @@ export const benchmarkSubmissions = pgTable(
     check(
       "benchmark_submissions_metrics_nonneg_check",
       sql`coalesce(${t.peakGpuMemBytes}, 0) >= 0 and coalesce(${t.decodeTps}, 0) >= 0 and coalesce(${t.outputTps}, 0) >= 0 and coalesce(${t.latencyP50Ms}, 0) >= 0 and coalesce(${t.latencyP95Ms}, 0) >= 0 and coalesce(${t.contextSize}, 1) >= 1`,
+    ),
+    check(
+      "benchmark_submissions_category_scores_object_check",
+      sql`${t.categoryScores} is null or jsonb_typeof(${t.categoryScores}) = 'object'`,
     ),
   ],
 ).enableRLS();

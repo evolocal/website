@@ -2,6 +2,7 @@ import {
   extractModelSources,
   type ModelHostLink,
 } from "@/modules/community/catalog-sources";
+import { parseCategoryScores, type CategoryScoresRecord } from "@/modules/community/os-ops";
 import { SVG_SUITE } from "@/modules/community/suites";
 
 export {
@@ -62,6 +63,7 @@ export interface OfficialBenchmarkEntry {
   latency_p95_ms: number | null;
   context_size: number | null;
   measured_at: string;
+  category_scores?: CategoryScoresRecord | null;
 }
 
 interface RawArtifact {
@@ -98,6 +100,7 @@ interface RawEvidenceEntry {
   context_size?: unknown;
   hardware_label?: unknown;
   measured_at?: unknown;
+  category_scores?: unknown;
 }
 
 function asNumberOrNull(value: unknown): number | null {
@@ -190,7 +193,7 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
         (passed !== null && total !== null && total > 0 ? passed / total : null);
 
       rows.push({
-        id: `${artifactId}|${idx}|${engine}|${backend}|${reasoningMode}`,
+        id: `${artifactId}|${idx}|${suite}|${engine}|${backend}|${reasoningMode}`,
         artifact_id: artifactId,
         model_title: info.title,
         quantization: info.quantization,
@@ -219,6 +222,7 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
         latency_p95_ms: asNonNegativeOrNull(item.latency_p95_ms),
         context_size: asNonNegativeOrNull(item.context_size),
         measured_at: asNonEmptyString(item.measured_at),
+        category_scores: parseCategoryScores(item.category_scores),
       });
     });
   }

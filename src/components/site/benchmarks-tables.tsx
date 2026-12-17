@@ -11,6 +11,7 @@ import {
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
 import { MobileCards } from "@/components/site/benchmarks-mobile";
+import { OsScoreCell } from "@/components/site/os-ops-scores";
 import {
   ExpandToggle,
   GroupHeading,
@@ -38,6 +39,7 @@ import {
   type BenchmarkTab,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
+import { OS_OPS_PLATFORMS, OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 export const BENCHMARK_PAGE_SIZE = 20;
 
@@ -48,6 +50,7 @@ export interface BenchmarkTableProps {
   showRank: boolean;
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
+  suite?: string;
   activeMatchKey?: string | null;
   unit?: string;
   locale?: Locale;
@@ -60,11 +63,13 @@ function DesktopTable({
   showRank,
   sort,
   onSort,
+  osOpsMode,
   activeMatchKey,
   expanded,
   onToggle,
   locale,
-}: Omit<BenchmarkTableProps, "unit" | "locale"> & {
+}: Omit<BenchmarkTableProps, "unit" | "locale" | "suite"> & {
+  osOpsMode: boolean;
   expanded: Set<string>;
   onToggle: (key: string) => void;
   locale: Locale;
@@ -74,7 +79,7 @@ function DesktopTable({
   const labels = getColumnLabels(kind, locale);
   const rankColumn = showRank || groupBy === "hardware";
   const dimension = isDimensionGroup(groupBy);
-  const columnCount = (rankColumn ? 1 : 0) + 7;
+  const columnCount = (rankColumn ? 1 : 0) + (osOpsMode ? 10 : 7);
   return (
     <ScrollArea axis="x" stickyHorizontal className="hidden @min-[64rem]:block">
       <table className="w-full border-collapse border-y border-ink text-left text-sm">
@@ -86,6 +91,17 @@ function DesktopTable({
             </th>
             <th className="whitespace-nowrap py-inset-row-y pr-4 font-normal">{t.hardwareEngine}</th>
             <SortHeader label={labels.pass} sortKey="pass_rate" sort={sort} onSort={onSort} className="w-32 pr-4" />
+            {osOpsMode &&
+              OS_OPS_PLATFORMS.map((platform) => (
+                <SortHeader
+                  key={platform.key}
+                  label={platform.label}
+                  sortKey={platform.key}
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-28 pr-4"
+                />
+              ))}
             <SortHeader label={labels.speed} sortKey="speed" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.memory} sortKey="memory" sort={sort} onSort={onSort} className="w-28 pr-4" />
             <SortHeader label={labels.latency} sortKey="latency" sort={sort} onSort={onSort} className="w-28 pr-4" />
@@ -159,11 +175,24 @@ function DesktopTable({
                         )}
                       </td>
                       <td className="min-w-[180px] py-inset-nested pr-4 align-top">
-                        <HardwareBlock row={row} locale={locale} />
+                        <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                       </td>
-                      <td className="w-32 py-inset-nested pr-4 align-top">
-                        <PassRateBlock row={row} />
+                      <td
+                        className={`${
+                          !osOpsMode && hasOsOpsScores(row.categoryScores) ? "min-w-44" : "w-32"
+                        } py-inset-nested pr-4 align-top`}
+                      >
+                        <PassRateBlock row={row} showOsBreakdown={!osOpsMode} />
                       </td>
+                      {osOpsMode &&
+                        OS_OPS_PLATFORMS.map((platform) => (
+                          <td
+                            key={platform.key}
+                            className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top"
+                          >
+                            <OsScoreCell score={row.categoryScores?.[platform.key]} />
+                          </td>
+                        ))}
                       <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
                         <SpeedBlock row={row} />
                       </td>
@@ -195,6 +224,7 @@ export function BenchmarkTable({
   showRank,
   sort,
   onSort,
+  suite,
   activeMatchKey,
   unit,
   locale: explicitLocale,
@@ -202,6 +232,7 @@ export function BenchmarkTable({
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getBenchmarksMessages(locale).table;
+  const osOpsMode = suite === OS_OPS_SUITE;
   const [visible, setVisible] = useState(BENCHMARK_PAGE_SIZE);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
@@ -226,6 +257,7 @@ export function BenchmarkTable({
         showRank={showRank}
         sort={sort}
         onSort={onSort}
+        osOpsMode={osOpsMode}
         activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}
@@ -236,6 +268,7 @@ export function BenchmarkTable({
         groups={shown}
         groupBy={groupBy}
         showRank={showRank}
+        osOpsMode={osOpsMode}
         activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}

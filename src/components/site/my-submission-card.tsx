@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { Button } from "@/components/ui/button";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
@@ -19,6 +20,7 @@ import {
   type SubmissionVisibility,
 } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
+import { hasOsOpsScores } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
   const parsed = new Date(iso);
@@ -180,6 +182,14 @@ export function SubmissionCard({
               : "—"}
           </dd>
         </div>
+        {hasOsOpsScores(item.category_scores) && (
+          <div className="col-span-2">
+            <dt className="text-ink-3">{t.osBreakdownLabel}</dt>
+            <dd className="mt-1">
+              <OsInlineBreakdown scores={item.category_scores} />
+            </dd>
+          </div>
+        )}
       </dl>
 
       {item.status === "rejected" && item.reject_reason && (

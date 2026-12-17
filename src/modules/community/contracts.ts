@@ -1,9 +1,25 @@
 import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import {
+  CATEGORY_SCORE_KEY_RE,
+  MAX_CATEGORY_SCORES,
+  MAX_CATEGORY_TOTAL,
+  OS_OPS_SUITE,
+  type CategoryScoreRecord,
+  type CategoryScoresRecord,
+} from "@/modules/community/os-ops";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
 
-export { SUPPORTED_SUITE_MAJORS, SVG_SUITE };
+export {
+  CATEGORY_SCORE_KEY_RE,
+  MAX_CATEGORY_SCORES,
+  OS_OPS_SUITE,
+  SUPPORTED_SUITE_MAJORS,
+  SVG_SUITE,
+  type CategoryScoreRecord,
+  type CategoryScoresRecord,
+};
 
 export const COMMUNITY_SUBMISSION_SCHEMA_VERSION = "community-submission.v1" as const;
 
@@ -47,6 +63,50 @@ const svgOutputSchema = z.object({
   svg: z.string().refine(isAcceptableSvg),
 });
 
+const categoryScoreSchema = z
+  .object({
+    passed: z.number().int().min(0).max(MAX_CATEGORY_TOTAL),
+    total: z.number().int().min(1).max(MAX_CATEGORY_TOTAL),
+    pass_rate: z.number().finite().min(0).max(1),
+  })
+  .refine((entry) => entry.passed <= entry.total, {
+    path: ["passed"],
+    message: "passed_exceeds_total",
+  });
+
+const categoryScoresSchema = z
+  .unknown()
+  .optional()
+  .transform((raw, ctx): CategoryScoresRecord | null => {
+    if (raw === undefined || raw === null) return null;
+    if (typeof raw !== "object" || Array.isArray(raw)) {
+      ctx.addIssue({ code: "custom", message: "invalid_category_scores" });
+      return z.NEVER;
+    }
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length === 0) return null;
+    if (entries.length > MAX_CATEGORY_SCORES) {
+      ctx.addIssue({ code: "custom", message: "too_many_category_scores" });
+      return z.NEVER;
+    }
+    const parsed: Array<[string, CategoryScoreRecord]> = [];
+    for (const [key, value] of entries) {
+      if (!CATEGORY_SCORE_KEY_RE.test(key)) {
+        ctx.addIssue({ code: "custom", path: [key], message: "invalid_category_score_key" });
+        return z.NEVER;
+      }
+      const res = categoryScoreSchema.safeParse(value);
+      if (!res.success) {
+        for (const issue of res.error.issues) {
+          ctx.addIssue({ ...issue, path: [key, ...issue.path] });
+        }
+        return z.NEVER;
+      }
+      parsed.push([key, res.data]);
+    }
+    return Object.fromEntries(parsed);
+  });
+
 export const communitySubmissionInputSchema = z
   .object({
     schema_version: z.literal(COMMUNITY_SUBMISSION_SCHEMA_VERSION),
@@ -80,6 +140,7 @@ export const communitySubmissionInputSchema = z
     visibility: z.enum(SUBMISSION_VISIBILITIES).optional().default("public"),
     note: z.string().trim().max(280).optional().default(""),
     svg_outputs: z.array(svgOutputSchema).max(MAX_SVG_OUTPUTS).optional().default([]),
+    category_scores: categoryScoresSchema,
   })
   .superRefine((val, ctx) => {
     const wantMajor = SUPPORTED_SUITE_MAJORS[val.suite];
@@ -155,6 +216,7 @@ export interface MyBenchmarkSubmission extends ReportMetrics {
   reject_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
+  category_scores?: CategoryScoresRecord | null;
 }
 
 export interface PublicBenchmarkSubmission extends ReportMetrics {
@@ -181,6 +243,7 @@ export interface PublicBenchmarkSubmission extends ReportMetrics {
   model_title?: string | null;
   model_quantization?: string | null;
   model_publisher?: string | null;
+  category_scores?: CategoryScoresRecord | null;
 }
 
 export interface PublicCommunityAggregate {
@@ -203,6 +266,7 @@ export interface PublicCommunityAggregate {
   median_peak_mem_bytes: number | null;
   median_peak_gpu_mem_bytes: number | null;
   median_latency_p50_ms: number | null;
+  median_category_pass_rates?: Record<string, number> | null;
 }
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
@@ -264,4 +328,5 @@ export interface PublicBenchmarkSvg {
   model_title?: string | null;
   model_quantization?: string | null;
   model_publisher?: string | null;
+  category_scores?: CategoryScoresRecord | null;
 }

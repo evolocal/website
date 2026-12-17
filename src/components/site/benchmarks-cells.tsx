@@ -1,11 +1,13 @@
 import Link from "next/link";
 
+import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import type { BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatContext, formatLatency } from "@/modules/community/metric-format";
+import { hasOsOpsScores } from "@/modules/community/os-ops";
 
 const DASH = <span className="font-mono text-xs text-ink-3">—</span>;
 
@@ -13,22 +15,36 @@ export function formatDateCell(iso: string): string {
   return iso ? iso.slice(0, 10) : "—";
 }
 
-export function PassRateBlock({ row }: { row: BenchmarkRow }) {
+export function PassRateBlock({
+  row,
+  showOsBreakdown = false,
+}: {
+  row: BenchmarkRow;
+  showOsBreakdown?: boolean;
+}) {
   const pct = row.passRate !== null ? Math.min(100, Math.max(0, row.passRate * 100)) : null;
-  if (pct === null) return <span className="font-mono text-xs text-ink-3">—</span>;
+  const showOs = showOsBreakdown && hasOsOpsScores(row.categoryScores);
+  if (pct === null && !showOs) return <span className="font-mono text-xs text-ink-3">—</span>;
   return (
     <div className="w-28">
-      <div className="flex items-baseline gap-rel-tight font-mono tabular-nums">
-        <span className="text-sm text-ink">{pct.toFixed(1)}%</span>
-        {row.passed !== null && row.total !== null ? (
-          <span className="text-[11px] text-ink-3">
-            {row.passed}/{row.total}
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-rel-tight h-[2px] w-full bg-rule">
-        <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
-      </div>
+      {pct !== null ? (
+        <div>
+          <div className="flex items-baseline gap-rel-tight font-mono tabular-nums">
+            <span className="text-sm text-ink">{pct.toFixed(1)}%</span>
+            {row.passed !== null && row.total !== null ? (
+              <span className="text-[11px] text-ink-3">
+                {row.passed}/{row.total}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-rel-tight h-[2px] w-full bg-rule">
+            <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
+          </div>
+        </div>
+      ) : (
+        <span className="font-mono text-xs text-ink-3">—</span>
+      )}
+      {showOs && <OsInlineBreakdown scores={row.categoryScores} layout="stacked" className="mt-rel-tight" />}
     </div>
   );
 }
@@ -95,13 +111,16 @@ export function ResourceBlock({
 
 export function HardwareBlock({
   row,
+  showSuiteTag = true,
   locale = DEFAULT_LOCALE,
 }: {
   row: BenchmarkRow;
+  showSuiteTag?: boolean;
   locale?: Locale;
 }) {
   const context = formatContext(row.contextSize);
   const t = getBenchmarksMessages(locale).cells;
+  const showNonCoreSuite = showSuiteTag && Boolean(row.suite) && row.suite !== "zh-core";
   return (
     <div className="min-w-0">
       <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
@@ -110,6 +129,11 @@ export function HardwareBlock({
         <span>{row.backend}</span>
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
+        {showNonCoreSuite && (
+          <span className="border border-rule px-inset-micro-tight-x text-[11px] text-ink-3">
+            {row.suite}
+          </span>
+        )}
       </div>
     </div>
   );

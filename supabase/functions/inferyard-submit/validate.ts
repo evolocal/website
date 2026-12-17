@@ -2,10 +2,12 @@ export const MAX_SVG_OUTPUTS = 4;
 export const MAX_SVG_BYTES = 64 * 1024;
 export const MAX_BODY_BYTES = 64 * 1024 + MAX_SVG_OUTPUTS * MAX_SVG_BYTES * 2;
 export const MAX_SUBMISSIONS_PER_HOUR = 20;
+export const MAX_CATEGORY_SCORES = 16;
 export const SVG_SUITE = "zh-svg-pelican";
 
 const SHA256_RE = /^[a-f0-9]{64}$/;
 const SVG_CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const CATEGORY_SCORE_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const SVG_OPEN_TAG_RE = /<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]/i;
 const SVG_FORBIDDEN_DECL_RE = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
 const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
@@ -49,7 +51,16 @@ export interface ValidSubmission {
   visibility: "public" | "anonymous";
   note: string;
   svg_outputs: SvgOutput[];
+  category_scores: CategoryScores | null;
 }
+
+export interface CategoryScore {
+  passed: number;
+  total: number;
+  pass_rate: number;
+}
+
+export type CategoryScores = Record<string, CategoryScore>;
 
 export interface SvgOutput {
   case_id: string;
@@ -85,6 +96,45 @@ function parseSvgOutputs(obj: Record<string, unknown>, suite: string): SvgOutput
     seen.add(caseId);
     return { case_id: caseId, svg };
   });
+}
+
+function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | null {
+  const raw = obj.category_scores;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_category_scores");
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  if (entries.length > MAX_CATEGORY_SCORES) throw new Error("invalid_category_scores");
+  const parsed: Array<[string, CategoryScore]> = [];
+  for (const [key, value] of entries) {
+    if (!CATEGORY_SCORE_KEY_RE.test(key)) throw new Error("invalid_category_scores");
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("invalid_category_scores");
+    }
+    const item = value as Record<string, unknown>;
+    const passed = item.passed;
+    const total = item.total;
+    const passRate = item.pass_rate;
+    if (
+      typeof passed !== "number" ||
+      !Number.isInteger(passed) ||
+      passed < 0 ||
+      passed > 100000 ||
+      typeof total !== "number" ||
+      !Number.isInteger(total) ||
+      total < 1 ||
+      total > 100000 ||
+      passed > total ||
+      typeof passRate !== "number" ||
+      !Number.isFinite(passRate) ||
+      passRate < 0 ||
+      passRate > 1
+    ) {
+      throw new Error("invalid_category_scores");
+    }
+    parsed.push([key, { passed, total, pass_rate: passRate }]);
+  }
+  return Object.fromEntries(parsed);
 }
 
 function reqString(obj: Record<string, unknown>, key: string, maxLen: number): string {
@@ -203,5 +253,6 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     visibility,
     note: optString(obj, "note", 280),
     svg_outputs: parseSvgOutputs(obj, suite),
+    category_scores: parseCategoryScores(obj),
   };
 }

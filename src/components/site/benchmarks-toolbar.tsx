@@ -7,6 +7,7 @@ import { PlatformLogo } from "@/components/site/benchmarks-model-cells";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { formatSuiteOptionLabel } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import {
@@ -21,6 +22,7 @@ import type {
   SortKey,
 } from "@/modules/community/benchmark-rows";
 import type { BenchmarkViewState } from "@/modules/community/benchmark-url-state";
+import { OS_OPS_KEYS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 const CHIP_ACTIVE =
   "cursor-pointer bg-seal-tint px-inset-control-compact-x py-inset-control-compact-y text-ink transition-colors duration-150";
@@ -28,7 +30,15 @@ const CHIP_IDLE =
   "cursor-pointer px-inset-control-compact-x py-inset-control-compact-y text-ink-3 transition-colors duration-150 hover:text-ink";
 
 const GROUP_OPTIONS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
-const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
+const BASE_SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
+const OS_OPS_SORT_KEYS: readonly SortKey[] = [
+  "pass_rate",
+  ...OS_OPS_KEYS,
+  "speed",
+  "memory",
+  "latency",
+  "date",
+];
 
 const SELECT_CLASS =
   "h-9 max-w-[240px] cursor-pointer border border-rule-strong bg-paper px-3 font-mono text-xs text-ink focus:outline-2 focus:outline-seal";
@@ -111,6 +121,11 @@ export function BenchmarksToolbar({
   const localizedQuantOptions = quantOptions.map((option) =>
     option.key === UNLABELED_QUANT ? { ...option, label: t.unlabeledQuant } : option,
   );
+  const localizedSuiteOptions = suiteOptions.map((option) => ({
+    ...option,
+    label: formatSuiteOptionLabel(option.key, option.label, locale),
+  }));
+  const sortKeys = state.suite === OS_OPS_SUITE ? OS_OPS_SORT_KEYS : BASE_SORT_KEYS;
 
   return (
     <div className="space-y-rel-group pt-rel-cluster">
@@ -169,7 +184,7 @@ export function BenchmarksToolbar({
           allLabel={t.allSuites}
           formatAllLabel={t.allOptionLabel}
           value={state.suite}
-          options={suiteOptions}
+          options={localizedSuiteOptions}
           onChange={(suite) => onChange({ suite })}
         />
         <label className="ml-auto inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-ink-3">
@@ -225,9 +240,9 @@ export function BenchmarksToolbar({
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 text-[11px] tracking-[0.08em] text-ink-3">{t.sortLabel}</span>
-          {SORT_KEYS.map((key) => {
+          {sortKeys.map((key) => {
             const label = t.sortLabels[key];
             const active = state.sort === key;
             return (
