@@ -1,7 +1,7 @@
 ---
-title: "Tuning Qwen4-35B-A3B on llama.cpp: +32% with MTP k=2, and What to Leave Default"
-description: "Four rounds and 16 single-variable trials of Qwen4-35B-A3B-Uncensored-AD-Q4_K_M on Apple M5 Pro 64 GiB (llama.cpp b13171): MTP k=0..4 curve, Flash Attention, KV cache quantization, and PLE lazy loading."
-summary: "Benchmarked Qwen4-35B-A3B on Apple M5 Pro 64 GiB with llama.cpp b13171: MTP k=2 raises output_tps by +31.8% to +32.3% across 4 rounds, while k=3/4 drops speed and FA, KV quant, and -lzm are best left default at 32K."
+title: "Tuning Qwen4-35B-A3B on llama.cpp: +32% with MTP k=2, and Three Flags You Can Skip"
+description: "Four rounds and 16 single-variable runs of Qwen4-35B-A3B on a 64 GiB Apple M5 Pro with llama.cpp b13171: MTP k=2 speeds up generation by 32%, while -fa on, KV quantization, and -lzm are best left alone at 32K."
+summary: "Benchmarked four popular llama.cpp flags on Qwen4-35B-A3B (64 GiB M5 Pro, b13171, 32K): pairing the MTP draft model at k=2 adds ~32% throughput, k=3/4 slows back down, and FA, KV quant, and -lzm should stay at defaults."
 author: "guoxudong"
 tags: ["Local AI", "Qwen4", "llama.cpp", "MTP", "Speculative Decoding", "Benchmark"]
 slug: "qwen4-llamacpp-mtp-tuning"
@@ -9,147 +9,138 @@ date: 2026-12-17T17:00:00+08:00
 updatedAt: 2026-12-17T17:00:00+08:00
 ---
 
-When tuning [Qwen4](/tools/qwen) MoE models such as `Qwen4-35B-A3B` on [llama.cpp](/tools/llama-cpp), four flags dominate community configs: attaching the Multi-Token Prediction (MTP) draft model, forcing Flash Attention (`-fa on`), quantizing the KV cache (`-ctk`/`-ctv`), and toggling PLE lazy loading (`-lzm`).
+Whenever a new [Qwen4](/tools/qwen) MoE weight drops, the same four [llama.cpp](/tools/llama-cpp) tuning tips make the rounds: attach the MTP draft model for speculative decoding, pass `-fa on` for Flash Attention, quantize the KV cache with `-ctk`/`-ctv`, and tweak `-lzm` to control how PLE weights load into memory.
 
-We ran four single-variable rounds (16 trials total, 0 failures) on an Apple M5 Pro 64 GiB running `llama.cpp b13171` at 32K context with `reasoning_mode=on`. Only one knob delivered a real win; the other three are best left at engine defaults:
+Half of that advice comes from older builds or much tighter VRAM setups, so it is hard to tell what still helps on a current release. To find out, we ran 4 rounds (16 trials total, one switch changed at a time) on a 64 GiB Apple M5 Pro using `llama.cpp b13171` at 32K context with reasoning turned on.
 
-- Enabling MTP speculative decoding with `--spec-draft-n-max 2` (`mtp-k2`) raises end-to-end `output_tps` from `51.42–52.25 tok/s` to `68.05–68.87 tok/s` (`+31.8%` to `+32.3%` over same-round baselines), cuts `p50` latency by `23.5%` and `p95` latency by `26.8%`, and adds `3.3` to `3.4 GiB` of peak memory.
-- Pushing draft length to `k=3` or `k=4` steadily loses throughput while consuming more RAM. Dropping to `k=1` trails `k=2` by `4.25%` in throughput, with slightly smoother token cadence.
-- In `llama.cpp b13171`, Flash Attention and PLE lazy loading are already enabled by default. Explicitly adding `-fa on`, `q8_0`/`q4_0` KV quantization, or changing `-lzm` at 32K either changes nothing, drops speed by `1.3%–1.4%`, or wastes `4.41 GiB` of peak memory.
-- On `zh-core` (120 questions), `baseline` scores `120/120`, while all nine non-KV-quantized MTP runs (`k=1..4`) score `118/120` on the exact same two boundary items.
+Only one flag actually paid off: enabling MTP speculative decoding at `k=2` boosted throughput by roughly 32%. Touching the other three at 32K either did nothing, shaved off speed, or burned extra gigabytes of RAM for no gain.
 
-## 01 Testbed, Protocol, and Metric Alignment
+## 01 Setup and One Speed Metric to Watch
 
-Every run used the same machine, model file, and 32K context window, changing one variable per step. The target model is `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` from `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` [1], paired with `mtp-Qwen4-35B-A3B-Q8_0.gguf` (available in Qwen4-35B-A3B GGUF repositories such as `unsloth/Qwen4-35B-A3B-GGUF` under `MTP/` [2] or `ggml-org/Qwen4-35B-A3B-GGUF` [3]) on `llama.cpp b13171` (`llama-server`, Metal backend) [4]. Each round included a fresh in-session `baseline` anchor (`args: []`) to isolate thermal or OS drift, executed through [InferYard](/tools/inferyard)'s matrix harness with sealed startup-parameter verification [5].
+Every run used the same machine and model files: `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` from `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` [1], paired with `mtp-Qwen4-35B-A3B-Q8_0.gguf` (hosted in Qwen4 GGUF repos like `unsloth/Qwen4-35B-A3B-GGUF` under `MTP/` [2] or `ggml-org/Qwen4-35B-A3B-GGUF` [3]) on `llama.cpp b13171` (`llama-server`, Metal) [4].
 
-| Item | Verified Configuration |
+To rule out thermal throttling or background noise, every round included a fresh `baseline` run with zero extra tuning flags. The full matrix and startup-log checks ran through [InferYard](/tools/inferyard) [5].
+
+| Item | Configuration |
 | :--- | :--- |
 | Hardware & OS | Apple M5 Pro 64 GiB Unified Memory (`Darwin/arm64`), `iogpu.wired_limit_mb=0` (default) |
-| Inference Engine | `llama.cpp b13171` (`llama-server`, Metal backend) |
-| Target Model | `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` (`recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf`) |
+| Engine | `llama.cpp b13171` (`llama-server`, Metal backend) |
+| Main Model | `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` (`recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf`) |
 | MTP Draft Model | `mtp-Qwen4-35B-A3B-Q8_0.gguf` |
-| Context & Reasoning | `-c 32768` (32K), `reasoning_mode=on` |
-| Benchmark Suite | `zh-core` v3.1.0 (120 questions, scorer `phase2.v3`) + `zh-smoke` gate (`≥90%`) |
-| Experiment Scope | 4 rounds, 16 trials total, 0 failures, in-session `baseline` anchor per round |
+| Context & Mode | `-c 32768` (32K), `reasoning_mode=on` |
+| Benchmark | `zh-core` v3.1.0 (120 questions, scorer `phase2.v3`) + `zh-smoke` gate (`≥90%`) |
+| Scope | 4 rounds, 16 trials, 0 failures, in-session `baseline` anchor per round |
 
-Here is the progression across the four rounds:
+Each round carried forward only the winner from the step before:
 
 ```mermaid
 flowchart LR
-    Base["Per-Round Anchor\n(baseline no extra flags · 120/120 · 37.07 GiB)"] --> R1["1. R1 / R4: MTP Draft Length\nSweep k=1..4 + 4-round repro\nPeak: k=2 (+31.8% to +32.3%)\nRAM delta: +3.3 to +3.4 GiB"]
-    R1 --> R2["2. R2: FA & KV Quant\nStack -fa / q8_0 / q4_0 on k=2\nFA auto: flat at 68.87 tok/s\nKV quant: -1.3% to -1.4% speed"]
-    R2 --> R3["3. R3: PLE Lazy Load (-lzm)\nCompare auto / off / on on k=2\nDefault: 40.51 GiB peak\n-lzm off: +4.41 GiB peak RAM"]
-    R3 --> Out["Production Recommendation\n(mtp-k2 at 68.84–68.87 tok/s · keep defaults)"]
+    Base["Baseline Each Round\n(default flags · 120/120 · 37.07 GiB)"] --> R1["1. R1 / R4: Sweep MTP k=1..4\nPeak at k=2 (+31.8% to +32.3%)\nCosts +3.3 to +3.4 GiB RAM"]
+    R1 --> R2["2. R2: Stack FA & KV Quant\nTest -fa on / q8_0 / q4_0 on k=2\nFA default: identical (68.87)\nKV quant: -1.3% to -1.4% slower"]
+    R2 --> R3["3. R3: Test PLE -lzm\nCompare auto / off / on on k=2\nDefault lazy-loads (40.51 GiB)\n-lzm off: +4.41 GiB peak RAM"]
+    R3 --> Out["Takeaway\n(Use mtp-k2 · leave the rest default)"]
 ```
 
-One metric rule matters before reading the tables: in `llama.cpp b13171`, enabling MTP speculative decoding causes `llama-server` to leave `decode_tps` as `null` (not reported separately). All cross-variant speed comparisons below therefore use end-to-end `output_tps` (`output_tokens_per_second`), keeping missing `decode_tps` values as `—` (`null`) rather than filling them with zero.
+One quick note on the speed column before reading the tables: in `llama.cpp b13171`, `llama-server` leaves `decode_tps` as `null` whenever MTP speculative decoding is active. Rather than mixing metrics or filling blanks with zeros, every cross-variant comparison below uses end-to-end `output_tps` (`output_tokens_per_second`), with missing `decode_tps` values shown as `—`.
 
-## 02 MTP Draft Length Curve: Why `k=2` Peaks
+## 02 MTP Draft Length: Why `k=2` Beats `k=4` by a Wide Margin
 
-Recent `llama.cpp` builds (`b13171` included) replaced the legacy `--draft-max` flag with `--spec-type draft-mtp --spec-draft-n-max <k>`. Old snippets using `--draft-max` will not match current `llama-server` CLI syntax.
+First, watch out for stale CLI flags. Newer `llama.cpp` builds (including `b13171`) replaced `--draft-max` with `--spec-type draft-mtp --spec-draft-n-max <k>`, so copying old snippets with `--draft-max` will fail at launch.
 
-Sweeping `k = 0 / 1 / 2 / 3 / 4` across R1 and R4—and reproducing both `baseline` and `mtp-k2` in all four rounds—produces a sharp inverted-U curve:
+Across R1 and R4 we swept `k = 0 / 1 / 2 / 3 / 4`, and reproduced both `baseline` and `mtp-k2` in all four rounds:
 
 | Variant (Round) | Key Flags | `zh-core` Score | `output_tps` | vs Same-Round Baseline | `decode_tps` | `p50` Latency | Peak Memory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `baseline` (R1–R4 anchors) | `k=0` (none) | `120/120` | `51.42 / 52.21 / 52.25 / 52.25` | Anchor | `55.18` (R4) | `2.54–2.58 s` (R4 `2.55 s`) | `37.06–37.07 GiB` |
+| `baseline` (R1–R4) | `k=0` (default) | `120/120` | `51.42 / 52.21 / 52.25 / 52.25` | Baseline | `55.18` (R4) | `2.54–2.58 s` (R4 `2.55 s`) | `37.06–37.07 GiB` |
 | `mtp-k1` (R4) | `--spec-type draft-mtp --spec-draft-n-max 1` | `118/120` | `66.03` | `+26.4%` (vs R4) | `—` | `2.02 s` | `40.01 GiB` |
-| `mtp-k2` (R1–R4 repro) | `--spec-type draft-mtp --spec-draft-n-max 2` | `118/120` | `68.05 / 68.87 / 68.86 / 68.84` | `+31.8%` to `+32.3%` | `—` | `1.94–1.98 s` (`-23.5%`) | `40.40–40.51 GiB` |
+| `mtp-k2` (R1–R4) | `--spec-type draft-mtp --spec-draft-n-max 2` | `118/120` | `68.05 / 68.87 / 68.86 / 68.84` | `+31.8%` to `+32.3%` | `—` | `1.94–1.98 s` (`-23.5%`) | `40.40–40.51 GiB` |
 | `mtp-k3` (R1) | `--spec-type draft-mtp --spec-draft-n-max 3` | `118/120` | `62.73` | `+22.0%` (vs R1) | `—` | `2.12 s` | `41.00 GiB` |
 | `mtp-k4` (R1) | `--spec-type draft-mtp --spec-draft-n-max 4` | `118/120` | `55.64` | `+8.2%` (vs R1) | `—` | `2.43 s` | `41.50 GiB` |
 
-Three concrete takeaways stand out:
+The curve peaks sharply at `k=2` and holds rock-steady across sessions. Independent runs in R1–R4 landed at `68.05`, `68.87`, `68.86`, and `68.84 tok/s`, giving a reliable `+31.8%` to `+32.3%` lift over each round's baseline. Median latency (`p50`) drops to `1.94–1.98 s` (`-23.5%`), and long reasoning responses (`p95`) drop from `42.1–42.7 s` down to `30.8–31.3 s` (`-26.8%`). Peak memory rises by `3.3` to `3.4 GiB` (`40.40–40.51 GiB` vs `37.06–37.07 GiB`), which leaves plenty of headroom on 64 GiB.
 
-1. `k=2` is the clear peak and repeats tightly across sessions. Independent runs across R1–R4 landed at `68.05`, `68.87`, `68.86`, and `68.84 tok/s` (`+31.8%` to `+32.3%` over same-round baselines). Median latency (`p50`) falls to `1.94–1.98 s` (`-23.5%`), and long-reasoning tail latency (`p95`) falls from `42.1–42.7 s` to `30.8–31.3 s` (`-26.8%`). Peak memory climbs by `3.3` to `3.4 GiB` (`40.40–40.51 GiB` vs `37.06–37.07 GiB`).
-2. `k=1` hits `66.03 tok/s` (`+26.4%` vs R4 baseline), which is `4.25%` slower than `k=2`. Its sole advantage is slightly smoother token streaming (`p95` inter-token interval of `27.5 ms` vs `34.3 ms` for `k=2`).
-3. `k=3` and `k=4` regress monotonically while consuming more memory: `k=3` drops to `62.73 tok/s` (`+22.0%`, `41.00 GiB`) and `k=4` falls to `55.64 tok/s` (`+8.2%`, `41.50 GiB`). Extra speculative tokens add verification batch work faster than accepted tokens pay it back.
+Pushing the draft window wider backfires quickly. At `k=3`, throughput falls to `62.73 tok/s`; at `k=4`, you are down to `55.64 tok/s` (barely `+8.2%` over baseline) while RAM keeps climbing to `41.50 GiB`. Deeper draft tokens have a lower acceptance rate, yet the main model still pays to verify the larger batch on every step.
 
-## 03 Inside the `120 → 118` Delta: Batched Verification Drift
+Going shorter to `k=1` in R4 yielded `66.03 tok/s` (`+26.4%` over baseline), trailing `k=2` by `4.25%`. Its only edge is slightly steadier token pacing: `p95` inter-token delay came in at `27.5 ms` compared to `34.3 ms` on `k=2`. Stick with `k=2` for total response time; try `k=1` only if micro-stutters while streaming bother you.
 
-Speculative decoding is mathematically distribution-preserving in exact arithmetic, yet all nine non-KV-quantized MTP trials across `k = 1, 2, 3, 4` scored `118/120` instead of the baseline's `120/120`. Inspecting the failures shows zero random scatter—every single one of those nine runs missed the exact same two questions:
+## 03 Where Did the 2 Missing Points Go? (`120/120` to `118/120`)
 
-- `instruction-17`: Under baseline decoding, `<think>` was already close to the `4096`-token budget. Slight numerical drift during batched token verification stretched the reasoning trace just past the cap, terminating with `finish_reason: length`.
-- `qa-19`: The response shifted from an abstention to a named guess.
+In exact math, speculative decoding preserves the target distribution, so seeing every non-KV-quantized MTP run land at `118/120` instead of `120/120` immediately caught our attention. Checking all nine runs (`k = 1, 2, 3, 4` across R1–R4) cleared up the mystery: none of the misses were random. Every single run failed the exact same two items:
 
-Round 4's `mtp-k1` run isolates the mechanism: even drafting a single token (`k=1`, where the target model verifies a 2-token batch rather than 1 token) produced the exact same two misses. That rules out over-aggressive draft length and points directly to floating-point order-of-operations drift between single-token decode and batched verification on borderline prompts.
+- `instruction-17`: On the baseline run, `<think>` already sat right next to the `4096`-token limit. Under MTP, tiny numerical drift nudged the reasoning trace slightly longer until it hit the cap (`finish_reason: length`).
+- `qa-19`: The model shifted from abstaining to offering a specific guess.
 
-The operational trade-off is straightforward: `118/120` sits well above the `≥90%` `zh-smoke` gate and buys a ~32% end-to-end speedup. If your workflow demands strict `120/120` parity with single-token decoding, disable MTP.
+Round 4's `mtp-k1` run nailed down the cause. Even at the smallest possible draft step (`k=1`, where the main model verifies a 2-token batch instead of decoding 1 token at a time), the exact same two questions flipped. The gap is not caused by guessing too far ahead at `k=2`, just floating-point accumulation differences between single-token decode and batched verification tipping two already-borderline prompts.
 
-## 04 Rounds 2 & 3: Why FA, KV Quant, and `-lzm` Should Stay Default
+That makes the choice easy: `118/120` sits comfortably above the `90%` `zh-smoke` bar and buys roughly 32% faster generation. If you need strict `120/120` parity with standard decoding, simply leave MTP off.
 
-In our earlier [local LLM runtime tuning guide](/blog/local-ai-agent-runtime-params), `-fa on` and `-ctk q8_0 -ctv q8_0` were essential on tighter VRAM budgets. On a 64 GiB unified-memory Mac running `Qwen4-35B-A3B` at 32K context, the measured numbers tell a different story.
+## 04 `-fa on`, KV Quantization, and `-lzm`: Why Defaults Win at 32K
 
-### Round 2: Flash Attention and Lossy KV Quantization (Stacked on `mtp-k2`)
+In our earlier [local LLM runtime tuning guide](/blog/local-ai-agent-runtime-params), `-fa on` and `-ctk q8_0 -ctv q8_0` were lifesavers on tighter VRAM budgets. On a 64 GiB Mac running `Qwen4-35B-A3B` at 32K, the math flips.
 
-Round 2's in-session baseline measured `120/120`, `52.21 tok/s`, and `37.07 GiB`. Stacking `-fa on` and the two lossy KV quantization settings onto `mtp-k2` gave:
+### Round 2: Flash Attention and Lossy KV Quantization (on Top of `mtp-k2`)
 
-| Variant | Extra Flags | Track | `zh-core` Score | `output_tps` | vs `mtp-k2` | `p50` Latency | Peak Memory | Memory Saved vs `mtp-k2` |
+Round 2's in-session baseline hit `120/120`, `52.21 tok/s`, and `37.07 GiB`. Layering `-fa on` and two lossy KV cache settings onto `mtp-k2` produced:
+
+| Variant | Extra Flags | Track | `zh-core` Score | `output_tps` | vs `mtp-k2` | `p50` Latency | Peak Memory | Memory Saved |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `r1-mtp-k2` | default FA (`auto`) | Lossless | `118/120` | `68.87` | Base | `1.95 s` | `40.51 GiB` | `0` |
 | `fa-on` | `-fa on` | Lossless | `118/120` | `68.87` | `0.0%` | `1.95 s` | `40.51 GiB` | `0` |
 | `lossy-fa-kv-q8` | `-fa on -ctk q8_0 -ctv q8_0` | Lossy | `119/120` | `67.91` | `-1.4%` | `1.95 s` | `40.10 GiB` | `0.41 GiB` |
 | `lossy-fa-kv-q4` | `-fa on -ctk q4_0 -ctv q4_0` | Lossy | `118/120` | `68.00` | `-1.3%` | `2.01 s` | `39.86 GiB` | `0.65 GiB` |
 
-The numbers leave no ambiguity:
+Passing `-fa on` changed nothing (`68.87 tok/s`, `40.51 GiB`) because `llama.cpp b13171` already enables Flash Attention by default on Metal.
 
-- `fa-on` is identical to `auto` (`68.87 tok/s`, `40.51 GiB`). `llama.cpp b13171` already enables Flash Attention automatically on Metal; passing `-fa on` is a no-op.
-- Both KV quantization runs sit on a lossy track. At 32K context, `q8_0` saves only `0.41 GiB` while costing `1.4%` throughput (`67.91 tok/s`). `q4_0` saves only `0.65 GiB`, costs `1.3%` throughput (`68.00 tok/s`), nudges `p50` from `1.95 s` to `2.01 s`, and introduces new errors even though the raw total lands at `118/120`. At 32K on 64 GiB RAM, keep lossless default KV cache.
+KV quantization is a poor trade here too. At 32K context, `q8_0` saves only `0.41 GiB` while costing `1.4%` throughput (`67.91 tok/s`). Dropping to `q4_0` saves just `0.65 GiB`, costs `1.3%` throughput (`68.00 tok/s`), bumps `p50` from `1.95 s` to `2.01 s`, and introduces new errors even though the raw count happens to stay at `118/120`. When RAM is not tight, keep lossless default KV cache.
 
-### Round 3: PLE Lazy Loading `-lzm` (Stacked on `mtp-k2`)
+### Round 3: PLE Lazy Loading `-lzm` (on Top of `mtp-k2`)
 
-Round 3's in-session baseline measured `120/120`, `52.25 tok/s`, and `37.07 GiB`. Comparing all three `-lzm` modes on top of `mtp-k2`:
+Round 3's in-session baseline hit `120/120`, `52.25 tok/s`, and `37.07 GiB`. Testing all three `-lzm` settings on `mtp-k2`:
 
 | Variant | Extra Flags | `zh-core` Score | `output_tps` | vs `mtp-k2` | Peak Memory | Memory Behavior |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `r1-mtp-k2` | default `-lzm auto` | `118/120` | `68.86` | Base | `40.51 GiB` | Already lazy-loads the ~`13.1 GiB` PLE table |
-| `lzm-off` | `-lzm off` (force resident) | `118/120` | `68.89` | `+0.05%` (noise) | `44.92 GiB` | `+4.41 GiB` wasted peak RAM (`+10.55 GiB` initial load spike) |
+| `r1-mtp-k2` | default `-lzm auto` | `118/120` | `68.86` | Base | `40.51 GiB` | Automatically lazy-loads the ~`13.1 GiB` PLE table |
+| `lzm-off` | `-lzm off` (force resident) | `118/120` | `68.89` | `+0.05%` (noise) | `44.92 GiB` | `+4.41 GiB` peak RAM (`+10.55 GiB` initial load spike) |
 | `lzm-on` | `-lzm on` | `118/120` | `68.86` | `+0.01%` (noise) | `40.47 GiB` | Matches default `auto` |
 
-Forcing the ~`13.1 GiB` PLE table resident with `-lzm off` produces zero meaningful speedup (`+0.05%`, within noise) while spiking initial load memory by `+10.55 GiB` and raising peak memory by `+4.41 GiB` to `44.92 GiB`. Default `-lzm auto` already handles lazy loading correctly; leave it untouched.
+It is tempting to assume preloading the entire ~`13.1 GiB` PLE table with `-lzm off` will speed up decode. In practice it buys `+0.05%` (pure noise) while adding a `+10.55 GiB` spike on startup and `+4.41 GiB` to peak memory (`44.92 GiB`). Default `-lzm auto` already picks the right behavior.
 
-## 05 Verification Honesty and Untested Boundaries
+## 05 Two Copy-Ready Commands, Plus What We Did Not Test
 
-Reporting which flags were directly confirmed by server logs—and which were not—matters as much as the throughput table.
-
-### Sealed Startup-Parameter Audit
-
-- Directly `verified` from `llama-server` startup logs (`mismatch=0` across lossless runs): `draft_model`, `context_size=32768`, `gpu_layers=42/42`, and `flash_attention`.
-- Explicitly kept as `unverified` in startup logs: `draft_max`, `spec_type`, and `-lzm`. `llama-server` does not print these three fields verbatim at startup, so our audit does not pretend they were log-verified. Their execution is corroborated empirically by the inverted-U `k=1..4` throughput curve (with monotonic memory growth) and the `+4.41 GiB` peak (`+10.55 GiB` initial load) memory jump under `-lzm off`.
-
-### Explicitly Untested Boundaries
-
-Do not extrapolate these 32K Apple Silicon results to three untested regimes:
-
-1. 64K / 128K long-context prefill and decode (`context-speed`), where KV cache footprint grows large enough to re-open the `q8_0` trade-off.
-2. `-b` / `-ub` prefill batch size tuning.
-3. Windows / Linux discrete GPUs, whose VRAM limits and memory bandwidth hierarchy differ from Apple Silicon unified memory.
-
-## 06 Copy-Ready `llama-server` Commands
-
-Two verified profiles cover almost every local workflow. Replace `<path/to>/` with your local GGUF paths:
+Everything above boils down to two `llama-server` commands. Swap `<path/to>/` for your local GGUF paths:
 
 ```bash
-# 1. Daily speed winner (mtp-k2: 68.84–68.87 tok/s, ~40.5 GiB peak, 118/120)
+# 1. Daily default: MTP k=2 (68.84–68.87 tok/s, ~40.5 GiB peak, 118/120)
 llama-server \
   -m <path/to>/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
   -md <path/to>/mtp-Qwen4-35B-A3B-Q8_0.gguf \
   --spec-type draft-mtp --spec-draft-n-max 2 \
   -ngl 99 -c 32768 -np 1 --no-context-shift
 
-# 2. Strict 120/120 baseline (baseline: 52.25 tok/s, ~37.1 GiB peak, 120/120)
+# 2. Strict 120/120 baseline or tighter RAM: drop the MTP flags (52.25 tok/s, ~37.1 GiB peak)
 llama-server \
   -m <path/to>/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
   -ngl 99 -c 32768 -np 1 --no-context-shift
 ```
 
-Quick selection guide:
+Pick whichever fits your workload:
 
-| Priority | Profile | Measured Behavior |
+| What You Care About | Config | Measured Result |
 | :--- | :--- | :--- |
-| Daily interactive speed and long reasoning turns | `mtp-k2` | `68.05–68.87 tok/s` (`+31.8%` to `+32.3%`), `p50` `-23.5%`, `p95` `-26.8%`, `118/120`. If streaming smoothness matters more than peak throughput, switch `--spec-draft-n-max` to `1` (`27.5 ms` vs `34.3 ms` `p95` inter-token gap, `-4.25%` speed). |
-| Strict `120/120` baseline parity or tighter RAM | `baseline` | `51.42–52.25 tok/s` (R4 `52.25`, `decode_tps 55.18`), `37.06–37.07 GiB` peak, `120/120`. |
+| Fast interactive chat and long reasoning turns | `mtp-k2` | `68.05–68.87 tok/s` (`+31.8%` to `+32.3%`), `p50` `-23.5%`, `p95` `-26.8%`, `118/120`. Switch `--spec-draft-n-max` to `1` if smoother streaming matters more than peak speed (`27.5 ms` vs `34.3 ms` `p95` inter-token gap, `-4.25%` throughput). |
+| Exact `120/120` baseline parity or saving `3.4 GiB` RAM | `baseline` | `51.42–52.25 tok/s` (R4 `52.25`, `decode_tps 55.18`), `37.06–37.07 GiB` peak, `120/120`. |
 
-On `llama.cpp b13171` at 32K, pairing `Qwen4-35B-A3B` with `mtp-Qwen4-35B-A3B-Q8_0.gguf` at `--spec-draft-n-max 2` captures the full practical gain—keep Flash Attention, KV cache precision, and `-lzm` at their defaults.
+Before reusing these numbers elsewhere, keep two caveats in mind.
+
+First, on startup-log checks: `draft_model`, `context_size=32768`, `gpu_layers=42/42`, and `flash_attention` were directly confirmed in `llama-server` startup logs (`mismatch=0` across lossless runs). Three other flags (`draft_max`, `spec_type`, and `-lzm`) are not printed verbatim by `llama-server`, so our audit marks them as `unverified` in the log check; their effect is backed empirically by the `k=1..4` curve, monotonic RAM growth, and the `+10.55 GiB` load spike under `-lzm off`.
+
+Second, three regimes were outside this 16-trial run and should not be assumed to behave the same way:
+
+1. `64K` and `128K` long-context prefill and decode (`context-speed`), where KV cache grows large enough that `q8_0` needs to be re-measured.
+2. `-b` / `-ub` prefill batch size tuning on long prompts.
+3. Windows and Linux discrete GPUs, where VRAM caps and memory bandwidth behave differently from Apple Silicon unified memory.
+
+On a 64 GiB Mac running `llama.cpp b13171` at 32K, pairing `Qwen4-35B-A3B` with `mtp-Qwen4-35B-A3B-Q8_0.gguf` at `--spec-draft-n-max 2` gets you almost all of the practical gain. Leave Flash Attention, KV precision, and `-lzm` at their defaults.
 
 ---
 
