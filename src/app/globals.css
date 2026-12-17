@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./spacing.css";
+@import "./scrollbars.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -92,8 +93,6 @@
     overflow-x: clip;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scrollbar-color: var(--rule-strong) transparent;
-    scrollbar-width: thin;
     font-style: normal;
   }
 
@@ -158,17 +157,6 @@
 
   a:hover {
     text-decoration-color: var(--ink);
-  }
-
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: var(--rule-strong);
-    border: 3px solid var(--paper);
-    border-radius: 8px;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -397,8 +385,6 @@ em, i, cite, var, address, dfn {
 
 .article-body .table-wrap {
   margin-block: var(--space-rel-block);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .article-body table,

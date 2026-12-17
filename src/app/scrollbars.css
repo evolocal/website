@@ -1,0 +1,460 @@
+/* Custom thin overlay scrollbars: native scrolling preserved, zero layout shift. */
+
+:root {
+  --sb-ink: var(--ink);
+  --sb-surface: var(--paper);
+  --sb-sticky-thumb: #d6d6d6;
+}
+
+.dark {
+  --sb-sticky-thumb: #464650;
+}
+
+[data-sb-surface="canvas"] {
+  --sb-ink: #16181a;
+  --sb-surface: var(--canvas);
+  --sb-sticky-thumb: #d6d6d6;
+}
+
+/* Hide native scrollbars ONLY on opted-in viewports and never under forced-colors. */
+@media not (forced-colors: active) {
+  html[data-custom-scrollbar="true"],
+  .sb-viewport {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html[data-custom-scrollbar="true"]::-webkit-scrollbar,
+  .sb-viewport::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ScrollArea container & native viewport */
+.sb-root { position: relative; min-width: 0; }
+.sb-root--fill { display: flex; flex-direction: column; min-height: 0; }
+.sb-viewport { min-width: 0; min-height: 0; }
+.sb-root--fill > .sb-viewport { flex: 1 1 auto; }
+.sb-viewport--y { overflow-x: hidden; overflow-y: auto; }
+.sb-viewport--x { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.sb-viewport--both { overflow: auto; -webkit-overflow-scrolling: touch; }
+.sb-viewport--contain { overscroll-behavior: contain; }
+.sb-viewport--pad-y { padding-right: var(--space-4); }
+.sb-viewport--menu { padding-right: var(--space-3); }
+.sb-viewport--pad-both { padding-right: var(--space-4); padding-bottom: var(--space-4); }
+
+/* Textarea wrapper keeps native textarea editing, IME, caret, and resize intact. */
+.sb-textarea-root { position: relative; display: block; width: 100%; }
+.sb-textarea-viewport { overscroll-behavior: contain; }
+.sb-textarea-root > .sb-rail--y { bottom: 16px; }
+
+/* Shared rail visibility & state behavior (16px hit zone, 12px for menu lane). */
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail) {
+  user-select: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-dragging="true"] {
+  touch-action: none;
+}
+
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-overflow="false"] {
+  display: none;
+}
+
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-visible="true"],
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-mode="always"],
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-hovered="true"],
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-dragging="true"],
+.sb-page-rail[data-has-marks="true"] {
+  opacity: 1;
+}
+
+:is(.sb-rail, .sb-sticky-rail)[data-mode="when-scrolling"][data-visible="false"][data-hovered="false"][data-dragging="false"] {
+  opacity: 0;
+}
+
+.sb-rail {
+  position: absolute;
+  z-index: 10;
+}
+
+.sb-rail--y {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+}
+
+.sb-rail--y[data-both="true"] {
+  bottom: 16px;
+}
+
+.sb-rail--y[data-variant="menu"] {
+  width: 12px;
+}
+
+.sb-rail--x {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 16px;
+}
+
+.sb-rail--x[data-both="true"] {
+  right: 16px;
+}
+
+.sb-rail--x-lane {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: 100%;
+  height: 16px;
+}
+
+/* Sticky horizontal rail for tall tables & wide code blocks (Section 4). */
+.sb-sticky-rail {
+  position: sticky;
+  bottom: 2px;
+  z-index: 10;
+  width: 100%;
+  height: 16px;
+}
+
+.sb-sticky-rail--inset {
+  margin-top: -16px;
+}
+
+/* Page-level fixed vertical scrollbar (W1). */
+.sb-page-rail {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 320;
+  width: 16px;
+}
+
+.sb-page-rail[data-mode="when-scrolling"][data-visible="false"][data-hovered="false"][data-dragging="false"] > .sb-thumb {
+  opacity: 0;
+  transition: opacity 200ms ease, width 150ms ease, background-color 150ms ease;
+}
+
+.sb-page-rail[data-mode="when-scrolling"]:is([data-visible="true"], [data-hovered="true"], [data-dragging="true"]) > .sb-thumb {
+  opacity: 1;
+}
+
+/* Track background (only visible on hover or drag: 8px wide at 6% ink). */
+.sb-track {
+  position: absolute;
+  border-radius: 999px;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+
+:is(.sb-rail--y, .sb-page-rail) > .sb-track {
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+}
+
+.sb-rail--y[data-variant="menu"] > .sb-track {
+  right: 2px;
+}
+
+:is(.sb-rail--x, .sb-sticky-rail) > .sb-track {
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  height: 8px;
+}
+
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail):is([data-hovered="true"], [data-dragging="true"]) > .sb-track {
+  background: color-mix(in oklab, var(--sb-ink) 6%, transparent);
+}
+
+/* Thumb pill geometry and hover/drag/sticky states. */
+.sb-thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sb-ink) 40%, transparent);
+  will-change: transform;
+}
+
+[data-mode="when-scrolling"] > .sb-thumb {
+  background: color-mix(in oklab, var(--sb-ink) 30%, transparent);
+}
+
+:is(.sb-rail--y, .sb-page-rail) > .sb-thumb {
+  top: 0;
+  right: 3px;
+  width: 4px;
+  transition: width 150ms ease, right 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sb-rail--y[data-variant="menu"] > .sb-thumb {
+  right: 4px;
+}
+
+:is(.sb-rail--x, .sb-sticky-rail) > .sb-thumb {
+  bottom: 3px;
+  left: 0;
+  height: 4px;
+  transition: height 150ms ease, bottom 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+:is(.sb-rail--y, .sb-page-rail):is([data-hovered="true"], [data-dragging="true"]) > .sb-thumb {
+  width: 8px;
+}
+
+.sb-rail--y[data-variant="menu"]:is([data-hovered="true"], [data-dragging="true"]) > .sb-thumb {
+  right: 2px;
+  width: 8px;
+}
+
+:is(.sb-rail--x, .sb-sticky-rail):is([data-hovered="true"], [data-dragging="true"]) > .sb-thumb {
+  height: 8px;
+}
+
+[data-hovered="true"] > .sb-thumb {
+  background: color-mix(in oklab, var(--sb-ink) 50%, transparent);
+}
+
+[data-dragging="true"] > .sb-thumb {
+  background: color-mix(in oklab, var(--sb-ink) 60%, transparent);
+}
+
+/* Sticky thumb over content when not hovered/dragged: opaque light neutral + 2px surface ring. */
+.sb-sticky-rail[data-stuck="true"][data-hovered="false"][data-dragging="false"] > .sb-thumb {
+  background: var(--sb-sticky-thumb);
+  outline: 2px solid var(--sb-surface);
+}
+
+/* Section 5: Search match marks on page track. */
+.sb-marks {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 321;
+  width: 16px;
+  pointer-events: none;
+}
+
+.sb-mark {
+  position: absolute;
+  right: 1px;
+  width: 12px;
+  height: 4px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--seal) 55%, transparent);
+  transform: translateY(-50%);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: width 140ms ease, background-color 140ms ease;
+}
+
+.sb-mark::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.sb-mark:hover,
+.sb-mark[data-hovered="true"] {
+  width: 16px;
+  background: var(--seal);
+}
+
+.sb-mark[data-current="true"] {
+  background: var(--seal);
+}
+
+/* Section 6: Landmark ticks with dock magnification & staggered reveal. */
+.sb-ticks {
+  position: fixed;
+  top: 0;
+  right: 14px;
+  bottom: 0;
+  z-index: 321;
+  width: 30px;
+  pointer-events: none;
+}
+
+.sb-ticks[data-open="true"] {
+  pointer-events: auto;
+}
+
+.sb-tick {
+  position: absolute;
+  right: 0;
+  width: 8px;
+  height: 3px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sb-ink) 22%, transparent);
+  transform: translateY(-50%);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, background-color 140ms ease;
+}
+
+.sb-tick::before {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.sb-ticks[data-open="true"] .sb-tick {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: calc(var(--sb-tick-idx, 0) * 30ms), 0ms;
+}
+
+.sb-tick[data-active="true"] {
+  background: color-mix(in oklab, var(--sb-ink) 55%, transparent);
+}
+
+.sb-tick:hover,
+.sb-tick[data-hovered="true"] {
+  background: var(--sb-ink);
+}
+
+/* Section 8: Hover card (square corners aligned with DESIGN.md). */
+.sb-card {
+  position: fixed;
+  right: 44px;
+  z-index: 330;
+  width: min(330px, calc(100vw - 64px));
+  padding: var(--space-4);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--floating-shadow);
+  pointer-events: none;
+}
+
+.sb-card__tag {
+  display: inline-block;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--seal);
+}
+
+.sb-card__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.sb-card__preview {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sb-card__snippet {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.sb-card__highlight {
+  background: var(--selection);
+  color: var(--ink);
+  padding: 0 1px;
+}
+
+/* Section 7: Position bubble following thumb while dragging. */
+.sb-bubble {
+  position: fixed;
+  right: 24px;
+  z-index: 330;
+  max-width: min(320px, calc(100vw - 56px));
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.sb-bubble[data-visible="true"] {
+  opacity: 1;
+}
+
+/* Article code block wrapper inside .article-body so ScrollArea owns horizontal scroll. */
+.article-body .article-code-block {
+  border: 1px solid var(--rule-strong);
+  background: color-mix(in oklab, var(--ink) 2.5%, transparent);
+}
+
+.article-body .article-code-block pre {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow-x: visible;
+  min-width: max-content;
+}
+
+/* Highlight target row on search-mark jump in benchmarks. */
+[data-sb-match-active="true"] {
+  background: color-mix(in oklab, var(--seal-tint) 65%, transparent);
+}
+
+@media (pointer: coarse) {
+  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-marks, .sb-ticks, .sb-mark, .sb-tick),
+  .sb-ticks[data-open="true"],
+  .sb-ticks[data-open="true"] .sb-tick {
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-track, .sb-thumb, .sb-mark, .sb-tick, .sb-bubble) {
+    transition: none !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-custom-scrollbar="true"],
+  .sb-viewport {
+    scrollbar-width: auto !important;
+  }
+
+  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-marks, .sb-ticks, .sb-card, .sb-bubble) {
+    display: none !important;
+  }
+}

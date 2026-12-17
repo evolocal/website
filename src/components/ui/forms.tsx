@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+import { TextareaScrollWrapper } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 const controlClass =
@@ -20,9 +21,9 @@ export function Input({ className, invalid, ...props }: ComponentProps<"input"> 
 
 export function Textarea({ className, invalid, ...props }: ComponentProps<"textarea"> & { invalid?: boolean }) {
   return (
-    <textarea
+    <TextareaScrollWrapper
       aria-invalid={invalid || undefined}
-      className={cn(controlClass, "block py-inset-control-y leading-relaxed", invalid && "border-red", className)}
+      className={cn(controlClass, "block py-inset-control-y pr-4 leading-relaxed", invalid && "border-red", className)}
       {...props}
     />
   );

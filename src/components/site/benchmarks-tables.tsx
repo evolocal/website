@@ -26,14 +26,17 @@ import {
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import type {
-  BenchmarkGroup,
-  BenchmarkSort,
-  BenchmarkTab,
-  SortKey,
+import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
+import {
+  modelLabel,
+  type BenchmarkGroup,
+  type BenchmarkSort,
+  type BenchmarkTab,
+  type SortKey,
 } from "@/modules/community/benchmark-rows";
 
 export const BENCHMARK_PAGE_SIZE = 20;
@@ -45,6 +48,7 @@ export interface BenchmarkTableProps {
   showRank: boolean;
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
+  activeMatchKey?: string | null;
   unit?: string;
   locale?: Locale;
 }
@@ -56,6 +60,7 @@ function DesktopTable({
   showRank,
   sort,
   onSort,
+  activeMatchKey,
   expanded,
   onToggle,
   locale,
@@ -64,13 +69,14 @@ function DesktopTable({
   onToggle: (key: string) => void;
   locale: Locale;
 }) {
-  const t = getBenchmarksMessages(locale).table;
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.table;
   const labels = getColumnLabels(kind, locale);
   const rankColumn = showRank || groupBy === "hardware";
   const dimension = isDimensionGroup(groupBy);
   const columnCount = (rankColumn ? 1 : 0) + 7;
   return (
-    <div className="hidden overflow-x-auto @min-[64rem]:block">
+    <ScrollArea axis="x" stickyHorizontal className="hidden @min-[64rem]:block">
       <table className="w-full border-collapse border-y border-ink text-left text-sm">
         <thead>
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
@@ -97,10 +103,17 @@ function DesktopTable({
             const open = expanded.has(group.key);
             const hidden = hiddenCount(group, groupBy);
             const rows = visibleRows(group, open, groupBy);
+            const groupLabel =
+              groupBy === "quant" && group.key === UNLABELED_QUANT
+                ? messages.toolbar.unlabeledQuant
+                : (group.label ?? modelLabel(group.lead));
             return (
               <Fragment key={group.key}>
                 {dimension && (
-                  <tr className="border-b border-rule bg-seal-tint/20">
+                  <tr
+                    data-sb-group-heading={groupLabel}
+                    className="border-b border-rule bg-seal-tint/20"
+                  >
                     <td colSpan={columnCount} className="px-inset-micro-tight-x py-inset-row-y">
                       <GroupHeading group={group} groupBy={groupBy} locale={locale} />
                     </td>
@@ -113,6 +126,9 @@ function DesktopTable({
                   return (
                     <tr
                       key={row.key}
+                      data-sb-match-row={row.key}
+                      data-sb-match-active={activeMatchKey === row.key ? "true" : undefined}
+                      data-sb-row-group={modelLabel(row)}
                       className={`border-b border-rule transition-colors duration-150 last:border-b-0 hover:bg-seal-tint/30 ${
                         sameModel ? "bg-seal-tint/10" : ""
                       }`}
@@ -168,7 +184,7 @@ function DesktopTable({
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -179,6 +195,7 @@ export function BenchmarkTable({
   showRank,
   sort,
   onSort,
+  activeMatchKey,
   unit,
   locale: explicitLocale,
 }: BenchmarkTableProps) {
@@ -209,6 +226,7 @@ export function BenchmarkTable({
         showRank={showRank}
         sort={sort}
         onSort={onSort}
+        activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}
         locale={locale}
@@ -218,6 +236,7 @@ export function BenchmarkTable({
         groups={shown}
         groupBy={groupBy}
         showRank={showRank}
+        activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}
         locale={locale}

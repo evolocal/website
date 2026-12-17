@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { asRoute } from "@/lib/routes";
-import { prefersReducedMotion } from "./docs-scroll-spy";
 import type { DocsPageGroup } from "./docs-types";
 
 const STORAGE_KEY = "local-ai-docs-pagelist-scroll";
-const EDGE_THRESHOLD = 2;
 
 function readSavedScroll(): number | null {
   try {
@@ -40,17 +39,6 @@ export function DocsPageList({
   const searchId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [moreAbove, setMoreAbove] = useState(false);
-  const [moreBelow, setMoreBelow] = useState(false);
-
-  const syncEdges = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const above = el.scrollTop > EDGE_THRESHOLD;
-    const below = el.scrollTop + el.clientHeight < el.scrollHeight - EDGE_THRESHOLD;
-    setMoreAbove((prev) => (prev === above ? prev : above));
-    setMoreBelow((prev) => (prev === below ? prev : below));
-  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -78,25 +66,15 @@ export function DocsPageList({
     }
 
     saveScroll(el.scrollTop);
-    const frameId = window.requestAnimationFrame(syncEdges);
 
     const onScroll = () => {
-      syncEdges();
       saveScroll(el.scrollTop);
     };
-
-    const observer = new ResizeObserver(syncEdges);
-    observer.observe(el);
     el.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", syncEdges);
-
     return () => {
-      window.cancelAnimationFrame(frameId);
-      observer.disconnect();
       el.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", syncEdges);
     };
-  }, [currentHref, syncEdges]);
+  }, [currentHref]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -122,16 +100,6 @@ export function DocsPageList({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const scrollByStep = (direction: -1 | 1) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distance = Math.round(el.clientHeight * 0.6) * direction;
-    el.scrollBy({
-      top: distance,
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
-  };
-
   return (
     <aside className="docs-pagelist" aria-label="文档目录">
       <form action="/search" role="search" className="docs-search">
@@ -153,66 +121,43 @@ export function DocsPageList({
         </kbd>
       </form>
 
-      <div className="docs-pagelist__viewport">
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          data-visible={moreAbove ? "true" : "false"}
-          className="docs-pagelist__arrow docs-pagelist__arrow--up"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => scrollByStep(-1)}
-        >
-          <ChevronUp size={14} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-
-        <div
-          ref={scrollRef}
-          className="docs-pagelist__scroll"
-          data-more-above={moreAbove ? "true" : "false"}
-          data-more-below={moreBelow ? "true" : "false"}
-        >
-          <nav aria-label="页面列表">
-            {groups.map((group) => (
-              <div key={group.id} className="docs-pagelist__group">
-                <p className="docs-pagelist__group-label">{group.label}</p>
-                <ul className="docs-pagelist__items">
-                  {group.items.map((item) => {
-                    const active = item.href === currentHref;
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={asRoute(item.href)}
-                          aria-current={active ? "page" : undefined}
-                          className="docs-pagelist__link"
-                          onClick={() => {
-                            if (scrollRef.current) saveScroll(scrollRef.current.scrollTop);
-                          }}
-                        >
-                          {item.index && <span className="docs-pagelist__index">{item.index}</span>}
-                          <span className="docs-pagelist__text">{item.title}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          data-visible={moreBelow ? "true" : "false"}
-          className="docs-pagelist__arrow docs-pagelist__arrow--down"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => scrollByStep(1)}
-        >
-          <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      </div>
+      <ScrollArea
+        axis="y"
+        variant="menu"
+        overscrollContain
+        fill
+        viewportRef={scrollRef}
+        className="docs-pagelist__viewport"
+        viewportClassName="docs-pagelist__scroll"
+      >
+        <nav aria-label="页面列表">
+          {groups.map((group) => (
+            <div key={group.id} className="docs-pagelist__group">
+              <p className="docs-pagelist__group-label">{group.label}</p>
+              <ul className="docs-pagelist__items">
+                {group.items.map((item) => {
+                  const active = item.href === currentHref;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={asRoute(item.href)}
+                        aria-current={active ? "page" : undefined}
+                        className="docs-pagelist__link"
+                        onClick={() => {
+                          if (scrollRef.current) saveScroll(scrollRef.current.scrollTop);
+                        }}
+                      >
+                        {item.index && <span className="docs-pagelist__index">{item.index}</span>}
+                        <span className="docs-pagelist__text">{item.title}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </ScrollArea>
     </aside>
   );
 }

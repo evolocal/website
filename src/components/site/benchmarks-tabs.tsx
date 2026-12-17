@@ -2,6 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -48,38 +49,40 @@ export function BenchmarksTabs({
   };
 
   return (
-    <div
-      role="tablist"
-      aria-label={t.tablistAria}
-      onKeyDown={onKeyDown}
-      className="flex gap-rel-block overflow-x-auto border-b border-rule-strong"
-    >
-      {items.map((item) => {
-        const selected = item.id === active;
-        return (
-          <button
-            key={item.id}
-            ref={(el) => {
-              refs.current[item.id] = el;
-            }}
-            id={benchmarkTabId(item.id)}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls={benchmarkPanelId(item.id)}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(item.id)}
-            className={`-mb-px inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
-              selected ? "border-seal text-ink" : "border-transparent text-ink-3 hover:text-ink"
-            }`}
-          >
-            {item.label}
-            <span className="font-mono text-[11px] tabular-nums text-ink-3">
-              {item.count === null ? "…" : item.count}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <ScrollArea axis="x">
+      <div
+        role="tablist"
+        aria-label={t.tablistAria}
+        onKeyDown={onKeyDown}
+        className="relative flex min-w-full w-max gap-rel-block before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-rule-strong"
+      >
+        {items.map((item) => {
+          const selected = item.id === active;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                refs.current[item.id] = el;
+              }}
+              id={benchmarkTabId(item.id)}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={benchmarkPanelId(item.id)}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onChange(item.id)}
+              className={`relative z-[1] inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
+                selected ? "border-seal text-ink" : "border-transparent text-ink-3 hover:text-ink"
+              }`}
+            >
+              {item.label}
+              <span className="font-mono text-[11px] tabular-nums text-ink-3">
+                {item.count === null ? "…" : item.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </ScrollArea>
   );
 }

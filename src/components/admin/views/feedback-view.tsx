@@ -11,6 +11,7 @@ import { FEEDBACK_STATUS_STYLE } from "@/components/admin/views/feedback-diagnos
 import { FeedbackListItem } from "@/components/admin/views/feedback-list-item";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/forms";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { asRoute } from "@/lib/routes";
 import { fetchAdminFeedback } from "@/modules/admin/feedback-client-api";
 import type { ActionState } from "@/modules/admin/schemas";
@@ -371,7 +372,7 @@ export function FeedbackView() {
         <div className="grid grid-cols-1 border border-rule-strong bg-paper lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
           <aside
             aria-label="反馈工单列表"
-            className={`min-w-0 border-rule bg-ink/[0.025] lg:flex lg:max-h-[calc(100vh-13rem)] lg:flex-col lg:border-r ${
+            className={`min-w-0 border-rule bg-ink/[0.025] lg:flex lg:max-h-[calc(100dvh-13rem)] lg:flex-col lg:border-r ${
               mobileDetailOpen ? "hidden lg:flex" : "block"
             }`}
           >
@@ -380,7 +381,14 @@ export function FeedbackView() {
               <span className="hidden lg:inline">J / K 切换</span>
             </div>
 
-            <div ref={listRef} className="min-w-0 lg:flex-1 lg:overflow-y-auto">
+            <ScrollArea
+              axis="y"
+              variant="menu"
+              overscrollContain
+              fill
+              viewportRef={listRef}
+              className="min-w-0 lg:flex-1"
+            >
               {items.map((item) => (
                 <div key={item.id} data-ticket-id={item.id} className="min-w-0">
                   <FeedbackListItem
@@ -395,33 +403,35 @@ export function FeedbackView() {
                   />
                 </div>
               ))}
-            </div>
+            </ScrollArea>
           </aside>
 
           <section
             aria-label="反馈工单详情"
-            className={`min-w-0 lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto ${
-              mobileDetailOpen ? "block" : "hidden lg:block"
+            className={`min-w-0 lg:flex lg:max-h-[calc(100dvh-13rem)] lg:flex-col ${
+              mobileDetailOpen ? "block" : "hidden lg:flex"
             }`}
           >
-            {selectedItem ? (
-              <FeedbackDetailPanel
-                key={selectedItem.id}
-                item={selectedItem}
-                index={selectedIndex}
-                total={items.length}
-                githubIssuesConfigured={githubIssuesConfigured}
-                replyDraft={replyDrafts[selectedItem.id]}
-                onReplyDraftChange={(next) => handleReplyDraftChange(selectedItem.id, next)}
-                onMutated={handleMutated}
-                onStep={stepSelection}
-                onMobileBack={() => setMobileDetailOpen(false)}
-              />
-            ) : (
-              <div className="flex h-full min-h-64 items-center justify-center p-8 text-sm text-ink-3">
-                从左侧选择一条反馈查看详情。
-              </div>
-            )}
+            <ScrollArea axis="y" overscrollContain fill className="min-w-0 lg:flex-1">
+              {selectedItem ? (
+                <FeedbackDetailPanel
+                  key={selectedItem.id}
+                  item={selectedItem}
+                  index={selectedIndex}
+                  total={items.length}
+                  githubIssuesConfigured={githubIssuesConfigured}
+                  replyDraft={replyDrafts[selectedItem.id]}
+                  onReplyDraftChange={(next) => handleReplyDraftChange(selectedItem.id, next)}
+                  onMutated={handleMutated}
+                  onStep={stepSelection}
+                  onMobileBack={() => setMobileDetailOpen(false)}
+                />
+              ) : (
+                <div className="flex h-full min-h-64 items-center justify-center p-8 text-sm text-ink-3">
+                  从左侧选择一条反馈查看详情。
+                </div>
+              )}
+            </ScrollArea>
           </section>
         </div>
       )}

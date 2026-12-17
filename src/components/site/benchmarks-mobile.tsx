@@ -20,7 +20,14 @@ import {
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import type { BenchmarkGroup, BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
+import {
+  modelLabel,
+  type BenchmarkGroup,
+  type BenchmarkRow,
+  type BenchmarkTab,
+} from "@/modules/community/benchmark-rows";
 
 function MetricsRow({
   row,
@@ -64,6 +71,7 @@ export function MobileCards({
   groups,
   groupBy,
   showRank,
+  activeMatchKey,
   expanded,
   onToggle,
   locale = DEFAULT_LOCALE,
@@ -72,10 +80,12 @@ export function MobileCards({
   groups: BenchmarkGroup[];
   groupBy: ResolvedGroupBy;
   showRank: boolean;
+  activeMatchKey?: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
   locale?: Locale;
 }) {
+  const messages = getBenchmarksMessages(locale);
   const dimension = isDimensionGroup(groupBy);
   return (
     <ul className="border-y border-ink @min-[64rem]:hidden">
@@ -83,10 +93,17 @@ export function MobileCards({
         const open = expanded.has(group.key);
         const hidden = hiddenCount(group, groupBy);
         const rows = visibleRows(group, open, groupBy);
+        const groupLabel =
+          groupBy === "quant" && group.key === UNLABELED_QUANT
+            ? messages.toolbar.unlabeledQuant
+            : (group.label ?? modelLabel(group.lead));
         return (
           <li key={group.key} className="border-b border-rule py-4 last:border-b-0">
             {dimension && (
-              <div className="mb-3 bg-seal-tint/20 px-2 py-2">
+              <div
+                data-sb-group-heading={groupLabel}
+                className="mb-3 bg-seal-tint/20 px-2 py-2"
+              >
                 <GroupHeading group={group} groupBy={groupBy} locale={locale} />
               </div>
             )}
@@ -95,7 +112,13 @@ export function MobileCards({
                 const rank = rankFor(groupBy, showRank, groupIdx, rowIdx);
                 const sameModel = groupBy === "model" && rowIdx > 0;
                 return (
-                  <li key={row.key} className={`flex gap-3 ${sameModel ? "border-l border-rule pl-3" : ""}`}>
+                  <li
+                    key={row.key}
+                    data-sb-match-row={row.key}
+                    data-sb-match-active={activeMatchKey === row.key ? "true" : undefined}
+                    data-sb-row-group={modelLabel(row)}
+                    className={`flex gap-3 ${sameModel ? "border-l border-rule pl-3" : ""}`}
+                  >
                     {rank !== null && (
                       <span className={`pt-rel-atomic font-mono text-xs tabular-nums ${rankClass(rank)}`}>
                         {formatRank(rank)}

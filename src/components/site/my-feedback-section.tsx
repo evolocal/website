@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -159,9 +160,16 @@ function FeedbackTicketRow({
           <summary className="cursor-pointer font-mono text-xs text-ink-3 transition-colors hover:text-ink">
             {t.viewDiagnostics}
           </summary>
-          <pre className="mt-2 max-h-72 overflow-auto border border-rule p-3 font-mono text-xs leading-5 text-ink-2">
-            {JSON.stringify(item.diagnostics, null, 2)}
-          </pre>
+          <ScrollArea
+            axis="both"
+            overscrollContain
+            className="mt-2 border border-rule"
+            viewportClassName="max-h-72 p-4"
+          >
+            <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
+              {JSON.stringify(item.diagnostics, null, 2)}
+            </pre>
+          </ScrollArea>
         </details>
       )}
 
@@ -299,7 +307,8 @@ export function MyFeedbackSection({
       if (targetId !== null) {
         const el = document.getElementById(`feedback-${targetId}`);
         if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
         }
       }
     };

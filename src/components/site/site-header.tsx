@@ -9,6 +9,7 @@ import { AuthNavControl } from "@/components/site/auth-nav-control";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -300,53 +301,60 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
         </div>
 
         <div id="v-mobile-drawer" className="v-nav__drawer" data-open={menuOpen ? "true" : "false"}>
-          <div className="v-chrome-container">
-            <ul className="v-nav__drawer-list">
-              {navItems.map((item) => (
-                <li key={item.href}>
+          <ScrollArea
+            axis="y"
+            overscrollContain
+            padEdge={false}
+            viewportClassName="v-nav__drawer-scroll"
+          >
+            <div className="v-chrome-container">
+              <ul className="v-nav__drawer-list">
+                {navItems.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={asRoute(item.href)}
+                      className="v-nav__drawer-link"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
                   <Link
-                    href={asRoute(item.href)}
+                    href={asRoute(localizePath("/me", locale))}
                     className="v-nav__drawer-link"
                     onClick={() => setMenuOpen(false)}
                   >
-                    {item.label}
+                    {t.nav.mySpace}
                   </Link>
                 </li>
-              ))}
-              <li>
-                <Link
-                  href={asRoute(localizePath("/me", locale))}
-                  className="v-nav__drawer-link"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {t.nav.mySpace}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={asRoute(localizePath("/search", locale))}
-                  className="v-nav__drawer-link"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {t.nav.search}
-                </Link>
-              </li>
-              <li>
-                {mounted ? (
-                  <MountedDrawerLanguageLink locale={locale} onSelect={closeMenu} />
-                ) : (
+                <li>
                   <Link
-                    href={asRoute(localizePath("/", targetLocale))}
-                    hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+                    href={asRoute(localizePath("/search", locale))}
                     className="v-nav__drawer-link"
                     onClick={() => setMenuOpen(false)}
                   >
-                    {t.language.switchToLabel}
+                    {t.nav.search}
                   </Link>
-                )}
-              </li>
-            </ul>
-          </div>
+                </li>
+                <li>
+                  {mounted ? (
+                    <MountedDrawerLanguageLink locale={locale} onSelect={closeMenu} />
+                  ) : (
+                    <Link
+                      href={asRoute(localizePath("/", targetLocale))}
+                      hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+                      className="v-nav__drawer-link"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {t.language.switchToLabel}
+                    </Link>
+                  )}
+                </li>
+              </ul>
+            </div>
+          </ScrollArea>
         </div>
       </header>
     </div>

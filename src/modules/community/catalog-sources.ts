@@ -139,6 +139,27 @@ export function hasModelPlatform(
   return Boolean(sources?.some((src) => src.platform === platform));
 }
 
+export function matchesModelHostSource(queryLower: string, src: ModelHostLink): boolean {
+  if (src.repo.toLowerCase().includes(queryLower)) return true;
+  if (
+    src.platform === "huggingface" &&
+    (queryLower === "hf" ||
+      (queryLower.length >= 2 &&
+        ("huggingface".startsWith(queryLower) || "hugging face".startsWith(queryLower))))
+  ) {
+    return true;
+  }
+  if (
+    src.platform === "modelscope" &&
+    (queryLower === "ms" ||
+      (queryLower.length >= 4 && "modelscope".startsWith(queryLower)) ||
+      (queryLower.length >= 2 && "魔搭社区".includes(queryLower)))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function matchesArtifactSearch(
   queryLower: string,
   artifactId: string,
@@ -151,23 +172,7 @@ export function matchesArtifactSearch(
   if (meta?.model_publisher?.toLowerCase().includes(queryLower)) return true;
   if (meta?.artifact_publisher?.toLowerCase().includes(queryLower)) return true;
   for (const src of meta?.sources ?? []) {
-    if (src.repo.toLowerCase().includes(queryLower)) return true;
-    if (
-      src.platform === "huggingface" &&
-      (queryLower === "hf" ||
-        (queryLower.length >= 2 &&
-          ("huggingface".startsWith(queryLower) || "hugging face".startsWith(queryLower))))
-    ) {
-      return true;
-    }
-    if (
-      src.platform === "modelscope" &&
-      (queryLower === "ms" ||
-        (queryLower.length >= 4 && "modelscope".startsWith(queryLower)) ||
-        (queryLower.length >= 2 && "魔搭社区".includes(queryLower)))
-    ) {
-      return true;
-    }
+    if (matchesModelHostSource(queryLower, src)) return true;
   }
   return false;
 }

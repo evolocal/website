@@ -10,6 +10,7 @@ import { DocsOutline } from "@/components/docs/docs-outline";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
 import { TopicMarkdown } from "@/components/ui/markdown";
+import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
@@ -129,6 +130,7 @@ export async function BlogPostPageView({
     <>
       <JsonLd data={articleLd} />
       <ReadingProgress />
+      <ArticleScrollLandmarks watchKey={`${locale}:${post.slug}`} />
 
       <div className="blog-route blog-shell">
         <header data-header-banner className="blog-header">

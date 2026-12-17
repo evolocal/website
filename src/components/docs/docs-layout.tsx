@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import "./docs-layout.css";
 import "./docs-mobile-and-end.css";
+import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
 import { DocsArticleEnd } from "./docs-article-end";
 import { DocsMobileNav } from "./docs-mobile-nav";
 import { DocsOutline } from "./docs-outline";
@@ -29,6 +30,7 @@ export function DocsLayout({
 }: DocsLayoutProps) {
   return (
     <div className="docs-shell">
+      <ArticleScrollLandmarks watchKey={currentHref} />
       <div className="docs-grid">
         <DocsPageList groups={groups} currentHref={currentHref} />
 

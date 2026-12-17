@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
@@ -13,6 +13,12 @@ import {
 import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
 import { useBenchmarkData, type CommunityStatus } from "@/components/site/use-benchmark-data";
 import { useBenchmarkUrlState } from "@/components/site/use-benchmark-url-state";
+import {
+  extractMatchSnippet,
+  usePageScrollbarActions,
+  usePageScrollbarGroupResolver,
+  type PageSearchMatch,
+} from "@/components/ui/scroll-area";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -24,16 +30,19 @@ import {
   buildHardwareIndex,
   filterRows,
   hardwareOptions,
+  modelLabel,
   officialToRow,
   sortRows,
   submissionToRow,
   summarize,
   type BenchmarkFilters,
   type BenchmarkGroup,
+  type BenchmarkRow,
   type BenchmarkTab,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
 import { clearedFilters, hasActiveFilters } from "@/modules/community/benchmark-url-state";
+import { matchesModelHostSource } from "@/modules/community/catalog-sources";
 import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
@@ -46,6 +55,59 @@ interface BenchmarksViewProps {
 }
 
 const LEGACY_COMMUNITY_ERROR_ZH = "加载社区实测数据失败";
+
+function buildBenchmarkMatchMeta(
+  row: BenchmarkRow,
+  queryLower: string,
+  locale: Locale,
+): { tag: string; text: string; start: number; length: number } {
+  const tags =
+    locale === "zh"
+      ? { model: "模型", quant: "量化", author: "作者", hardware: "硬件", engine: "引擎", suite: "题集", repo: "仓库" }
+      : { model: "Model", quant: "Quant", author: "Author", hardware: "Hardware", engine: "Engine", suite: "Suite", repo: "Repo" };
+
+  const title = modelLabel(row);
+  const candidates: Array<{ tag: string; text: string }> = [
+    { tag: tags.model, text: `${title} · ${row.hardwareLabel} · ${row.engine}/${row.backend}` },
+    { tag: tags.model, text: `${row.artifactId} · ${row.hardwareLabel}` },
+    ...(row.meta?.quantization ? [{ tag: tags.quant, text: `${title} (${row.meta.quantization}) · ${row.hardwareLabel}` }] : []),
+    ...(row.meta?.model_publisher || row.meta?.artifact_publisher || row.submitter
+      ? [
+          {
+            tag: tags.author,
+            text: `${[row.meta?.model_publisher, row.meta?.artifact_publisher, row.submitter].filter(Boolean).join(" / ")} · ${title}`,
+          },
+        ]
+      : []),
+    { tag: tags.hardware, text: `${row.hardwareLabel} · ${title} · ${row.engine}` },
+    { tag: tags.engine, text: `${row.engine} / ${row.backend} · ${title} · ${row.hardwareLabel}` },
+    { tag: tags.suite, text: `${row.suite}@${row.bundleVersion} · ${title}` },
+    ...(row.meta?.sources?.map((src) => ({
+      tag: tags.repo,
+      text: `${src.repo} (${src.platform}) · ${title}`,
+    })) ?? []),
+  ];
+
+  for (const candidate of candidates) {
+    const start = candidate.text.toLowerCase().indexOf(queryLower);
+    if (start >= 0) {
+      return { tag: candidate.tag, text: candidate.text, start, length: queryLower.length };
+    }
+  }
+
+  // Row already passed filterRows() (e.g., matched via platform alias hf/ms/魔搭 or normalized hardwareKey).
+  if (row.hardwareKey.toLowerCase().includes(queryLower)) {
+    return { tag: tags.hardware, text: `${row.hardwareLabel} · ${title}`, start: 0, length: row.hardwareLabel.length };
+  }
+  const source =
+    row.meta?.sources?.find((src) => matchesModelHostSource(queryLower, src)) ??
+    row.meta?.sources?.[0];
+  if (source) {
+    const label = `${source.platform} · ${source.repo} · ${title}`;
+    return { tag: tags.repo, text: label, start: 0, length: source.platform.length };
+  }
+  return { tag: tags.model, text: `${title} · ${row.hardwareLabel}`, start: 0, length: title.length };
+}
 
 function CommunityNotice({
   status,
@@ -169,6 +231,122 @@ export function BenchmarksView({
 
   const tableKey = [tab, query, hardware, platform, reasoning, engine, quant, suite, group, sortKey, dir].join("|");
 
+  const panelRef = useRef<HTMLElement>(null);
+  const pageScrollbarActions = usePageScrollbarActions();
+  const [activeMatch, setActiveMatch] = useState<{ key: string; tableKey: string } | null>(null);
+  const activeMatchKey = activeMatch?.tableKey === tableKey ? activeMatch.key : null;
+  const activeMatchKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeMatchKeyRef.current = activeMatchKey;
+  }, [activeMatchKey]);
+
+  const activeRowsByKey = useMemo(() => {
+    const map = new Map<string, BenchmarkRow>();
+    for (const row of filtered[tab]) {
+      map.set(row.key, row);
+    }
+    return map;
+  }, [filtered, tab]);
+
+  // Section 7: Position bubble reading visible group headings (or model rows) while dragging.
+  const resolveVisibleGroup = useCallback((viewportCenterY: number): string | null => {
+    const panel = panelRef.current;
+    if (!panel) return null;
+    const collect = (selector: string) => {
+      const out: Array<{ label: string; top: number }> = [];
+      for (const el of panel.querySelectorAll<HTMLElement>(selector)) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const label = el.dataset.sbGroupHeading ?? el.dataset.sbRowGroup;
+        if (label) out.push({ label, top: r.top });
+      }
+      return out;
+    };
+    const dimensionNodes = collect("[data-sb-group-heading]");
+    const candidates = dimensionNodes.length > 0 ? dimensionNodes : collect("[data-sb-row-group]");
+    if (candidates.length === 0) return null;
+
+    let current = candidates[0]!;
+    for (const item of candidates) {
+      if (item.top <= viewportCenterY) {
+        current = item;
+      } else {
+        break;
+      }
+    }
+    return current.label;
+  }, []);
+
+  usePageScrollbarGroupResolver(resolveVisibleGroup);
+
+  // Section 5: Search match marks on page track when query is non-empty.
+  useEffect(() => {
+    if (!pageScrollbarActions) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      pageScrollbarActions.setMatches([]);
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel) return;
+    const qLower = trimmed.toLowerCase();
+
+    let lastVisibleRow: HTMLElement | null = null;
+    const findFirstVisibleRow = (): HTMLElement | null => {
+      const nodes = panel.querySelectorAll<HTMLElement>("[data-sb-match-row]");
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) return el;
+      }
+      return null;
+    };
+
+    const syncMatches = () => {
+      const nodes = panel.querySelectorAll<HTMLElement>("[data-sb-match-row]");
+      const matches: PageSearchMatch[] = [];
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const rowKey = el.dataset.sbMatchRow;
+        if (!rowKey) continue;
+        const row = activeRowsByKey.get(rowKey);
+        if (!row) continue;
+        const hit = buildBenchmarkMatchMeta(row, qLower, locale);
+        matches.push({
+          id: rowKey,
+          element: el,
+          tag: hit.tag,
+          snippet: extractMatchSnippet(hit.text, hit.start, hit.length),
+        });
+      }
+      lastVisibleRow = matches[0]?.element ?? null;
+      const prevId = activeMatchKeyRef.current;
+      const keptId = prevId && matches.some((m) => m.id === prevId) ? prevId : null;
+      pageScrollbarActions.setMatches(matches, {
+        currentId: keptId,
+        onSelect: (id) => setActiveMatch({ key: id, tableKey }),
+      });
+    };
+
+    const frameId = window.requestAnimationFrame(syncMatches);
+    const observer = new MutationObserver(() => syncMatches());
+    observer.observe(panel, { childList: true, subtree: true });
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (findFirstVisibleRow() !== lastVisibleRow) {
+        syncMatches();
+      }
+    });
+    resizeObserver.observe(panel);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      observer.disconnect();
+      resizeObserver.disconnect();
+      pageScrollbarActions.setMatches([]);
+    };
+  }, [pageScrollbarActions, query, activeRowsByKey, locale, tableKey]);
+
   return (
     <div className="space-y-6">
       <SearchParamsSync onChange={handleQueryString} />
@@ -198,6 +376,7 @@ export function BenchmarksView({
       </div>
 
       <section
+        ref={panelRef}
         id={benchmarkPanelId(tab)}
         role="tabpanel"
         aria-labelledby={benchmarkTabId(tab)}
@@ -243,6 +422,7 @@ export function BenchmarksView({
                 showRank={showRank}
                 sort={{ key: sortKey, dir }}
                 onSort={onSort}
+                activeMatchKey={activeMatchKey}
                 locale={locale}
               />
             )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -168,7 +169,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
         {submissions.length === 0 ? (
           <p className="py-8 text-sm text-ink-2">{t.noPublicSubmissions}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollArea axis="x" stickyHorizontal>
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
@@ -213,7 +214,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </section>
     </div>

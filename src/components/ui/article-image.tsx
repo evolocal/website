@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import "./article-image.css";
 import { CropMarks } from "@/components/ui/crop-marks";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -125,8 +126,17 @@ export function ImageLightbox({
           </div>
         </div>
 
-        <div
-          className={[
+        <ScrollArea
+          axis="both"
+          surface={canvas ? "canvas" : "paper"}
+          overscrollContain
+          fill
+          className={
+            canvas
+              ? "article-lightbox__stage-shell article-lightbox__stage--canvas"
+              : "article-lightbox__stage-shell"
+          }
+          viewportClassName={[
             "article-lightbox__stage",
             zoomed && "article-lightbox__stage--zoomed",
             canvas && "article-lightbox__stage--canvas",
@@ -145,7 +155,7 @@ export function ImageLightbox({
             style={zoomed ? { width: `${zoomedWidth}px` } : undefined}
             className={zoomed ? "article-lightbox__img article-lightbox__img--zoomed" : "article-lightbox__img"}
           />
-        </div>
+        </ScrollArea>
       </div>
     </dialog>
   );

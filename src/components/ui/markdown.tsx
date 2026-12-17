@@ -11,6 +11,7 @@ import { MarkdownCell, MarkdownTable } from "@/components/ui/markdown-table";
 import { MermaidDiagram } from "@/components/ui/mermaid-diagram";
 import { remarkReferences } from "@/components/ui/remark-references";
 import { remarkTableLabels } from "@/components/ui/remark-table-labels";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { localizePath } from "@/lib/i18n/routing";
@@ -98,7 +99,11 @@ function buildComponents(locale: Locale, assetBasePath?: string): Components {
       if (mermaidCode !== null) {
         return <MermaidDiagram code={mermaidCode} locale={locale} />;
       }
-      return <pre>{children}</pre>;
+      return (
+        <ScrollArea axis="x" stickyHorizontal insetRail className="article-code-block">
+          <pre>{children}</pre>
+        </ScrollArea>
+      );
     },
     table: MarkdownTable,
     td: MarkdownCell,
