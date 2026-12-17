@@ -51,7 +51,8 @@ export function BenchmarksTabs({
   return (
     <ScrollArea
       axis="x"
-      viewportClassName="relative flex gap-rel-block before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-rule-strong"
+      className="before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-rule-strong"
+      viewportClassName="flex gap-rel-block"
       viewportProps={{
         role: "tablist",
         "aria-label": t.tablistAria,

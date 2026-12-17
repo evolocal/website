@@ -42,6 +42,7 @@ import {
   type SortKey,
 } from "@/modules/community/benchmark-rows";
 import { clearedFilters, hasActiveFilters } from "@/modules/community/benchmark-url-state";
+import { matchesModelHostSource } from "@/modules/community/catalog-sources";
 import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
@@ -98,7 +99,9 @@ function buildBenchmarkMatchMeta(
   if (row.hardwareKey.toLowerCase().includes(queryLower)) {
     return { tag: tags.hardware, text: `${row.hardwareLabel} · ${title}`, start: 0, length: row.hardwareLabel.length };
   }
-  const source = row.meta?.sources?.[0];
+  const source =
+    row.meta?.sources?.find((src) => matchesModelHostSource(queryLower, src)) ??
+    row.meta?.sources?.[0];
   if (source) {
     const label = `${source.platform} · ${source.repo} · ${title}`;
     return { tag: tags.repo, text: label, start: 0, length: source.platform.length };
@@ -288,6 +291,16 @@ export function BenchmarksView({
     if (!panel) return;
     const qLower = trimmed.toLowerCase();
 
+    let lastVisibleRow: HTMLElement | null = null;
+    const findFirstVisibleRow = (): HTMLElement | null => {
+      const nodes = panel.querySelectorAll<HTMLElement>("[data-sb-match-row]");
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) return el;
+      }
+      return null;
+    };
+
     const syncMatches = () => {
       const nodes = panel.querySelectorAll<HTMLElement>("[data-sb-match-row]");
       const matches: PageSearchMatch[] = [];
@@ -306,6 +319,7 @@ export function BenchmarksView({
           snippet: extractMatchSnippet(hit.text, hit.start, hit.length),
         });
       }
+      lastVisibleRow = matches[0]?.element ?? null;
       const prevId = activeMatchKeyRef.current;
       const keptId = prevId && matches.some((m) => m.id === prevId) ? prevId : null;
       pageScrollbarActions.setMatches(matches, {
@@ -318,11 +332,8 @@ export function BenchmarksView({
     const observer = new MutationObserver(() => syncMatches());
     observer.observe(panel, { childList: true, subtree: true });
 
-    let lastDesktop = panel.clientWidth >= 1024;
     const resizeObserver = new ResizeObserver(() => {
-      const isDesktop = panel.clientWidth >= 1024;
-      if (isDesktop !== lastDesktop) {
-        lastDesktop = isDesktop;
+      if (findFirstVisibleRow() !== lastVisibleRow) {
         syncMatches();
       }
     });

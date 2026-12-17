@@ -8,6 +8,7 @@ import {
   easeThumbLength,
   extractMatchSnippet,
 } from "@/components/ui/scroll-area/scrollbar-math";
+import { matchesModelHostSource } from "@/modules/community/catalog-sources";
 
 describe("scrollbar-math", () => {
   describe("computeThumbLength", () => {
@@ -160,6 +161,22 @@ describe("scrollbar-math", () => {
       expect(multiSnippet.prefix).toBe("First line second line ");
       expect(multiSnippet.match).toBe("match");
       expect(multiSnippet.suffix).toBe(" third line");
+    });
+  });
+
+  describe("matchesModelHostSource", () => {
+    const dualSources = [
+      { platform: "huggingface" as const, repo: "Qwen/Qwen3-32B-GGUF", url: "https://huggingface.co/Qwen/Qwen3-32B-GGUF" },
+      { platform: "modelscope" as const, repo: "Qwen/Qwen3-32B-GGUF", url: "https://modelscope.cn/models/Qwen/Qwen3-32B-GGUF" },
+    ];
+
+    it("selects modelscope rather than huggingface for ms and 魔搭 queries", () => {
+      expect(dualSources.find((s) => matchesModelHostSource("魔搭", s))?.platform).toBe("modelscope");
+      expect(dualSources.find((s) => matchesModelHostSource("ms", s))?.platform).toBe("modelscope");
+    });
+
+    it("selects huggingface for hf queries", () => {
+      expect(dualSources.find((s) => matchesModelHostSource("hf", s))?.platform).toBe("huggingface");
     });
   });
 });
