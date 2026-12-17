@@ -48,8 +48,16 @@ function jsonFenceFor(text) {
   return fence;
 }
 
+/** @param {number} bytes */
+function formatAttachmentBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** @param {ReturnType<import("./feedback-triage-sql.mjs").normalizePulledTicket>} ticket */
 export function renderTicketMarkdown(ticket) {
+  const attachments = Array.isArray(ticket.attachments) ? ticket.attachments : [];
   const hw = [ticket.hardware_label, ticket.hardware_class ? `(${ticket.hardware_class})` : ""]
     .filter(Boolean)
     .join(" ");
@@ -66,6 +74,10 @@ export function renderTicketMarkdown(ticket) {
     ["客户端版本", ticket.app_version || "—"],
     ["操作系统", ticket.os_platform || "—"],
     ["硬件环境", hw || "—"],
+    [
+      "截图附件",
+      attachments.length > 0 ? `${attachments.length} 张（私有，请在管理后台查看）` : "—",
+    ],
     ["关联 Issue", ticket.github_issue_url || "—"],
     ["后台直达", `https://evolocal.ai/admin/feedback?q=%23${ticket.id}`],
   ];
@@ -91,6 +103,23 @@ export function renderTicketMarkdown(ticket) {
     UNTRUSTED_END,
     "",
   ];
+
+  if (attachments.length > 0) {
+    lines.push(
+      `## 截图附件（共 ${attachments.length} 张）`,
+      "",
+      `> 截图附件存储在私有 bucket 中，请登录管理后台查看原图：https://evolocal.ai/admin/feedback?q=%23${ticket.id}`,
+      "",
+      UNTRUSTED_START,
+      ...attachments.map((att, idx) => {
+        const dims = att.width && att.height ? `${att.width}×${att.height}` : "尺寸未知";
+        const safeName = neutralizeUntrustedText(att.filename).replace(/\r?\n/g, " ");
+        return `${idx + 1}. ${safeName} (${dims}, ${att.content_type}, ${formatAttachmentBytes(att.size_bytes)})`;
+      }),
+      UNTRUSTED_END,
+      "",
+    );
+  }
 
   if (ticket.diagnostics && Object.keys(ticket.diagnostics).length > 0) {
     const diagJson = neutralizeUntrustedText(JSON.stringify(ticket.diagnostics, null, 2));
@@ -176,6 +205,7 @@ export function writePullSnapshot(outDir, tickets, meta) {
       title: ticket.title,
       github_login: ticket.github_login,
       github_issue_url: ticket.github_issue_url,
+      attachments: Array.isArray(ticket.attachments) ? ticket.attachments : [],
       created_at: ticket.created_at,
       file: relPath,
     });

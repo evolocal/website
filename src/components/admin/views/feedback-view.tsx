@@ -153,7 +153,15 @@ export function FeedbackView() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isEditableElement(e.target)) return;
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        isEditableElement(e.target) ||
+        document.querySelector("dialog[open]")
+      ) {
+        return;
+      }
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         stepSelection(1);

@@ -23,6 +23,14 @@ export interface CommunityFeedbackMessages {
     githubIdentityRequired: string;
     accountBlocked: string;
     payloadTooLarge: string;
+    tooManyScreenshots: (max: number) => string;
+    emptyScreenshot: string;
+    invalidScreenshotType: string;
+    screenshotTooLarge: (maxMiB: number) => string;
+    invalidMultipartPayload: string;
+    screenshotUploadFailed: string;
+    attachmentCleanupFailed: string;
+    attachmentUrlsFailed: string;
     rateLimitExceeded: (limit: number) => string;
     invalidPayload: string;
     submitFailedWithCode: (code: string) => string;
@@ -40,6 +48,8 @@ export interface CommunityFeedbackMessages {
     receiptIdLabel: string;
     receiptCategoryLabel: string;
     receiptStatusLabel: string;
+    receiptAttachmentsLabel: string;
+    receiptAttachmentsValue: (count: number) => string;
     receiptDesc: string;
     viewInMySpace: string;
     submitAnother: string;
@@ -68,6 +78,11 @@ export interface CommunityFeedbackMessages {
     osPlaceholder: string;
     hardwareLabel: string;
     hardwarePlaceholder: string;
+    screenshotsLabel: string;
+    screenshotsDropPrompt: string;
+    screenshotsHint: (maxCount: number, maxMiB: number) => string;
+    screenshotsAddButton: string;
+    screenshotRemoveAria: (name: string) => string;
     submitting: string;
     submit: string;
     useGitHubIssuesInstead: string;
@@ -98,6 +113,16 @@ export interface CommunityFeedbackMessages {
     deleteWarning: string;
     deleteActionFailed: (msg: string) => string;
     deleteFallbackError: string;
+  };
+  attachments: {
+    sectionTitle: (count: number) => string;
+    loading: string;
+    loadError: string;
+    openPreviewAria: (name: string) => string;
+    prevAria: string;
+    nextAria: string;
+    closeAria: string;
+    closeLabel: string;
   };
 }
 
@@ -132,7 +157,15 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       accountBlocked:
         "This account is restricted from submitting feedback. Contact maintainers via GitHub Issues if you have questions.",
       payloadTooLarge:
-        "Submission exceeds the 64 KiB limit. Shorten the description or diagnostic data and try again.",
+        "Submission exceeds the size limit. Shorten the description or reduce screenshot size and try again.",
+      tooManyScreenshots: (max) => `Up to ${max} screenshots are allowed per feedback ticket.`,
+      emptyScreenshot: "Selected image file is empty.",
+      invalidScreenshotType: "Only PNG, JPEG, and WebP images are supported.",
+      screenshotTooLarge: (maxMiB) => `Each screenshot must be ${maxMiB} MiB or smaller.`,
+      invalidMultipartPayload: "Upload payload could not be read. Please try again.",
+      screenshotUploadFailed: "Screenshot upload failed and the ticket was not created. Please try again.",
+      attachmentCleanupFailed: "Failed to remove attached screenshots. Please try again.",
+      attachmentUrlsFailed: "Failed to load screenshot links.",
       rateLimitExceeded: (limit) =>
         `Too many submissions. You can submit up to ${limit} feedback tickets per hour. Please try again later.`,
       invalidPayload:
@@ -160,6 +193,8 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       receiptIdLabel: "Ticket ID",
       receiptCategoryLabel: "Category",
       receiptStatusLabel: "Status",
+      receiptAttachmentsLabel: "Screenshots",
+      receiptAttachmentsValue: (count) => `${count} attached`,
       receiptDesc:
         "Status updates, maintainer replies, and any linked GitHub Issue will sync to your My Space workspace.",
       viewInMySpace: "View progress in My Space",
@@ -190,6 +225,12 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       osPlaceholder: "e.g. macOS 15.3 / Windows 11 / Ubuntu 24.04",
       hardwareLabel: "Hardware",
       hardwarePlaceholder: "e.g. Apple M4 Max 64GB / RTX 4090 24GB",
+      screenshotsLabel: "Screenshots (optional)",
+      screenshotsDropPrompt: "Drop, paste, or select screenshots",
+      screenshotsHint: (maxCount, maxMiB) =>
+        `PNG / JPEG / WebP · up to ${maxCount} images, ${maxMiB} MiB each`,
+      screenshotsAddButton: "Choose images",
+      screenshotRemoveAria: (name) => `Remove ${name}`,
       submitting: "Submitting...",
       submit: "Submit feedback",
       useGitHubIssuesInstead: "Use GitHub Issues instead",
@@ -219,9 +260,19 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       confirmDelete: "Confirm delete",
       deleting: "Processing...",
       deleteWarning:
-        "Once deleted, this feedback ticket and its attached diagnostics will be permanently removed and cannot be recovered.",
+        "Once deleted, this feedback ticket, its screenshots, and attached diagnostics will be permanently removed.",
       deleteActionFailed: (msg) => `Action failed: ${msg}`,
       deleteFallbackError: "Request failed. Please try again.",
+    },
+    attachments: {
+      sectionTitle: (count) => `Screenshots (${count})`,
+      loading: "Loading screenshots...",
+      loadError: "Unable to load screenshot.",
+      openPreviewAria: (name) => `Open preview for ${name}`,
+      prevAria: "Previous screenshot",
+      nextAria: "Next screenshot",
+      closeAria: "Close preview",
+      closeLabel: "Close",
     },
   },
   zh: {
@@ -248,7 +299,15 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       sessionExpired: "登录状态已失效，请重新使用 GitHub 登录。",
       githubIdentityRequired: "需要已验证的 GitHub 账号才能提交反馈，请重新登录。",
       accountBlocked: "当前账号已被限制提交，如有疑问请通过 GitHub Issues 联系维护者。",
-      payloadTooLarge: "提交内容超出 64 KiB 上限，请精简描述或诊断信息后重试。",
+      payloadTooLarge: "提交内容超出大小上限，请精简描述或压缩截图后重试。",
+      tooManyScreenshots: (max) => `每条反馈最多附带 ${max} 张截图。`,
+      emptyScreenshot: "所选图片文件为空。",
+      invalidScreenshotType: "仅支持 PNG、JPEG 和 WebP 格式的图片。",
+      screenshotTooLarge: (maxMiB) => `单张截图不能超过 ${maxMiB} MiB。`,
+      invalidMultipartPayload: "上传数据格式异常，请重试。",
+      screenshotUploadFailed: "截图上传失败，反馈未创建，请稍后重试。",
+      attachmentCleanupFailed: "清理附带截图失败，请稍后重试。",
+      attachmentUrlsFailed: "加载截图链接失败。",
       rateLimitExceeded: (limit) =>
         `提交过于频繁，每小时最多提交 ${limit} 条反馈，请稍后再试。`,
       invalidPayload: "请检查表单字段（标题不能为空且不超过 140 字）。",
@@ -274,6 +333,8 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       receiptIdLabel: "编号",
       receiptCategoryLabel: "分类",
       receiptStatusLabel: "当前状态",
+      receiptAttachmentsLabel: "截图附件",
+      receiptAttachmentsValue: (count) => `${count} 张`,
       receiptDesc:
         "后续状态变更、管理员回复与关联的 GitHub Issue 都会同步显示在你的个人空间里。",
       viewInMySpace: "在「我的空间」查看进度",
@@ -303,6 +364,12 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       osPlaceholder: "例如：macOS 15.3 / Windows 11 / Ubuntu 24.04",
       hardwareLabel: "硬件配置",
       hardwarePlaceholder: "例如：Apple M4 Max 64GB / RTX 4090 24GB",
+      screenshotsLabel: "截图附件（可选）",
+      screenshotsDropPrompt: "拖拽、粘贴或选择截图",
+      screenshotsHint: (maxCount, maxMiB) =>
+        `PNG / JPEG / WebP · 最多 ${maxCount} 张，单张 ≤ ${maxMiB} MiB`,
+      screenshotsAddButton: "选择图片",
+      screenshotRemoveAria: (name) => `移除 ${name}`,
       submitting: "提交中...",
       submit: "提交反馈",
       useGitHubIssuesInstead: "改用 GitHub Issues",
@@ -330,9 +397,19 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       deleteButton: "删除",
       confirmDelete: "确认删除",
       deleting: "处理中...",
-      deleteWarning: "删除后，这条反馈与附带的诊断数据将永久移除，无法恢复。",
+      deleteWarning: "删除后，这条反馈及附带的截图与诊断数据将永久移除，无法恢复。",
       deleteActionFailed: (msg) => `操作失败：${msg}`,
       deleteFallbackError: "请求失败，请重试。",
+    },
+    attachments: {
+      sectionTitle: (count) => `截图附件 (${count})`,
+      loading: "加载截图中...",
+      loadError: "截图加载失败",
+      openPreviewAria: (name) => `查看大图：${name}`,
+      prevAria: "上一张截图",
+      nextAria: "下一张截图",
+      closeAria: "关闭预览",
+      closeLabel: "关闭",
     },
   },
 };
