@@ -86,6 +86,8 @@ describe("static SEO & headers renderers", () => {
     expect(sitemap).toContain("https://evolocal.ai/zh/tools/ollama");
     expect(sitemap).toContain("https://evolocal.ai/benchmarks");
     expect(sitemap).toContain("https://evolocal.ai/zh/benchmarks");
+    expect(sitemap).toContain("https://evolocal.ai/benchmarks/pelican");
+    expect(sitemap).toContain("https://evolocal.ai/zh/benchmarks/pelican");
     expect(sitemap).toContain('hreflang="zh-CN"');
     expect(sitemap).toContain('hreflang="x-default"');
     expect(sitemap).not.toContain("/topics");
