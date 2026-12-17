@@ -2,7 +2,7 @@ import type { BlogPostSummary } from "@/modules/blog/parse";
 import { PAGE_SIZE, SEARCH_LIMITS } from "@/modules/content/contracts";
 import type { FeedFilters, SearchFilters, ToolFilters } from "@/modules/content/filters";
 import type { FeedItemListItem, SearchResults, ToolListItem } from "@/modules/content/queries";
-import { MAX_QUERY_TOKENS, tokenize } from "@/modules/search/tokenize";
+import { MAX_QUERY_TOKENS, normalizeQueryText, queryTokenGroups, tokenize } from "@/modules/search/tokenize";
 
 import {
   toBlogPostSummary,
@@ -23,29 +23,47 @@ function splitField(field: string): string[] {
   return field ? field.split(" ") : [];
 }
 
+// 与服务端一致：组内任一词命中即可，组间必须全部命中。
 export function scoreStaticRecord(
   record: { searchTitle: string; searchBody: string },
-  queryTokens: string[],
+  queryGroups: string[][],
 ): number {
-  if (queryTokens.length === 0) return 0;
+  if (queryGroups.length === 0) return 0;
   const titleWords = splitField(record.searchTitle);
   const bodyWords = splitField(record.searchBody);
 
   let titleHits = 0;
   let anyHits = 0;
-  for (const token of queryTokens) {
-    const inTitle = titleWords.some((word) => word.startsWith(token));
-    if (inTitle) {
-      titleHits += 1;
-      anyHits += 1;
-      continue;
+  for (const group of queryGroups) {
+    let groupTitleHits = 0;
+    let groupAnyHits = 0;
+    for (const token of group) {
+      if (titleWords.some((word) => word.startsWith(token))) {
+        groupTitleHits += 1;
+        groupAnyHits += 1;
+        continue;
+      }
+      if (bodyWords.some((word) => word.startsWith(token))) {
+        groupAnyHits += 1;
+      }
     }
-    if (bodyWords.some((word) => word.startsWith(token))) {
-      anyHits += 1;
-    }
+    if (groupAnyHits === 0) return 0;
+    titleHits += groupTitleHits;
+    anyHits += groupAnyHits;
   }
-  if (anyHits === 0) return 0;
   return titleHits * 2 + anyHits;
+}
+
+function isExactName(tool: { name: string; slug: string }, raw: string): boolean {
+  return tool.name.toLowerCase() === raw || tool.slug === raw;
+}
+
+// 查询词恰好等于某个工具的名称或 slug 时只保留该工具，与服务端 exactNameOnly 保持一致。
+function narrowsToExactName(
+  tools: readonly { name: string; slug: string }[],
+  raw: string,
+): boolean {
+  return raw.length > 0 && tools.some((tool) => isExactName(tool, raw));
 }
 
 function compareNullableNumberDesc(a: number | null, b: number | null): number {
@@ -67,7 +85,8 @@ export function queryStaticTools(
   filters: ToolFilters,
   pageSize: number = STATIC_PAGE_SIZE.tools,
 ): { items: ToolListItem[]; total: number } {
-  const tokens = parseClientTokens(filters.q);
+  const groups = queryTokenGroups(filters.q);
+  const exactOnly = narrowsToExactName(allTools, normalizeQueryText(filters.q));
 
   const matched: Array<{ record: StaticToolRecord; score: number }> = [];
   for (const tool of allTools) {
@@ -79,15 +98,16 @@ export function queryStaticTools(
     if (filters.topic && !tool.topicSlugs.includes(filters.topic)) continue;
 
     let score = 0;
-    if (tokens.length > 0) {
-      score = scoreStaticRecord(tool, tokens);
+    if (groups.length > 0) {
+      if (exactOnly && !isExactName(tool, normalizeQueryText(filters.q))) continue;
+      score = scoreStaticRecord(tool, groups);
       if (score === 0) continue;
     }
     matched.push({ record: tool, score });
   }
 
   matched.sort((a, b) => {
-    if (tokens.length > 0) {
+    if (groups.length > 0) {
       if (b.score !== a.score) return b.score - a.score;
       return compareNullableNumberDesc(a.record.stars, b.record.stars) || a.record.slug.localeCompare(b.record.slug);
     }
@@ -148,13 +168,16 @@ export function searchStaticSite(
   filters: SearchFilters,
   pageSize: number = STATIC_PAGE_SIZE.searchItems,
 ): SearchResults {
-  const tokens = parseClientTokens(filters.q);
-  if (tokens.length === 0) {
+  const groups = queryTokenGroups(filters.q);
+  if (groups.length === 0) {
     return { query: filters.q, tools: [], posts: [], items: [], itemTotal: 0 };
   }
+  const raw = normalizeQueryText(filters.q);
+  const exactOnly = narrowsToExactName(data.tools, raw);
 
   const matchedTools: ToolListItem[] = data.tools
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
+    .filter((record) => !exactOnly || isExactName(record, raw))
+    .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>
@@ -166,7 +189,7 @@ export function searchStaticSite(
     .map(({ record }) => toToolListItem(record));
 
   const matchedPosts: BlogPostSummary[] = (data.posts ?? [])
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
+    .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>
@@ -178,7 +201,7 @@ export function searchStaticSite(
     .map(({ record }) => toBlogPostSummary(record));
 
   const matchedFeed = data.feed
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
+    .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>

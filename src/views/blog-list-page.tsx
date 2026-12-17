@@ -14,7 +14,7 @@ import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { getBlogAuthor } from "@/modules/blog/authors";
 import { formatIssueNumber } from "@/modules/blog/parse";
 import { listBlogPosts } from "@/modules/blog/posts";
@@ -37,6 +37,7 @@ export function buildBlogListMetadata(locale: Locale = DEFAULT_LOCALE): Metadata
       },
     },
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,

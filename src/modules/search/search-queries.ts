@@ -95,6 +95,18 @@ export const feedListColumns = {
 
 export const contains = (column: SQLWrapper, value: string) => sql`${column} @> ${JSON.stringify([value])}::jsonb`;
 
+// 查询词恰好等于某个工具的名称或 slug 时只保留该工具：正文里「支持 vLLM」这类顺带提及不再算命中。
+function exactNameOnly(raw: string): SQL {
+  return sql`(
+    not exists (
+      select 1 from tools named
+      where named.published and (lower(named.name) = ${raw} or named.slug = ${raw})
+    )
+    or lower(${tools.name}) = ${raw}
+    or ${tools.slug} = ${raw}
+  )`;
+}
+
 export function toolWhere(filters: ToolFilters, query: ParsedQuery | null): SQL | undefined {
   const conditions: SQL[] = [publishedTool];
   if (filters.category) conditions.push(eq(tools.category, filters.category));
@@ -103,7 +115,7 @@ export function toolWhere(filters: ToolFilters, query: ParsedQuery | null): SQL 
   if (filters.hardware) conditions.push(eq(tools.hardware, filters.hardware));
   if (filters.open) conditions.push(eq(tools.isOpenSource, filters.open === "true"));
   if (filters.topic) conditions.push(contains(tools.topicSlugs, filters.topic));
-  if (query) conditions.push(matchesQuery(tools.searchVector, query.tsquery));
+  if (query) conditions.push(matchesQuery(tools.searchVector, query.tsquery), exactNameOnly(query.raw));
   return and(...conditions);
 }
 
@@ -140,7 +152,7 @@ export async function searchTools(db: Database, query: ParsedQuery, limit: numbe
   return db
     .select(toolListColumns)
     .from(tools)
-    .where(and(publishedTool, matchesQuery(tools.searchVector, query.tsquery)))
+    .where(and(publishedTool, matchesQuery(tools.searchVector, query.tsquery), exactNameOnly(query.raw)))
     .orderBy(...toolOrder("recommended", query))
     .limit(limit);
 }

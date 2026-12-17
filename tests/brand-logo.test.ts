@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
@@ -11,11 +11,41 @@ import {
   BRAND_LOGO_WIDTH,
   BrandLogo,
 } from "@/components/ui/brand-logo";
+import { SHARE_CARD_IMAGE_URL, shareCardImages } from "@/lib/site";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const APP_DIR = path.resolve(process.cwd(), "src/app");
+
+describe("社媒分享卡片", () => {
+  it("分享卡片统一使用寄居蟹吉祥物标志", () => {
+    expect(SHARE_CARD_IMAGE_URL).toBe("/images/brand/evolocal-avatar-light.png");
+    const png = readFileSync(path.join(PUBLIC_DIR, SHARE_CARD_IMAGE_URL));
+    expect(png.readUInt32BE(16)).toBe(1024);
+    expect(png.readUInt32BE(20)).toBe(1024);
+    expect(shareCardImages()).toEqual([
+      { url: SHARE_CARD_IMAGE_URL, width: 1024, height: 1024, alt: "EvoLocal Lab" },
+    ]);
+  });
+
+  it("每个声明 openGraph 的页面都带分享卡片图", () => {
+    const files = [
+      path.join(APP_DIR, "(site)", "_topics", "[slug]", "page.tsx"),
+      ...readdirSync(path.resolve(process.cwd(), "src/views"))
+        .filter((name) => name.endsWith(".tsx"))
+        .map((name) => path.resolve(process.cwd(), "src/views", name)),
+    ].filter((file) => readFileSync(file, "utf8").includes("openGraph: {"));
+
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      const blocks = source.split("openGraph: {").length - 1;
+      const wired = source.split("images: shareCardImages(),").length - 1;
+      expect(wired, `${file} 缺少分享卡片图`).toBe(blocks);
+    }
+  });
+});
 
 describe("BrandLogo 动图品牌标志", () => {
   it("浅色与深色双版 WebP 与 GIF 均为有效循环动图资源", () => {

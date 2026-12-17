@@ -17,7 +17,7 @@ import { Tag } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { atRequestTime } from "@/lib/request-time";
 import { asRoute } from "@/lib/routes";
-import { SITE, SITE_URL } from "@/lib/site";
+import { shareCardImages, SITE, SITE_URL } from "@/lib/site";
 import { extractHeadings, extractRefs, resolveRefs } from "@/modules/content/markdown";
 import {
   getToolNames,
@@ -42,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: topic.summary,
     alternates: { canonical },
     openGraph: {
+      images: shareCardImages(),
       type: "article",
       locale: "zh_CN",
       url: canonical,

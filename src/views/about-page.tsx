@@ -14,7 +14,7 @@ import { getAboutMessages } from "@/lib/i18n/messages/about";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 
 export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getAboutMessages(locale);
@@ -27,6 +27,7 @@ export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/about", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,

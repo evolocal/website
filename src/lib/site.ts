@@ -41,3 +41,10 @@ export function getSiteMeta(locale: Locale = DEFAULT_LOCALE): SiteMetaCopy {
 }
 
 export const SITE = SITE_BY_LOCALE.en;
+
+// 社媒分享卡片统一使用寄居蟹吉祥物标志；换成 1200×630 卡片图只需改这一处。
+export const SHARE_CARD_IMAGE_URL = "/images/brand/evolocal-avatar-light.png";
+
+export function shareCardImages() {
+  return [{ url: SHARE_CARD_IMAGE_URL, width: 1024, height: 1024, alt: "EvoLocal Lab" }];
+}

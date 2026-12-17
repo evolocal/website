@@ -4,7 +4,7 @@ import { UserSpaceView } from "@/components/site/user-space-view";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 
 export function buildUserSpaceMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getCommunityMessages(locale).userSpacePage;
@@ -17,6 +17,7 @@ export function buildUserSpaceMetadata(locale: Locale = DEFAULT_LOCALE): Metadat
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/u", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
