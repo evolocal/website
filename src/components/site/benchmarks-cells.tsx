@@ -7,7 +7,7 @@ import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import type { BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatContext, formatLatency } from "@/modules/community/metric-format";
-import { hasOsOpsScores } from "@/modules/community/os-ops";
+import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 const DASH = <span className="font-mono text-xs text-ink-3">—</span>;
 
@@ -23,7 +23,8 @@ export function PassRateBlock({
   showOsBreakdown?: boolean;
 }) {
   const pct = row.passRate !== null ? Math.min(100, Math.max(0, row.passRate * 100)) : null;
-  const showOs = showOsBreakdown && hasOsOpsScores(row.categoryScores);
+  const isOsOps = row.suite === OS_OPS_SUITE;
+  const showOs = showOsBreakdown && (isOsOps || hasOsOpsScores(row.categoryScores));
   if (pct === null && !showOs) return <span className="font-mono text-xs text-ink-3">—</span>;
   return (
     <div className="w-28">
@@ -44,7 +45,14 @@ export function PassRateBlock({
       ) : (
         <span className="font-mono text-xs text-ink-3">—</span>
       )}
-      {showOs && <OsInlineBreakdown scores={row.categoryScores} layout="stacked" className="mt-rel-tight" />}
+      {showOs && (
+        <OsInlineBreakdown
+          scores={row.categoryScores}
+          layout="stacked"
+          showEmpty={isOsOps}
+          className="mt-rel-tight"
+        />
+      )}
     </div>
   );
 }

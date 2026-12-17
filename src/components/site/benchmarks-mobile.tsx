@@ -29,7 +29,7 @@ import {
   type BenchmarkRow,
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
-import { hasOsOpsScores } from "@/modules/community/os-ops";
+import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function MetricsRow({
   row,
@@ -134,9 +134,10 @@ export function MobileCards({
                         <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                       </div>
                       <MetricsRow row={row} kind={kind} locale={locale} />
-                      {hasOsOpsScores(row.categoryScores) && (
-                        <OsMobileGrid scores={row.categoryScores} />
-                      )}
+                      <OsMobileGrid
+                        scores={row.categoryScores}
+                        showEmpty={row.suite === OS_OPS_SUITE}
+                      />
                     </div>
                   </li>
                 );

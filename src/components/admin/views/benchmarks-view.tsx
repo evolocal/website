@@ -25,7 +25,7 @@ import {
   type SubmissionStatus,
   type UserTrustLevel,
 } from "@/modules/community/contracts";
-import { hasOsOpsScores } from "@/modules/community/os-ops";
+import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 import { errorToActionState, formatDateTime, okActionState } from "./admin-view-helpers";
 
@@ -108,11 +108,11 @@ function BenchmarkCard({
             {SUBMISSION_STATUS_LABEL[item.status]} · {formatDateTime(item.reviewed_at)}
           </dd>
         </div>
-        {hasOsOpsScores(item.category_scores) && (
+        {(item.suite === OS_OPS_SUITE || hasOsOpsScores(item.category_scores)) && (
           <div className="col-span-2 border-t border-rule pt-rel-tight sm:col-span-4">
             <dt className="text-ink-3">分系统通过率</dt>
             <dd className="mt-rel-atomic">
-              <OsInlineBreakdown scores={item.category_scores} />
+              <OsInlineBreakdown scores={item.category_scores} showEmpty={item.suite === OS_OPS_SUITE} />
             </dd>
           </div>
         )}

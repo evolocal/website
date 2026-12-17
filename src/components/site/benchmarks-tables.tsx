@@ -39,7 +39,7 @@ import {
   type BenchmarkTab,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
-import { OS_OPS_PLATFORMS, OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
+import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 export const BENCHMARK_PAGE_SIZE = 20;
 
@@ -177,11 +177,7 @@ function DesktopTable({
                       <td className="min-w-[180px] py-inset-nested pr-4 align-top">
                         <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                       </td>
-                      <td
-                        className={`${
-                          !osOpsMode && hasOsOpsScores(row.categoryScores) ? "min-w-44" : "w-32"
-                        } py-inset-nested pr-4 align-top`}
-                      >
+                      <td className="w-32 py-inset-nested pr-4 align-top">
                         <PassRateBlock row={row} showOsBreakdown={!osOpsMode} />
                       </td>
                       {osOpsMode &&

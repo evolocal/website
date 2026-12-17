@@ -20,7 +20,7 @@ import {
   type SubmissionVisibility,
 } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
-import { hasOsOpsScores } from "@/modules/community/os-ops";
+import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
   const parsed = new Date(iso);
@@ -182,11 +182,11 @@ export function SubmissionCard({
               : "—"}
           </dd>
         </div>
-        {hasOsOpsScores(item.category_scores) && (
+        {(item.suite === OS_OPS_SUITE || hasOsOpsScores(item.category_scores)) && (
           <div className="col-span-2">
             <dt className="text-ink-3">{t.osBreakdownLabel}</dt>
             <dd className="mt-1">
-              <OsInlineBreakdown scores={item.category_scores} />
+              <OsInlineBreakdown scores={item.category_scores} showEmpty={item.suite === OS_OPS_SUITE} />
             </dd>
           </div>
         )}

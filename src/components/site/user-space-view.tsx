@@ -16,6 +16,7 @@ import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicUserProfile, fetchPublicUserSubmissions } from "@/modules/community/client-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
+import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
   const parsed = new Date(iso);
@@ -201,7 +202,11 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs text-ink">
                       <div>{row.pass_rate !== null ? `${(row.pass_rate * 100).toFixed(1)}%` : "—"}</div>
-                      <OsInlineBreakdown scores={row.category_scores} className="mt-rel-atomic" />
+                      <OsInlineBreakdown
+                        scores={row.category_scores}
+                        showEmpty={row.suite === OS_OPS_SUITE}
+                        className="mt-rel-atomic"
+                      />
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
                       {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}

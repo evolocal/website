@@ -44,6 +44,9 @@ function pick<T extends string>(value: string | null, allowed: readonly T[], fal
 export function parseViewState(queryString: string): BenchmarkViewState {
   const params = new URLSearchParams(queryString);
   const d = DEFAULT_VIEW_STATE;
+  const suite = params.get("suite")?.trim() || d.suite;
+  const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
+  const sort = suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort) ? d.sort : rawSort;
   return {
     tab: pick(params.get("tab"), TABS, d.tab),
     query: params.get("q") ?? d.query,
@@ -52,9 +55,9 @@ export function parseViewState(queryString: string): BenchmarkViewState {
     reasoning: pick(params.get("reasoning"), REASONING, d.reasoning),
     engine: params.get("engine")?.trim() || d.engine,
     quant: params.get("quant")?.trim() || d.quant,
-    suite: params.get("suite")?.trim() || d.suite,
+    suite,
     group: pick(params.get("group"), GROUPS, d.group),
-    sort: pick(params.get("sort"), SORT_KEYS, d.sort),
+    sort,
     dir: pick(params.get("dir"), SORT_DIRS, d.dir),
   };
 }

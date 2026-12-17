@@ -43,14 +43,16 @@ export function OsScoreCell({ score }: { score: CategoryScoreDisplay | null | un
 export function OsInlineBreakdown({
   scores,
   layout = "inline",
+  showEmpty = false,
   className,
 }: {
   scores: CategoryScoresInput;
   layout?: "inline" | "stacked";
+  showEmpty?: boolean;
   className?: string;
 }) {
   const normalized = normalizeCategoryScoresDisplay(scores);
-  if (!normalized || !hasOsOpsScores(normalized)) return null;
+  if (!showEmpty && (!normalized || !hasOsOpsScores(normalized))) return null;
   if (layout === "stacked") {
     return (
       <dl
@@ -60,7 +62,7 @@ export function OsInlineBreakdown({
         )}
       >
         {OS_OPS_PLATFORMS.map((platform) => {
-          const entry = normalized[platform.key];
+          const entry = normalized?.[platform.key];
           const value = entry
             ? entry.passed !== null && entry.total !== null
               ? `${entry.passed}/${entry.total}`
@@ -84,7 +86,7 @@ export function OsInlineBreakdown({
       )}
     >
       {OS_OPS_PLATFORMS.map((platform) => {
-        const entry = normalized[platform.key];
+        const entry = normalized?.[platform.key];
         const value = entry
           ? entry.passed !== null && entry.total !== null
             ? `${entry.passed}/${entry.total}`
@@ -106,13 +108,15 @@ export function OsInlineBreakdown({
 
 export function OsMobileGrid({
   scores,
+  showEmpty = false,
   className,
 }: {
   scores: CategoryScoresInput;
+  showEmpty?: boolean;
   className?: string;
 }) {
   const normalized = normalizeCategoryScoresDisplay(scores);
-  if (!normalized || !hasOsOpsScores(normalized)) return null;
+  if (!showEmpty && (!normalized || !hasOsOpsScores(normalized))) return null;
   return (
     <dl
       className={cn(
@@ -121,7 +125,7 @@ export function OsMobileGrid({
       )}
     >
       {OS_OPS_PLATFORMS.map((platform) => {
-        const entry = normalized[platform.key];
+        const entry = normalized?.[platform.key];
         const pct = entry ? clampPercent(entry.passRate) : null;
         return (
           <div key={platform.key} className="min-w-0">

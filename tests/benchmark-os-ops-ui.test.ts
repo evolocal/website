@@ -99,10 +99,29 @@ describe("zh-os-ops adaptive table, sorting & URL state", () => {
 
     const $all = render("all");
     expect($all("thead th").map((_, el) => $all(el).text().trim()).get()).not.toContain("Windows");
+    expect($all("tbody tr").eq(0).find("td").eq(2).attr("class")).toContain("w-32");
+    expect($all("tbody tr").eq(0).find("td").eq(2).attr("class")).not.toContain("min-w-44");
     expect($all("tbody").text()).toContain("zh-os-ops");
     expect($all("tbody").text()).toMatch(/Windows.*6\/10.*Linux.*8\/10.*macOS.*9\/10/);
     expect($all("tbody tr").eq(1).text()).toMatch(/Windows.*9\/10.*Linux.*—.*macOS.*—/);
     expect($all("ul").first().text()).toContain("Windows");
+
+    // All-missing zh-os-ops row still renders 3-OS placeholders ("—") on both desktop & mobile.
+    const $missingAll = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([osMissing], "none"),
+          groupBy: "none",
+          showRank: false,
+          sort: { key: "pass_rate", dir: "desc" },
+          onSort: () => {},
+          suite: "all",
+        }),
+      ),
+    );
+    expect($missingAll("tbody tr").eq(0).text()).toMatch(/Windows.*—.*Linux.*—.*macOS.*—/);
+    expect($missingAll("ul").first().text()).toMatch(/Windows.*—.*Linux.*—.*macOS.*—/);
 
     const $os = render("zh-os-ops", "os_macos");
     const headers = $os("thead th").map((_, el) => $os(el).text().trim()).get();
@@ -128,6 +147,7 @@ describe("zh-os-ops adaptive table, sorting & URL state", () => {
     const osState = parseViewState("suite=zh-os-ops&sort=os_linux&dir=desc");
     expect(osState).toMatchObject({ suite: "zh-os-ops", sort: "os_linux", dir: "desc" });
     expect(serializeViewState(osState)).toBe("suite=zh-os-ops&sort=os_linux");
+    expect(parseViewState("sort=os_linux")).toMatchObject({ suite: "all", sort: "pass_rate" });
     expect(applyViewStatePatch(osState, { suite: "zh-core" })).toMatchObject({
       suite: "zh-core",
       sort: "pass_rate",
