@@ -2,6 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -48,11 +49,14 @@ export function BenchmarksTabs({
   };
 
   return (
-    <div
-      role="tablist"
-      aria-label={t.tablistAria}
-      onKeyDown={onKeyDown}
-      className="flex gap-rel-block overflow-x-auto border-b border-rule-strong"
+    <ScrollArea
+      axis="x"
+      viewportClassName="flex gap-rel-block shadow-[inset_0_-1px_0_0_var(--rule-strong)]"
+      viewportProps={{
+        role: "tablist",
+        "aria-label": t.tablistAria,
+        onKeyDown,
+      }}
     >
       {items.map((item) => {
         const selected = item.id === active;
@@ -69,7 +73,7 @@ export function BenchmarksTabs({
             aria-controls={benchmarkPanelId(item.id)}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`-mb-px inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
+            className={`inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
               selected ? "border-seal text-ink" : "border-transparent text-ink-3 hover:text-ink"
             }`}
           >
@@ -80,6 +84,6 @@ export function BenchmarksTabs({
           </button>
         );
       })}
-    </div>
+    </ScrollArea>
   );
 }

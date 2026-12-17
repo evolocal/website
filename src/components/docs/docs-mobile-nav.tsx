@@ -5,6 +5,7 @@ import { ChevronUp, List, Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
 
 import { asRoute } from "@/lib/routes";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { prefersReducedMotion, subscribeActiveHeading } from "./docs-scroll-spy";
 import type { DocsHeading, DocsPageGroup } from "./docs-types";
 
@@ -132,7 +133,14 @@ export function DocsMobileNav({
             </button>
           </div>
 
-          <div className="docs-sheet__body">
+          <ScrollArea
+            axis="y"
+            variant="menu"
+            overscrollContain
+            fill
+            className="docs-sheet__body-wrap"
+            viewportClassName="docs-sheet__body"
+          >
             {openSheet === "pages" && (
               <>
                 <form action="/search" role="search" className="docs-search docs-search--sheet">
@@ -199,7 +207,7 @@ export function DocsMobileNav({
                 </ol>
               </nav>
             )}
-          </div>
+          </ScrollArea>
         </div>
       </dialog>
     </>

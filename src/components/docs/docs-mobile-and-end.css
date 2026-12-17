@@ -282,12 +282,13 @@
   color: var(--ink);
 }
 
-.docs-sheet__body {
+.docs-sheet__body-wrap {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-inset-surface-sm) var(--space-inset-surface-sm) var(--space-inset-surface);
+}
+
+.docs-sheet__body {
+  padding: var(--space-inset-surface-sm) var(--space-3) var(--space-inset-surface) var(--space-inset-surface-sm);
 }
 
 .docs-sheet__group + .docs-sheet__group {

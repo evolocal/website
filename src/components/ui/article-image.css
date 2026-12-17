@@ -169,10 +169,14 @@
   outline-offset: 2px;
 }
 
+.article-lightbox__stage-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .article-lightbox__stage {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
   padding: var(--space-inset-nested);
   display: flex;
   align-items: center;

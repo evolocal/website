@@ -282,8 +282,6 @@
 .blog-article-main .article-body .table-wrap {
   container-type: normal;
   margin-block: var(--space-rel-block);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .blog-article-main .article-body table {

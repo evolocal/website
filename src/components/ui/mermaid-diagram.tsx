@@ -1,4 +1,5 @@
 import { CropMarks } from "@/components/ui/crop-marks";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 export interface MermaidFlowNode {
@@ -311,9 +312,11 @@ export function MermaidDiagram({
   const chart = parseMermaidFlowchart(code);
   if (!chart || !isSimpleLinearChain(chart)) {
     return (
-      <pre>
-        <code className="language-mermaid">{code}</code>
-      </pre>
+      <ScrollArea axis="x" stickyHorizontal insetRail className="article-code-block">
+        <pre>
+          <code className="language-mermaid">{code}</code>
+        </pre>
+      </ScrollArea>
     );
   }
 

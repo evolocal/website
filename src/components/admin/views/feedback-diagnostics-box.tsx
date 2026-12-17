@@ -3,6 +3,8 @@
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, Terminal } from "lucide-react";
 import { useState } from "react";
 
+import { ScrollArea } from "@/components/ui/scroll-area";
+
 import { extractDiagnosticsSummary } from "./feedback-diagnostics";
 
 export function FeedbackDiagnosticsBox({
@@ -141,9 +143,16 @@ export function FeedbackDiagnosticsBox({
                   )}
                 </button>
               </div>
-              <pre className="mt-rel-tight max-h-52 overflow-auto border border-rule bg-paper p-inset-nested-sm font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
-                {summary.logTail}
-              </pre>
+              <ScrollArea
+                axis="y"
+                overscrollContain
+                className="mt-rel-tight border border-rule bg-paper"
+                viewportClassName="max-h-52 py-inset-nested-sm pl-inset-nested-sm"
+              >
+                <pre className="font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
+                  {summary.logTail}
+                </pre>
+              </ScrollArea>
             </div>
           )}
 
@@ -161,13 +170,16 @@ export function FeedbackDiagnosticsBox({
       )}
 
       {showRawJson && (
-        <pre
-          className={`max-h-80 overflow-auto bg-paper p-4 font-mono text-xs leading-5 text-ink-2 ${
-            summary.hasStructuredContent ? "border-t border-rule" : ""
-          }`}
+        <ScrollArea
+          axis="both"
+          overscrollContain
+          className={`bg-paper ${summary.hasStructuredContent ? "border-t border-rule" : ""}`}
+          viewportClassName="max-h-80 p-4"
         >
-          {JSON.stringify(diagnostics, null, 2)}
-        </pre>
+          <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
+            {JSON.stringify(diagnostics, null, 2)}
+          </pre>
+        </ScrollArea>
       )}
     </section>
   );

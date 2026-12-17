@@ -7,6 +7,7 @@ import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/forms";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   addAdminApi,
   fetchAdmins,
@@ -127,8 +128,8 @@ export function RunsView() {
         ) : runs.length === 0 ? (
           <p className="border border-rule p-6 text-sm text-ink-3">暂无抓取记录。</p>
         ) : (
-          <div className="overflow-x-auto border-t border-b border-ink">
-            <table className="w-full border-collapse text-left text-sm">
+          <ScrollArea axis="x" stickyHorizontal>
+            <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
               <thead>
                 <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
                   <th className="py-3 pr-4">ID / 时间</th>
@@ -182,7 +183,7 @@ export function RunsView() {
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
       </section>
 
@@ -214,8 +215,8 @@ export function RunsView() {
           </Button>
         </form>
 
-        <div className="overflow-x-auto border-t border-b border-ink">
-          <table className="w-full border-collapse text-left text-sm">
+        <ScrollArea axis="x">
+          <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
             <thead>
               <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
                 <th className="py-inset-row-y pr-4">GitHub 账号</th>
@@ -256,7 +257,7 @@ export function RunsView() {
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </section>
     </div>
   );

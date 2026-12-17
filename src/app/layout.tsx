@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 
 import { ThemeProvider } from "@/components/theme-provider";
+import { PageScrollbar, PageScrollbarProvider } from "@/components/ui/scroll-area";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { getSiteMeta } from "@/lib/site";
 
@@ -64,7 +65,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
-          <LocaleProvider locale="en">{children}</LocaleProvider>
+          <LocaleProvider locale="en">
+            <PageScrollbarProvider>
+              {children}
+              <PageScrollbar />
+            </PageScrollbarProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
