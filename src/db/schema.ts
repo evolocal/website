@@ -26,6 +26,7 @@ import type {
   UserTrustLevel,
 } from "@/modules/community/contracts";
 import type {
+  FeedbackAttachment,
   FeedbackCategory,
   FeedbackSource,
   FeedbackStatus,
@@ -392,6 +393,10 @@ export const feedbackTickets = pgTable(
     hardwareLabel: text("hardware_label").notNull().default(""),
     hardwareClass: text("hardware_class").notNull().default(""),
     diagnostics: jsonb("diagnostics").$type<Record<string, unknown> | null>(),
+    attachments: jsonb("attachments")
+      .$type<FeedbackAttachment[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     adminReply: text("admin_reply").notNull().default(""),
     adminRepliedAt: timestamp("admin_replied_at", { withTimezone: true }),
     adminRepliedBy: text("admin_replied_by"),
@@ -424,6 +429,10 @@ export const feedbackTickets = pgTable(
     check("feedback_tickets_hardware_label_len_check", sql`char_length(${t.hardwareLabel}) <= 160`),
     check("feedback_tickets_hardware_class_len_check", sql`char_length(${t.hardwareClass}) <= 120`),
     check("feedback_tickets_admin_reply_len_check", sql`char_length(${t.adminReply}) <= 2000`),
+    check(
+      "feedback_tickets_attachments_array_check",
+      sql`jsonb_typeof(${t.attachments}) = 'array' and jsonb_array_length(${t.attachments}) <= 3`,
+    ),
   ],
 ).enableRLS();
 

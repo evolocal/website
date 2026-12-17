@@ -33,6 +33,7 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
       log_tail: "PRIVATE_LOG_TAIL_DO_NOT_LEAK",
       error_details: "PRIVATE_ERROR_DETAILS_DO_NOT_LEAK",
     },
+    attachments: [],
     admin_reply: "",
     admin_replied_at: null,
     admin_replied_by: null,
@@ -45,6 +46,87 @@ function makeTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFe
     avatar_url: "https://avatars.githubusercontent.com/u/1001",
     ...overrides,
   };
+}
+
+function createFakeFeedbackDb(
+  storedRow: FeedbackTicketRow | null,
+  options?: { storageErr?: string },
+) {
+  const patches: Array<Record<string, unknown>> = [];
+  const signedCalls: Array<{ bucket: string; paths: string[]; expiresIn: number }> = [];
+  const db = {
+    from(table: string) {
+      if (table === "feedback_tickets") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: storedRow ? { ...storedRow } : null, error: null };
+                  },
+                };
+              },
+            };
+          },
+          update(patch: Record<string, unknown>) {
+            patches.push(patch);
+            if (storedRow) Object.assign(storedRow, patch);
+            return {
+              eq() {
+                return {
+                  select() {
+                    return {
+                      async single() {
+                        return { data: storedRow ? { ...storedRow } : null, error: null };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === "user_profiles") {
+        return {
+          select() {
+            return {
+              async in() {
+                return {
+                  data: storedRow ? [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }] : [],
+                  error: null,
+                };
+              },
+            };
+          },
+        };
+      }
+      throw new Error(`unexpected table ${table}`);
+    },
+    async rpc() {
+      return { data: null, error: null };
+    },
+    storage: {
+      from(bucket: string) {
+        return {
+          async createSignedUrls(paths: string[], expiresIn: number) {
+            signedCalls.push({ bucket, paths, expiresIn });
+            if (options?.storageErr) return { data: null, error: { message: options.storageErr } };
+            return {
+              data: paths.map((p) => ({
+                path: p,
+                signedUrl: `https://signed.example/${encodeURIComponent(p)}`,
+                error: null,
+              })),
+              error: null,
+            };
+          },
+        };
+      },
+    },
+  };
+  return { db, patches, signedCalls };
 }
 
 describe("admin feedback handlers: formatting, validation & GitHub issue creation", () => {
@@ -176,65 +258,8 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
   });
 
   it("creates GitHub issue via mocked fetch when GITHUB_ISSUES_TOKEN is configured and persists via handler", async () => {
-    const storedRow: FeedbackTicketRow = {
-      ...makeTicket(),
-    };
-    const patches: Array<Record<string, unknown>> = [];
-
-    const fakeDb = {
-      from(table: string) {
-        if (table === "feedback_tickets") {
-          return {
-            select() {
-              return {
-                eq() {
-                  return {
-                    async maybeSingle() {
-                      return { data: { ...storedRow }, error: null };
-                    },
-                  };
-                },
-              };
-            },
-            update(patch: Record<string, unknown>) {
-              patches.push(patch);
-              Object.assign(storedRow, patch);
-              return {
-                eq() {
-                  return {
-                    select() {
-                      return {
-                        async single() {
-                          return { data: { ...storedRow }, error: null };
-                        },
-                      };
-                    },
-                  };
-                },
-              };
-            },
-          };
-        }
-        if (table === "user_profiles") {
-          return {
-            select() {
-              return {
-                async in() {
-                  return {
-                    data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }],
-                    error: null,
-                  };
-                },
-              };
-            },
-          };
-        }
-        throw new Error(`unexpected table ${table}`);
-      },
-      async rpc() {
-        return { data: null, error: null };
-      },
-    };
+    const storedRow: FeedbackTicketRow = { ...makeTicket() };
+    const { db: fakeDb, patches } = createFakeFeedbackDb(storedRow);
 
     // 1. Update status and adminReply sets admin_replied_by and admin_replied_at
     const updateRes = await handleFeedbackAction(
@@ -331,58 +356,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
     // Server row was already closed by the user while the admin card still displayed "open"
     const storedRow: FeedbackTicketRow = { ...makeTicket({ status: "closed" }) };
-    const patches: Array<Record<string, unknown>> = [];
-    const fakeDb = {
-      from(table: string) {
-        if (table === "feedback_tickets") {
-          return {
-            select() {
-              return {
-                eq() {
-                  return {
-                    async maybeSingle() {
-                      return { data: { ...storedRow }, error: null };
-                    },
-                  };
-                },
-              };
-            },
-            update(patch: Record<string, unknown>) {
-              patches.push(patch);
-              Object.assign(storedRow, patch);
-              return {
-                eq() {
-                  return {
-                    select() {
-                      return {
-                        async single() {
-                          return { data: { ...storedRow }, error: null };
-                        },
-                      };
-                    },
-                  };
-                },
-              };
-            },
-          };
-        }
-        return {
-          select() {
-            return {
-              async in() {
-                return {
-                  data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }],
-                  error: null,
-                };
-              },
-            };
-          },
-        };
-      },
-      async rpc() {
-        return { data: null, error: null };
-      },
-    };
+    const { db: fakeDb, patches } = createFakeFeedbackDb(storedRow);
 
     const res = await handleFeedbackAction(
       fakeDb,
@@ -410,5 +384,89 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       async () => new Response("Bad credentials", { status: 401 }),
     );
     expect(errOutcome).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("mentions private screenshots without leaking paths/URLs and serves feedback.attachment_urls", async () => {
+    const att1 = {
+      path: "11111111-1111-1111-1111-111111111111/42/one.png",
+      filename: "crash-1.png",
+      content_type: "image/png" as const,
+      size_bytes: 12000,
+      width: 1280,
+      height: 720,
+    };
+    const att2 = {
+      path: "11111111-1111-1111-1111-111111111111/42/two.webp",
+      filename: "crash-2.webp",
+      content_type: "image/webp" as const,
+      size_bytes: 9400,
+      width: 800,
+      height: 600,
+    };
+
+    const mdWithAtt = formatGitHubIssueMarkdown(makeTicket({ attachments: [att1, att2] }), {
+      siteUrl: "https://evolocal.ai",
+    });
+    expect(mdWithAtt).toContain("| 截图附件 | 2 张（仅后台可见） |");
+    expect(mdWithAtt).toContain("私有截图附件");
+    expect(mdWithAtt).not.toContain(att1.path);
+    expect(mdWithAtt).not.toContain("![");
+
+    const missing = createFakeFeedbackDb(null);
+    const missingRes = await handleFeedbackAction(
+      missing.db,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 99 },
+      {},
+    );
+    expect(missingRes?.status).toBe(404);
+
+    const empty = createFakeFeedbackDb(makeTicket({ attachments: [] }));
+    const emptyRes = await handleFeedbackAction(
+      empty.db,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(emptyRes).toEqual({
+      status: 200,
+      body: { ticket_id: 42, urls: {}, expires_in: 3600 },
+    });
+    expect(empty.signedCalls).toHaveLength(0);
+
+    const withAtt = createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] }));
+    const urlsRes = await handleFeedbackAction(
+      withAtt.db,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(urlsRes?.status).toBe(200);
+    expect(withAtt.signedCalls).toEqual([
+      { bucket: "feedback-attachments", paths: [att1.path, att2.path], expiresIn: 3600 },
+    ]);
+    expect(urlsRes?.body).toEqual({
+      ticket_id: 42,
+      urls: {
+        [att1.path]: `https://signed.example/${encodeURIComponent(att1.path)}`,
+        [att2.path]: `https://signed.example/${encodeURIComponent(att2.path)}`,
+      },
+      expires_in: 3600,
+    });
+
+    const errStorage = createFakeFeedbackDb(makeTicket({ attachments: [att1] }), {
+      storageErr: "storage offline",
+    });
+    const errRes = await handleFeedbackAction(
+      errStorage.db,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(errRes?.status).toBe(502);
   });
 });

@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  FEEDBACK_ATTACHMENTS_BUCKET,
   FEEDBACK_DESCRIPTION_MAX_LEN,
   FEEDBACK_HARDWARE_LABEL_MAX_LEN,
   FEEDBACK_TICKET_SCHEMA_VERSION,
   FEEDBACK_TITLE_MAX_LEN,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_FEEDBACK_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
+  MAX_FEEDBACK_MULTIPART_BYTES,
   codePointLength,
   defaultGitHubRepoForSource,
+  feedbackAttachmentSchema,
+  feedbackSubmitResultSchema,
   feedbackTicketInputSchema,
+  myFeedbackTicketSchema,
   resolveMeSignInNextPath,
 } from "@/modules/community/feedback-contracts";
 import {
@@ -16,6 +24,13 @@ import {
   parseGitHubIssueUrl,
   type HydratedFeedbackTicket,
 } from "../supabase/functions/admin-api/handlers-feedback";
+import {
+  FEEDBACK_ATTACHMENTS_BUCKET as EDGE_BUCKET,
+  MAX_FEEDBACK_ATTACHMENTS as EDGE_MAX_ATTACHMENTS,
+  MAX_FEEDBACK_ATTACHMENT_BYTES as EDGE_MAX_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN as EDGE_MAX_FILENAME_LEN,
+  MAX_FEEDBACK_MULTIPART_BYTES as EDGE_MAX_MULTIPART_BYTES,
+} from "../supabase/functions/inferyard-feedback/attachments";
 import { parseFeedbackTicket } from "../supabase/functions/inferyard-feedback/validate";
 
 function makeHydratedTicket(overrides: Partial<HydratedFeedbackTicket> = {}): HydratedFeedbackTicket {
@@ -38,6 +53,7 @@ function makeHydratedTicket(overrides: Partial<HydratedFeedbackTicket> = {}): Hy
       error_details: "PRIVATE_STACK_TRACE",
       exit_code: 137,
     },
+    attachments: [],
     admin_reply: "",
     admin_replied_at: null,
     admin_replied_by: null,
@@ -229,5 +245,70 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
     expect(body).toContain("详细脱敏诊断包请在管理后台工单 #42 查看，未自动公开。");
     expect(body).not.toContain("log_tail");
     expect(body).not.toContain("error_details");
+  });
+
+  it("keeps attachment constants & Zod schemas aligned with edge attachment module", () => {
+    expect(FEEDBACK_ATTACHMENTS_BUCKET).toBe(EDGE_BUCKET);
+    expect(MAX_FEEDBACK_ATTACHMENTS).toBe(EDGE_MAX_ATTACHMENTS);
+    expect(MAX_FEEDBACK_ATTACHMENT_BYTES).toBe(EDGE_MAX_BYTES);
+    expect(MAX_FEEDBACK_MULTIPART_BYTES).toBe(EDGE_MAX_MULTIPART_BYTES);
+    expect(MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN).toBe(EDGE_MAX_FILENAME_LEN);
+
+    const validAtt = {
+      path: "11111111-1111-1111-1111-111111111111/42/a.png",
+      filename: "crash.png",
+      content_type: "image/png" as const,
+      size_bytes: 2048,
+      width: 1280,
+      height: 720,
+    };
+    expect(feedbackAttachmentSchema.parse(validAtt)).toEqual(validAtt);
+    expect(
+      feedbackAttachmentSchema.safeParse({ ...validAtt, content_type: "image/svg+xml" }).success,
+    ).toBe(false);
+
+    expect(
+      feedbackSubmitResultSchema.parse({
+        outcome: "created",
+        ticket_id: 42,
+        status: "open",
+        workspace_url: "https://evolocal.ai/me#feedback-42",
+        attachments_count: 2,
+      }).attachments_count,
+    ).toBe(2);
+
+    const baseRow = {
+      id: 42,
+      schema_version: FEEDBACK_TICKET_SCHEMA_VERSION,
+      source: "web",
+      category: "bug",
+      title: "Sample",
+      description: "",
+      status: "open",
+      error_code: "",
+      app_version: "",
+      os_platform: "",
+      hardware_label: "",
+      hardware_class: "",
+      diagnostics: null,
+      admin_reply: "",
+      admin_replied_at: null,
+      admin_replied_by: null,
+      github_issue_repo: null,
+      github_issue_number: null,
+      github_issue_url: null,
+      created_at: "2026-12-13T10:00:00.000Z",
+      updated_at: "2026-12-13T10:00:00.000Z",
+    };
+    expect(myFeedbackTicketSchema.parse(baseRow).attachments).toEqual([]);
+    expect(myFeedbackTicketSchema.parse({ ...baseRow, attachments: [validAtt] }).attachments).toEqual([
+      validAtt,
+    ]);
+    expect(
+      myFeedbackTicketSchema.safeParse({
+        ...baseRow,
+        attachments: [validAtt, validAtt, validAtt, validAtt],
+      }).success,
+    ).toBe(false);
   });
 });

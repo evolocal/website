@@ -16,6 +16,33 @@ const USER_A = "44444444-4444-4444-4444-444444444444";
 const USER_B = "55555555-5555-5555-5555-555555555555";
 const BLOCKED_USER = "66666666-6666-6666-6666-666666666666";
 
+async function withEmbeddedPg(
+  prefix: string,
+  port: number,
+  fn: (client: Client, connectionString: string) => Promise<void>,
+) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const pg = new EmbeddedPostgres({
+    databaseDir: dataDir,
+    user: "postgres",
+    password: "postgres",
+    port,
+    persistent: false,
+  });
+  await pg.initialise();
+  await pg.start();
+  const connectionString = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await fn(client, connectionString);
+  } finally {
+    await client.end();
+    await pg.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+}
+
 describe("inferyard-feedback edge validator & secret redaction", () => {
   it("strips control characters and normalizes line endings", () => {
     const ticket = parseFeedbackTicket({
@@ -105,25 +132,9 @@ describe("inferyard-feedback edge validator & secret redaction", () => {
   });
 });
 
-describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibility", () => {
-  it("enforces ingest rate limit, blocked check, strict RLS, and owner-only close/delete", async () => {
-    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-feedback-rls-"));
-    const port = 54533;
-    const pg = new EmbeddedPostgres({
-      databaseDir: dataDir,
-      user: "postgres",
-      password: "postgres",
-      port,
-      persistent: false,
-    });
-
-    await pg.initialise();
-    await pg.start();
-    const connectionString = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
-    const admin = new Client({ connectionString });
-    await admin.connect();
-
-    try {
+describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres compatibility", () => {
+  it("enforces ingest rate limit, blocked check, strict RLS, Storage bucket/RLS, rollback RPC & attachments check", async () => {
+    await withEmbeddedPg("website-feedback-rls-", 54533, async (admin, connectionString) => {
       await admin.query(`
         CREATE ROLE anon NOLOGIN;
         CREATE ROLE authenticated NOLOGIN;
@@ -148,6 +159,27 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
         $$;
         GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
         GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+
+        CREATE SCHEMA storage;
+        CREATE TABLE storage.buckets (
+          id text PRIMARY KEY,
+          name text NOT NULL,
+          public boolean NOT NULL DEFAULT false,
+          file_size_limit bigint,
+          allowed_mime_types text[]
+        );
+        CREATE TABLE storage.objects (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          bucket_id text NOT NULL REFERENCES storage.buckets(id) ON DELETE CASCADE,
+          name text NOT NULL
+        );
+        ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+        CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+          SELECT string_to_array(name, '/');
+        $$;
+        GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+        GRANT SELECT ON storage.objects TO authenticated;
+        GRANT EXECUTE ON FUNCTION storage.foldername(text) TO anon, authenticated, service_role;
       `);
 
       await runMigrations(connectionString, path.resolve("drizzle"));
@@ -287,52 +319,32 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
       });
 
       // anon has zero privileges on tables and functions
-      await expect(
-        runAs("anon", null, (c) => c.query("SELECT * FROM public.feedback_tickets")),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("anon", null, (c) => c.query("SELECT * FROM public.feedback_rate_events")),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("anon", null, (c) => c.query("SELECT public.close_my_feedback_ticket($1)", [id1])),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("anon", null, (c) => c.query("SELECT public.delete_my_feedback_ticket($1)", [id1])),
-      ).rejects.toThrow(/permission denied/);
+      for (const q of [
+        ["SELECT * FROM public.feedback_tickets", []],
+        ["SELECT * FROM public.feedback_rate_events", []],
+        ["SELECT public.close_my_feedback_ticket($1)", [id1]],
+        ["SELECT public.delete_my_feedback_ticket($1)", [id1]],
+        ["SELECT public.rollback_feedback_ticket($1, $2)", [USER_A, id1]],
+      ] as const) {
+        await expect(runAs("anon", null, (c) => c.query(q[0], [...q[1]]))).rejects.toThrow(/permission denied/);
+      }
 
-      // authenticated sees only own rows and has zero access to feedback_rate_events
-      await expect(
-        runAs("authenticated", USER_A, (c) => c.query("SELECT * FROM public.feedback_rate_events")),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("authenticated", USER_A, (c) => c.query("DELETE FROM public.feedback_rate_events")),
-      ).rejects.toThrow(/permission denied/);
+      // authenticated sees only own rows and has zero write/admin/rollback privileges
+      for (const q of [
+        ["SELECT * FROM public.feedback_rate_events", []],
+        ["DELETE FROM public.feedback_rate_events", []],
+        ["UPDATE public.feedback_tickets SET admin_reply = 'spoof' WHERE id = $1", [id1]],
+        ["DELETE FROM public.feedback_tickets WHERE id = $1", [id1]],
+        ["INSERT INTO public.feedback_tickets (user_id, source, category, title) VALUES ($1, 'web', 'bug', 'direct')", [USER_A]],
+        ["SELECT public.admin_feedback_counts()", []],
+        ["SELECT public.rollback_feedback_ticket($1, $2)", [USER_A, id1]],
+      ] as const) {
+        await expect(runAs("authenticated", USER_A, (c) => c.query(q[0], [...q[1]]))).rejects.toThrow(/permission denied/);
+      }
       const aRows = await runAs("authenticated", USER_A, (c) =>
         c.query("SELECT id::int, title FROM public.feedback_tickets ORDER BY id"),
       );
       expect(aRows.rows.map((r) => r.id)).toEqual([id1, id2]);
-
-      await expect(
-        runAs("authenticated", USER_A, (c) =>
-          c.query("UPDATE public.feedback_tickets SET admin_reply = 'spoof' WHERE id = $1", [id1]),
-        ),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("authenticated", USER_A, (c) =>
-          c.query("DELETE FROM public.feedback_tickets WHERE id = $1", [id1]),
-        ),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("authenticated", USER_A, (c) =>
-          c.query(
-            "INSERT INTO public.feedback_tickets (user_id, source, category, title) VALUES ($1, 'web', 'bug', 'direct')",
-            [USER_A],
-          ),
-        ),
-      ).rejects.toThrow(/permission denied/);
-      await expect(
-        runAs("authenticated", USER_A, (c) => c.query("SELECT public.admin_feedback_counts()")),
-      ).rejects.toThrow(/permission denied/);
 
       // Cross-user close/delete blocked; owner close & delete succeed
       await expect(
@@ -383,6 +395,76 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
       );
       expect(rateEventsRemaining.rows[0].c).toBe(1);
 
+      // 0012: private feedback-attachments bucket, owner-only Storage SELECT RLS, attachments CHECK & rollback RPC
+      const bucketRow = await admin.query(
+        "SELECT id, public, file_size_limit::int AS lim, allowed_mime_types FROM storage.buckets WHERE id = 'feedback-attachments'",
+      );
+      expect(bucketRow.rows[0]).toEqual({
+        id: "feedback-attachments",
+        public: false,
+        lim: 5242880,
+        allowed_mime_types: ["image/png", "image/jpeg", "image/webp"],
+      });
+
+      await admin.query(
+        `INSERT INTO storage.objects (bucket_id, name) VALUES
+          ('feedback-attachments', $1),
+          ('feedback-attachments', $2)`,
+        [`${USER_A}/${id1}/shot.png`, `${USER_B}/${idB}/shot.png`],
+      );
+      const userAStorage = await runAs("authenticated", USER_A, (c) =>
+        c.query("SELECT name FROM storage.objects ORDER BY name"),
+      );
+      expect(userAStorage.rows.map((r) => r.name)).toEqual([`${USER_A}/${id1}/shot.png`]);
+
+      // attachments default [] and CHECK constraint (must be array with length <= 3)
+      const defaultAtt = await admin.query(
+        "SELECT attachments FROM public.feedback_tickets WHERE id = $1",
+        [id1],
+      );
+      expect(defaultAtt.rows[0].attachments).toEqual([]);
+      await expect(
+        admin.query("UPDATE public.feedback_tickets SET attachments = '{}'::jsonb WHERE id = $1", [id1]),
+      ).rejects.toThrow(/feedback_tickets_attachments_array_check/);
+      await expect(
+        admin.query(
+          "UPDATE public.feedback_tickets SET attachments = '[1,2,3,4]'::jsonb WHERE id = $1",
+          [id1],
+        ),
+      ).rejects.toThrow(/feedback_tickets_attachments_array_check/);
+
+      // rollback_feedback_ticket is service_role-only and refunds ticket + latest rate event
+      const wrongOwnerRollback = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.rollback_feedback_ticket($1, $2) AS ok", [USER_B, id1]),
+      );
+      expect(wrongOwnerRollback.rows[0].ok).toBe(false);
+
+      const rbTicket = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 2) AS r", [
+          USER_A,
+          payload("Will rollback"),
+        ]),
+      );
+      const rbId = rbTicket.rows[0].r.ticket_id as number;
+      const beforeRbRate = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_rate_events WHERE user_id = $1",
+        [USER_A],
+      );
+      const rolledBack = await runAs("service_role", null, (c) =>
+        c.query("SELECT public.rollback_feedback_ticket($1, $2) AS ok", [USER_A, rbId]),
+      );
+      expect(rolledBack.rows[0].ok).toBe(true);
+      const afterRbTicket = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1",
+        [rbId],
+      );
+      const afterRbRate = await admin.query(
+        "SELECT count(*)::int AS c FROM public.feedback_rate_events WHERE user_id = $1",
+        [USER_A],
+      );
+      expect(afterRbTicket.rows[0].c).toBe(0);
+      expect(afterRbRate.rows[0].c).toBe((beforeRbRate.rows[0].c as number) - 1);
+
       // Deleting auth user cascades feedback_tickets and feedback_rate_events
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_B]);
       const bobLeft = await admin.query("SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1", [idB]);
@@ -392,41 +474,18 @@ describe("0010_feedback_tickets migration, RLS, RPCs & local Postgres compatibil
         [USER_B],
       );
       expect(bobRateLeft.rows[0].c).toBe(0);
-    } finally {
-      await admin.end();
-      await pg.stop();
-      fs.rmSync(dataDir, { recursive: true, force: true });
-    }
+    });
   }, 45_000);
 
   it("migrates cleanly on plain local embedded Postgres without Supabase roles or auth schema", async () => {
-    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-feedback-plain-"));
-    const port = 54534;
-    const pg = new EmbeddedPostgres({
-      databaseDir: dataDir,
-      user: "postgres",
-      password: "postgres",
-      port,
-      persistent: false,
-    });
-
-    await pg.initialise();
-    await pg.start();
-    const connectionString = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
-    const client = new Client({ connectionString });
-    await client.connect();
-
-    try {
+    await withEmbeddedPg("website-feedback-plain-", 54534, async (client, connectionString) => {
       await runMigrations(connectionString, path.resolve("drizzle"));
       const checkTable = await client.query(
-        "SELECT to_regclass('public.feedback_tickets') AS tickets, to_regclass('public.feedback_rate_events') AS rate_events",
+        "SELECT to_regclass('public.feedback_tickets') AS tickets, to_regclass('public.feedback_rate_events') AS rate_events, to_regprocedure('public.rollback_feedback_ticket(uuid,bigint)') AS rb_fn",
       );
       expect(checkTable.rows[0].tickets).toBe("feedback_tickets");
       expect(checkTable.rows[0].rate_events).toBe("feedback_rate_events");
-    } finally {
-      await client.end();
-      await pg.stop();
-      fs.rmSync(dataDir, { recursive: true, force: true });
-    }
+      expect(checkTable.rows[0].rb_fn).toContain("rollback_feedback_ticket");
+    });
   }, 45_000);
 });
