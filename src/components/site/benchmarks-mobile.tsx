@@ -19,6 +19,7 @@ import {
   visibleRows,
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
+import { OsMobileGrid } from "@/components/site/os-ops-scores";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
@@ -28,6 +29,7 @@ import {
   type BenchmarkRow,
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
+import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function MetricsRow({
   row,
@@ -71,6 +73,7 @@ export function MobileCards({
   groups,
   groupBy,
   showRank,
+  osOpsMode = false,
   activeMatchKey,
   expanded,
   onToggle,
@@ -80,6 +83,7 @@ export function MobileCards({
   groups: BenchmarkGroup[];
   groupBy: ResolvedGroupBy;
   showRank: boolean;
+  osOpsMode?: boolean;
   activeMatchKey?: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
@@ -127,9 +131,13 @@ export function MobileCards({
                     <div className="min-w-0 flex-1">
                       {!sameModel && <RowIdentity row={row} locale={locale} />}
                       <div className={sameModel ? "" : "mt-3"}>
-                        <HardwareBlock row={row} locale={locale} />
+                        <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                       </div>
                       <MetricsRow row={row} kind={kind} locale={locale} />
+                      <OsMobileGrid
+                        scores={row.categoryScores}
+                        showEmpty={row.suite === OS_OPS_SUITE}
+                      />
                     </div>
                   </li>
                 );

@@ -177,6 +177,53 @@ describe("parseOfficialCatalogBundle", () => {
     expect(rows[0].pass_rate).toBeNull();
     expect(rows[0].passed).toBeNull();
     expect(rows[0].sources).toEqual([]);
+    expect(rows[0].category_scores).toBeNull();
+  });
+
+  it("parses category_scores on zh-os-ops entries and tolerates malformed entries without dropping rows", () => {
+    const rows = parseOfficialCatalogBundle({
+      catalog: { models: [] },
+      evidence: {
+        "model-os": [
+          {
+            engine: "llama-cpp",
+            backends: ["metal"],
+            suite: "zh-os-ops",
+            bundle_version: "1.0.0",
+            hardware_label: "Apple M4 Max 64GB",
+            passed: 23,
+            total: 30,
+            pass_rate: 23 / 30,
+            speed_tps: 60,
+            category_scores: {
+              os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
+              os_linux: { passed: 8, total: 10 },
+              os_macos: { passed: 9, total: 10, pass_rate: 0.9 },
+              BadKey: { passed: 1, total: 1, pass_rate: 1 },
+              os_broken: { passed: 12, total: 10, pass_rate: 1.2 },
+            },
+          },
+          {
+            engine: "llama-cpp",
+            backends: ["metal"],
+            suite: "zh-os-ops",
+            bundle_version: "1.0.0",
+            hardware_label: "Apple M4 Max 64GB",
+            passed: 15,
+            total: 30,
+            speed_tps: 55,
+            category_scores: "not-an-object",
+          },
+        ],
+      },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[0].category_scores).toEqual({
+      os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
+      os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+      os_macos: { passed: 9, total: 10, pass_rate: 0.9 },
+    });
+    expect(rows[1].category_scores).toBeNull();
   });
 
   it("extracts artifact metadata including polystrata gguf sources and rejects unsafe repo paths", () => {

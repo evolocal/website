@@ -3,7 +3,11 @@ import "server-only";
 import { desc, eq, sql } from "drizzle-orm";
 
 import { benchmarkSubmissions, getDatabase, userProfiles } from "@/db";
-import type { SubmissionStatus, UserTrustLevel } from "@/modules/community/contracts";
+import type {
+  CategoryScoresRecord,
+  SubmissionStatus,
+  UserTrustLevel,
+} from "@/modules/community/contracts";
 
 export interface AdminBenchmarkRow {
   id: number;
@@ -31,6 +35,7 @@ export interface AdminBenchmarkRow {
   rejectReason: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
+  categoryScores: CategoryScoresRecord | null;
 }
 
 export async function getBenchmarkStatusCounts(): Promise<Record<SubmissionStatus, number>> {
@@ -87,6 +92,7 @@ export async function listAdminBenchmarkSubmissions(
       rejectReason: benchmarkSubmissions.rejectReason,
       reviewedAt: benchmarkSubmissions.reviewedAt,
       createdAt: benchmarkSubmissions.createdAt,
+      categoryScores: benchmarkSubmissions.categoryScores,
     })
     .from(benchmarkSubmissions)
     .innerJoin(userProfiles, eq(userProfiles.userId, benchmarkSubmissions.userId))

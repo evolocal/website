@@ -350,7 +350,7 @@ export function BenchmarksView({
   return (
     <div className="space-y-6">
       <SearchParamsSync onChange={handleQueryString} />
-      <BenchmarksSummaryBar summary={summary} locale={locale} />
+      <BenchmarksSummaryBar summary={summary} suite={suite} locale={locale} />
 
       <div className="z-20 bg-paper md:sticky md:top-[72px]">
         <BenchmarksToolbar
@@ -422,6 +422,7 @@ export function BenchmarksView({
                 showRank={showRank}
                 sort={{ key: sortKey, dir }}
                 onSort={onSort}
+                suite={suite}
                 activeMatchKey={activeMatchKey}
                 locale={locale}
               />

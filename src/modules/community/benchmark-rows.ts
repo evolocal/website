@@ -12,11 +12,21 @@ import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
 } from "@/modules/community/official-catalog";
+import {
+  OS_OPS_KEYS,
+  isOsOpsSortKey,
+  osOpsPassRate,
+  parseCategoryScores,
+  parseMedianCategoryPassRates,
+  toCategoryScoresDisplay,
+  type CategoryScoresDisplayMap,
+  type OsOpsKey,
+} from "@/modules/community/os-ops";
 
 export type BenchmarkTab = "official" | "aggregates" | "submissions";
 export type PlatformFilter = "all" | ModelHostPlatform;
 export type ReasoningFilter = "all" | "off" | "on";
-export type SortKey = "pass_rate" | "speed" | "memory" | "latency" | "date";
+export type SortKey = "pass_rate" | "speed" | "memory" | "latency" | "date" | OsOpsKey;
 export type SortDir = "desc" | "asc";
 
 export interface BenchmarkFilters {
@@ -48,6 +58,7 @@ export interface BenchmarkRow {
   passRate: number | null;
   passed: number | null;
   total: number | null;
+  categoryScores: CategoryScoresDisplayMap | null;
   speed: number | null;
   speedMetric: string;
   speedRange: string | null;
@@ -161,6 +172,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     passRate: row.pass_rate,
     passed: row.passed,
     total: row.total,
+    categoryScores: toCategoryScoresDisplay(parseCategoryScores(row.category_scores)),
     speed: row.speed_tps,
     speedMetric: row.speed_metric,
     speedRange: null,
@@ -214,6 +226,7 @@ export function aggregateToRow(
     passRate: row.median_pass_rate,
     passed: null,
     total: null,
+    categoryScores: parseMedianCategoryPassRates(row.median_category_pass_rates),
     speed: row.median_tps,
     speedMetric: row.speed_metric,
     speedRange,
@@ -277,6 +290,7 @@ export function submissionToRow(
     passRate: row.pass_rate,
     passed: row.passed,
     total: row.total,
+    categoryScores: toCategoryScoresDisplay(parseCategoryScores(row.category_scores)),
     speed: row.speed_tps,
     speedMetric: row.speed_metric,
     speedRange: null,
@@ -338,6 +352,7 @@ function sortValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "speed") return row.speed;
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
+  if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
   return dateValue(row.date);
 }
 
@@ -359,6 +374,8 @@ export function modelLabel(row: BenchmarkRow): string {
   return row.meta?.title || row.artifactId;
 }
 
+export type OsBestPass = Record<OsOpsKey, { rate: number; label: string; hardware: string } | null>;
+
 export interface BenchmarkSummary {
   officialCount: number;
   communityCount: number;
@@ -366,6 +383,7 @@ export interface BenchmarkSummary {
   modelCount: number;
   hardwareCount: number;
   bestPass: { rate: number; label: string; hardware: string } | null;
+  bestOsPass: OsBestPass;
   bestSpeed: { tps: number; label: string; hardware: string } | null;
   engineCount: number;
   quantCount: number;
@@ -380,6 +398,7 @@ export function summarize(
   const models = new Set<string>();
   const hardware = new Set<string>();
   let bestPass: BenchmarkSummary["bestPass"] = null;
+  const bestOsPass: OsBestPass = { os_windows: null, os_linux: null, os_macos: null };
   let bestSpeed: BenchmarkSummary["bestSpeed"] = null;
   let lowestMemory: BenchmarkSummary["lowestMemory"] = null;
   let bestLatency: BenchmarkSummary["bestLatency"] = null;
@@ -407,6 +426,12 @@ export function summarize(
     if (row.passRate !== null && (!bestPass || row.passRate > bestPass.rate)) {
       bestPass = { rate: row.passRate, label, hardware: row.hardwareLabel };
     }
+    for (const osKey of OS_OPS_KEYS) {
+      const rate = osOpsPassRate(row.categoryScores, osKey);
+      if (rate !== null && (!bestOsPass[osKey] || rate > bestOsPass[osKey].rate)) {
+        bestOsPass[osKey] = { rate, label, hardware: row.hardwareLabel };
+      }
+    }
     if (row.speed !== null && (!bestSpeed || row.speed > bestSpeed.tps)) {
       bestSpeed = { tps: row.speed, label, hardware: row.hardwareLabel };
     }
@@ -418,6 +443,7 @@ export function summarize(
     modelCount: models.size,
     hardwareCount: hardware.size,
     bestPass,
+    bestOsPass,
     bestSpeed,
     engineCount: engines.size,
     quantCount: quants.size,

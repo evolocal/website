@@ -7,6 +7,7 @@ import type {
   SortKey,
 } from "@/modules/community/benchmark-rows";
 import type { GroupBy } from "@/modules/community/benchmark-dimensions";
+import { OS_OPS_KEYS, OS_OPS_SUITE, isOsOpsSortKey } from "@/modules/community/os-ops";
 
 export interface BenchmarkViewState extends BenchmarkFilters {
   tab: BenchmarkTab;
@@ -32,7 +33,7 @@ export const DEFAULT_VIEW_STATE: BenchmarkViewState = {
 const TABS: readonly BenchmarkTab[] = ["official", "aggregates", "submissions"];
 const PLATFORMS: readonly PlatformFilter[] = ["all", "huggingface", "modelscope"];
 const REASONING: readonly ReasoningFilter[] = ["all", "off", "on"];
-const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
+const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date", ...OS_OPS_KEYS];
 const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
 const SORT_DIRS: readonly SortDir[] = ["desc", "asc"];
 
@@ -43,6 +44,9 @@ function pick<T extends string>(value: string | null, allowed: readonly T[], fal
 export function parseViewState(queryString: string): BenchmarkViewState {
   const params = new URLSearchParams(queryString);
   const d = DEFAULT_VIEW_STATE;
+  const suite = params.get("suite")?.trim() || d.suite;
+  const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
+  const sort = suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort) ? d.sort : rawSort;
   return {
     tab: pick(params.get("tab"), TABS, d.tab),
     query: params.get("q") ?? d.query,
@@ -51,9 +55,9 @@ export function parseViewState(queryString: string): BenchmarkViewState {
     reasoning: pick(params.get("reasoning"), REASONING, d.reasoning),
     engine: params.get("engine")?.trim() || d.engine,
     quant: params.get("quant")?.trim() || d.quant,
-    suite: params.get("suite")?.trim() || d.suite,
+    suite,
     group: pick(params.get("group"), GROUPS, d.group),
-    sort: pick(params.get("sort"), SORT_KEYS, d.sort),
+    sort,
     dir: pick(params.get("dir"), SORT_DIRS, d.dir),
   };
 }
@@ -99,4 +103,21 @@ export function clearedFilters(): BenchmarkFilters {
     quant: d.quant,
     suite: d.suite,
   };
+}
+
+export function applyViewStatePatch(
+  prev: BenchmarkViewState,
+  patch: Partial<BenchmarkViewState>,
+): BenchmarkViewState {
+  const next: BenchmarkViewState = { ...prev, ...patch };
+  if (
+    patch.suite !== undefined &&
+    next.suite !== OS_OPS_SUITE &&
+    isOsOpsSortKey(next.sort) &&
+    patch.sort === undefined
+  ) {
+    next.sort = DEFAULT_VIEW_STATE.sort;
+    next.dir = DEFAULT_VIEW_STATE.dir;
+  }
+  return next;
 }

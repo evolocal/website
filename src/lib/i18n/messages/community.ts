@@ -42,6 +42,7 @@ export interface CommunityMessages {
     hardwareLabel: string;
     speedLabel: (metric: string) => string;
     passRateLabel: string;
+    osBreakdownLabel: string;
     visibilityLabel: string;
     resourcesLabel: string;
     ramLabel: string;
@@ -164,6 +165,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       hardwareLabel: "Hardware",
       speedLabel: (metric) => `Speed (${metric})`,
       passRateLabel: "Pass Rate",
+      osBreakdownLabel: "By OS",
       visibilityLabel: "Visibility",
       resourcesLabel: "Resources",
       ramLabel: "RAM",
@@ -285,6 +287,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       hardwareLabel: "硬件",
       speedLabel: (metric) => `速度 (${metric})`,
       passRateLabel: "通过率",
+      osBreakdownLabel: "分系统通过率",
       visibilityLabel: "展示方式",
       resourcesLabel: "资源占用",
       ramLabel: "内存",

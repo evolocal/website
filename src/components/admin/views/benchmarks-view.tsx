@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
+import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/forms";
 import { asRoute } from "@/lib/routes";
@@ -24,6 +25,7 @@ import {
   type SubmissionStatus,
   type UserTrustLevel,
 } from "@/modules/community/contracts";
+import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 import { errorToActionState, formatDateTime, okActionState } from "./admin-view-helpers";
 
@@ -106,6 +108,14 @@ function BenchmarkCard({
             {SUBMISSION_STATUS_LABEL[item.status]} · {formatDateTime(item.reviewed_at)}
           </dd>
         </div>
+        {(item.suite === OS_OPS_SUITE || hasOsOpsScores(item.category_scores)) && (
+          <div className="col-span-2 border-t border-rule pt-rel-tight sm:col-span-4">
+            <dt className="text-ink-3">分系统通过率</dt>
+            <dd className="mt-rel-atomic">
+              <OsInlineBreakdown scores={item.category_scores} showEmpty={item.suite === OS_OPS_SUITE} />
+            </dd>
+          </div>
+        )}
       </dl>
 
       {item.note && <p className="mt-3 text-sm text-ink-2">提交备注：{item.note}</p>}

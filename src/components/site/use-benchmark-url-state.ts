@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   DEFAULT_VIEW_STATE,
+  applyViewStatePatch,
   parseViewState,
   serializeViewState,
   type BenchmarkViewState,
@@ -24,7 +25,7 @@ export function useBenchmarkUrlState() {
   }, []);
 
   const update = useCallback((patch: Partial<BenchmarkViewState>) => {
-    setState((prev) => ({ ...prev, ...patch }));
+    setState((prev) => applyViewStatePatch(prev, patch));
   }, []);
 
   useEffect(() => {
