@@ -434,7 +434,9 @@
 }
 
 @media (pointer: coarse) {
-  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-marks, .sb-ticks, .sb-mark, .sb-tick) {
+  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-marks, .sb-ticks, .sb-mark, .sb-tick),
+  .sb-ticks[data-open="true"],
+  .sb-ticks[data-open="true"] .sb-tick {
     pointer-events: none;
   }
 }
