@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, MessageSquareText, Terminal } from "lucide-react";
+import { Image as ImageIcon, Link2, MessageSquareText, Terminal } from "lucide-react";
 
 import {
   FEEDBACK_SOURCE_LABEL,
@@ -34,6 +34,7 @@ export function FeedbackListItem({
   const preview = getTicketPreview(item);
   const hardware = formatCompactHardware(item);
   const hasDiagnostics = item.diagnostics !== null && Object.keys(item.diagnostics).length > 0;
+  const attachmentCount = item.attachments?.length ?? 0;
   const hasReply = item.admin_reply.trim().length > 0;
 
   const sourceVersion = [
@@ -127,6 +128,15 @@ export function FeedbackListItem({
         </div>
 
         <div className="flex shrink-0 items-center gap-rel-tight">
+          {attachmentCount > 0 && (
+            <span
+              className="inline-flex items-center gap-rel-atomic border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[10px] leading-none text-ink-2 tabular-nums"
+              title={`附带 ${attachmentCount} 张截图`}
+            >
+              <ImageIcon size={11} strokeWidth={1.5} aria-hidden="true" />
+              {attachmentCount}
+            </span>
+          )}
           {hasDiagnostics && (
             <span className="text-ink-3/80" title="附带诊断信息">
               <Terminal size={14} strokeWidth={1.5} aria-hidden="true" />

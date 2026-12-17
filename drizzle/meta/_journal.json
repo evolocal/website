@@ -85,6 +85,13 @@
       "when": 1797502319020,
       "tag": "0011_community_category_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797511062815,
+      "tag": "0012_feedback_attachments",
+      "breakpoints": true
     }
   ]
 }

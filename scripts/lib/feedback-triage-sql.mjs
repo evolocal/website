@@ -41,6 +41,7 @@ export function buildPullFeedbackSql(options) {
     '  ft."id", ft."schema_version", ft."source", ft."category", ft."status",',
     '  ft."title", ft."description", ft."error_code", ft."app_version",',
     '  ft."os_platform", ft."hardware_label", ft."hardware_class", ft."diagnostics",',
+    '  ft."attachments",',
     '  ft."admin_reply", ft."admin_replied_at", ft."admin_replied_by",',
     '  ft."github_issue_repo", ft."github_issue_number", ft."github_issue_url",',
     '  COALESCE(up."github_login", \'unknown\') AS "github_login",',
@@ -220,6 +221,63 @@ const asNullableString = (v) => (typeof v === "string" && v.length > 0 ? v : nul
 /** @param {unknown} v */
 const asNullableInt = (v) => (v === null || v === undefined || v === "" ? null : parsePositiveInt(v, "整数列"));
 
+const ATTACHMENT_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/** @param {unknown} raw */
+function normalizeAttachments(raw) {
+  /** @type {unknown} */
+  let list = raw;
+  if (typeof raw === "string" && raw.trim().startsWith("[")) {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  /** @type {Array<{ path: string; filename: string; content_type: string; size_bytes: number; width: number | null; height: number | null }>} */
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = /** @type {Record<string, unknown>} */ (item);
+    const path = typeof obj.path === "string" ? obj.path.trim() : "";
+    const filename = typeof obj.filename === "string" ? obj.filename.trim() : "";
+    const contentType = typeof obj.content_type === "string" ? obj.content_type : "";
+    const sizeBytes = typeof obj.size_bytes === "number" ? obj.size_bytes : Number(obj.size_bytes);
+    const width =
+      obj.width === null || obj.width === undefined
+        ? null
+        : typeof obj.width === "number" && Number.isSafeInteger(obj.width) && obj.width > 0
+          ? obj.width
+          : null;
+    const height =
+      obj.height === null || obj.height === undefined
+        ? null
+        : typeof obj.height === "number" && Number.isSafeInteger(obj.height) && obj.height > 0
+          ? obj.height
+          : null;
+    if (
+      !path ||
+      !filename ||
+      !ATTACHMENT_CONTENT_TYPES.has(contentType) ||
+      !Number.isSafeInteger(sizeBytes) ||
+      sizeBytes <= 0
+    ) {
+      continue;
+    }
+    out.push({
+      path,
+      filename,
+      content_type: contentType,
+      size_bytes: sizeBytes,
+      width,
+      height,
+    });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 /** @param {Record<string, unknown>} row */
 export function normalizePulledTicket(row) {
   const source = asString(row.source);
@@ -258,6 +316,7 @@ export function normalizePulledTicket(row) {
     hardware_label: asString(row.hardware_label),
     hardware_class: asString(row.hardware_class),
     diagnostics,
+    attachments: normalizeAttachments(row.attachments),
     admin_reply: asString(row.admin_reply),
     admin_replied_at: asNullableString(row.admin_replied_at),
     admin_replied_by: asNullableString(row.admin_replied_by),

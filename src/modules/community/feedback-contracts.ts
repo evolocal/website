@@ -20,6 +20,18 @@ export type FeedbackGitHubRepo = (typeof FEEDBACK_GITHUB_REPOS)[number];
 export const FEEDBACK_MAX_BODY_BYTES = 64 * 1024;
 export const FEEDBACK_MAX_TICKETS_PER_HOUR = 10;
 
+export const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments" as const;
+export const MAX_FEEDBACK_ATTACHMENTS = 3;
+export const MAX_FEEDBACK_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const MAX_FEEDBACK_MULTIPART_BYTES = 16 * 1024 * 1024;
+export const MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN = 120;
+export const FEEDBACK_ATTACHMENT_CONTENT_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+] as const;
+export type FeedbackAttachmentContentType = (typeof FEEDBACK_ATTACHMENT_CONTENT_TYPES)[number];
+
 export const FEEDBACK_TITLE_MAX_LEN = 140;
 export const FEEDBACK_DESCRIPTION_MAX_LEN = 4000;
 export const FEEDBACK_ERROR_CODE_MAX_LEN = 120;
@@ -143,11 +155,23 @@ export const feedbackTicketInputSchema = z.object({
 
 export type FeedbackTicketInput = z.infer<typeof feedbackTicketInputSchema>;
 
+export const feedbackAttachmentSchema = z.object({
+  path: z.string().min(1),
+  filename: z.string().min(1).max(MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN),
+  content_type: z.enum(FEEDBACK_ATTACHMENT_CONTENT_TYPES),
+  size_bytes: z.number().int().positive().max(MAX_FEEDBACK_ATTACHMENT_BYTES),
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+});
+
+export type FeedbackAttachment = z.infer<typeof feedbackAttachmentSchema>;
+
 export const feedbackSubmitResultSchema = z.object({
   outcome: z.literal("created"),
   ticket_id: z.number().int().positive(),
   status: z.enum(FEEDBACK_STATUSES),
   workspace_url: z.string().url(),
+  attachments_count: z.number().int().min(0).max(MAX_FEEDBACK_ATTACHMENTS).optional(),
 });
 
 export type FeedbackSubmitResult = z.infer<typeof feedbackSubmitResultSchema>;
@@ -166,6 +190,7 @@ export const myFeedbackTicketSchema = z.object({
   hardware_label: z.string(),
   hardware_class: z.string(),
   diagnostics: z.record(z.string(), z.unknown()).nullable(),
+  attachments: z.array(feedbackAttachmentSchema).max(MAX_FEEDBACK_ATTACHMENTS).default([]),
   admin_reply: z.string(),
   admin_replied_at: z.string().nullable(),
   admin_replied_by: z.string().nullable(),
