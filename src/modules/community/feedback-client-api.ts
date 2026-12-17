@@ -113,6 +113,8 @@ function mapFeedbackErrorMessage(
       return api.invalidMultipartPayload;
     case "screenshot_upload_failed":
       return api.screenshotUploadFailed;
+    case "screenshot_upload_incomplete":
+      return api.screenshotUploadIncomplete;
     case "attachment_cleanup_failed":
       return api.attachmentCleanupFailed;
     case "ticket_not_found":

@@ -63,6 +63,7 @@ function FeedbackTicketRow({
   attachmentUrls,
   attachmentsLoading,
   attachmentsError,
+  onRetryAttachments,
   onUpdated,
   onDeleted,
 }: {
@@ -72,6 +73,7 @@ function FeedbackTicketRow({
   attachmentUrls: Record<string, string>;
   attachmentsLoading: boolean;
   attachmentsError: string | null;
+  onRetryAttachments: () => void;
   onUpdated: (next: MyFeedbackTicket) => void;
   onDeleted: () => void;
 }) {
@@ -171,6 +173,7 @@ function FeedbackTicketRow({
             loading={attachmentsLoading}
             error={attachmentsError}
             locale={locale}
+            onRetry={onRetryAttachments}
           />
         </div>
       )}
@@ -319,6 +322,7 @@ export function MyFeedbackSection({
   const feedbackHref = localizePath("/feedback", locale);
 
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [attachmentReloadSeq, setAttachmentReloadSeq] = useState(0);
   const [attachmentState, setAttachmentState] = useState<{
     key: string;
     urls: Record<string, string>;
@@ -328,6 +332,9 @@ export function MyFeedbackSection({
   const attachmentPathsKey = tickets
     .flatMap((ticket) => ticket.attachments.map((att) => att.path))
     .join("\n");
+  const attachmentRequestKey = attachmentPathsKey
+    ? `${attachmentPathsKey}\0${attachmentReloadSeq}`
+    : "";
 
   useEffect(() => {
     if (!attachmentPathsKey) return;
@@ -338,13 +345,13 @@ export function MyFeedbackSection({
     void fetchMyFeedbackAttachmentUrls(paths, locale)
       .then((urls) => {
         if (!cancelled) {
-          setAttachmentState({ key: attachmentPathsKey, urls, error: null });
+          setAttachmentState({ key: attachmentRequestKey, urls, error: null });
         }
       })
       .catch((err) => {
         if (!cancelled) {
           setAttachmentState({
-            key: attachmentPathsKey,
+            key: attachmentRequestKey,
             urls: {},
             error:
               err instanceof Error
@@ -356,14 +363,14 @@ export function MyFeedbackSection({
     return () => {
       cancelled = true;
     };
-  }, [attachmentPathsKey, locale]);
+  }, [attachmentPathsKey, attachmentRequestKey, locale]);
 
   const attachmentsLoading =
-    Boolean(attachmentPathsKey) && attachmentState.key !== attachmentPathsKey;
+    Boolean(attachmentRequestKey) && attachmentState.key !== attachmentRequestKey;
   const attachmentUrls =
-    attachmentState.key === attachmentPathsKey ? attachmentState.urls : {};
+    attachmentState.key === attachmentRequestKey ? attachmentState.urls : {};
   const attachmentsError =
-    attachmentState.key === attachmentPathsKey ? attachmentState.error : null;
+    attachmentState.key === attachmentRequestKey ? attachmentState.error : null;
 
   useEffect(() => {
     const syncHash = () => {
@@ -419,6 +426,7 @@ export function MyFeedbackSection({
               attachmentUrls={attachmentUrls}
               attachmentsLoading={attachmentsLoading}
               attachmentsError={attachmentsError}
+              onRetryAttachments={() => setAttachmentReloadSeq((seq) => seq + 1)}
               onUpdated={onUpdated}
               onDeleted={() => onDeleted(item.id)}
             />

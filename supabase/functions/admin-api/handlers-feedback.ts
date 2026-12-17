@@ -100,6 +100,8 @@ const MAX_FALLBACK_URL_BYTES = 6000;
 const URL_TRUNCATED_MARKER = "…（完整内容请查看管理后台）";
 const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments";
 const SIGNED_URL_EXPIRES_IN = 3600;
+const PRIVATE_ATTACHMENT_URL_RE = /https?:\/\/[^\s)>'"\]]+\/storage\/v1\/object\/(?:sign|authenticated|public)\/feedback-attachments\/[^\s)>'"\]]+/gi;
+const REDACTED_ATTACHMENT_URL = "[私有截图链接已隐藏]";
 const CATEGORY_LABELS: Record<string, string> = { bug: "Bug 反馈", feature: "功能建议", model_request: "模型或引擎需求", other: "其他" };
 const SOURCE_LABELS: Record<string, string> = { studio: "Studio", cli: "CLI", web: "网页" };
 
@@ -192,13 +194,14 @@ export function validateFeedbackUpdate(
   return { ok: true, data: { id, status, adminReply, hasGitHubIssueUrl, githubIssue } };
 }
 
+export const redactPrivateAttachmentUrls = (text: string): string => text.replace(PRIVATE_ATTACHMENT_URL_RE, REDACTED_ATTACHMENT_URL);
+
 function defaultLabelForCategory(category: string): string | null {
-  if (category === "bug") return "bug";
-  return category === "feature" || category === "model_request" ? "enhancement" : null;
+  return category === "bug" ? "bug" : category === "feature" || category === "model_request" ? "enhancement" : null;
 }
 
 function issueTitleFor(ticket: HydratedFeedbackTicket): string {
-  return `[${CATEGORY_LABELS[ticket.category] ?? ticket.category}] ${ticket.title}`;
+  return redactPrivateAttachmentUrls(`[${CATEGORY_LABELS[ticket.category] ?? ticket.category}] ${ticket.title}`);
 }
 
 export function formatGitHubIssueMarkdown(
@@ -212,19 +215,20 @@ export function formatGitHubIssueMarkdown(
     ["分类", `${CATEGORY_LABELS[ticket.category] ?? ticket.category} (${ticket.category})`],
     ["来源", `${SOURCE_LABELS[ticket.source] ?? ticket.source} (${ticket.source})`],
   ];
-  const submitterLogin = ticket.github_login.trim();
+  const submitterLogin = redactPrivateAttachmentUrls(ticket.github_login.trim());
   if (submitterLogin && submitterLogin !== "unknown") rows.push(["提交者", `@${submitterLogin}`]);
-  if (ticket.error_code) rows.push(["错误码", `\`${ticket.error_code}\``]);
-  if (ticket.app_version) rows.push(["应用版本", ticket.app_version]);
-  if (ticket.os_platform) rows.push(["操作系统", ticket.os_platform]);
+  if (ticket.error_code) rows.push(["错误码", `\`${redactPrivateAttachmentUrls(ticket.error_code)}\``]);
+  if (ticket.app_version) rows.push(["应用版本", redactPrivateAttachmentUrls(ticket.app_version)]);
+  if (ticket.os_platform) rows.push(["操作系统", redactPrivateAttachmentUrls(ticket.os_platform)]);
   if (ticket.hardware_label || ticket.hardware_class) {
     const hw = [ticket.hardware_label, ticket.hardware_class ? `(${ticket.hardware_class})` : ""].filter(Boolean).join(" ");
-    rows.push(["硬件环境", hw]);
+    rows.push(["硬件环境", redactPrivateAttachmentUrls(hw)]);
   }
   if (attachmentCount > 0) rows.push(["截图附件", `${attachmentCount} 张（仅后台可见）`]);
 
   const lines: string[] = ["| 字段 | 值 |", "| --- | --- |", ...rows.map(([k, v]) => `| ${k} | ${escapeCell(v)} |`), ""];
-  if (ticket.description.trim()) lines.push("## 详细说明", "", ticket.description.trim(), "");
+  const description = redactPrivateAttachmentUrls(ticket.description.trim());
+  if (description) lines.push("## 详细说明", "", description, "");
   const privacyNote =
     attachmentCount > 0
       ? `> 详细脱敏诊断包与私有截图附件请在管理后台工单 #${ticket.id} 查看，未自动公开。`
@@ -261,7 +265,7 @@ export function buildGitHubIssueFallbackUrl(
   const fullUrl = makeUrl(fullBody);
   if (fullUrl.length <= MAX_FALLBACK_URL_BYTES) return fullUrl;
 
-  const descChars = Array.from(ticket.description.trim());
+  const descChars = Array.from(redactPrivateAttachmentUrls(ticket.description.trim()));
   const buildDescUrl = (n: number) =>
     makeUrl(formatGitHubIssueMarkdown({ ...ticket, description: `${descChars.slice(0, n).join("")}${URL_TRUNCATED_MARKER}` }, { siteUrl }));
   if (descChars.length > 0 && buildDescUrl(0).length <= MAX_FALLBACK_URL_BYTES) {

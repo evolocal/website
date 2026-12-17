@@ -433,6 +433,13 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         ),
       ).rejects.toThrow(/feedback_tickets_attachments_array_check/);
 
+      // legacy delete_my_feedback_ticket rejects tickets with attachments and leaves the row intact
+      const sampleAtt = [{ path: `${USER_A}/${id1}/shot.png`, filename: "shot.png", content_type: "image/png", size_bytes: 123, width: 100, height: 100 }];
+      await admin.query("UPDATE public.feedback_tickets SET attachments = $2::jsonb WHERE id = $1", [id1, JSON.stringify(sampleAtt)]);
+      await expect(runAs("authenticated", USER_A, (c) => c.query("SELECT public.delete_my_feedback_ticket($1)", [id1]))).rejects.toThrow(/attachments_require_edge_delete/);
+      const stillIntact = await admin.query("SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1", [id1]);
+      expect(stillIntact.rows[0].c).toBe(1);
+
       // rollback_feedback_ticket is service_role-only and refunds ticket + latest rate event
       const wrongOwnerRollback = await runAs("service_role", null, (c) =>
         c.query("SELECT public.rollback_feedback_ticket($1, $2) AS ok", [USER_B, id1]),

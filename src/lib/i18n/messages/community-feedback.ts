@@ -29,6 +29,7 @@ export interface CommunityFeedbackMessages {
     screenshotTooLarge: (maxMiB: number) => string;
     invalidMultipartPayload: string;
     screenshotUploadFailed: string;
+    screenshotUploadIncomplete: string;
     attachmentCleanupFailed: string;
     attachmentUrlsFailed: string;
     rateLimitExceeded: (limit: number) => string;
@@ -118,6 +119,7 @@ export interface CommunityFeedbackMessages {
     sectionTitle: (count: number) => string;
     loading: string;
     loadError: string;
+    retryLoad: string;
     openPreviewAria: (name: string) => string;
     prevAria: string;
     nextAria: string;
@@ -164,6 +166,8 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       screenshotTooLarge: (maxMiB) => `Each screenshot must be ${maxMiB} MiB or smaller.`,
       invalidMultipartPayload: "Upload payload could not be read. Please try again.",
       screenshotUploadFailed: "Screenshot upload failed and the ticket was not created. Please try again.",
+      screenshotUploadIncomplete:
+        "Screenshot upload failed and rollback could not be confirmed. Check My Feedback before retrying.",
       attachmentCleanupFailed: "Failed to remove attached screenshots. Please try again.",
       attachmentUrlsFailed: "Failed to load screenshot links.",
       rateLimitExceeded: (limit) =>
@@ -268,6 +272,7 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       sectionTitle: (count) => `Screenshots (${count})`,
       loading: "Loading screenshots...",
       loadError: "Unable to load screenshot.",
+      retryLoad: "Retry",
       openPreviewAria: (name) => `Open preview for ${name}`,
       prevAria: "Previous screenshot",
       nextAria: "Next screenshot",
@@ -306,6 +311,7 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       screenshotTooLarge: (maxMiB) => `单张截图不能超过 ${maxMiB} MiB。`,
       invalidMultipartPayload: "上传数据格式异常，请重试。",
       screenshotUploadFailed: "截图上传失败，反馈未创建，请稍后重试。",
+      screenshotUploadIncomplete: "截图上传失败且无法确认是否已回滚，重试前请先在「我的反馈」中确认。",
       attachmentCleanupFailed: "清理附带截图失败，请稍后重试。",
       attachmentUrlsFailed: "加载截图链接失败。",
       rateLimitExceeded: (limit) =>
@@ -405,6 +411,7 @@ const COMMUNITY_FEEDBACK_MESSAGES: Record<Locale, CommunityFeedbackMessages> = {
       sectionTitle: (count) => `截图附件 (${count})`,
       loading: "加载截图中...",
       loadError: "截图加载失败",
+      retryLoad: "重试",
       openPreviewAria: (name) => `查看大图：${name}`,
       prevAria: "上一张截图",
       nextAria: "下一张截图",

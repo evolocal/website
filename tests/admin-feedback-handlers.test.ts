@@ -469,4 +469,29 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     );
     expect(errRes?.status).toBe(502);
   });
+
+  it("redacts pasted private feedback-attachment URLs across markdown, fallback URL, and API issue creation", async () => {
+    const signedUrl = "https://proj.supabase.co/storage/v1/object/sign/feedback-attachments/1111/42/shot.png?token=eyJSECRET";
+    const authUrl = "https://proj.supabase.co/storage/v1/object/authenticated/feedback-attachments/1111/42/a.webp";
+    const ticket = makeTicket({ title: `Crash ${signedUrl}`, description: `See ![s](${signedUrl}) & <${authUrl}>`, hardware_label: `Mac (${signedUrl})` });
+
+    const md = formatGitHubIssueMarkdown(ticket);
+    expect(md).toContain("[私有截图链接已隐藏]");
+    expect(md).not.toContain("eyJSECRET");
+    expect(md).not.toContain("feedback-attachments/");
+
+    const fallbackUrl = new URL(buildGitHubIssueFallbackUrl("evolocal/inferyard", ticket));
+    expect(fallbackUrl.searchParams.get("title")).toBe("[Bug 反馈] Crash [私有截图链接已隐藏]");
+    expect(fallbackUrl.searchParams.get("body")).toContain("![s]([私有截图链接已隐藏]) & <[私有截图链接已隐藏]>");
+    expect(fallbackUrl.toString()).not.toContain("eyJSECRET");
+
+    let sent: { title: string; body: string } | null = null;
+    const outcome = await createGitHubIssueForTicket(ticket, "evolocal/inferyard", { GITHUB_ISSUES_TOKEN: "ghp_tok" }, async (_url, init) => {
+      sent = JSON.parse(String(init?.body ?? "{}")) as { title: string; body: string };
+      return new Response(JSON.stringify({ number: 55, html_url: "https://github.com/evolocal/inferyard/issues/55" }), { status: 201 });
+    });
+    expect(outcome).toMatchObject({ ok: true, created: true, issueNumber: 55 });
+    expect(sent!.title).toBe("[Bug 反馈] Crash [私有截图链接已隐藏]");
+    expect(sent!.body).not.toMatch(/eyJSECRET|feedback-attachments\//);
+  });
 });

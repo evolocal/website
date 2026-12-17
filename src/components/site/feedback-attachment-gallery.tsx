@@ -36,12 +36,13 @@ function AttachmentLightbox({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closingFromCleanupRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(initialIndex);
-  const [failedPaths, setFailedPaths] = useState<Record<string, boolean>>({});
+  const [failedUrlByPath, setFailedUrlByPath] = useState<Record<string, string>>({});
 
   const total = attachments.length;
   const safeIndex = Math.min(Math.max(activeIndex, 0), total - 1);
   const current = attachments[safeIndex]!;
   const currentUrl = urls[current.path];
+  const currentFailed = Boolean(currentUrl) && failedUrlByPath[current.path] === currentUrl;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -160,12 +161,12 @@ function AttachmentLightbox({
         </div>
 
         <div className="flex min-h-64 flex-1 items-center justify-center overflow-auto bg-ink/[0.03] p-4">
-          {currentUrl && !failedPaths[current.path] ? (
+          {currentUrl && !currentFailed ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={currentUrl}
               alt={current.filename}
-              onError={() => setFailedPaths((prev) => ({ ...prev, [current.path]: true }))}
+              onError={() => setFailedUrlByPath((prev) => ({ ...prev, [current.path]: currentUrl }))}
               className="max-h-[74dvh] max-w-full border border-rule object-contain"
             />
           ) : (
@@ -186,16 +187,18 @@ export function FeedbackAttachmentGallery({
   loading = false,
   error = null,
   locale = DEFAULT_LOCALE,
+  onRetry,
 }: {
   attachments: FeedbackAttachment[];
   urls: Record<string, string>;
   loading?: boolean;
   error?: string | null;
   locale?: Locale;
+  onRetry?: () => void;
 }) {
   const t = getCommunityFeedbackMessages(locale).attachments;
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const [brokenPaths, setBrokenPaths] = useState<Record<string, boolean>>({});
+  const [brokenUrlByPath, setBrokenUrlByPath] = useState<Record<string, string>>({});
   const triggerRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   if (attachments.length === 0) return null;
@@ -215,8 +218,10 @@ export function FeedbackAttachmentGallery({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {attachments.map((item, idx) => {
           const url = urls[item.path];
-          const isBroken = Boolean(brokenPaths[item.path]);
-          const clickable = Boolean(url) && !isBroken;
+          const isBroken = Boolean(url) && brokenUrlByPath[item.path] === url;
+          const canPreview = Boolean(url) && !isBroken;
+          const canRetry = Boolean(onRetry) && !loading && (isBroken || !url);
+          const clickable = canPreview || canRetry;
 
           return (
             <button
@@ -226,27 +231,46 @@ export function FeedbackAttachmentGallery({
               }}
               type="button"
               disabled={!clickable}
-              onClick={() => setOpenIndex(idx)}
-              aria-haspopup="dialog"
-              aria-label={t.openPreviewAria(item.filename)}
+              onClick={() => {
+                if (canPreview) {
+                  setOpenIndex(idx);
+                } else if (canRetry) {
+                  setBrokenUrlByPath((prev) => {
+                    const next = { ...prev };
+                    delete next[item.path];
+                    return next;
+                  });
+                  onRetry?.();
+                }
+              }}
+              aria-haspopup={canPreview ? "dialog" : undefined}
+              aria-label={
+                canPreview
+                  ? t.openPreviewAria(item.filename)
+                  : canRetry
+                    ? `${t.loadError} · ${t.retryLoad}: ${item.filename}`
+                    : item.filename
+              }
               className="group flex flex-col border border-rule bg-paper text-left transition-colors hover:border-ink disabled:cursor-default disabled:hover:border-rule"
             >
               <div className="flex h-24 w-full items-center justify-center overflow-hidden border-b border-rule bg-ink/[0.03]">
                 {loading && !url ? (
                   <span className="font-mono text-[11px] text-ink-3">{t.loading}</span>
-                ) : clickable ? (
+                ) : canPreview ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={url}
                     alt={item.filename}
                     loading="lazy"
-                    onError={() => setBrokenPaths((prev) => ({ ...prev, [item.path]: true }))}
+                    onError={() => {
+                      if (url) setBrokenUrlByPath((prev) => ({ ...prev, [item.path]: url }));
+                    }}
                     className="h-full w-full object-cover"
                   />
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2 font-mono text-[11px] text-ink-3">
                     <ImageOff size={14} strokeWidth={1.5} aria-hidden="true" />
-                    <span>{t.loadError}</span>
+                    <span>{canRetry ? `${t.loadError} · ${t.retryLoad}` : t.loadError}</span>
                   </span>
                 )}
               </div>

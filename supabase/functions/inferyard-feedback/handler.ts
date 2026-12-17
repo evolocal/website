@@ -1,8 +1,16 @@
+import {
+  FEEDBACK_ATTACHMENTS_BUCKET,
+  MAX_FEEDBACK_MULTIPART_BYTES,
+  type ScreenshotFileLike,
+  type ScreenshotValidationResult,
+  type ValidatedScreenshot,
+} from "./attachments.ts";
+import { MAX_BODY_BYTES, MAX_TICKETS_PER_HOUR } from "./validate.ts";
+
+export { FEEDBACK_ATTACHMENTS_BUCKET };
+export type { ScreenshotFileLike, ScreenshotValidationResult, ValidatedScreenshot };
+
 export const DEFAULT_SITE_URL = "https://evolocal.ai";
-export const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments" as const;
-const MAX_BODY_BYTES = 64 * 1024;
-const MAX_MULTIPART_BYTES = 16 * 1024 * 1024;
-const MAX_TICKETS_PER_HOUR = 10;
 
 export const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -51,30 +59,10 @@ export interface FeedbackAdminClient {
   storage: FeedbackStorageClient;
 }
 
-export interface ScreenshotInput {
-  name: string;
-  size?: number;
-  arrayBuffer(): Promise<ArrayBuffer>;
-}
-
-export interface ValidatedShot {
-  bytes: Uint8Array;
-  filename: string;
-  content_type: "image/png" | "image/jpeg" | "image/webp";
-  ext: "png" | "jpg" | "webp";
-  size_bytes: number;
-  width: number | null;
-  height: number | null;
-}
-
-export type ShotsValidationResult =
-  | { ok: true; screenshots: ValidatedShot[] }
-  | { ok: false; status: 400 | 413; error: string; max_bytes?: number; max_count?: number };
-
 export interface FeedbackHandlerDeps {
   adminClient: FeedbackAdminClient;
   parseTicket: (raw: unknown) => unknown;
-  validateScreenshots: (files: readonly ScreenshotInput[]) => Promise<ShotsValidationResult>;
+  validateScreenshots: (files: readonly ScreenshotFileLike[]) => Promise<ScreenshotValidationResult>;
   extractOwnedPaths: (attachments: unknown, userId: string) => string[];
   siteUrl?: string;
   randomUUID?: () => string;
@@ -174,16 +162,16 @@ function parseTicketJson(
 async function parsePostSubmission(
   req: Request,
   deps: FeedbackHandlerDeps,
-): Promise<{ ticket: unknown; screenshots: ValidatedShot[] } | { response: Response }> {
+): Promise<{ ticket: unknown; screenshots: ValidatedScreenshot[] } | { response: Response }> {
   const rawContentType = req.headers.get("content-type") ?? "";
   const mediaType = rawContentType.split(";")[0]?.trim().toLowerCase() ?? "";
 
   if (mediaType === "multipart/form-data") {
-    const rawBytes = await readBoundedBytes(req, MAX_MULTIPART_BYTES);
+    const rawBytes = await readBoundedBytes(req, MAX_FEEDBACK_MULTIPART_BYTES);
     if (rawBytes === null) {
       return {
         response: jsonResponse(
-          { error: "payload_too_large", max_bytes: MAX_MULTIPART_BYTES },
+          { error: "payload_too_large", max_bytes: MAX_FEEDBACK_MULTIPART_BYTES },
           413,
         ),
       };
@@ -215,7 +203,7 @@ async function parsePostSubmission(
     const parsedTicket = parseTicketJson(payloadEntry, deps.parseTicket);
     if ("response" in parsedTicket) return parsedTicket;
 
-    const files: ScreenshotInput[] = [];
+    const files: ScreenshotFileLike[] = [];
     for (const entry of formData.getAll("screenshots")) {
       if (typeof entry === "string") {
         return { response: jsonResponse({ error: "invalid_multipart_payload" }, 400) };
@@ -254,23 +242,32 @@ async function rollbackTicketAndUploads(
   adminClient: FeedbackAdminClient,
   userId: string,
   ticketId: number,
-  uploadedPaths: string[],
-): Promise<void> {
-  if (uploadedPaths.length > 0) {
+  attemptedPaths: string[],
+): Promise<{ storageCleaned: boolean; ticketRolledBack: boolean }> {
+  let storageCleaned = true;
+  if (attemptedPaths.length > 0) {
     try {
-      await adminClient.storage.from(FEEDBACK_ATTACHMENTS_BUCKET).remove(uploadedPaths);
+      const { error } = await adminClient.storage
+        .from(FEEDBACK_ATTACHMENTS_BUCKET)
+        .remove(attemptedPaths);
+      if (error) storageCleaned = false;
     } catch {
-      // Best-effort cleanup during rollback.
+      storageCleaned = false;
     }
   }
+
+  let ticketRolledBack = false;
   try {
-    await adminClient.rpc("rollback_feedback_ticket", {
+    const { data, error } = await adminClient.rpc("rollback_feedback_ticket", {
       p_user_id: userId,
       p_ticket_id: ticketId,
     });
+    ticketRolledBack = !error && data === true;
   } catch {
-    // Best-effort rollback.
+    ticketRolledBack = false;
   }
+
+  return { storageCleaned, ticketRolledBack };
 }
 
 async function handlePostFeedback(
@@ -308,7 +305,7 @@ async function handlePostFeedback(
     return jsonResponse(publicBody, httpStatus);
   }
 
-  const uploadedPaths: string[] = [];
+  const attemptedPaths: string[] = [];
   const storedAttachments: Array<Record<string, unknown>> = [];
   const makeUuid = deps.randomUUID ?? (() => crypto.randomUUID());
 
@@ -317,12 +314,12 @@ async function handlePostFeedback(
       const bucket = adminClient.storage.from(FEEDBACK_ATTACHMENTS_BUCKET);
       for (const shot of parsed.screenshots) {
         const objectPath = `${userId}/${ticketId}/${makeUuid()}.${shot.ext}`;
+        attemptedPaths.push(objectPath);
         const { error: uploadErr } = await bucket.upload(objectPath, shot.bytes, {
           contentType: shot.content_type,
           upsert: false,
         });
         if (uploadErr) throw new Error(uploadErr.message);
-        uploadedPaths.push(objectPath);
         storedAttachments.push({
           path: objectPath,
           filename: shot.filename,
@@ -343,8 +340,28 @@ async function handlePostFeedback(
         throw new Error(updateRes.error?.message ?? "ticket_attachment_update_failed");
       }
     } catch {
-      await rollbackTicketAndUploads(adminClient, userId, ticketId, uploadedPaths);
-      return jsonResponse({ error: "screenshot_upload_failed" }, 500);
+      const { storageCleaned, ticketRolledBack } = await rollbackTicketAndUploads(
+        adminClient,
+        userId,
+        ticketId,
+        attemptedPaths,
+      );
+      if (ticketRolledBack && storageCleaned) {
+        return jsonResponse({ error: "screenshot_upload_failed", rolled_back: true }, 500);
+      }
+      console.error("inferyard_feedback_rollback_incomplete", {
+        ticketId,
+        ticketRolledBack,
+        storageCleaned,
+      });
+      return jsonResponse(
+        {
+          error: "screenshot_upload_incomplete",
+          ticket_id: ticketId,
+          rolled_back: ticketRolledBack,
+        },
+        500,
+      );
     }
   }
 

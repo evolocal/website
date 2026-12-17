@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   FEEDBACK_ATTACHMENTS_BUCKET,
@@ -68,8 +68,10 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
 
   function createFakeAdmin(overrides: {
     failUploadAtCall?: number;
+    throwUploadAtCall?: number;
     failAttachmentsUpdate?: boolean;
     failStorageRemove?: boolean;
+    rollbackResult?: { data: unknown; error: { message: string } | null };
     ticketLookupRow?: Record<string, unknown> | null;
   } = {}) {
     const rpcCalls: Array<{ fn: string; params: Record<string, unknown> | undefined }> = [];
@@ -100,7 +102,9 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
             error: null,
           };
         }
-        if (fn === "rollback_feedback_ticket") return { data: true, error: null };
+        if (fn === "rollback_feedback_ticket") {
+          return overrides.rollbackResult ?? { data: true, error: null };
+        }
         return { data: null, error: null };
       },
       from(table: string) {
@@ -164,6 +168,9 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
           return {
             async upload(path: string, _bytes: Uint8Array, options: { contentType: string; upsert: boolean }) {
               uploadCallCount += 1;
+              if (overrides.throwUploadAtCall === uploadCallCount) {
+                throw new Error("connection reset after write");
+              }
               if (overrides.failUploadAtCall === uploadCallCount) {
                 return { data: null, error: { message: "storage write failed" } };
               }
@@ -338,9 +345,12 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
       uploadFailFake.makeDeps({ randomUUID: () => `id-${++seq}` }),
     );
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "screenshot_upload_failed" });
+    expect(await res.json()).toEqual({ error: "screenshot_upload_failed", rolled_back: true });
     expect(uploadFailFake.removed).toEqual([
-      { bucket: FEEDBACK_ATTACHMENTS_BUCKET, paths: [`${USER_ID}/77/id-1.png`] },
+      {
+        bucket: FEEDBACK_ATTACHMENTS_BUCKET,
+        paths: [`${USER_ID}/77/id-1.png`, `${USER_ID}/77/id-2.jpg`],
+      },
     ]);
     expect(uploadFailFake.rpcCalls.some((c) => c.fn === "rollback_feedback_ticket")).toBe(true);
 
@@ -357,10 +367,48 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
       dbFailFake.makeDeps({ randomUUID: () => "id-db" }),
     );
     expect(res2.status).toBe(500);
+    expect(await res2.json()).toEqual({ error: "screenshot_upload_failed", rolled_back: true });
     expect(dbFailFake.removed).toEqual([
       { bucket: FEEDBACK_ATTACHMENTS_BUCKET, paths: [`${USER_ID}/77/id-db.png`] },
     ]);
     expect(dbFailFake.rpcCalls.some((c) => c.fn === "rollback_feedback_ticket")).toBe(true);
+  });
+
+  it("removes attempted paths when upload throws and reports screenshot_upload_incomplete when rollback is unconfirmed", async () => {
+    const makeSingleShotReq = () => {
+      const form = new FormData();
+      form.append("payload", JSON.stringify(VALID_PAYLOAD));
+      form.append("screenshots", fileFromBytes(makePng(100, 100), "a.png"));
+      return new Request("https://example.com/functions/v1/inferyard-feedback", {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt" },
+        body: form,
+      });
+    };
+
+    const throwFake = createFakeAdmin({ throwUploadAtCall: 1 });
+    const throwRes = await handleFeedbackRequest(makeSingleShotReq(), throwFake.makeDeps({ randomUUID: () => "id-throw" }));
+    expect(throwRes.status).toBe(500);
+    expect(await throwRes.json()).toEqual({ error: "screenshot_upload_failed", rolled_back: true });
+    expect(throwFake.removed).toEqual([{ bucket: FEEDBACK_ATTACHMENTS_BUCKET, paths: [`${USER_ID}/77/id-throw.png`] }]);
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const rollbackResult of [{ data: null, error: { message: "rpc down" } }, { data: false, error: null }]) {
+        const rbFake = createFakeAdmin({ failUploadAtCall: 1, rollbackResult });
+        const rbRes = await handleFeedbackRequest(makeSingleShotReq(), rbFake.makeDeps({ randomUUID: () => "id-rb" }));
+        expect(rbRes.status).toBe(500);
+        expect(await rbRes.json()).toEqual({ error: "screenshot_upload_incomplete", ticket_id: 77, rolled_back: false });
+      }
+
+      const rmFake = createFakeAdmin({ failUploadAtCall: 1, failStorageRemove: true });
+      const rmRes = await handleFeedbackRequest(makeSingleShotReq(), rmFake.makeDeps({ randomUUID: () => "id-rm" }));
+      expect(rmRes.status).toBe(500);
+      expect(await rmRes.json()).toEqual({ error: "screenshot_upload_incomplete", ticket_id: 77, rolled_back: true });
+      expect(errSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 
   it("handles DELETE with ID validation, owned Storage cleanup, and 502 guard on cleanup error", async () => {

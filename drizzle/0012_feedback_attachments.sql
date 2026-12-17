@@ -53,6 +53,52 @@ BEGIN
     GRANT EXECUTE ON FUNCTION "public"."rollback_feedback_ticket"(uuid, bigint) TO service_role;
   END IF;
 
+  IF to_regprocedure('auth.uid()') IS NOT NULL THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION "public"."delete_my_feedback_ticket"(p_id bigint)
+      RETURNS boolean
+      LANGUAGE plpgsql
+      SECURITY DEFINER
+      SET search_path = public, pg_catalog
+      AS $body$
+      DECLARE
+        v_uid uuid := auth.uid();
+        v_attachments jsonb;
+      BEGIN
+        IF v_uid IS NULL THEN
+          RAISE EXCEPTION 'unauthenticated' USING ERRCODE = '42501';
+        END IF;
+
+        SELECT "attachments" INTO v_attachments
+        FROM "public"."feedback_tickets"
+        WHERE "id" = p_id AND "user_id" = v_uid
+        FOR UPDATE;
+
+        IF NOT FOUND THEN
+          RETURN false;
+        END IF;
+
+        IF jsonb_typeof(v_attachments) = 'array' AND jsonb_array_length(v_attachments) > 0 THEN
+          RAISE EXCEPTION 'attachments_require_edge_delete' USING ERRCODE = '42501';
+        END IF;
+
+        DELETE FROM "public"."feedback_tickets"
+        WHERE "id" = p_id AND "user_id" = v_uid;
+
+        RETURN FOUND;
+      END;
+      $body$;
+    $fn$;
+
+    REVOKE ALL ON FUNCTION "public"."delete_my_feedback_ticket"(bigint) FROM PUBLIC;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      REVOKE ALL ON FUNCTION "public"."delete_my_feedback_ticket"(bigint) FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      GRANT EXECUTE ON FUNCTION "public"."delete_my_feedback_ticket"(bigint) TO authenticated;
+    END IF;
+  END IF;
+
   IF to_regclass('storage.buckets') IS NOT NULL
     AND to_regclass('storage.objects') IS NOT NULL
     AND to_regprocedure('auth.uid()') IS NOT NULL
