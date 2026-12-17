@@ -34,7 +34,7 @@ export function PageScrollbar() {
   const railRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  const tickElMapRef = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const tickElMapRef = useRef<Map<string, HTMLElement>>(new Map());
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;

@@ -51,9 +51,18 @@
 /* Shared rail visibility & state behavior (16px hit zone, 12px for menu lane). */
 :is(.sb-rail, .sb-sticky-rail, .sb-page-rail) {
   user-select: none;
-  touch-action: none;
   opacity: 0;
   transition: opacity 200ms ease;
+}
+
+:is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-dragging="true"] {
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  :is(.sb-rail, .sb-sticky-rail, .sb-page-rail, .sb-marks, .sb-ticks) {
+    pointer-events: none;
+  }
 }
 
 :is(.sb-rail, .sb-sticky-rail, .sb-page-rail)[data-overflow="false"] {
@@ -229,7 +238,7 @@
 /* Sticky thumb over content when not hovered/dragged: opaque light neutral + 2px surface ring. */
 .sb-sticky-rail[data-stuck="true"][data-hovered="false"][data-dragging="false"] > .sb-thumb {
   background: var(--sb-sticky-thumb);
-  box-shadow: 0 0 0 2px var(--sb-surface);
+  outline: 2px solid var(--sb-surface);
 }
 
 /* Section 5: Search match marks on page track. */

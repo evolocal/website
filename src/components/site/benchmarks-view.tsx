@@ -59,7 +59,7 @@ function buildBenchmarkMatchMeta(
   row: BenchmarkRow,
   queryLower: string,
   locale: Locale,
-): { tag: string; text: string; start: number } | null {
+): { tag: string; text: string; start: number; length: number } {
   const tags =
     locale === "zh"
       ? { model: "模型", quant: "量化", author: "作者", hardware: "硬件", engine: "引擎", suite: "题集", repo: "仓库" }
@@ -90,10 +90,20 @@ function buildBenchmarkMatchMeta(
   for (const candidate of candidates) {
     const start = candidate.text.toLowerCase().indexOf(queryLower);
     if (start >= 0) {
-      return { tag: candidate.tag, text: candidate.text, start };
+      return { tag: candidate.tag, text: candidate.text, start, length: queryLower.length };
     }
   }
-  return null;
+
+  // Row already passed filterRows() (e.g., matched via platform alias hf/ms/魔搭 or normalized hardwareKey).
+  if (row.hardwareKey.toLowerCase().includes(queryLower)) {
+    return { tag: tags.hardware, text: `${row.hardwareLabel} · ${title}`, start: 0, length: row.hardwareLabel.length };
+  }
+  const source = row.meta?.sources?.[0];
+  if (source) {
+    const label = `${source.platform} · ${source.repo} · ${title}`;
+    return { tag: tags.repo, text: label, start: 0, length: source.platform.length };
+  }
+  return { tag: tags.model, text: `${title} · ${row.hardwareLabel}`, start: 0, length: title.length };
 }
 
 function CommunityNotice({
@@ -222,6 +232,10 @@ export function BenchmarksView({
   const pageScrollbarActions = usePageScrollbarActions();
   const [activeMatch, setActiveMatch] = useState<{ key: string; tableKey: string } | null>(null);
   const activeMatchKey = activeMatch?.tableKey === tableKey ? activeMatch.key : null;
+  const activeMatchKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeMatchKeyRef.current = activeMatchKey;
+  }, [activeMatchKey]);
 
   const activeRowsByKey = useMemo(() => {
     const map = new Map<string, BenchmarkRow>();
@@ -235,31 +249,29 @@ export function BenchmarksView({
   const resolveVisibleGroup = useCallback((viewportCenterY: number): string | null => {
     const panel = panelRef.current;
     if (!panel) return null;
-    const dimensionNodes = Array.from(
-      panel.querySelectorAll<HTMLElement>("[data-sb-group-heading]"),
-    ).filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    });
-    const candidates =
-      dimensionNodes.length > 0
-        ? dimensionNodes
-        : Array.from(panel.querySelectorAll<HTMLElement>("[data-sb-row-group]")).filter((el) => {
-            const r = el.getBoundingClientRect();
-            return r.width > 0 && r.height > 0;
-          });
+    const collect = (selector: string) => {
+      const out: Array<{ label: string; top: number }> = [];
+      for (const el of panel.querySelectorAll<HTMLElement>(selector)) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const label = el.dataset.sbGroupHeading ?? el.dataset.sbRowGroup;
+        if (label) out.push({ label, top: r.top });
+      }
+      return out;
+    };
+    const dimensionNodes = collect("[data-sb-group-heading]");
+    const candidates = dimensionNodes.length > 0 ? dimensionNodes : collect("[data-sb-row-group]");
     if (candidates.length === 0) return null;
 
-    let current: HTMLElement | null = null;
-    for (const el of candidates) {
-      if (el.getBoundingClientRect().top <= viewportCenterY) {
-        current = el;
+    let current = candidates[0]!;
+    for (const item of candidates) {
+      if (item.top <= viewportCenterY) {
+        current = item;
       } else {
         break;
       }
     }
-    const chosen = current ?? candidates[0]!;
-    return chosen.dataset.sbGroupHeading ?? chosen.dataset.sbRowGroup ?? null;
+    return current.label;
   }, []);
 
   usePageScrollbarGroupResolver(resolveVisibleGroup);
@@ -287,16 +299,17 @@ export function BenchmarksView({
         const row = activeRowsByKey.get(rowKey);
         if (!row) continue;
         const hit = buildBenchmarkMatchMeta(row, qLower, locale);
-        if (!hit) continue;
         matches.push({
           id: rowKey,
           element: el,
           tag: hit.tag,
-          snippet: extractMatchSnippet(hit.text, hit.start, trimmed.length),
+          snippet: extractMatchSnippet(hit.text, hit.start, hit.length),
         });
       }
+      const prevId = activeMatchKeyRef.current;
+      const keptId = prevId && matches.some((m) => m.id === prevId) ? prevId : null;
       pageScrollbarActions.setMatches(matches, {
-        currentId: null,
+        currentId: keptId,
         onSelect: (id) => setActiveMatch({ key: id, tableKey }),
       });
     };
@@ -305,9 +318,20 @@ export function BenchmarksView({
     const observer = new MutationObserver(() => syncMatches());
     observer.observe(panel, { childList: true, subtree: true });
 
+    let lastDesktop = panel.clientWidth >= 1024;
+    const resizeObserver = new ResizeObserver(() => {
+      const isDesktop = panel.clientWidth >= 1024;
+      if (isDesktop !== lastDesktop) {
+        lastDesktop = isDesktop;
+        syncMatches();
+      }
+    });
+    resizeObserver.observe(panel);
+
     return () => {
       window.cancelAnimationFrame(frameId);
       observer.disconnect();
+      resizeObserver.disconnect();
       pageScrollbarActions.setMatches([]);
     };
   }, [pageScrollbarActions, query, activeRowsByKey, locale, tableKey]);

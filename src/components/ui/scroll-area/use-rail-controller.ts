@@ -315,6 +315,7 @@ export function useElementScrollbar({
         if (e.pointerType === "touch") return;
         st.hovered = true;
         rail.dataset.hovered = "true";
+        rail.dataset.visible = "true";
         clearHideTimer(st);
         scrollbarEngine.schedule(task);
       };
@@ -343,6 +344,7 @@ export function useElementScrollbar({
           dragStartThumbOffset = st.thumbOffset;
           st.dragging = true;
           rail.dataset.dragging = "true";
+          rail.dataset.visible = "true";
           clearHideTimer(st);
           rail.setPointerCapture?.(e.pointerId);
           return;

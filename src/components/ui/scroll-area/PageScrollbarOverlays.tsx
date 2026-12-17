@@ -57,15 +57,17 @@ export function PageSearchMarks({
   return (
     <div aria-hidden="true" className="sb-marks">
       {marks.map((mark) => (
-        <button
+        <span
           key={mark.id}
-          type="button"
-          tabIndex={-1}
+          role="presentation"
           aria-hidden="true"
           className="sb-mark"
           data-current={currentMatchId === mark.id ? "true" : "false"}
           data-hovered={hoveredId === mark.id ? "true" : "false"}
           style={{ top: `${mark.y}px` }}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "touch") e.preventDefault();
+          }}
           onPointerEnter={(e) => {
             if (e.pointerType !== "touch") onHover(mark);
           }}
@@ -98,7 +100,7 @@ export function PageLandmarkTicks({
   onContainerEnter: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onContainerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onContainerLeave: (e: ReactPointerEvent<HTMLDivElement>) => void;
-  onTickRef: (id: string, el: HTMLButtonElement | null) => void;
+  onTickRef: (id: string, el: HTMLElement | null) => void;
   onTickHover: (tick: PositionedTick) => void;
   onTickSelect: (tick: PositionedTick) => void;
 }) {
@@ -114,16 +116,18 @@ export function PageLandmarkTicks({
       onPointerLeave={onContainerLeave}
     >
       {ticks.map((tick, idx) => (
-        <button
+        <span
           key={tick.id}
           ref={(el) => onTickRef(tick.id, el)}
-          type="button"
-          tabIndex={-1}
+          role="presentation"
           aria-hidden="true"
           className="sb-tick"
           data-active={activeId === tick.id ? "true" : "false"}
           data-hovered={hoveredId === tick.id ? "true" : "false"}
           style={{ top: `${tick.y}px`, "--sb-tick-idx": idx } as CSSProperties}
+          onPointerDown={(e) => {
+            if (e.pointerType !== "touch") e.preventDefault();
+          }}
           onPointerEnter={(e) => {
             if (e.pointerType !== "touch") onTickHover(tick);
           }}

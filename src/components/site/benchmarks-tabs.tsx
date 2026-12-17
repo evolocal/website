@@ -51,7 +51,7 @@ export function BenchmarksTabs({
   return (
     <ScrollArea
       axis="x"
-      viewportClassName="flex gap-rel-block shadow-[inset_0_-1px_0_0_var(--rule-strong)]"
+      viewportClassName="relative flex gap-rel-block before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-rule-strong"
       viewportProps={{
         role: "tablist",
         "aria-label": t.tablistAria,
@@ -73,7 +73,7 @@ export function BenchmarksTabs({
             aria-controls={benchmarkPanelId(item.id)}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
+            className={`relative z-[1] inline-flex shrink-0 cursor-pointer items-baseline gap-rel-atomic border-b-2 py-inset-row-y text-sm transition-colors duration-150 ${
               selected ? "border-seal text-ink" : "border-transparent text-ink-3 hover:text-ink"
             }`}
           >

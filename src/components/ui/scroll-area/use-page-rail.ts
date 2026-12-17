@@ -34,7 +34,7 @@ export interface UsePageRailControllerOptions {
   bubbleRef: RefObject<HTMLDivElement | null>;
   stateRef: RefObject<PageScrollbarState | null>;
   ticksPositionsRef: RefObject<PositionedTick[]>;
-  tickElMapRef: RefObject<Map<string, HTMLButtonElement>>;
+  tickElMapRef: RefObject<Map<string, HTMLElement>>;
   pointerYRef: RefObject<number | null>;
   railHoveredRef: RefObject<boolean>;
   draggingRef: RefObject<boolean>;
@@ -251,6 +251,7 @@ export function usePageRailController({
       if (e.pointerType === "touch") return;
       railHoveredRef.current = true;
       rail.dataset.hovered = "true";
+      rail.dataset.visible = "true";
       pointerYRef.current = e.clientY;
       clearHideTimer();
       onSyncTicksOpen();
@@ -288,6 +289,7 @@ export function usePageRailController({
         dragStartThumbOffset = thumbOffset;
         draggingRef.current = true;
         rail.dataset.dragging = "true";
+        rail.dataset.visible = "true";
         clearHideTimer();
         onDragStart();
         onSyncTicksOpen();
