@@ -248,6 +248,7 @@ export function FeedPageView({
           </a>
         }
       />
+      <p className="mt-2 max-w-[72ch] text-sm leading-relaxed text-ink-2 text-pretty">{t.languageNote}</p>
       <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
         {IS_STATIC_EXPORT ? (
           <StaticFeedBody locale={locale} />

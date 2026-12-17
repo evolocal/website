@@ -96,6 +96,7 @@ export interface ContentMessages {
     metaDescription: (siteName: string) => string;
     headingTitle: string;
     headingNote: string;
+    languageNote: string;
     topicLabel: string;
     typeLabel: string;
     sourceLabel: string;
@@ -237,6 +238,8 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         `${siteName} feed: curated local AI releases, blog posts, papers, and discussions from vetted sources.`,
       headingTitle: "Feed",
       headingNote: "Releases, blogs, papers, and discussions",
+      languageNote:
+        "Items are shown in the language of their source: this page keeps the original title and excerpt, while the Chinese edition adds an AI-written Chinese summary. Every item links back to the original source.",
       topicLabel: "Topic",
       typeLabel: "Type",
       sourceLabel: "Source",
@@ -370,6 +373,8 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         `${siteName}的动态：本地 AI 领域的版本发布、博客文章、论文和讨论，来自来源白名单。`,
       headingTitle: "最新动态",
       headingNote: "版本发布、博客、论文与讨论",
+      languageNote:
+        "动态按来源原文展示：英文版保留原始标题与摘要，中文版在此基础上补充 AI 生成的中文导读，不做全文翻译。每条动态都链接回原始出处。",
       topicLabel: "专题",
       typeLabel: "类型",
       sourceLabel: "来源",

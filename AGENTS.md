@@ -67,7 +67,18 @@ The repository runs in **two modes** from the same codebase:
 | Unlisted / archived tool labels | `src/modules/content/unlisted-names.ts` | Used when rendering `[[tool:slug]]` for tools not in directory |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
+| Locale routing & remembered language | `src/lib/i18n/config.ts`, `routing.ts`, `preference.ts` | Run `npm run test` after touching routing or the entry redirect |
+| UI copy (both languages) | `src/lib/i18n/messages/*.ts` | Every message key needs an `en` and a `zh` value |
+| English tool/topic copy | `content/i18n/tools/*.en.json`, `content/i18n/topics.en.json` | `tests/i18n/i18n.test.ts` fails until every seeded slug is covered |
 | Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+
+### Bilingual Content (EN default at `/`, ZH at `/zh`)
+
+- **Routes carry the language**: English is unprefixed, Chinese lives under `/zh`; `localizePath` / `switchLocalePath` in `src/lib/i18n/routing.ts` are the only places that add or strip the prefix. Every public page needs both a `src/app/(site)/...` and a `src/app/zh/(site)/...` entry, and `generateMetadata` must call `buildLocaleAlternates` so each language is indexed separately.
+- **Adding a blog post**: create `content/blog/<slug>/index.md` (Chinese) **and** `index.en.md` (English) with the same front matter. `readAllBlogPosts` falls back to `index.md` when a locale file is missing, so a Chinese-only post would render Chinese inside the English chrome — `tests/i18n/i18n.test.ts` fails the build until both files exist.
+- **Adding a tool or topic**: append the entry to `content/seed/**`, then add the English copy to the matching `content/i18n/tools/*.en.json` / `content/i18n/topics.en.json`. The same test enforces 100% slug coverage and rejects leftover CJK in English copy, so a half-translated page cannot merge.
+- **Feed items are not translated**: English shows the source's original title and excerpt, Chinese adds the AI-written `titleZh` / `summaryZh`; the feed page states this in `languageNote`. Do not machine-translate full feed bodies.
+- **Language choice is remembered client-side** (`evolocal.locale` in `localStorage`): the toggle writes it, and only the site entry `/` redirects to `/zh`. Never redirect deep links or `/zh` paths — crawlers and shared links must keep the language of the URL.
 
 ## UI & Code Conventions
 
