@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { FeedbackScreenshotPicker } from "@/components/site/feedback-screenshot-picker";
 import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/button";
+import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { Field, Input, Textarea } from "@/components/ui/forms";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -127,37 +128,55 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
 
   if (receipt) {
     const targetPath = localizePath(`/me#feedback-${receipt.result.ticket_id}`, locale);
+    const attachmentsCount = receipt.result.attachments_count ?? 0;
+    const receiptItems: FactItemData[] = [
+      {
+        key: "id",
+        label: t.receiptIdLabel,
+        value: `#${receipt.result.ticket_id}`,
+        mono: true,
+      },
+      {
+        key: "category",
+        label: t.receiptCategoryLabel,
+        value: getFeedbackCategoryLabel(receipt.category, locale),
+        mono: true,
+      },
+      {
+        key: "status",
+        label: t.receiptStatusLabel,
+        value: getFeedbackStatusLabel(receipt.result.status, locale),
+        mono: true,
+        tone: "amber",
+      },
+      ...(attachmentsCount > 0
+        ? [
+            {
+              key: "attachments",
+              label: t.receiptAttachmentsLabel,
+              value: t.receiptAttachmentsValue(attachmentsCount),
+              mono: true,
+            },
+          ]
+        : []),
+    ];
+
     return (
-      <div className="max-w-2xl border border-ink p-6 sm:p-8">
-        <div className="flex items-center gap-2 font-mono text-xs tracking-[0.08em] text-seal uppercase">
+      <div className="max-w-2xl border border-ink p-inset-surface">
+        <div className="flex items-center gap-rel-tight font-mono text-xs tracking-[0.08em] text-seal uppercase">
           <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>{t.receiptBadge(receipt.result.ticket_id)}</span>
         </div>
-        <h2 className="mt-3 text-lg font-semibold text-ink">{receipt.title}</h2>
-        <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-b border-rule py-3 font-mono text-xs sm:grid-cols-3">
-          <div>
-            <dt className="text-ink-3">{t.receiptIdLabel}</dt>
-            <dd className="mt-1 text-ink">#{receipt.result.ticket_id}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-3">{t.receiptCategoryLabel}</dt>
-            <dd className="mt-1 text-ink">{getFeedbackCategoryLabel(receipt.category, locale)}</dd>
-          </div>
-          <div>
-            <dt className="text-ink-3">{t.receiptStatusLabel}</dt>
-            <dd className="mt-1 text-amber">{getFeedbackStatusLabel(receipt.result.status, locale)}</dd>
-          </div>
-          {(receipt.result.attachments_count ?? 0) > 0 && (
-            <div>
-              <dt className="text-ink-3">{t.receiptAttachmentsLabel}</dt>
-              <dd className="mt-1 text-ink">
-                {t.receiptAttachmentsValue(receipt.result.attachments_count ?? 0)}
-              </dd>
-            </div>
-          )}
-        </dl>
-        <p className="mt-4 text-sm text-ink-2">{t.receiptDesc}</p>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <h2 className="mt-rel-group text-lg font-semibold text-ink">{receipt.title}</h2>
+        <FactGrid
+          items={receiptItems}
+          columns={attachmentsCount > 0 ? 2 : 3}
+          surface="subtle"
+          density="compact"
+          className="mt-rel-cluster"
+        />
+        <p className="mt-rel-cluster text-sm text-ink-2">{t.receiptDesc}</p>
+        <div className="mt-rel-block flex flex-wrap items-center gap-rel-group">
           <ButtonLink href={asRoute(targetPath)} variant="solid" size="md">
             {t.viewInMySpace}
           </ButtonLink>
@@ -258,8 +277,10 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6" noValidate>
         <fieldset>
-          <legend className="block text-sm leading-6 font-medium text-ink">{t.categoryLegend}</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <legend className="mb-rel-tight block text-sm leading-6 font-medium text-ink">
+            {t.categoryLegend}
+          </legend>
+          <div className="flex flex-wrap gap-rel-tight">
             {FEEDBACK_CATEGORIES.map((item) => {
               const active = category === item;
               return (
@@ -268,10 +289,10 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
                   type="button"
                   aria-pressed={active}
                   onClick={() => setCategory(item)}
-                  className={`cursor-pointer border px-3 py-2 font-mono text-xs tracking-[0.06em] transition-colors ${
+                  className={`inline-flex h-8 cursor-pointer items-center px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] transition-colors duration-100 ${
                     active
-                      ? "border-ink bg-ink text-paper"
-                      : "border-rule-strong bg-transparent text-ink-2 hover:border-ink hover:text-ink"
+                      ? "bg-ink text-paper"
+                      : "bg-surface-subtle text-ink-2 hover:bg-surface-hover hover:text-ink"
                   }`}
                 >
                   {getFeedbackCategoryLabel(item, locale)}
@@ -284,10 +305,10 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
         <Field
           htmlFor="feedback-title"
           label={
-            <span className="flex items-baseline justify-between gap-2">
+            <span className="flex items-baseline justify-between gap-rel-tight">
               <span>{t.titleLabel}</span>
               <span
-                className={`font-mono text-xs ${
+                className={`font-mono text-xs tabular-nums ${
                   titleLen > FEEDBACK_TITLE_MAX_LEN ? "text-red" : "text-ink-3"
                 }`}
               >
@@ -302,17 +323,16 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t.titlePlaceholder}
-            className="mt-rel-tight"
           />
         </Field>
 
         <Field
           htmlFor="feedback-description"
           label={
-            <span className="flex items-baseline justify-between gap-2">
+            <span className="flex items-baseline justify-between gap-rel-tight">
               <span>{t.descriptionLabel}</span>
               <span
-                className={`font-mono text-xs ${
+                className={`font-mono text-xs tabular-nums ${
                   descriptionLen > FEEDBACK_DESCRIPTION_MAX_LEN ? "text-red" : "text-ink-3"
                 }`}
               >
@@ -327,7 +347,6 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t.descriptionPlaceholders[category]}
-            className="mt-rel-tight"
           />
         </Field>
 
@@ -340,7 +359,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
           locale={locale}
         />
 
-        <div className="border-t border-rule pt-4">
+        <div className="border-t border-rule pt-rel-cluster">
           <button
             type="button"
             aria-expanded={showEnv}
@@ -357,41 +376,43 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
           </button>
 
           {showEnv && (
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="mt-rel-cluster grid gap-rel-cluster sm:grid-cols-2">
               <Field htmlFor="feedback-error-code" label={t.errorCodeLabel}>
                 <Input
                   id="feedback-error-code"
+                  controlSize="sm"
                   value={errorCode}
                   onChange={(e) => setErrorCode(e.target.value)}
                   placeholder={t.errorCodePlaceholder}
-                  className="mt-rel-tight font-mono text-xs"
+                  className="font-mono text-xs"
                 />
               </Field>
               <Field htmlFor="feedback-app-version" label={t.appVersionLabel}>
                 <Input
                   id="feedback-app-version"
+                  controlSize="sm"
                   value={appVersion}
                   onChange={(e) => setAppVersion(e.target.value)}
                   placeholder={t.appVersionPlaceholder}
-                  className="mt-rel-tight font-mono text-xs"
+                  className="font-mono text-xs"
                 />
               </Field>
               <Field htmlFor="feedback-os" label={t.osLabel}>
                 <Input
                   id="feedback-os"
+                  controlSize="sm"
                   value={osPlatform}
                   onChange={(e) => setOsPlatform(e.target.value)}
                   placeholder={t.osPlaceholder}
-                  className="mt-rel-tight text-sm"
                 />
               </Field>
               <Field htmlFor="feedback-hardware" label={t.hardwareLabel}>
                 <Input
                   id="feedback-hardware"
+                  controlSize="sm"
                   value={hardwareLabel}
                   onChange={(e) => setHardwareLabel(e.target.value)}
                   placeholder={t.hardwarePlaceholder}
-                  className="mt-rel-tight text-sm"
                 />
               </Field>
             </div>
@@ -399,7 +420,10 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
         </div>
 
         {error && (
-          <div role="alert" className="border border-red bg-red-tint px-4 py-3 text-sm text-red">
+          <div
+            role="alert"
+            className="border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red"
+          >
             {error}
           </div>
         )}

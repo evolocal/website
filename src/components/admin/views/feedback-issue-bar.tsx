@@ -19,6 +19,8 @@ import {
 
 import { errorToActionState, okActionState } from "./admin-view-helpers";
 
+type IssuePanelMode = "closed" | "create" | "link";
+
 export function FeedbackIssueBar({
   item,
   githubIssuesConfigured,
@@ -29,7 +31,7 @@ export function FeedbackIssueBar({
   onMutated: (nextTicket: AdminFeedbackTicket | null, state: ActionState) => void;
 }) {
   const [repo, setRepo] = useState<FeedbackGitHubRepo>(() => defaultGitHubRepoForSource(item.source));
-  const [editingLink, setEditingLink] = useState(false);
+  const [panelMode, setPanelMode] = useState<IssuePanelMode>("closed");
   const [issueUrlDraft, setIssueUrlDraft] = useState<string | null>(null);
   const [savingLink, setSavingLink] = useState(false);
   const [creatingIssue, setCreatingIssue] = useState(false);
@@ -46,7 +48,7 @@ export function FeedbackIssueBar({
       const cleaned = issueUrl.trim();
       const res = await updateAdminFeedback({ id: item.id, githubIssueUrl: cleaned });
       setIssueUrlDraft(null);
-      setEditingLink(false);
+      setPanelMode("closed");
       if (res.ticket.github_issue_url) setFallbackUrl(null);
       onMutated(
         res.ticket,
@@ -65,16 +67,16 @@ export function FeedbackIssueBar({
       const res = await createAdminFeedbackGitHubIssue(item.id, repo);
       if (res.created) {
         setIssueUrlDraft(null);
-        setEditingLink(false);
+        setPanelMode("closed");
         setFallbackUrl(null);
         onMutated(res.ticket, okActionState(res.message));
       } else if ("alreadyLinked" in res) {
         setIssueUrlDraft(null);
-        setEditingLink(false);
+        setPanelMode("closed");
         onMutated(res.ticket, okActionState(res.message));
       } else {
         setFallbackUrl(res.fallbackUrl);
-        setEditingLink(true);
+        setPanelMode("link");
         window.open(res.fallbackUrl, "_blank", "noopener,noreferrer");
         onMutated(null, okActionState(res.message));
       }
@@ -86,8 +88,8 @@ export function FeedbackIssueBar({
   };
 
   return (
-    <div className="border-t border-rule pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-rel-group">
+    <div className="border-t border-rule pt-rel-group">
+      <div className="flex flex-wrap items-center justify-between gap-rel-tight">
         <div className="flex items-center gap-rel-tight">
           <span className="font-mono text-xs text-ink-3">GitHub Issue</span>
           {item.github_issue_url ? (
@@ -95,78 +97,109 @@ export function FeedbackIssueBar({
               href={item.github_issue_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-rel-atomic border border-seal/45 bg-seal-tint/50 px-inset-control-compact-x py-inset-control-compact-y font-mono text-xs text-seal no-underline transition-colors hover:border-seal hover:bg-seal-tint"
+              className="inline-flex items-center gap-rel-atomic bg-seal-tint/60 px-inset-micro-x py-inset-micro-y font-mono text-xs text-seal no-underline transition-colors hover:bg-seal-tint"
             >
-              <Link2 size={14} strokeWidth={1.5} aria-hidden="true" />
+              <Link2 size={13} strokeWidth={1.5} aria-hidden="true" />
               <span>
                 {item.github_issue_repo && item.github_issue_number
                   ? `${item.github_issue_repo}#${item.github_issue_number}`
                   : "查看已关联 Issue"}
               </span>
-              <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              <ArrowUpRight size={13} strokeWidth={1.5} aria-hidden="true" />
               <span className="sr-only">（在新标签页打开）</span>
             </a>
           ) : (
-            <span className="font-mono text-xs text-ink-3/80">未关联</span>
+            <span className="font-mono text-xs text-ink-3">未关联</span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-rel-atomic">
           {item.github_issue_url ? (
-            <button
-              type="button"
-              onClick={() => setEditingLink((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1 font-mono text-xs text-ink-2 underline underline-offset-4 hover:text-ink"
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPanelMode((curr) => (curr === "link" ? "closed" : "link"))}
+              className="text-xs text-ink-2"
             >
-              <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
-              {editingLink ? "收起编辑" : "修改关联"}
-            </button>
+              <Pencil size={13} strokeWidth={1.5} aria-hidden="true" />
+              {panelMode === "link" ? "收起编辑" : "修改关联"}
+            </Button>
           ) : (
             <>
-              <Select
-                value={repo}
-                onChange={(e) => setRepo(e.target.value as FeedbackGitHubRepo)}
-                aria-label={`选择 #${item.id} 目标 GitHub 仓库`}
-                className="h-8 w-44 bg-paper font-mono text-xs"
-              >
-                {FEEDBACK_GITHUB_REPOS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </Select>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                disabled={creatingIssue}
-                title={
-                  githubIssuesConfigured
-                    ? "自动在所选仓库创建 GitHub Issue 并关联到当前工单"
-                    : "打开预填好正文的 GitHub 新建 Issue 页面，创建后可回填链接"
-                }
-                onClick={() => void handleCreateGitHubIssue()}
+                onClick={() => setPanelMode((curr) => (curr === "create" ? "closed" : "create"))}
+                className="text-xs text-ink-2"
               >
-                {creatingIssue
-                  ? "处理中..."
+                {panelMode === "create"
+                  ? "收起"
                   : githubIssuesConfigured
                     ? "转为 Issue"
                     : "预填 Issue ↗"}
               </Button>
-              <button
-                type="button"
-                onClick={() => setEditingLink((prev) => !prev)}
-                className="cursor-pointer px-1 font-mono text-xs text-ink-2 underline underline-offset-4 hover:text-ink"
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPanelMode((curr) => (curr === "link" ? "closed" : "link"))}
+                className="text-xs text-ink-2"
               >
-                {editingLink ? "收起" : "粘贴链接"}
-              </button>
+                {panelMode === "link" ? "收起" : "粘贴链接"}
+              </Button>
             </>
           )}
         </div>
       </div>
 
-      {editingLink && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+      {panelMode === "create" && !item.github_issue_url && (
+        <div className="mt-rel-tight flex flex-wrap items-center gap-rel-tight">
+          <Select
+            controlSize="sm"
+            value={repo}
+            onChange={(e) => setRepo(e.target.value as FeedbackGitHubRepo)}
+            aria-label={`选择 #${item.id} 目标 GitHub 仓库`}
+            className="w-48 bg-paper font-mono text-xs"
+          >
+            {FEEDBACK_GITHUB_REPOS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            disabled={creatingIssue}
+            title={
+              githubIssuesConfigured
+                ? "自动在所选仓库创建 GitHub Issue 并关联到当前工单"
+                : "打开预填好正文的 GitHub 新建 Issue 页面，创建后可回填链接"
+            }
+            onClick={() => void handleCreateGitHubIssue()}
+          >
+            {creatingIssue
+              ? "处理中..."
+              : githubIssuesConfigured
+                ? "创建并关联"
+                : "打开预填页 ↗"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-9"
+            disabled={creatingIssue}
+            onClick={() => setPanelMode("closed")}
+          >
+            取消
+          </Button>
+        </div>
+      )}
+
+      {panelMode === "link" && (
+        <div className="mt-rel-tight flex flex-wrap items-center gap-rel-tight">
           <Input
+            controlSize="sm"
             value={issueUrl}
             onChange={(e) =>
               setIssueUrlDraft(e.target.value === serverIssueUrl ? null : e.target.value)
@@ -179,11 +212,12 @@ export function FeedbackIssueBar({
             }}
             placeholder="粘贴 GitHub Issue 链接（留空保存可解除关联）"
             aria-label="关联 GitHub Issue 链接"
-            className="h-8 min-w-[240px] flex-1 bg-paper font-mono text-xs"
+            className="min-w-60 flex-1 bg-paper font-mono text-xs"
           />
           <Button
-            variant="solid"
+            variant="outline"
             size="sm"
+            className="h-9"
             disabled={savingLink || !issueDirty}
             onClick={() => void handleSaveIssueLink()}
           >
@@ -192,10 +226,11 @@ export function FeedbackIssueBar({
           <Button
             variant="ghost"
             size="sm"
+            className="h-9"
             disabled={savingLink}
             onClick={() => {
               setIssueUrlDraft(null);
-              setEditingLink(false);
+              setPanelMode("closed");
             }}
           >
             取消
@@ -204,7 +239,7 @@ export function FeedbackIssueBar({
       )}
 
       {fallbackUrl && !item.github_issue_url && (
-        <p className="mt-rel-group border border-rule bg-paper px-inset-nested-sm py-inset-row-compact-y font-mono text-xs leading-5 text-ink-2">
+        <p className="mt-rel-tight bg-surface-subtle px-inset-nested-sm py-inset-row-compact-y font-mono text-xs leading-5 text-ink-2">
           已打开预填页面（若被拦截可{" "}
           <a
             href={fallbackUrl}

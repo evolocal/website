@@ -1,13 +1,17 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select } from "@/components/ui/forms";
+import { TabBar, type TabBarButtonItem, type TabDotTone } from "@/components/ui/tab-bar";
+import { Tag } from "@/components/ui/tag";
 import { asRoute } from "@/lib/routes";
 import {
   approveAndDeployQueue,
@@ -31,6 +35,13 @@ import {
   okActionState,
 } from "./admin-view-helpers";
 import { QueueEditView } from "./queue-edit-view";
+
+const QUEUE_STATUS_DOT_TONE: Record<FeedItemStatus, TabDotTone> = {
+  pending: "amber",
+  approved: "seal",
+  rejected: "red",
+  archived: "muted",
+};
 
 export function QueueView() {
   const searchParams = useSearchParams();
@@ -139,29 +150,23 @@ function QueueListView() {
   const allSelected = items.length > 0 && items.every((i) => selected.has(i.id));
   const totalPages = Math.max(1, Math.ceil(total / 20));
 
+  const tabs: TabBarButtonItem<FeedItemStatus>[] = FEED_ITEM_STATUSES.map((tab) => ({
+    id: tab,
+    label: FEED_ITEM_STATUS_LABELS[tab],
+    count: counts[tab] ?? 0,
+    dotTone: QUEUE_STATUS_DOT_TONE[tab],
+  }));
+
   return (
     <div className="space-y-6">
       <PageTitle title="待审池" note="审核抓取动态、查看 AI 初审建议并一键通过发布" />
 
-      <div className="flex flex-wrap gap-2 border-b border-rule-strong pb-3">
-        {FEED_ITEM_STATUSES.map((tab) => {
-          const active = tab === status;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => navigate({ status: tab, page: 1 })}
-              className={`cursor-pointer border px-inset-control-compact-x py-inset-control-y font-mono text-xs tracking-[0.08em] transition-colors ${
-                active
-                  ? "border-ink bg-ink text-paper"
-                  : "border-rule text-ink-2 hover:border-ink hover:text-ink"
-              }`}
-            >
-              {FEED_ITEM_STATUS_LABELS[tab]} ({counts[tab] ?? 0})
-            </button>
-          );
-        })}
-      </div>
+      <TabBar
+        active={status}
+        items={tabs}
+        onChange={(tab) => navigate({ status: tab, page: 1 })}
+        ariaLabel="按状态筛选待审池"
+      />
 
       <form
         onSubmit={(e) => {
@@ -169,12 +174,13 @@ function QueueListView() {
           const qVal = String(new FormData(e.currentTarget).get("q") ?? "").trim();
           navigate({ q: qVal || undefined, page: 1 });
         }}
-        className="flex flex-wrap items-center gap-3"
+        className="flex flex-wrap items-center gap-rel-group"
       >
         <Select
+          controlSize="sm"
           value={sourceId ?? ""}
           onChange={(e) => navigate({ source: e.target.value || undefined, page: 1 })}
-          className="h-9 w-48 text-xs"
+          className="w-48 text-xs"
           aria-label="按来源筛选"
         >
           <option value="">全部来源</option>
@@ -186,9 +192,10 @@ function QueueListView() {
         </Select>
 
         <Select
+          controlSize="sm"
           value={itemType}
           onChange={(e) => navigate({ type: e.target.value || undefined, page: 1 })}
-          className="h-9 w-36 text-xs"
+          className="w-36 text-xs"
           aria-label="按类型筛选"
         >
           <option value="">全部类型</option>
@@ -201,12 +208,13 @@ function QueueListView() {
 
         <Input
           key={qParam}
+          controlSize="sm"
           name="q"
           defaultValue={qParam}
           placeholder="搜索标题关键词..."
-          className="h-9 w-52 text-xs"
+          className="w-52 text-xs"
         />
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" size="sm" className="h-9">
           筛选
         </Button>
       </form>
@@ -214,8 +222,8 @@ function QueueListView() {
       <FormStatus state={actionState} />
 
       {status === "pending" && items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border border-rule-strong p-3">
-          <label className="mr-2 flex cursor-pointer items-center gap-2 font-mono text-xs text-ink">
+        <div className="flex flex-wrap items-center gap-rel-group border-b border-rule bg-surface-subtle px-inset-nested py-inset-row-compact-y">
+          <label className="flex cursor-pointer items-center gap-rel-tight font-mono text-xs text-ink tabular-nums">
             <Checkbox
               checked={allSelected}
               onChange={(e) =>
@@ -224,24 +232,34 @@ function QueueListView() {
             />
             全选（{selected.size}/{items.length}）
           </label>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={aiApproveIds.length === 0}
-            onClick={() => setSelected(new Set(aiApproveIds))}
-          >
-            勾选 AI 推荐（{aiApproveIds.length}）
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={aiRejectIds.length === 0}
-            onClick={() => setSelected(new Set(aiRejectIds))}
-          >
-            勾选 AI 建议拒绝（{aiRejectIds.length}）
-          </Button>
 
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="inline-flex items-center gap-rel-tight">
+            <ActionMenu
+              label="AI 选择"
+              triggerIcon={<Sparkles size={14} strokeWidth={1.5} aria-hidden="true" />}
+              triggerVariant="outline"
+              triggerSize="sm"
+              align="start"
+              disabled={aiApproveIds.length === 0 && aiRejectIds.length === 0}
+              items={[
+                {
+                  id: "select-ai-approve",
+                  label: `勾选 AI 推荐 (${aiApproveIds.length})`,
+                  disabled: aiApproveIds.length === 0,
+                  onClick: () => setSelected(new Set(aiApproveIds)),
+                },
+                {
+                  id: "select-ai-reject",
+                  label: `勾选 AI 建议拒绝 (${aiRejectIds.length})`,
+                  disabled: aiRejectIds.length === 0,
+                  onClick: () => setSelected(new Set(aiRejectIds)),
+                },
+              ]}
+            />
+            <span className="font-mono text-xs text-ink-3">AI 选择</span>
+          </div>
+
+          <div className="ms-auto flex items-center gap-rel-tight">
             <Button
               variant="solid"
               size="sm"
@@ -250,22 +268,27 @@ function QueueListView() {
             >
               通过并发布到线上
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            <ActionMenu
+              label="更多批量操作"
+              triggerVariant="outline"
+              triggerSize="sm"
+              align="end"
               disabled={busy || selected.size === 0}
-              onClick={() => void runMutation(() => setQueueStatus([...selected], "approved"))}
-            >
-              仅批量通过
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={busy || selected.size === 0}
-              onClick={() => void runMutation(() => setQueueStatus([...selected], "rejected"))}
-            >
-              批量拒绝
-            </Button>
+              items={[
+                {
+                  id: "bulk-approve",
+                  label: "仅批量通过",
+                  onClick: () => void runMutation(() => setQueueStatus([...selected], "approved")),
+                },
+                {
+                  id: "bulk-reject",
+                  label: "批量拒绝",
+                  tone: "danger",
+                  dividerBefore: true,
+                  onClick: () => void runMutation(() => setQueueStatus([...selected], "rejected")),
+                },
+              ]}
+            />
           </div>
         </div>
       )}
@@ -295,7 +318,7 @@ function QueueListView() {
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline gap-rel-tight">
                     <Link
                       href={asRoute(`/admin/queue?id=${item.id}`)}
                       className="text-sm font-medium text-ink no-underline hover:text-seal hover:underline"
@@ -303,17 +326,18 @@ function QueueListView() {
                       {item.title_zh || item.title}
                     </Link>
                     {triage?.verdict && (
-                      <span
-                        className={`border px-inset-micro-x py-inset-micro-y font-mono text-[11px] uppercase ${
+                      <Tag
+                        tone={
                           triage.verdict === "approve"
-                            ? "border-seal text-seal"
+                            ? "seal"
                             : triage.verdict === "reject"
-                              ? "border-red text-red"
-                              : "border-amber text-amber"
-                        }`}
+                              ? "red"
+                              : "amber"
+                        }
+                        className="bg-surface-subtle px-inset-micro-x uppercase"
                       >
-                        AI: {triage.verdict}
-                      </span>
+                        {triage.verdict}
+                      </Tag>
                     )}
                   </div>
                   {item.title_zh && item.title_zh !== item.title && (
@@ -322,7 +346,7 @@ function QueueListView() {
                   {item.summary_zh && (
                     <p className="mt-rel-atomic line-clamp-2 text-xs leading-relaxed text-ink-2">{item.summary_zh}</p>
                   )}
-                  <p className="mt-rel-tight font-mono text-xs text-ink-3">
+                  <p className="mt-rel-tight font-mono text-xs text-ink-3 tabular-nums">
                     {item.source_name} · {FEED_ITEM_TYPE_LABELS[item.item_type]} · 分数 {item.score} ·{" "}
                     {formatShortDate(item.published_at)}
                   </p>
@@ -332,7 +356,7 @@ function QueueListView() {
                   {status === "pending" && (
                     <>
                       <Button
-                        variant="solid"
+                        variant="outline"
                         size="sm"
                         disabled={busy}
                         onClick={() => void runMutation(() => setQueueStatus([item.id], "approved"))}
@@ -340,7 +364,7 @@ function QueueListView() {
                         通过
                       </Button>
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         disabled={busy}
                         onClick={() => void runMutation(() => setQueueStatus([item.id], "rejected"))}
@@ -387,11 +411,11 @@ function QueueListView() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 font-mono text-xs text-ink-2">
+        <div className="flex items-center justify-between pt-2 font-mono text-xs text-ink-2 tabular-nums">
           <span>
             第 {page} / {totalPages} 页（共 {total} 条）
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-rel-tight">
             <Button
               variant="outline"
               size="sm"

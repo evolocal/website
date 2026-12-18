@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { X } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -11,6 +10,7 @@ import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/
 import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
+import { ButtonLink } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -204,13 +204,15 @@ async function DirectoryBody({
                   {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
                 </p>
                 {hasAnyFilter && (
-                  <Link
+                  <ButtonLink
                     href={asRoute(directoryPath)}
-                    className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                    variant="outline"
+                    size="sm"
+                    className="mt-rel-cluster no-underline"
                   >
                     <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
                     {t.common.clearFilters}
-                  </Link>
+                  </ButtonLink>
                 )}
               </div>
             ) : (

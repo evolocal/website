@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import { MyFeedbackSection } from "@/components/site/my-feedback-section";
 import { SubmissionCard } from "@/components/site/my-submission-card";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/forms";
+import { SectionHeading } from "@/components/ui/section-heading";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
@@ -135,42 +138,44 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
 
   if (!configured) {
     return (
-      <div className="border border-rule p-6">
+      <div className="border-y border-rule py-rel-block">
         <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">
           {t.notConfiguredBadge}
         </p>
-        <p className="mt-2 text-sm text-ink-2">{t.notConfiguredDesc}</p>
+        <p className="mt-rel-tight text-sm text-ink-2">{t.notConfiguredDesc}</p>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="border border-rule p-6">
+      <div className="border-y border-rule py-rel-block">
         <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">{t.loadingBadge}</p>
-        <p className="mt-2 text-sm text-ink-2">{t.loadingDesc}</p>
+        <p className="mt-rel-tight text-sm text-ink-2">{t.loadingDesc}</p>
       </div>
     );
   }
 
   if (!signedIn) {
     return (
-      <div className="border border-rule p-8">
+      <div className="border border-rule-strong p-inset-surface">
         <p className="font-mono text-xs tracking-[0.08em] text-seal uppercase">{t.oauthBadge}</p>
-        <h2 className="mt-2 text-xl font-semibold text-ink">{t.signInHeading}</h2>
-        <p className="mt-2 max-w-xl text-sm text-ink-2">{t.signInDesc}</p>
-        <button
-          type="button"
-          onClick={() =>
-            void signInWithGitHub(
-              resolveMeSignInNextPath(typeof window !== "undefined" ? window.location.hash : "", locale),
-              locale,
-            )
-          }
-          className="mt-6 inline-flex h-10 cursor-pointer items-center border border-ink bg-ink px-5 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink"
-        >
-          {t.signInButton}
-        </button>
+        <h2 className="mt-rel-tight text-xl font-semibold text-ink">{t.signInHeading}</h2>
+        <p className="mt-rel-tight max-w-xl text-sm text-ink-2">{t.signInDesc}</p>
+        <div className="mt-rel-block">
+          <Button
+            variant="solid"
+            size="md"
+            onClick={() =>
+              void signInWithGitHub(
+                resolveMeSignInNextPath(typeof window !== "undefined" ? window.location.hash : "", locale),
+                locale,
+              )
+            }
+          >
+            {t.signInButton}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -191,15 +196,17 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-rel-split">
       {error && (
-        <div className="border border-red bg-red-tint p-4 text-sm text-red">{error}</div>
+        <div role="alert" className="border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
+          {error}
+        </div>
       )}
 
       {profile && (
-        <section className="border border-rule p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
-            <div className="flex items-center gap-3">
+        <section className="border-b border-rule pb-rel-section">
+          <div className="flex flex-wrap items-center justify-between gap-rel-cluster border-b border-rule pb-rel-cluster">
+            <div className="flex items-center gap-rel-group">
               {profile.avatar_url && (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -218,86 +225,89 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  className="inline-flex h-9 items-center border border-seal bg-seal-tint px-3 font-mono text-xs text-seal no-underline transition-colors hover:bg-seal hover:text-paper"
-                >
-                  {t.adminConsole}
-                </Link>
-              )}
-              <Link
+            <div className="flex flex-wrap items-center gap-rel-tight">
+              <ButtonLink
                 href={asRoute(
                   localizePath(`/u?login=${encodeURIComponent(profile.github_login)}`, locale),
                 )}
-                className="inline-flex h-9 items-center border border-rule px-3 font-mono text-xs text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
+                variant="outline"
+                size="sm"
+                className="no-underline"
               >
                 {t.viewPublicProfile}
-              </Link>
-              <button
-                type="button"
+              </ButtonLink>
+              {isAdmin && (
+                <ButtonLink
+                  href="/admin"
+                  variant="ghost"
+                  size="sm"
+                  className="text-seal no-underline"
+                >
+                  {t.adminConsole}
+                </ButtonLink>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => void signOutAccount().then(() => loadAll())}
-                className="inline-flex h-9 cursor-pointer items-center border border-rule bg-transparent px-3 font-mono text-xs text-ink-2 transition-colors hover:border-ink hover:text-ink"
+                className="text-ink-2 hover:bg-surface-hover hover:text-ink"
               >
                 {t.signOut}
-              </button>
+              </Button>
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-ink-3">{t.displayNameLabel}</span>
-              <input
+          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-rel-block grid gap-rel-cluster sm:grid-cols-2">
+            <Field htmlFor="me-display-name" label={t.displayNameLabel}>
+              <Input
+                id="me-display-name"
                 type="text"
                 maxLength={80}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="h-10 border border-rule bg-transparent px-3 text-sm text-ink"
               />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-ink-3">{t.bioLabel}</span>
-              <input
+            </Field>
+            <Field htmlFor="me-bio" label={t.bioLabel}>
+              <Input
+                id="me-bio"
                 type="text"
                 maxLength={280}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder={t.bioPlaceholder}
-                className="h-10 border border-rule bg-transparent px-3 text-sm text-ink placeholder:text-ink-3"
               />
-            </label>
-            <div className="flex items-center gap-3 sm:col-span-2">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="h-10 cursor-pointer border border-ink bg-ink px-4 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink disabled:opacity-50"
-              >
+            </Field>
+            <div className="flex flex-wrap items-center gap-rel-group sm:col-span-2">
+              <Button type="submit" variant="solid" size="md" disabled={savingProfile}>
                 {savingProfile ? t.saving : t.saveProfile}
-              </button>
-              {profileMsg && <span className="font-mono text-xs text-seal">{profileMsg}</span>}
+              </Button>
+              {profileMsg && (
+                <span role="status" className="font-mono text-xs text-seal">
+                  {profileMsg}
+                </span>
+              )}
             </div>
           </form>
         </section>
       )}
 
       <section>
-        <div className="flex items-baseline justify-between border-b border-rule-strong pb-3">
-          <h2 aria-live="polite" className="text-lg font-semibold text-ink">
-            {t.submissionsHeading(submissions.length)}
-          </h2>
-          <Link
-            href={asRoute(localizePath("/benchmarks", locale))}
-            className="font-mono text-xs text-seal no-underline hover:underline"
-          >
-            {t.browseBenchmarks}
-          </Link>
-        </div>
+        <SectionHeading
+          title={<span aria-live="polite">{t.submissionsHeading(submissions.length)}</span>}
+          actions={
+            <Link
+              href={asRoute(localizePath("/benchmarks", locale))}
+              className="text-seal no-underline hover:underline"
+            >
+              {t.browseBenchmarks}
+            </Link>
+          }
+        />
 
         {submissions.length === 0 ? (
-          <div className="border-b border-rule py-10 text-sm text-ink-2">{t.noSubmissions}</div>
+          <div className="border-b border-rule py-rel-split text-sm text-ink-2">{t.noSubmissions}</div>
         ) : (
-          <div>
+          <div className="border-b border-rule">
             {submissions.map((item) => (
               <SubmissionCard
                 key={item.id}

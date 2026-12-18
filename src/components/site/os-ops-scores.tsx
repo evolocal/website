@@ -1,3 +1,4 @@
+import { MetricBar } from "@/components/ui/metric-bar";
 import { cn } from "@/lib/utils";
 import {
   OS_OPS_PLATFORMS,
@@ -20,23 +21,21 @@ function formatCompactPercent(rate: number): string {
   return Number.isInteger(roundedTenths) ? `${roundedTenths}%` : `${roundedTenths.toFixed(1)}%`;
 }
 
-export function OsScoreCell({ score }: { score: CategoryScoreDisplay | null | undefined }) {
-  if (!score) return <span className="font-mono text-xs text-ink-3">—</span>;
-  const pct = clampPercent(score.passRate);
+export function OsScoreCell({
+  score,
+  align = "start",
+}: {
+  score: CategoryScoreDisplay | null | undefined;
+  align?: "start" | "end";
+}) {
   return (
-    <div className="w-24">
-      <div className="flex items-baseline gap-rel-atomic font-mono tabular-nums">
-        <span className="text-sm text-ink">{pct.toFixed(1)}%</span>
-        {score.passed !== null && score.total !== null ? (
-          <span className="text-[11px] text-ink-3">
-            {score.passed}/{score.total}
-          </span>
-        ) : null}
-      </div>
-      <div className="mt-rel-tight h-[2px] w-full bg-rule">
-        <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
-      </div>
-    </div>
+    <MetricBar
+      rate={score?.passRate ?? null}
+      passed={score?.passed ?? null}
+      total={score?.total ?? null}
+      align={align}
+      size="sm"
+    />
   );
 }
 
@@ -126,28 +125,18 @@ export function OsMobileGrid({
     >
       {OS_OPS_PLATFORMS.map((platform) => {
         const entry = normalized?.[platform.key];
-        const pct = entry ? clampPercent(entry.passRate) : null;
         return (
           <div key={platform.key} className="min-w-0">
             <dt className="text-[11px] tracking-[0.08em] text-ink-3">{platform.label}</dt>
             <dd className="mt-rel-atomic">
-              {pct !== null ? (
-                <>
-                  <div className="flex items-baseline gap-rel-atomic">
-                    <span className="text-xs text-ink">{pct.toFixed(1)}%</span>
-                    {entry && entry.passed !== null && entry.total !== null ? (
-                      <span className="text-[11px] text-ink-3">
-                        {entry.passed}/{entry.total}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-rel-atomic h-[2px] w-full bg-rule">
-                    <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
-                  </div>
-                </>
-              ) : (
-                <span className="text-xs text-ink-3">—</span>
-              )}
+              <MetricBar
+                rate={entry?.passRate ?? null}
+                passed={entry?.passed ?? null}
+                total={entry?.total ?? null}
+                align="start"
+                size="sm"
+                className="w-full"
+              />
             </dd>
           </div>
         );

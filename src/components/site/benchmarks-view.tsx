@@ -356,8 +356,17 @@ export function BenchmarksView({
       <SearchParamsSync onChange={handleQueryString} />
       <BenchmarksSummaryBar summary={summary} suite={suite} locale={locale} />
 
-      <div className="z-20 bg-paper md:sticky md:top-[72px]">
+      <div className="@container z-20 border-b border-rule bg-paper md:sticky md:top-[72px]">
         <BenchmarksToolbar
+          tabs={
+            <BenchmarksTabs
+              items={tabs}
+              active={tab}
+              onChange={(next) => update({ tab: next })}
+              borderless
+              locale={locale}
+            />
+          }
           state={state}
           onChange={update}
           onSort={onSort}
@@ -369,14 +378,6 @@ export function BenchmarksView({
           onResetFilters={resetFilters}
           locale={locale}
         />
-        <div className="mt-4">
-          <BenchmarksTabs
-            items={tabs}
-            active={tab}
-            onChange={(next) => update({ tab: next })}
-            locale={locale}
-          />
-        </div>
       </div>
 
       <section
@@ -400,7 +401,7 @@ export function BenchmarksView({
         ) : (
           <>
             {isCommunityTab && loadedTotal > loadedCount && (
-              <p className="mb-3 border-l-2 border-amber pl-3 text-xs text-ink-2">
+              <p className="mb-3 border-s-2 border-amber ps-3 text-xs text-ink-2">
                 {t.community.partialLoadedNotice(loadedTotal, loadedCount)}
               </p>
             )}
@@ -411,7 +412,7 @@ export function BenchmarksView({
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="ml-2 cursor-pointer text-seal underline-offset-4 hover:underline"
+                    className="ms-2 cursor-pointer text-seal underline-offset-4 hover:underline"
                   >
                     {t.community.clearAllFilters}
                   </button>

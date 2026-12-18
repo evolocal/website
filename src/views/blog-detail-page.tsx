@@ -11,6 +11,7 @@ import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
 import { ArticleMarkdown } from "@/components/ui/markdown";
 import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
+import { TagList } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
@@ -184,16 +185,9 @@ export async function BlogPostPageView({
             </dl>
 
             {post.tags.length > 0 && (
-              <ul className="blog-header__tags" aria-label={t.tagsAria}>
-                {post.tags.map((tag) => (
-                  <li
-                    key={tag}
-                    className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
+              <div className="blog-header__tags" aria-label={t.tagsAria}>
+                <TagList items={post.tags} max={3} tone="neutral" />
+              </div>
             )}
           </div>
         </header>

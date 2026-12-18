@@ -43,7 +43,7 @@ function Stat({
         )}
       </dt>
       <dd
-        className={`mt-rel-tight font-mono tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
+        className={`mt-rel-tight flex items-baseline font-mono leading-8 tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
       >
         {value}
       </dd>
@@ -73,7 +73,7 @@ function leaderNote(
 }
 
 function Unit({ children }: { children: ReactNode }) {
-  return <span className="ml-1 text-xs text-ink-3">{children}</span>;
+  return <span className="ms-1 text-xs leading-none text-ink-3">{children}</span>;
 }
 
 export function BenchmarksSummaryBar({

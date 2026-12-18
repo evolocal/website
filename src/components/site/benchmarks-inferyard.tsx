@@ -15,7 +15,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
   return (
     <aside
       aria-labelledby="inferyard-guide"
-      className="min-w-0 border-t border-rule pt-2 lg:border-t-0 lg:pt-0 lg:pl-8"
+      className="min-w-0 border-t border-rule pt-2 lg:border-t-0 lg:pt-0 lg:ps-8"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="tool-logo-trigger flex min-w-0 items-center gap-2 sm:gap-3">
@@ -89,7 +89,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
               <ol className="grid gap-4 text-sm leading-relaxed text-pretty text-ink-2 md:grid-cols-3 md:gap-8">
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">01</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">01</span>
                     {t.step1Title}
                   </h3>
                   {t.step1BeforeCode}
@@ -104,7 +104,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">02</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">02</span>
                     {t.step2Title}
                   </h3>
                   {t.step2BeforeNav}
@@ -115,7 +115,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">03</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">03</span>
                     {t.step3Title}
                   </h3>
                   {t.step3BeforeAction}

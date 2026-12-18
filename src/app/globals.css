@@ -35,6 +35,10 @@
   --red-tint: #f5ddd9;
   --canvas: #fbfaf8;
   --selection: #dcddf3;
+  --surface-subtle: color-mix(in oklab, var(--ink) 2.5%, var(--paper));
+  --surface-hover: color-mix(in oklab, var(--ink) 4.5%, var(--paper));
+  --surface-selected: color-mix(in oklab, var(--seal) 7%, var(--paper));
+  --scrim: color-mix(in oklab, var(--paper) 94%, transparent);
   --floating-bar: rgba(255, 255, 255, 0.78);
   --floating-shadow: 0 10px 28px -10px color-mix(in oklab, var(--ink) 12%, transparent),
     0 1px 0 color-mix(in oklab, var(--ink) 6%, transparent);
@@ -62,6 +66,10 @@
   --red-tint: #3c211e;
   --canvas: #e9e7e3;
   --selection: #33356b;
+  --surface-subtle: color-mix(in oklab, var(--ink) 5%, var(--paper));
+  --surface-hover: color-mix(in oklab, var(--ink) 8.5%, var(--paper));
+  --surface-selected: color-mix(in oklab, var(--seal) 16%, var(--paper));
+  --scrim: color-mix(in oklab, var(--paper) 92%, transparent);
   --floating-bar: color-mix(in oklab, var(--paper) 82%, transparent);
   --floating-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45),
     0 1px 0 color-mix(in oklab, var(--ink) 8%, transparent);
@@ -86,6 +94,10 @@
   --color-red: var(--red);
   --color-red-tint: var(--red-tint);
   --color-canvas: var(--canvas);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-selected: var(--surface-selected);
+  --color-scrim: var(--scrim);
 }
 
 @layer base {
@@ -140,29 +152,24 @@
     outline-offset: 3px;
   }
 
-  input,
-  textarea {
-    caret-color: var(--seal);
-  }
+  input, textarea { caret-color: var(--seal); }
 
   button, input, select, textarea {
     font: inherit;
     color: inherit;
   }
 
+  th { text-align: inherit; }
+
   a {
     text-underline-offset: 0.22em;
     text-decoration-color: var(--rule-strong);
   }
 
-  a:hover {
-    text-decoration-color: var(--ink);
-  }
+  a:hover { text-decoration-color: var(--ink); }
 
   @media (prefers-reduced-motion: no-preference) {
-    html {
-      scroll-behavior: smooth;
-    }
+    html { scroll-behavior: smooth; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -177,9 +184,7 @@
   }
 }
 
-em, i, cite, var, address, dfn {
-  font-style: normal;
-}
+em, i, cite, var, address, dfn { font-style: normal; }
 
 @utility token-label {
   font-family: var(--font-mono);
@@ -226,9 +231,7 @@ em, i, cite, var, address, dfn {
   width: 1px;
 }
 
-.stamp {
-  color: var(--seal);
-}
+.stamp { color: var(--seal); }
 
 .stamp-ring {
   transform-box: fill-box;
@@ -237,13 +240,8 @@ em, i, cite, var, address, dfn {
 }
 
 @keyframes stamp-turn {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .dot-matrix {
@@ -303,17 +301,9 @@ em, i, cite, var, address, dfn {
   padding-left: var(--space-6);
 }
 
-.article-body ul {
-  list-style: disc;
-}
-
-.article-body ol {
-  list-style: decimal;
-}
-
-.article-body li + li {
-  margin-top: var(--space-rel-tight);
-}
+.article-body ul { list-style: disc; }
+.article-body ol { list-style: decimal; }
+.article-body li + li { margin-top: var(--space-rel-tight); }
 
 .article-body li::marker {
   color: var(--ink-3);
@@ -334,13 +324,8 @@ em, i, cite, var, address, dfn {
   transition: text-decoration-color 150ms ease;
 }
 
-.article-body a:hover {
-  text-decoration-color: var(--seal);
-}
-
-.article-body strong {
-  font-weight: 600;
-}
+.article-body a:hover { text-decoration-color: var(--seal); }
+.article-body strong { font-weight: 600; }
 
 .article-body code {
   font-family: var(--font-mono);
