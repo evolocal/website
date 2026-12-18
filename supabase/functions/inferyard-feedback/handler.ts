@@ -1,4 +1,9 @@
 import {
+  authenticateGitHubUser,
+  readBoundedBytes,
+  type GitHubAuthClient,
+} from "../_shared/edge-auth.ts";
+import {
   FEEDBACK_ATTACHMENTS_BUCKET,
   MAX_FEEDBACK_MULTIPART_BYTES,
   type ScreenshotFileLike,
@@ -7,7 +12,7 @@ import {
 } from "./attachments.ts";
 import { MAX_BODY_BYTES, MAX_TICKETS_PER_HOUR } from "./validate.ts";
 
-export { FEEDBACK_ATTACHMENTS_BUCKET };
+export { FEEDBACK_ATTACHMENTS_BUCKET, readBoundedBytes };
 export type { ScreenshotFileLike, ScreenshotValidationResult, ValidatedScreenshot };
 
 export const DEFAULT_SITE_URL = "https://evolocal.ai";
@@ -42,18 +47,7 @@ export interface FeedbackStorageClient {
   };
 }
 
-export interface FeedbackAdminClient {
-  auth: {
-    getUser(token: string): PromiseLike<{
-      data: {
-        user: {
-          id: string;
-          identities?: Array<{ provider?: string }> | null;
-        } | null;
-      };
-      error: { message: string } | null;
-    }>;
-  };
+export interface FeedbackAdminClient extends GitHubAuthClient {
   from(table: string): unknown;
   rpc(fn: string, params?: Record<string, unknown>): PromiseLike<QueryResult<unknown>>;
   storage: FeedbackStorageClient;
@@ -77,69 +71,6 @@ export function jsonResponse(body: Record<string, unknown>, status = 200): Respo
       "Cache-Control": "no-store, max-age=0",
     },
   });
-}
-
-export async function readBoundedBytes(
-  req: Request,
-  maxBytes: number,
-): Promise<Uint8Array<ArrayBuffer> | null> {
-  const contentLen = req.headers.get("content-length");
-  if (contentLen && Number(contentLen) > maxBytes) return null;
-  if (!req.body) return new Uint8Array(new ArrayBuffer(0));
-
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const out = new Uint8Array(new ArrayBuffer(total));
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
-}
-
-async function authenticateGitHubUser(
-  req: Request,
-  adminClient: FeedbackAdminClient,
-): Promise<{ userId: string } | { response: Response }> {
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) {
-    return { response: jsonResponse({ error: "missing_bearer_token" }, 401) };
-  }
-  const token = authHeader.slice("Bearer ".length).trim();
-  if (!token) {
-    return { response: jsonResponse({ error: "empty_bearer_token" }, 401) };
-  }
-
-  const { data: userData, error: authErr } = await adminClient.auth.getUser(token);
-  if (authErr || !userData?.user) {
-    return { response: jsonResponse({ error: "invalid_or_expired_token" }, 401) };
-  }
-  const user = userData.user;
-  const hasGitHubIdentity = Boolean(
-    user.identities?.some((identity) => identity.provider === "github"),
-  );
-  if (!hasGitHubIdentity) {
-    return { response: jsonResponse({ error: "github_identity_required" }, 403) };
-  }
-  return { userId: user.id };
 }
 
 function parseTicketJson(
@@ -292,7 +223,11 @@ async function handlePostFeedback(
     p_hourly_limit: MAX_TICKETS_PER_HOUR,
   });
   if (ingestErr || !result || typeof result !== "object") {
-    return jsonResponse({ error: "ingest_failed", details: ingestErr?.message ?? "unknown" }, 500);
+    console.error("inferyard_feedback_ingest_failed", {
+      userId,
+      error: ingestErr?.message ?? "invalid_rpc_result",
+    });
+    return jsonResponse({ error: "ingest_failed" }, 500);
   }
 
   const record = result as Record<string, unknown>;
@@ -440,7 +375,7 @@ export async function handleFeedbackRequest(
 
   // Verify Bearer JWT before allocating request body memory.
   const auth = await authenticateGitHubUser(req, deps.adminClient);
-  if ("response" in auth) return auth.response;
+  if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status);
 
   if (req.method === "DELETE") {
     return handleDeleteFeedback(req, auth.userId, deps);

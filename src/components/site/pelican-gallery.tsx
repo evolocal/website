@@ -17,7 +17,7 @@ import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";
 import {
-  fetchOfficialCatalogBrowser,
+  fetchOfficialCatalogIfChanged,
   type CatalogArtifactMeta,
 } from "@/modules/community/official-catalog";
 import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
@@ -32,6 +32,7 @@ type Status = "unconfigured" | "loading" | "error" | "ready";
 
 interface PelicanGalleryProps {
   artifactMeta: Record<string, CatalogArtifactMeta>;
+  officialCatalogSha256?: string | null;
   locale?: Locale;
 }
 
@@ -129,7 +130,11 @@ function GallerySkeleton() {
   );
 }
 
-export function PelicanGallery({ artifactMeta, locale: explicitLocale }: PelicanGalleryProps) {
+export function PelicanGallery({
+  artifactMeta,
+  officialCatalogSha256 = null,
+  locale: explicitLocale,
+}: PelicanGalleryProps) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getBenchmarksMessages(locale).pelicanGallery;
@@ -142,15 +147,20 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
   const [active, setActive] = useState<PublicBenchmarkSvg | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
+  const hasInitialMeta = Object.keys(artifactMeta).length > 0;
+
   useEffect(() => {
     let alive = true;
-    void fetchOfficialCatalogBrowser().then((fresh) => {
+    void fetchOfficialCatalogIfChanged({
+      knownSha256: officialCatalogSha256,
+      hasInitialData: hasInitialMeta,
+    }).then((fresh) => {
       if (alive && fresh) setRefreshedMeta(fresh.artifactMeta);
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [officialCatalogSha256, hasInitialMeta]);
 
   useEffect(() => {
     if (!configured) return;

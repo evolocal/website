@@ -11,7 +11,7 @@ import type { BenchmarkTab } from "@/modules/community/benchmark-rows";
 export interface BenchmarkTabItem {
   id: BenchmarkTab;
   label: string;
-  count: number | null;
+  count?: number | null;
 }
 
 export function benchmarkTabId(tab: BenchmarkTab): string {
@@ -76,9 +76,11 @@ export function BenchmarksTabs({
               }`}
             >
               {item.label}
-              <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                {item.count === null ? "…" : item.count}
-              </span>
+              {item.count !== undefined && (
+                <span className="font-mono text-[11px] tabular-nums text-ink-3">
+                  {item.count === null ? "…" : item.count}
+                </span>
+              )}
             </button>
           );
         })}

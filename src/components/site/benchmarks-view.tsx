@@ -51,6 +51,7 @@ import type {
 interface BenchmarksViewProps {
   officialBenchmarks?: OfficialBenchmarkEntry[];
   artifactMeta?: Record<string, CatalogArtifactMeta>;
+  officialCatalogSha256?: string | null;
   locale?: Locale;
 }
 
@@ -141,17 +142,25 @@ function CommunityNotice({
 export function BenchmarksView({
   officialBenchmarks = [],
   artifactMeta = {},
+  officialCatalogSha256 = null,
   locale: explicitLocale,
 }: BenchmarksViewProps) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getBenchmarksMessages(locale);
 
+  const { state, update, handleQueryString } = useBenchmarkUrlState();
+  const tab = state.tab;
+  const isCommunityTab = tab !== "official";
+
   const { official, artifactMeta: meta, community, status, error } = useBenchmarkData(
     officialBenchmarks,
     artifactMeta,
+    {
+      initialCatalogSha256: officialCatalogSha256,
+      loadCommunity: isCommunityTab,
+    },
   );
-  const { state, update, handleQueryString } = useBenchmarkUrlState();
   const query = useDeferredValue(state.query);
 
   const hw = useMemo(
@@ -179,37 +188,46 @@ export function BenchmarksView({
   }, [rows, hw]);
 
   const { hardware, platform, reasoning, engine, quant, suite, group, sort: sortKey, dir } = state;
-  const filtered = useMemo(() => {
+  const hasFilters = hasActiveFilters(state);
+  const hasDeferredFilters = hasActiveFilters({ ...state, query });
+  const groupBy = resolveGroupBy(group, tab);
+
+  const activeFiltered = useMemo(() => {
     const filters: BenchmarkFilters = { query, hardware, platform, reasoning, engine, quant, suite };
-    const sort = { key: sortKey, dir };
-    return {
-      official: sortRows(filterRows(rows.official, filters), sort),
-      aggregates: sortRows(filterRows(rows.aggregates, filters), sort),
-      submissions: sortRows(filterRows(rows.submissions, filters), sort),
-    };
-  }, [rows, query, hardware, platform, reasoning, engine, quant, suite, sortKey, dir]);
+    return filterRows(rows[tab], filters);
+  }, [rows, tab, query, hardware, platform, reasoning, engine, quant, suite]);
 
-  const groups: Record<BenchmarkTab, BenchmarkGroup[]> = useMemo(
-    () => ({
-      official: groupRows(filtered.official, resolveGroupBy(group, "official")),
-      aggregates: groupRows(filtered.aggregates, resolveGroupBy(group, "aggregates")),
-      submissions: groupRows(filtered.submissions, resolveGroupBy(group, "submissions")),
-    }),
-    [filtered, group],
+  const activeSorted = useMemo(
+    () => sortRows(activeFiltered, { key: sortKey, dir }),
+    [activeFiltered, sortKey, dir],
   );
 
-  const summary = useMemo(
-    () => summarize(filtered.official, filtered.submissions),
-    [filtered],
+  const activeGroups: BenchmarkGroup[] = useMemo(
+    () => groupRows(activeSorted, groupBy),
+    [activeSorted, groupBy],
   );
+
+  const summary = useMemo(() => {
+    if (!hasDeferredFilters) {
+      return summarize(rows.official, rows.submissions);
+    }
+    return tab === "official" ? summarize(activeSorted, []) : summarize([], activeSorted);
+  }, [hasDeferredFilters, rows.official, rows.submissions, tab, activeSorted]);
 
   const communityReady = status === "ready";
-  const communityCount = (count: number) =>
-    communityReady ? count : status === "loading" ? null : 0;
+  const tabCount = (id: BenchmarkTab): number | null | undefined => {
+    if (id !== "official" && !communityReady) {
+      if (status === "loading") return null;
+      if (status === "idle") return undefined;
+      return 0;
+    }
+    if (id === tab) return activeSorted.length;
+    return hasDeferredFilters ? undefined : rows[id].length;
+  };
   const tabs: BenchmarkTabItem[] = [
-    { id: "official", label: t.tabs.items.official.tab, count: filtered.official.length },
-    { id: "aggregates", label: t.tabs.items.aggregates.tab, count: communityCount(filtered.aggregates.length) },
-    { id: "submissions", label: t.tabs.items.submissions.tab, count: communityCount(filtered.submissions.length) },
+    { id: "official", label: t.tabs.items.official.tab, count: tabCount("official") },
+    { id: "aggregates", label: t.tabs.items.aggregates.tab, count: tabCount("aggregates") },
+    { id: "submissions", label: t.tabs.items.submissions.tab, count: tabCount("submissions") },
   ];
 
   const onSort = (key: SortKey) =>
@@ -219,13 +237,9 @@ export function BenchmarksView({
         : { sort: key, dir: ASCENDING_FIRST.has(key) ? "asc" : "desc" },
     );
 
-  const hasFilters = hasActiveFilters(state);
   const resetFilters = () => update(clearedFilters());
 
-  const tab = state.tab;
-  const groupBy = resolveGroupBy(group, tab);
   const showRank = tab !== "submissions" && hardware !== "all";
-  const isCommunityTab = tab !== "official";
   const loadedTotal = tab === "aggregates" ? community.aggregateTotal : community.submissionTotal;
   const loadedCount = tab === "aggregates" ? community.aggregates.length : community.submissions.length;
 
@@ -242,11 +256,11 @@ export function BenchmarksView({
 
   const activeRowsByKey = useMemo(() => {
     const map = new Map<string, BenchmarkRow>();
-    for (const row of filtered[tab]) {
+    for (const row of activeSorted) {
       map.set(row.key, row);
     }
     return map;
-  }, [filtered, tab]);
+  }, [activeSorted]);
 
   // Section 7: Position bubble reading visible group headings (or model rows) while dragging.
   const resolveVisibleGroup = useCallback((viewportCenterY: number): string | null => {
@@ -386,8 +400,8 @@ export function BenchmarksView({
             {t.tabs.items[tab].title}
           </h2>
           <span className="font-mono text-xs tracking-[0.08em] text-ink-3">
-            {t.table.formatRowCount(tab, filtered[tab].length)}
-            {groupBy !== "none" && ` · ${t.table.formatGroupCount(groupBy, groups[tab].length)}`}
+            {t.table.formatRowCount(tab, activeSorted.length)}
+            {groupBy !== "none" && ` · ${t.table.formatGroupCount(groupBy, activeGroups.length)}`}
           </span>
         </div>
 
@@ -400,7 +414,7 @@ export function BenchmarksView({
                 {t.community.partialLoadedNotice(loadedTotal, loadedCount)}
               </p>
             )}
-            {groups[tab].length === 0 ? (
+            {activeGroups.length === 0 ? (
               <div className="border-y border-rule py-8 text-sm text-ink-2">
                 {t.tabs.items[tab].empty}
                 {hasFilters && (
@@ -417,7 +431,7 @@ export function BenchmarksView({
               <BenchmarkTable
                 key={tableKey}
                 kind={tab}
-                groups={groups[tab]}
+                groups={activeGroups}
                 groupBy={groupBy}
                 showRank={showRank}
                 sort={{ key: sortKey, dir }}

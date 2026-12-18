@@ -1,5 +1,8 @@
+import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
+
+export { isAcceptableSvg, MAX_SVG_BYTES };
+
 export const MAX_SVG_OUTPUTS = 4;
-export const MAX_SVG_BYTES = 64 * 1024;
 export const MAX_BODY_BYTES = 64 * 1024 + MAX_SVG_OUTPUTS * MAX_SVG_BYTES * 2;
 export const MAX_SUBMISSIONS_PER_HOUR = 20;
 export const MAX_CATEGORY_SCORES = 16;
@@ -8,8 +11,12 @@ export const SVG_SUITE = "zh-svg-pelican";
 const SHA256_RE = /^[a-f0-9]{64}$/;
 const SVG_CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const CATEGORY_SCORE_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
-const SVG_OPEN_TAG_RE = /<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]/i;
-const SVG_FORBIDDEN_DECL_RE = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
+const ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const BACKEND_RE = /^[a-z0-9][a-z0-9._-]{0,31}(?:(?:, |[/+|])[a-z0-9][a-z0-9._-]{0,31}){0,5}$/;
+const HARDWARE_CLASS_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+const PASS_RATE_TOLERANCE = 1e-4 + 1e-12;
+const SPEED_ABS_TOLERANCE = 1e-3;
+const SPEED_REL_TOLERANCE = 1e-4;
 const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
   "zh-core": "3",
   "zh-svg-pelican": "1",
@@ -67,19 +74,6 @@ export interface SvgOutput {
   svg: string;
 }
 
-function utf8Length(s: string): number {
-  return new TextEncoder().encode(s).byteLength;
-}
-
-export function isAcceptableSvg(svg: string): boolean {
-  return (
-    svg.trim().length > 0 &&
-    utf8Length(svg) <= MAX_SVG_BYTES &&
-    SVG_OPEN_TAG_RE.test(svg) &&
-    !SVG_FORBIDDEN_DECL_RE.test(svg)
-  );
-}
-
 function parseSvgOutputs(obj: Record<string, unknown>, suite: string): SvgOutput[] {
   const raw = obj.svg_outputs;
   if (raw === undefined) return [];
@@ -128,7 +122,8 @@ function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | nul
       typeof passRate !== "number" ||
       !Number.isFinite(passRate) ||
       passRate < 0 ||
-      passRate > 1
+      passRate > 1 ||
+      Math.abs(passRate - passed / total) > PASS_RATE_TOLERANCE
     ) {
       throw new Error("invalid_category_scores");
     }
@@ -181,6 +176,37 @@ function optionalNumber(
   return obj[key] === undefined ? null : nullableNumber(obj, key, min, max, integerOnly);
 }
 
+function normalizeEngine(obj: Record<string, unknown>): string {
+  const normalized = reqString(obj, "engine", 64).toLowerCase();
+  if (!ENGINE_RE.test(normalized)) throw new Error("invalid_engine");
+  return normalized;
+}
+
+function normalizeBackend(obj: Record<string, unknown>): string {
+  const raw = obj.backend;
+  if (typeof raw !== "string") throw new Error("invalid_backend");
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/\s*([/+|])\s*/g, "$1");
+  if (!normalized || normalized.length > 64 || !BACKEND_RE.test(normalized)) {
+    throw new Error("invalid_backend");
+  }
+  return normalized;
+}
+
+function normalizeHardwareClass(obj: Record<string, unknown>): string {
+  const normalized = reqString(obj, "hardware_class", 120).toLowerCase();
+  if (!HARDWARE_CLASS_RE.test(normalized)) throw new Error("invalid_hardware_class");
+  return normalized;
+}
+
+function isConsistentSpeed(speedTps: number, metricTps: number): boolean {
+  const tolerance = Math.max(SPEED_ABS_TOLERANCE, Math.abs(speedTps) * SPEED_REL_TOLERANCE);
+  return Math.abs(speedTps - metricTps) <= tolerance;
+}
+
 export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("invalid_json_object");
@@ -195,13 +221,13 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   }
 
   const artifactId = reqString(obj, "artifact_id", 160);
-  const engine = reqString(obj, "engine", 64);
-  const backend = reqString(obj, "backend", 64);
+  const engine = normalizeEngine(obj);
+  const backend = normalizeBackend(obj);
   const suite = reqString(obj, "suite", 64);
   const bundleVersion = reqString(obj, "bundle_version", 32);
   const scorerVersion = reqString(obj, "scorer_version", 32);
   const hardwareLabel = reqString(obj, "hardware_label", 160);
-  const hardwareClass = reqString(obj, "hardware_class", 120);
+  const hardwareClass = normalizeHardwareClass(obj);
 
   const wantMajor = SUPPORTED_SUITE_MAJORS[suite];
   if (!wantMajor || bundleVersion.split(".")[0] !== wantMajor) {
@@ -221,6 +247,40 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   const visibility = obj.visibility === undefined ? "public" : obj.visibility;
   if (visibility !== "public" && visibility !== "anonymous") throw new Error("invalid_visibility");
 
+  const speedTps = nullableNumber(obj, "speed_tps", 0.0001, 100000, false);
+  const passed = nullableNumber(obj, "passed", 0, 100000, true);
+  const total = nullableNumber(obj, "total", 1, 100000, true);
+  const passRate = nullableNumber(obj, "pass_rate", 0, 1, false);
+  const decodeTps = optionalNumber(obj, "decode_tps", 0.0001, 100000, false);
+  const outputTps = optionalNumber(obj, "output_tps", 0.0001, 100000, false);
+  const latencyP50Ms = optionalNumber(obj, "latency_p50_ms", 0, 86_400_000, false);
+  const latencyP95Ms = optionalNumber(obj, "latency_p95_ms", 0, 86_400_000, false);
+  const categoryScores = parseCategoryScores(obj);
+
+  const hasPassed = passed !== null;
+  const hasTotal = total !== null;
+  const hasPassRate = passRate !== null;
+  if (hasPassed !== hasTotal || hasTotal !== hasPassRate) {
+    throw new Error("inconsistent_quality_metrics");
+  }
+  if (passed !== null && total !== null && passRate !== null) {
+    if (passed > total) throw new Error("invalid_passed");
+    if (Math.abs(passRate - passed / total) > PASS_RATE_TOLERANCE) {
+      throw new Error("invalid_pass_rate");
+    }
+  } else if (categoryScores !== null) {
+    throw new Error("category_scores_require_quality");
+  }
+
+  if (latencyP50Ms !== null && latencyP95Ms !== null && latencyP95Ms < latencyP50Ms) {
+    throw new Error("invalid_latency_p95_ms");
+  }
+
+  const metricTps = speedMetric === "decode_tps" ? decodeTps : outputTps;
+  if (speedTps !== null && metricTps !== null && !isConsistentSpeed(speedTps, metricTps)) {
+    throw new Error("inconsistent_speed_tps");
+  }
+
   return {
     schema_version: "community-submission.v1",
     source_manifest_sha256: rawSha,
@@ -237,22 +297,22 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     scorer_version: scorerVersion,
     reasoning_mode: reasoningMode,
     speed_metric: speedMetric,
-    speed_tps: nullableNumber(obj, "speed_tps", 0.0001, 100000, false),
-    passed: nullableNumber(obj, "passed", 0, 100000, true),
-    total: nullableNumber(obj, "total", 1, 100000, true),
-    pass_rate: nullableNumber(obj, "pass_rate", 0, 1, false),
+    speed_tps: speedTps,
+    passed,
+    total,
+    pass_rate: passRate,
     peak_mem_bytes: nullableNumber(obj, "peak_mem_bytes", 0, Number.MAX_SAFE_INTEGER, true),
     peak_gpu_mem_bytes: optionalNumber(obj, "peak_gpu_mem_bytes", 0, Number.MAX_SAFE_INTEGER, true),
-    decode_tps: optionalNumber(obj, "decode_tps", 0.0001, 100000, false),
-    output_tps: optionalNumber(obj, "output_tps", 0.0001, 100000, false),
-    latency_p50_ms: optionalNumber(obj, "latency_p50_ms", 0, 86_400_000, false),
-    latency_p95_ms: optionalNumber(obj, "latency_p95_ms", 0, 86_400_000, false),
+    decode_tps: decodeTps,
+    output_tps: outputTps,
+    latency_p50_ms: latencyP50Ms,
+    latency_p95_ms: latencyP95Ms,
     context_size: optionalNumber(obj, "context_size", 1, 10_000_000, true),
     hardware_label: hardwareLabel,
     hardware_class: hardwareClass,
     visibility,
     note: optString(obj, "note", 280),
     svg_outputs: parseSvgOutputs(obj, suite),
-    category_scores: parseCategoryScores(obj),
+    category_scores: categoryScores,
   };
 }

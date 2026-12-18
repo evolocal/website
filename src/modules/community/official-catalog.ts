@@ -3,6 +3,7 @@ import {
   type ModelHostLink,
 } from "@/modules/community/catalog-sources";
 import { parseCategoryScores, type CategoryScoresRecord } from "@/modules/community/os-ops";
+import { sha256HexSync } from "@/modules/community/sha256";
 import { SVG_SUITE } from "@/modules/community/suites";
 
 export {
@@ -25,6 +26,7 @@ const SHA256_HEX = /^[0-9a-f]{64}$/i;
 export interface OfficialCatalogData {
   benchmarks: OfficialBenchmarkEntry[];
   artifactMeta: Record<string, CatalogArtifactMeta>;
+  sha256?: string | null;
 }
 
 export interface CatalogArtifactMeta {
@@ -257,21 +259,36 @@ export function resolveCatalogMetaUrl(
 export async function fetchOfficialCatalogSha256(options?: {
   metaUrl?: string | null;
   fetchImpl?: typeof fetch;
+  browser?: boolean;
 }): Promise<string | null> {
-  const url = options && "metaUrl" in options ? options.metaUrl : resolveCatalogMetaUrl();
+  const defaultMetaUrl = options?.browser
+    ? resolveCatalogMetaUrl(
+        process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL ?? DEFAULT_CATALOG_BUNDLE_URL,
+        process.env.NEXT_PUBLIC_INFERYARD_CATALOG_META_URL,
+      )
+    : resolveCatalogMetaUrl();
+  const url = options && "metaUrl" in options ? options.metaUrl : defaultMetaUrl;
   if (!url) return null;
   const fetchFn = options?.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetchFn(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "InferYard-Website/1",
-      },
-      cache: "no-store",
-      signal: controller.signal,
-    });
+    // Browser calls omit custom headers so R2 serves them as CORS simple requests without OPTIONS preflight.
+    const init: RequestInit = options?.browser
+      ? {
+          mode: "cors",
+          credentials: "omit",
+          signal: controller.signal,
+        }
+      : {
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "InferYard-Website/1",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        };
+    const res = await fetchFn(url, init);
     if (!res.ok) return null;
     const data = (await res.json()) as { sha256?: unknown };
     return typeof data.sha256 === "string" && SHA256_HEX.test(data.sha256)
@@ -291,15 +308,23 @@ function parseOfficialCatalogData(data: unknown): OfficialCatalogData {
   };
 }
 
-export async function fetchOfficialCatalogData(): Promise<OfficialCatalogData> {
-  const url = (process.env.INFERYARD_CATALOG_BUNDLE_URL ?? DEFAULT_CATALOG_BUNDLE_URL).trim();
+export async function fetchOfficialCatalogData(options?: {
+  bundleUrl?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<OfficialCatalogData> {
+  const url = (
+    options?.bundleUrl ??
+    process.env.INFERYARD_CATALOG_BUNDLE_URL ??
+    DEFAULT_CATALOG_BUNDLE_URL
+  ).trim();
   if (!url || url === "off" || url === "disabled") {
-    return { benchmarks: [], artifactMeta: {} };
+    return { benchmarks: [], artifactMeta: {}, sha256: null };
   }
+  const fetchFn = options?.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(url, {
+    const res = await fetchFn(url, {
       headers: {
         Accept: "application/json",
         "User-Agent": "InferYard-Website/1",
@@ -307,10 +332,13 @@ export async function fetchOfficialCatalogData(): Promise<OfficialCatalogData> {
       signal: controller.signal,
       next: { revalidate: 300 },
     });
-    if (!res.ok) return { benchmarks: [], artifactMeta: {} };
-    return parseOfficialCatalogData(await res.json());
+    if (!res.ok) return { benchmarks: [], artifactMeta: {}, sha256: null };
+    const rawBytes = new Uint8Array(await res.arrayBuffer());
+    const parsed = JSON.parse(new TextDecoder().decode(rawBytes)) as unknown;
+    const sha256 = sha256HexSync(rawBytes);
+    return { ...parseOfficialCatalogData(parsed), sha256 };
   } catch {
-    return { benchmarks: [], artifactMeta: {} };
+    return { benchmarks: [], artifactMeta: {}, sha256: null };
   } finally {
     clearTimeout(timer);
   }
@@ -349,6 +377,44 @@ export async function fetchOfficialCatalogBrowser(options?: {
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchOfficialCatalogIfChanged(options?: {
+  knownSha256?: string | null;
+  hasInitialData?: boolean;
+  bundleUrl?: string;
+  metaUrl?: string | null;
+  fetchImpl?: typeof fetch;
+}): Promise<OfficialCatalogData | null> {
+  const bundleUrl = (
+    options?.bundleUrl ??
+    process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL ??
+    DEFAULT_CATALOG_BUNDLE_URL
+  ).trim();
+  if (!bundleUrl || bundleUrl === "off" || bundleUrl === "disabled") {
+    return null;
+  }
+
+  const knownSha = options?.knownSha256?.trim().toLowerCase() ?? "";
+  if (options?.hasInitialData && SHA256_HEX.test(knownSha)) {
+    const metaUrl =
+      options && "metaUrl" in options
+        ? options.metaUrl
+        : resolveCatalogMetaUrl(bundleUrl, process.env.NEXT_PUBLIC_INFERYARD_CATALOG_META_URL);
+    const remoteSha = await fetchOfficialCatalogSha256({
+      metaUrl,
+      fetchImpl: options?.fetchImpl,
+      browser: true,
+    });
+    if (!remoteSha || remoteSha === knownSha) {
+      return null;
+    }
+  }
+
+  return fetchOfficialCatalogBrowser({
+    bundleUrl,
+    fetchImpl: options?.fetchImpl,
+  });
 }
 
 export async function fetchOfficialBenchmarks(): Promise<OfficialBenchmarkEntry[]> {

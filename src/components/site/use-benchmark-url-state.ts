@@ -20,7 +20,8 @@ export function useBenchmarkUrlState() {
   const handleQueryString = useCallback((queryString: string) => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
-    setState(parseViewState(queryString));
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    setState(parseViewState(queryString, hash));
     setHydrated(true);
   }, []);
 
