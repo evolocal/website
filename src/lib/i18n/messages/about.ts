@@ -85,7 +85,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/feed",
         title: "Feed",
         description:
-          "Ongoing updates from official blogs, GitHub releases, papers, and technical discussions — filterable by topic, source, and type, plus RSS.",
+          "Ongoing updates from official blogs, GitHub releases, papers, and technical discussions — filterable by source and type, plus RSS.",
       },
     ],
     qualityHeading: "How Entries Are Verified",
@@ -100,9 +100,9 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
       },
       {
         index: "02",
-        name: "Tiered Publishing & Tagging",
+        name: "Tiered Publishing & Summaries",
         gateLabel: "TRIAGE",
-        desc: "Core official release channels publish directly; other items are reviewed, summarized, and tagged into topics before appearing.",
+        desc: "Core official release channels publish directly; other items are reviewed and summarized before appearing.",
       },
       {
         index: "03",
@@ -211,7 +211,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/feed",
         title: "最新动态",
         description:
-          "持续跟进官方博客、版本发布、论文与社区讨论，支持按专题、来源和类型筛选，并提供 RSS 订阅。",
+          "持续跟进官方博客、版本发布、论文与社区讨论，支持按来源和类型筛选，并提供 RSS 订阅。",
       },
     ],
     qualityHeading: "核实与筛选流程",
@@ -227,8 +227,8 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
       {
         index: "02",
         name: "分级发布与整理",
-        gateLabel: "审核归类",
-        desc: "少数官方核心渠道的更新直接发布；其余内容经筛选核对后上线，补充中文标题与导读并归入对应专题。",
+        gateLabel: "审核整理",
+        desc: "少数官方核心渠道的更新直接发布；其余内容经筛选核对后上线，补充中文标题与导读。",
       },
       {
         index: "03",

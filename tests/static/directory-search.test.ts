@@ -35,7 +35,6 @@ const OLLAMA_TOOL: ToolListItem = {
   stars: 120000,
   featured: true,
   verifiedAt: new Date("2026-11-01T00:00:00.000Z"),
-  topicSlugs: ["inference-engines"],
 };
 
 const CUSTOM_RAG_TOOL: ToolListItem = {
@@ -51,7 +50,6 @@ const CUSTOM_RAG_TOOL: ToolListItem = {
   stars: 500,
   featured: false,
   verifiedAt: null,
-  topicSlugs: [],
 };
 
 describe("directory search UX & parity", () => {
@@ -208,7 +206,6 @@ describe("directory search UX & parity", () => {
         stars: 80000,
         featured: true,
         verifiedAt: "2026-11-26T00:00:00.000Z",
-        topicSlugs: ["inference-engines"],
         searchTitle: toSearchField("llama.cpp", "支持 GGUF 量化模型的 C/C++ 推理引擎", "GGUF models"),
         searchBody: toSearchField("quantized GGUF inference"),
       },

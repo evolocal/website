@@ -1,0 +1,213 @@
+{
+  "tools": [
+    {
+      "slug": "localai",
+      "name": "LocalAI",
+      "tagline": "自托管的 OpenAI 兼容模型服务，用一个接口调度八十多种推理后端",
+      "summary": "LocalAI 不是单一引擎，而是自托管的模型服务层：对外 API 兼容 OpenAI 和 Anthropic 格式，背后调用 llama.cpp、vLLM、whisper.cpp 等八十多个后端，覆盖文本、图像、语音、视频。和 Ollama 相比范围宽得多，2026 年 11 月的 5.0 版又加入聊天和 add-on，更像完整平台。纯 CPU 就能运行，MIT 许可。",
+      "bestFor": "想用一套 OpenAI 风格接口同时服务文本、图像、语音模型的团队",
+      "highlights": [
+        "API 兼容 OpenAI 与 Anthropic 格式，文本、图像、语音、视频走同一套接口",
+        "80 多个后端按需拉取镜像，其中 18 个由团队用 C/C++ 自行实现",
+        "桌面应用支持 macOS 和 Linux，Windows 仍是实验性"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "macos",
+        "docker"
+      ],
+      "license": "MIT（名称与 Logo 除外）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "README 明确写不需要 GPU，CPU-only 即可运行；另有 NVIDIA、AMD、Intel、Vulkan 镜像可选",
+      "websiteUrl": "https://localai.io",
+      "repoUrl": "https://github.com/mudler/LocalAI",
+      "docsUrl": "https://localai.io/docs/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/mudler/LocalAI",
+        "https://github.com/mudler/LocalAI/releases"
+      ]
+    },
+    {
+      "slug": "koboldcpp",
+      "name": "KoboldCpp",
+      "tagline": "基于 llama.cpp 的单文件运行时，自带 WebUI 和本地 API",
+      "summary": "KoboldCpp 把 llama.cpp 编译成一个免安装的可执行文件，用来运行 GGUF 模型。和原版 llama.cpp 不同，它点开就有图形启动器，并自带 KoboldAI Lite 网页界面，面向聊天、写故事、角色扮演和本地 API。近年还加入了图像、语音生成和内置 agent，需搭配对应模型。AGPL-3.0 许可，2026 年 11 月发布 1.125.1。",
+      "bestFor": "想在图形界面里跑 GGUF 模型、做写作或角色扮演的个人用户",
+      "highlights": [
+        "单文件免安装，Windows、Linux、Apple Silicon Mac 有预编译版",
+        "CPU 即可运行，也支持 CUDA、Vulkan、ROCm、Metal 加速",
+        "README 提醒 koboldcpp.com 等仿冒站，下载只认 GitHub Releases"
+      ],
+      "category": "inference",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos",
+        "docker",
+        "android"
+      ],
+      "license": "AGPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "无显卡也能跑，另有不含 CUDA 的 nocuda 版和面向老机器的 oldpc 版；Intel Mac 需自行编译",
+      "websiteUrl": "https://koboldcpp.net",
+      "repoUrl": "https://github.com/LostRuins/koboldcpp",
+      "docsUrl": "https://github.com/LostRuins/koboldcpp/wiki",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/LostRuins/koboldcpp",
+        "https://github.com/LostRuins/koboldcpp/releases",
+        "https://koboldcpp.net"
+      ]
+    },
+    {
+      "slug": "onnx-runtime",
+      "name": "ONNX Runtime",
+      "tagline": "微软的跨平台推理引擎，通过执行提供者适配 CPU、GPU、NPU",
+      "summary": "ONNX Runtime 是微软的跨平台推理引擎，运行 ONNX 格式（跨框架交换模型的开放格式）的模型，从传统机器学习到大语言模型都能承载。它用「执行提供者」对接硬件：CUDA、DirectML、QNN、WebGPU 等按优先级排列，不支持时回落到 CPU。MIT 许可，v1.32.0 发布于 2026 年 11 月。",
+      "bestFor": "要把模型嵌进桌面、移动端应用，或想调用 NPU 加速的开发者",
+      "highlights": [
+        "官网写明可运行于 Linux、Windows、macOS、iOS、Android 和浏览器",
+        "靠执行提供者适配 CUDA、DirectML、QNN、CoreML、WebGPU，默认走 CPU",
+        "MIT 许可开源，覆盖桌面、移动端与浏览器，最新版 v1.32.0"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "ios",
+        "android",
+        "web"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "默认 CPU 即可；GPU、NPU 加速取决于所选的执行提供者和驱动",
+      "websiteUrl": "https://onnxruntime.ai/",
+      "repoUrl": "https://github.com/microsoft/onnxruntime",
+      "docsUrl": "https://onnxruntime.ai/docs/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://onnxruntime.ai/",
+        "https://github.com/microsoft/onnxruntime",
+        "https://github.com/microsoft/onnxruntime/releases",
+        "https://pypi.org/project/onnxruntime/"
+      ]
+    },
+    {
+      "slug": "tensorrt-llm",
+      "name": "TensorRT-LLM",
+      "tagline": "英伟达开源的 GPU 推理优化库，只服务自家显卡",
+      "summary": "TensorRT-LLM 是 NVIDIA 开源的推理库，建在 PyTorch 之上，面向 LLM 与视觉生成模型，只支持 NVIDIA GPU。和 vLLM、SGLang 相比，它的功能都围绕自家显卡展开：pip 安装在 Ubuntu 24.04 上测试，需要 CUDA 工具链，另有容器镜像。主体代码 Apache-2.0，LTX-2 模型目录另用带营收门槛的社区许可。",
+      "bestFor": "手里有 NVIDIA GPU、要把服务吞吐做上去的部署团队",
+      "highlights": [
+        "只支持 NVIDIA GPU；pip 安装以 Ubuntu 24.04 为测试环境，另有容器镜像",
+        "主体 Apache-2.0，仅 LTX-2 模型目录另用带营收门槛的社区许可",
+        "最新稳定版 v1.3.0 发布于 2026-11-20，v1.4.0 处于候选阶段"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "docker"
+      ],
+      "license": "Apache-2.0（个别模型目录另有社区许可）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "只支持 NVIDIA GPU，需要 CUDA 工具链；官方测试环境是 Ubuntu 24.04",
+      "websiteUrl": "https://nvidia.github.io/TensorRT-LLM/",
+      "repoUrl": "https://github.com/NVIDIA/TensorRT-LLM",
+      "docsUrl": "https://nvidia.github.io/TensorRT-LLM/installation/installation-guide.html",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/NVIDIA/TensorRT-LLM",
+        "https://github.com/NVIDIA/TensorRT-LLM/blob/main/LICENSE",
+        "https://github.com/NVIDIA/TensorRT-LLM/releases"
+      ]
+    },
+    {
+      "slug": "executetorch",
+      "name": "ExecuTorch",
+      "tagline": "PyTorch 的端侧推理栈，把模型编译成 .pte 在手机和嵌入式设备上运行",
+      "summary": "ExecuTorch 是 PyTorch 官方的端侧推理栈：先用 torch.export 导出模型并优化，再编译成 .pte 程序，部署到手机、手表、浏览器甚至微控制器，方向和 vLLM 相反：重点是运行时小、内存可控，并通过 XNNPACK、Vulkan、Core ML、Metal 等后端接入 CPU、GPU 和 NPU。BSD-3-Clause 许可。",
+      "bestFor": "要把模型放进手机 App 或嵌入式设备、离线运行的开发者",
+      "highlights": [
+        "覆盖 Android、iOS、macOS、Linux、Windows、浏览器与微控制器",
+        "后端含 XNNPACK、Vulkan、Metal、OpenVINO、Core ML 等厂商实现",
+        "BSD-3-Clause 许可，最新版 v1.6.0 发布于 2026-11-12"
+      ],
+      "category": "inference",
+      "platforms": [
+        "ios",
+        "android",
+        "macos",
+        "linux",
+        "windows",
+        "web"
+      ],
+      "license": "BSD-3-Clause",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "面向手机与嵌入式设备，不要求独立显卡；算力上限取决于目标设备",
+      "websiteUrl": "https://docs.pytorch.org/executorch/",
+      "repoUrl": "https://github.com/pytorch/executorch",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/pytorch/executorch",
+        "https://github.com/pytorch/executorch/releases"
+      ]
+    },
+    {
+      "slug": "candle",
+      "name": "candle",
+      "tagline": "Hugging Face 出品的 Rust 机器学习框架，精简、便于嵌入",
+      "summary": "candle 是 Hugging Face 用 Rust 写的机器学习框架，刻意精简：优化的 CPU 后端、CUDA 后端，外加 Metal 内核和 WASM 支持。它不是面向终端用户的推理服务，而是给开发者的积木，适合把模型嵌进 Rust 程序或网页。和 llama.cpp 相比，它更接近研究用的张量库，加载与推理流程要自己写。Apache-2.0 或 MIT 双许可。",
+      "bestFor": "想把模型嵌进 Rust 程序或网页、不想引入大型依赖的开发者",
+      "highlights": [
+        "Rust 编写，后端有 CPU、CUDA（可经 NCCL 多卡）和 WASM",
+        "在线示例有 Whisper、YOLO、Segment Anything 等，全部跑在浏览器里",
+        "GitHub 无 Releases，版本号以 crates.io 上的发布为准"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "macos",
+        "web"
+      ],
+      "license": "Apache-2.0 或 MIT 双许可",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "CPU 后端即可运行，也可以选 CUDA 后端；具体占用取决于所跑的模型",
+      "websiteUrl": "https://github.com/huggingface/candle",
+      "repoUrl": "https://github.com/huggingface/candle",
+      "docsUrl": "https://huggingface.github.io/candle/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/huggingface/candle",
+        "https://github.com/huggingface/candle/commits/main",
+        "https://crates.io/crates/candle-core"
+      ]
+    }
+  ]
+}

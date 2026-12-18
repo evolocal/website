@@ -75,7 +75,6 @@ describe("首次访问导航与列表行体验修复", () => {
       stars: null,
       featured: false,
       verifiedAt: null,
-      topicSlugs: [],
     };
 
     expect(shortLicense("Apache 2.0；Large 4 为改版 MIT，限 MaaS 业务")).toBe("Apache 2.0");

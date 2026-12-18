@@ -54,7 +54,6 @@ export interface ContentMessages {
       hardware: string;
       pricing: string;
       open: string;
-      topic: string;
     };
     filterChipTitles: {
       category: string;
@@ -62,7 +61,6 @@ export interface ContentMessages {
       pricing: string;
       hardware: string;
       open: string;
-      topic: string;
     };
     onlyOpenSource: string;
     onlyClosedSource: string;
@@ -99,7 +97,6 @@ export interface ContentMessages {
     metaDescription: (siteName: string) => string;
     headingTitle: string;
     headingNote: string;
-    topicLabel: string;
     typeLabel: string;
     sourceLabel: string;
     sortLatest: string;
@@ -110,7 +107,6 @@ export interface ContentMessages {
     totalItems: (total: number) => string;
     emptyTitle: string;
     emptyHint: string;
-    chipTopic: (name: string) => string;
     chipType: (name: string) => string;
     chipSource: (name: string | number) => string;
   };
@@ -182,9 +178,9 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
     directory: {
       metaTitle: "Directory",
       metaDescription:
-        "Filter verified local AI tools by category, platform, hardware tier, pricing, open-source status, and topic.",
+        "Filter verified local AI tools by category, platform, hardware tier, pricing, and open-source status.",
       headingTitle: "Directory",
-      headingNote: "Filter by category, platform, hardware tier, and topic",
+      headingNote: "Filter by category, platform, hardware tier, and pricing",
       searchPlaceholder: "Search directory, e.g. quantization, ollama, RAG",
       sortRecommended: "Recommended",
       sortPopular: "Popular",
@@ -206,7 +202,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         hardware: "Hardware tier",
         pricing: "Pricing",
         open: "Open source",
-        topic: "Topic",
       },
       filterChipTitles: {
         category: "Category",
@@ -214,7 +209,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         pricing: "Pricing",
         hardware: "Hardware",
         open: "Source",
-        topic: "Topic",
       },
       onlyOpenSource: "Open source only",
       onlyClosedSource: "Closed source only",
@@ -252,7 +246,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         `${siteName} feed: curated local AI releases, blog posts, papers, and discussions from vetted sources.`,
       headingTitle: "Feed",
       headingNote: "Releases, blogs, papers, and discussions",
-      topicLabel: "Topic",
       typeLabel: "Type",
       sourceLabel: "Source",
       sortLatest: "Latest",
@@ -262,8 +255,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       loadFailedFallback: "Failed to load feed index",
       totalItems: (total) => `${total} ${total === 1 ? "item" : "items"}`,
       emptyTitle: "No feed items match these filters",
-      emptyHint: "Try another topic or source, or return to the full chronological feed.",
-      chipTopic: (name) => `Topic: ${name}`,
+      emptyHint: "Try another type or source, or return to the full chronological feed.",
       chipType: (name) => `Type: ${name}`,
       chipSource: (name) => `Source: ${name}`,
     },
@@ -344,9 +336,9 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
     directory: {
       metaTitle: "工具目录",
       metaDescription:
-        "按分类、平台、算力门槛、收费模式、是否开源和所属专题筛选本地 AI 工具，每个条目都经过核实并标注了核实日期。",
+        "按分类、平台、算力门槛、收费模式和是否开源筛选本地 AI 工具，每个条目都经过核实并标注了核实日期。",
       headingTitle: "工具目录",
-      headingNote: "按分类、平台、算力门槛、所属专题筛选",
+      headingNote: "按分类、平台、算力门槛与收费模式筛选",
       searchPlaceholder: "在目录里搜索，例如：量化、ollama、RAG",
       sortRecommended: "推荐",
       sortPopular: "热门",
@@ -367,7 +359,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         hardware: "算力门槛",
         pricing: "收费模式",
         open: "是否开源",
-        topic: "所属专题",
       },
       filterChipTitles: {
         category: "分类",
@@ -375,7 +366,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         pricing: "收费",
         hardware: "算力",
         open: "开源",
-        topic: "专题",
       },
       onlyOpenSource: "只看开源",
       onlyClosedSource: "只看闭源",
@@ -413,7 +403,6 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
         `${siteName}的动态：本地 AI 领域的版本发布、博客文章、论文和讨论，来自来源白名单。`,
       headingTitle: "最新动态",
       headingNote: "版本发布、博客、论文与讨论",
-      topicLabel: "专题",
       typeLabel: "类型",
       sourceLabel: "来源",
       sortLatest: "最新在前",
@@ -423,8 +412,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       loadFailedFallback: "加载动态索引失败",
       totalItems: (total) => `共 ${total} 条动态`,
       emptyTitle: "没有符合这些条件的动态",
-      emptyHint: "换一个专题或来源，或者回到全部动态按时间浏览。",
-      chipTopic: (name) => `专题：${name}`,
+      emptyHint: "换一个类型或来源，或者回到全部动态按时间浏览。",
       chipType: (name) => `类型：${name}`,
       chipSource: (name) => `来源：${name}`,
     },

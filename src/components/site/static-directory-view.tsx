@@ -35,7 +35,6 @@ import {
   type Params,
 } from "@/modules/content/filters";
 import type { ToolFacets, ToolListItem } from "@/modules/content/queries";
-import { localizeTopicName } from "@/modules/i18n/catalog";
 import {
   interceptSamePathClick,
   loadStaticTools,
@@ -44,14 +43,13 @@ import {
 import { STATIC_PAGE_SIZE, queryStaticTools } from "@/modules/static/client-query";
 import { toToolListItem, type StaticToolRecord, type StaticToolsPayload } from "@/modules/static/types";
 
-const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open", "topic"] as const;
+const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open"] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 interface StaticDirectoryViewProps {
   initialItems: StaticToolRecord[];
   initialTotal: number;
   initialFacets: ToolFacets;
-  initialTopics: Array<{ slug: string; name: string }>;
   locale?: Locale;
 }
 
@@ -59,7 +57,6 @@ export function StaticDirectoryView({
   initialItems,
   initialTotal,
   initialFacets,
-  initialTopics,
   locale: explicitLocale,
 }: StaticDirectoryViewProps) {
   const contextLocale = useLocale();
@@ -88,7 +85,6 @@ export function StaticDirectoryView({
     !filters.pricing &&
     !filters.hardware &&
     !filters.open &&
-    !filters.topic &&
     filters.sort === "recommended" &&
     filters.page === 1;
 
@@ -113,7 +109,6 @@ export function StaticDirectoryView({
   }, [payload, retryTick, queryString, t.directory.loadFailedFallback]);
 
   const facets = payload?.facets ?? initialFacets;
-  const topicList = payload?.topics ?? initialTopics;
 
   const { items, total }: { items: ToolListItem[]; total: number } = useMemo(() => {
     if (isDefaultView) {
@@ -146,10 +141,6 @@ export function StaticDirectoryView({
         return getHardwareLabel(value as HardwareTier, locale) ?? value;
       case "open":
         return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
-      case "topic": {
-        const fallback = topicList.find((topic) => topic.slug === value)?.name ?? value;
-        return localizeTopicName(value, fallback, locale);
-      }
     }
   };
 
@@ -256,7 +247,6 @@ export function StaticDirectoryView({
               filters,
               hrefFor,
               clearHrefFor,
-              topics: topicList,
               locale,
             })}
           />

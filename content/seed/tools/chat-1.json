@@ -27,7 +27,6 @@
       "websiteUrl": "https://openwebui.com",
       "repoUrl": "https://github.com/open-webui/open-webui",
       "docsUrl": "https://docs.openwebui.com",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -64,7 +63,6 @@
       "websiteUrl": "https://cherryai.com",
       "repoUrl": "https://github.com/CherryHQ/cherry-studio",
       "docsUrl": "https://docs.cherry-ai.com",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -99,7 +97,6 @@
       "websiteUrl": "https://jan.ai",
       "repoUrl": "https://github.com/janhq/jan",
       "docsUrl": "https://docs.jan.ai/",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -137,7 +134,6 @@
       "websiteUrl": "https://chatboxai.app",
       "repoUrl": "https://github.com/chatboxai/chatbox",
       "docsUrl": "https://chatboxai.app/en/help-center",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -170,7 +166,6 @@
       "hardware": "cpu",
       "hardwareNote": "只连云端模型时本机没有算力要求；在本地跑模型时，内存和显卡需求取决于模型大小。",
       "websiteUrl": "https://msty.ai",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -204,7 +199,6 @@
       "websiteUrl": "https://www.librechat.ai",
       "repoUrl": "https://github.com/LibreChat-AI/LibreChat",
       "docsUrl": "https://www.librechat.ai/docs",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -212,176 +206,6 @@
         "https://github.com/LibreChat-AI/LibreChat",
         "https://github.com/LibreChat-AI/LibreChat/releases",
         "https://clickhouse.com/blog/librechat-open-source-agentic-data-stack"
-      ]
-    },
-    {
-      "slug": "big-agi",
-      "name": "Big-AGI",
-      "tagline": "可自托管的网页版多模型聊天界面，参数可调、模型可切换",
-      "summary": "开源的网页版聊天界面 Big-AGI 主打参数细调：对话中途可以换模型，生成参数有 40 多个可调，另有多个模型并排作答的 Beam 功能。本地模型经 Ollama、LocalAI 或 LM Studio 接入，OpenAI 兼容端点会自动识别模型。可 Docker 自托管或一键部署到 Vercel；托管版基础功能免费，Pro 订阅增加多设备同步。MIT 许可，v2.1.3 发布于 2026 年 10 月。",
-      "bestFor": "同时使用多家云端和本地模型、喜欢对比调参的重度聊天用户",
-      "highlights": [
-        "支持 Ollama、LocalAI、LM Studio 及任意 OpenAI 兼容端点",
-        "对话中途可切换模型，可调的生成参数有 40 多个",
-        "可 Docker 自托管或一键部署到 Vercel；MIT 许可"
-      ],
-      "category": "chat",
-      "platforms": [
-        "web",
-        "docker"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "freemium",
-      "hardware": "none",
-      "hardwareNote": "本身不运行模型，本地模型由 Ollama、LM Studio 等后端负责。",
-      "websiteUrl": "https://big-agi.com",
-      "repoUrl": "https://github.com/enricoros/big-AGI",
-      "docsUrl": "https://big-agi.com/docs",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/enricoros/big-AGI",
-        "https://github.com/enricoros/big-AGI/releases",
-        "https://big-agi.com/pricing"
-      ]
-    },
-    {
-      "slug": "reins",
-      "name": "Reins",
-      "tagline": "苹果设备上的本地模型聊天应用，可连 Ollama 或 LM Studio",
-      "summary": "Reins 是 Apple 平台的聊天客户端，iPhone、iPad、Mac 通用：连上自己搭的 Ollama、LM Studio 或其他 OpenAI 兼容服务即可；2.x 版还能用 MLX 在设备上直接跑模型。无需登录。注意：2.0 起闭源，GitHub 上的 GPL-3.0 代码只到 1.3.4 版；应用免费，Pro 订阅解锁什么官方未说明。最新版 2.3.3 于 2026 年 10 月发布。",
-      "bestFor": "电脑或服务器上已经跑着 Ollama，想在 iPhone 或 iPad 上接着用的人",
-      "highlights": [
-        "可连 Ollama、LM Studio 或任意 OpenAI 兼容服务，无需登录",
-        "2.x 版可用 MLX 在设备上直接运行模型，并共享到局域网",
-        "从 2.0 起闭源，GitHub 上以 GPL-3.0 公开的源码止于 1.3.4 版"
-      ],
-      "category": "chat",
-      "platforms": [
-        "ios",
-        "macos"
-      ],
-      "license": "专有软件（1.3.4 及更早版本为 GPL-3.0）",
-      "isOpenSource": false,
-      "pricing": "freemium",
-      "hardware": "cpu",
-      "hardwareNote": "作为客户端时本机不需要显卡；想在设备上直接跑 MLX 模型的话，官方没有给出内存要求。",
-      "websiteUrl": "https://getreins.app",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-12-13",
-      "evidence": [
-        "https://github.com/ibrahimcetin/reins",
-        "https://getreins.app",
-        "https://www.promptquorum.com/power-local-llm/reins-review"
-      ]
-    },
-    {
-      "slug": "alpaca",
-      "name": "Alpaca",
-      "tagline": "Linux 原生、GNOME 风格的 Ollama 聊天客户端",
-      "summary": "Alpaca 是 GTK4 和 libadwaita 写的 Linux 桌面应用，外观与 GNOME 一致，通过 Flathub 安装。它自己不运行模型，是 Ollama 客户端：可在应用内拉取、删除模型，同一段对话里能让多个模型分别作答，还能识别图片、文档和网页内容。GPL-3.0 许可，只有 Linux 版本，9.2.5 发布于 2026 年 8 月，10 月仍有提交。",
-      "bestFor": "使用 Linux 桌面、想要一个和系统风格一致的本地模型聊天应用的人",
-      "highlights": [
-        "只支持 Linux，通过 Flathub 安装，需要搭配 Ollama 使用",
-        "同一段对话里可以让多个模型分别作答",
-        "也能用自备的 API key 接 Gemini、ChatGPT 等在线服务"
-      ],
-      "category": "chat",
-      "platforms": [
-        "linux"
-      ],
-      "license": "GPL-3.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "需要系统里另外装好 Ollama，由它负责推理；Alpaca 只负责界面。",
-      "websiteUrl": "https://www.jeffser.com/alpaca/alpaca.html",
-      "repoUrl": "https://github.com/Jeffser/Alpaca",
-      "docsUrl": "https://flathub.org/apps/com.jeffser.Alpaca",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/Jeffser/Alpaca",
-        "https://github.com/Jeffser/Alpaca/releases",
-        "https://flathub.org/en/apps/com.jeffser.Alpaca"
-      ]
-    },
-    {
-      "slug": "page-assist",
-      "name": "Page Assist",
-      "tagline": "浏览器扩展形态的 Ollama 聊天界面，能和当前网页对话",
-      "summary": "Page Assist 是浏览器扩展，以侧边栏或独立网页界面的形式调用本机的 Ollama，不用 Docker。特色是“与网页对话”：让模型读取当前页面内容后回答。后端还可用 Chrome 内置的 Gemini Nano，或 LM Studio 等本地程序的兼容接口。MIT 许可，数据存在浏览器本地，只有可选的分享功能会联网。比 Open WebUI 轻得多，2026 年 11 月仍在密集更新。",
-      "bestFor": "日常泡在浏览器里、想随手调用本机 Ollama 而不另装应用的人",
-      "highlights": [
-        "支持 Chrome、Edge、Firefox、Brave、Vivaldi 等浏览器",
-        "后端可用 Ollama、Chrome 内置的 Gemini Nano 或 OpenAI 兼容接口",
-        "提供侧边栏、独立网页界面和“与网页对话”三种用法"
-      ],
-      "category": "chat",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "扩展本身不跑模型，推理由本机的 Ollama 等后端负责。",
-      "websiteUrl": "https://docs.pageassist.xyz",
-      "repoUrl": "https://github.com/n4ze3m/page-assist",
-      "docsUrl": "https://docs.pageassist.xyz",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/n4ze3m/page-assist",
-        "https://github.com/n4ze3m/page-assist/commits/main"
-      ]
-    },
-    {
-      "slug": "sillytavern",
-      "name": "SillyTavern",
-      "tagline": "面向角色扮演和深度调参的本地聊天前端，可接多种本地后端",
-      "summary": "SillyTavern 是在本机运行、浏览器打开的聊天前端，面向高级用户：围绕角色卡（一组定义 AI 行为的提示词）组织对话，支持多角色群聊、补充设定的 World Info 和采样参数预设。它自己不做推理，后端可直接选 Ollama、llama.cpp、KoboldCpp 等；扩展包括 TTS 朗读、图像生成和内置文档检索（Data Bank）。AGPL-3.0 许可，承诺永久免费，1.19.1 于 2026 年 11 月发布。",
-      "bestFor": "想和本地模型做长篇角色对话、需要精细控制提示词和采样参数的人",
-      "highlights": [
-        "本地后端可选 Ollama、llama.cpp、KoboldCpp、TabbyAPI 等",
-        "支持 Windows、macOS、Linux、Docker，需 Node.js 20 以上",
-        "内置 TTS、Stable Diffusion、FLUX、DALL-E 出图和文档检索扩展"
-      ],
-      "category": "chat",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "android",
-        "docker"
-      ],
-      "license": "AGPL-3.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "none",
-      "hardwareNote": "前端本身只要求能运行 Node.js 20 以上版本；README 建议在本地跑模型时准备至少 6GB 显存的显卡。",
-      "websiteUrl": "https://docs.sillytavern.app/",
-      "repoUrl": "https://github.com/SillyTavern/SillyTavern",
-      "docsUrl": "https://docs.sillytavern.app/",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/SillyTavern/SillyTavern",
-        "https://docs.sillytavern.app/",
-        "https://docs.sillytavern.app/usage/api-connections/"
       ]
     }
   ]

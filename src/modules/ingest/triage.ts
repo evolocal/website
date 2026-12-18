@@ -2,7 +2,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { feedItems, sources, type Database } from "@/db";
 import { feedItemSearchValues } from "@/modules/content/content-values";
-import type { FeedItemType, SourceTrust, TopicSlug } from "@/modules/content/contracts";
+import type { FeedItemType, SourceTrust } from "@/modules/content/contracts";
 
 import { errorMessage } from "./http";
 import { fetchSupplementExcerpt } from "./triage-excerpt";
@@ -36,7 +36,6 @@ export interface TriageCandidate {
   sourceTrust: SourceTrust;
   itemType: FeedItemType;
   score: number;
-  topicSlugs: string[];
   points?: number;
 }
 
@@ -71,17 +70,6 @@ const DEFAULT_ENRICH_APPROVED = 10;
 const SHORT_EXCERPT_THRESHOLD = 80;
 const LLM_TIMEOUT_MS = 30_000;
 
-const TOPIC_DESCRIPTIONS: Record<TopicSlug, string> = {
-  "getting-started": "新手入门与本地 AI 桌面体验",
-  "inference-engines": "本地推理引擎与运行时（llama.cpp、Ollama、vLLM、MLX、SGLang 等）",
-  "quantization-formats": "模型量化与格式（GGUF、AWQ、FP4/FP8、QLoRA 等）",
-  "hardware-guide": "消费级硬件与算力选型（Apple Silicon、NVIDIA/AMD GPU、CPU/NPU）",
-  "local-rag": "本地知识库与 RAG",
-  "local-coding-agents": "本地编程 Agent、浏览器 Agent 与 MCP 工具",
-  "local-image-generation": "本地图像/视频生成（ComfyUI、Flux、SD 等）",
-  "local-speech": "本地语音识别与合成（Whisper、ASR、TTS）",
-};
-
 const SYSTEM_PROMPT = [
   "你是 EvoLocal Lab（面向中文实践者的本地 AI 垂直站）的预审编辑。",
   "请按「精选实践向」标准评估候选动态，并输出严格 JSON（不要输出解释文字）。",
@@ -94,9 +82,6 @@ const SYSTEM_PROMPT = [
   "- reason: 简短中文判断理由（<= 60 字）",
   "- titleZh: 准确自然的中文标题（<= 60 字，保留常见英文项目/模型名）",
   "- summaryZh: 1～2 句中文导读（40～110 字），严格基于给定事实，禁止编造未提及的参数或功能",
-  `- topicSlugs: 从以下合法 slug 中选 1～2 个最贴切的数组：${Object.entries(TOPIC_DESCRIPTIONS)
-    .map(([slug, desc]) => `${slug}(${desc})`)
-    .join("；")}`,
 ].join("\n");
 
 const isTriageMode = (value: string): value is TriageMode => (TRIAGE_MODES as readonly string[]).includes(value);
@@ -185,7 +170,6 @@ export async function callLlmTriage(
         sourceTrust: candidate.sourceTrust,
         itemType: candidate.itemType,
         ruleScore: candidate.score,
-        currentTopicSlugs: candidate.topicSlugs,
         ...(candidate.points !== undefined ? { hnPoints: candidate.points } : {}),
       },
       recentApprovedTitles: recentApprovedTitles.slice(0, 30),
@@ -272,7 +256,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
         url: feedItems.url,
         itemType: feedItems.itemType,
         score: feedItems.score,
-        topicSlugs: feedItems.topicSlugs,
         raw: feedItems.raw,
         sourceName: sources.name,
         sourceTrust: sources.trust,
@@ -292,7 +275,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
             url: feedItems.url,
             itemType: feedItems.itemType,
             score: feedItems.score,
-            topicSlugs: feedItems.topicSlugs,
             raw: feedItems.raw,
             sourceName: sources.name,
             sourceTrust: sources.trust,
@@ -331,7 +313,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
           sourceTrust: row.sourceTrust,
           itemType: row.itemType,
           score: row.score,
-          topicSlugs: row.topicSlugs,
           points,
         },
         recentTitles,
@@ -346,7 +327,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
       };
       const titleZh = row.titleZh ?? triage.titleZh;
       const summaryZh = row.summaryZh ?? triage.summaryZh;
-      const topicSlugs = triage.topicSlugs.length > 0 ? triage.topicSlugs : row.topicSlugs;
       const outcome = resolveTriageOutcome(triage.verdict, config.mode, summary.autoApproved, config.maxAutoApprove);
       if (outcome.status === "approved") summary.autoApproved += 1;
       else if (outcome.status === "rejected") summary.autoRejected += 1;
@@ -357,7 +337,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
         .set({
           titleZh,
           summaryZh,
-          topicSlugs,
           raw: { ...(row.raw ?? {}), triage },
           ...(outcome.status === "approved"
             ? { status: "approved" as const, approvedAt: now, decidedAt: now, rejectReason: null }
@@ -400,7 +379,6 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
           sourceTrust: row.sourceTrust,
           itemType: row.itemType,
           score: row.score,
-          topicSlugs: row.topicSlugs,
         },
         recentTitles,
         config,

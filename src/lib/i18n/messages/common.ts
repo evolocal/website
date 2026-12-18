@@ -97,13 +97,6 @@ export interface CommonMessages {
   docs: {
     outlineHeading: string;
     outlineNavAria: string;
-    helpTitle: string;
-    helpDesc: string;
-    githubIssuesTitle: string;
-    githubIssuesDesc: string;
-    communityTitle: string;
-    communityDesc: string;
-    pagerAria: string;
   };
 }
 
@@ -205,13 +198,6 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     docs: {
       outlineHeading: "On this page",
       outlineNavAria: "Page outline",
-      helpTitle: "Still have questions?",
-      helpDesc: "If this guide didn't cover your setup, or a tool or flag has changed, reach out via the channels below.",
-      githubIssuesTitle: "Report on GitHub Issues",
-      githubIssuesDesc: "Report errors, share hardware benchmarks, or suggest new topics.",
-      communityTitle: "Visit EvoLocal Lab Community",
-      communityDesc: "Browse open-source repositories, data sources, and updates.",
-      pagerAria: "Adjacent pages",
     },
   },
   zh: {
@@ -311,13 +297,6 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     docs: {
       outlineHeading: "本文小节",
       outlineNavAria: "本页大纲",
-      helpTitle: "还有疑问？",
-      helpDesc: "如果这篇方案还没解决你的场景，或发现工具与参数已经变化，可以通过以下渠道直接反馈。",
-      githubIssuesTitle: "在 GitHub Issues 反馈",
-      githubIssuesDesc: "报告错漏、补充硬件实测或建议新专题。",
-      communityTitle: "访问 EvoLocal Lab 社区",
-      communityDesc: "查看开源仓库、数据源码与后续更新。",
-      pagerAria: "相邻页面",
     },
   },
 };

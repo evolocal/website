@@ -25,7 +25,6 @@
       "hardwareNote": "397B-A17B 这类写法表示总参数 397B、每个 token 激活 17B。0.8B 到 4B 适合内存较小的机器，27B 及以上建议用独立显卡或大统一内存。",
       "websiteUrl": "https://huggingface.co/Qwen",
       "docsUrl": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -63,7 +62,6 @@
       "hardwareNote": "官方称 E2B、E4B 面向手机和嵌入式设备，有 LiteRT-LM 版本；26B-A4B 是 MoE，推理时激活 3.8B 参数；26B 和 31B 的未量化权重可在单张 80GB GPU 上运行。",
       "websiteUrl": "https://gemma.ai/models/gemma-4/",
       "docsUrl": "https://huggingface.co/google/gemma-4-31B-it",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -98,7 +96,6 @@
       "hardwareNote": "官方称 Ministral 3 8B 以 FP8 精度可装进 12GB 显存；Mistral Small 4 总参数 119B，适合大显存或大统一内存设备；官方 GGUF 可在 llama.cpp、LM Studio 中运行。",
       "websiteUrl": "https://huggingface.co/mistralai",
       "docsUrl": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -131,7 +128,6 @@
       "hardwareNote": "官方最小推理示例按 8 路张量并行编写；R1-0528-Qwen3-8B 是 2025 年基于 Qwen3 的 8B 蒸馏模型，适合普通显卡。",
       "websiteUrl": "https://huggingface.co/deepseek-ai",
       "docsUrl": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -164,7 +160,6 @@
       "hardwareNote": "微软为 phi-4、Phi-4-mini 和 Phi-4-multimodal 都发布了官方 ONNX 版本和 phi-4-gguf；15B 的视觉推理模型建议用独立显卡。",
       "websiteUrl": "https://huggingface.co/microsoft/phi-4",
       "docsUrl": "https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -200,7 +195,6 @@
       "websiteUrl": "https://huggingface.co/openbmb",
       "repoUrl": "https://github.com/OpenBMB/MiniCPM",
       "docsUrl": "https://huggingface.co/openbmb/MiniCPM5-2B",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -208,177 +202,6 @@
         "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B",
         "https://huggingface.co/openbmb/MiniCPM5-2B",
         "https://huggingface.co/openbmb/MiniCPM-V-4.7-1B"
-      ]
-    },
-    {
-      "slug": "smollm",
-      "name": "SmolLM",
-      "tagline": "Hugging Face 出品的 3B 小模型，权重、数据和训练配置全部公开",
-      "summary": "Hugging Face 自训的小模型系列，权重、数据和训练配置公开。截至 2026 年 11 月，它只有 2025 年 7 月发布的 SmolLM3-3B 这一代。它是 3B 纯文本模型，可用 /think、/no_think 开关思考模式；训练上下文 64K，用 YaRN（一种外推方法）可到 128K。许可证是 Apache 2.0，本地可用 llama.cpp、ONNX、MLX。",
-      "bestFor": "想弄清小模型如何训练的研究者，以及需要一个体积小的英文助手的人",
-      "highlights": [
-        "只有 3B 一档，Apache 2.0 许可，训练细节全部公开",
-        "训练上下文 64K，YaRN 外推后可到 128K",
-        "原生支持英、法、西、德、意、葡 6 种语言，中文数据较少"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "license": "Apache 2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "cpu",
-      "hardwareNote": "3B 模型在 CPU 上可以运行，模型卡示例把设备写成 cuda 或 cpu 均可；量化版本收在官方 SmolLM3 合集里。",
-      "websiteUrl": "https://huggingface.co/HuggingFaceTB/SmolLM3-3B",
-      "docsUrl": "https://hf.co/blog/smollm3",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/HuggingFaceTB/SmolLM3-3B"
-      ]
-    },
-    {
-      "slug": "glm",
-      "name": "GLM",
-      "tagline": "智谱的开放权重模型家族，侧重代码、Agent 和中英双语场景",
-      "summary": "智谱（Z.ai）的模型家族，近几代侧重编程和 Agent 任务，中英双语。截至 2026 年 11 月，最新一代是 2026 年 8 月的 GLM-5.3：旗舰 GLM-5.3 改用自有许可证，年营收超 100 亿美元的模型即服务企业要先过安全审查；GLM-5.3-Flash 和 GLM-5 到 5.2 仍是 MIT。部署可用 vLLM、SGLang 或 Ollama。",
-      "bestFor": "想用中文模型做本地编程助手或 Agent，并且能接受较大显存占用的开发者",
-      "highlights": [
-        "GLM-5 到 GLM-5.2 和 GLM-5.3-Flash 均为 MIT 许可",
-        "GLM-5.3-Flash 总参数 320B、激活 18B，原生多模态",
-        "GLM-5.3 License 要求大型模型即服务企业先过安全审查"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "MIT（GLM-5.3 对年营收百亿美元的 MaaS 另有条款）",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "最小可本地运行的是 2025 年 4 月的 GLM-4-9B-0414，适合独立显卡；GLM-4.7-Flash 是 30B-A3B 的 MoE；GLM-5.3 旗舰需要多卡或大内存设备。",
-      "websiteUrl": "https://huggingface.co/zai-org",
-      "repoUrl": "https://github.com/zai-org/GLM-5",
-      "docsUrl": "https://huggingface.co/zai-org/GLM-5.3",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/zai-org/GLM-5.3",
-        "https://huggingface.co/zai-org/GLM-5.3-Flash",
-        "https://ollama.com/library/glm-4.7-flash"
-      ]
-    },
-    {
-      "slug": "nemotron",
-      "name": "Nemotron",
-      "tagline": "NVIDIA 的开放模型家族，面向自托管 Agent 和边缘设备",
-      "summary": "NVIDIA 面向企业自托管和边缘设备的模型家族。截至 2026 年 11 月，最新一代是 2026 年 8 月起的 Nemotron 3.5，成员有 Lightning 30B-A3B、Bolt-E4B 等。这一代改用 OpenMDW-1.1，官方写明可商用；旧款则用 NVIDIA Open Model License。可用 vLLM、SGLang 或 llama.cpp 部署。",
-      "bestFor": "手上有 NVIDIA 显卡，想在自己的设备上运行 Agent 或本地语音助手的团队",
-      "highlights": [
-        "Nemotron 3.5 改用 OpenMDW-1.1 许可，官方写明可商用",
-        "Lightning 30B-A3B 为混合架构 MoE，上下文最高 1M token",
-        "Lightning 只支持英、西、法、德、意、日 6 种语言，不含中文"
-      ],
-      "category": "models",
-      "platforms": [
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "OpenMDW-1.1（Nemotron 3.5 起，可商用）",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "Lightning 的单卡方案官方给的是 H100 或 A100 80GB，另有面向 RTX 5090、DGX Spark 的 GGUF 版本；Bolt-E4B 由 Gemma-4-E4B 继续训练而来，仓库标注 4GB。",
-      "websiteUrl": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
-      "docsUrl": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
-        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB",
-        "https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1"
-      ]
-    },
-    {
-      "slug": "muse",
-      "name": "Muse",
-      "tagline": "Meta 2026 年启用的开放权重品牌，主打消费级设备上的本地 Agent",
-      "summary": "Meta 2026 年启用的开放权重品牌。截至 2026 年 11 月，面向本地的是 8 月的 Muse Glimmer 30B：29.6B 稠密模型，上下文 131,072 token，采用 Apache 2.0，比 Llama 宽松；可用 llama.cpp、Ollama、LM Studio。旗舰 Muse Spark Open 则用 Muse Model License，需申请下载。",
-      "bestFor": "想在带独显的台式机或高配 Mac 上离线运行工具调用和 Agent 任务的开发者",
-      "highlights": [
-        "Muse Glimmer 30B 于 2026 年 8 月发布，采用 Apache 2.0",
-        "29.6B 参数，支持文字和图像输入，上下文 131,072 token",
-        "官方量化版最小一档约 17GB，面向 24GB 显存的显卡"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "Glimmer 为 Apache 2.0，Spark Open 为自有许可",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "high-end",
-      "hardwareNote": "官方给出三档：全精度面向 64GB 显存，K-Quant-Dynamic 面向 32GB，K-Quant-17GB 面向 24GB 显存；ExecuTorch 版在 M4 Max、M5 Max 上有实测。",
-      "websiteUrl": "https://dev.meta.ai/docs/muse-glimmer",
-      "docsUrl": "https://huggingface.co/meta-models/Muse-Glimmer-30B",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/meta-models/Muse-Glimmer-30B",
-        "https://dev.meta.ai/docs/muse-glimmer"
-      ]
-    },
-    {
-      "slug": "gpt-oss",
-      "name": "gpt-oss",
-      "tagline": "OpenAI 的开放权重模型系列，20b 可在 16GB 内存内运行",
-      "summary": "OpenAI 的开放权重模型系列，2025 年 8 月发布，截至 2026 年 11 月没有新一代。只有 20b 和 120b 两个 MoE 型号，均为 Apache 2.0，支持可调的推理强度和函数调用。注意两点：必须配合 harmony 对话格式，否则不能正常工作；权重以 MXFP4 量化发布，官方称 20b 可在 16GB 内存内运行。可用 Ollama、LM Studio、vLLM。",
-      "bestFor": "想在自己硬件上试用 OpenAI 的开放模型，做 Agent 或函数调用实验的开发者",
-      "highlights": [
-        "只有 20b 和 120b 两个型号，均为 Apache 2.0",
-        "gpt-oss-20b 总参数 21B、激活 3.6B，官方称可在 16GB 内存内运行",
-        "必须使用 harmony 对话格式，推理强度分低、中、高三档"
-      ],
-      "category": "models",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker"
-      ],
-      "license": "Apache 2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "官方称 gpt-oss-20b 可在 16GB 内存内运行，gpt-oss-120b 面向单张 80GB GPU（如 H100、MI300X）。",
-      "websiteUrl": "https://huggingface.co/collections/openai/gpt-oss-68911959590a1634ba11c7a4",
-      "repoUrl": "https://github.com/openai/gpt-oss",
-      "docsUrl": "https://huggingface.co/openai/gpt-oss-20b",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://huggingface.co/openai/gpt-oss-20b",
-        "https://huggingface.co/openai/gpt-oss-120b"
       ]
     }
   ]

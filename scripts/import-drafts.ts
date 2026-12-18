@@ -3,14 +3,11 @@ import { join } from "node:path";
 
 import { TOOL_CATEGORY_IDS } from "../src/modules/content/contracts";
 import { seedToolSchema } from "../src/modules/content/seed-schema";
-import { parseTopicFile } from "../src/modules/content/topic-file";
 
 const DRAFTS = "content/seed/drafts";
 const TOOLS_OUT = "content/seed/tools";
-const TOPICS_OUT = "content/seed/topics";
 
 const TOOL_FILE = /^tools\.([a-z-]+)\.json$/;
-const TOPIC_FILE = /^topic\.([a-z0-9-]+)\.md$/;
 const MAX_ISSUES_SHOWN = 4;
 
 interface Rejected {
@@ -77,28 +74,9 @@ function importTools() {
   console.log(`目录条目草稿：通过 ${accepted} 条，退回 ${rejected} 条。`);
 }
 
-function importTopics() {
-  let copied = 0;
-
-  for (const file of readdirSync(DRAFTS).filter((name) => TOPIC_FILE.test(name)).sort()) {
-    try {
-      const { meta, missingSections } = parseTopicFile(readFileSync(join(DRAFTS, file), "utf8"));
-      writeFileSync(join(TOPICS_OUT, `${meta.slug}.md`), readFileSync(join(DRAFTS, file), "utf8"));
-      copied += 1;
-      console.log(`${file} → topics/${meta.slug}.md${missingSections.length > 0 ? `（缺少小节：${missingSections.join("、")}）` : ""}`);
-    } catch (error) {
-      console.error(`${file}: 不采用，${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-
-  console.log(`专题草稿：采用 ${copied} 篇。`);
-}
-
 if (!existsSync(DRAFTS)) {
   console.log(`没有 ${DRAFTS} 目录，没有可导入的草稿。`);
 } else {
   mkdirSync(TOOLS_OUT, { recursive: true });
-  mkdirSync(TOPICS_OUT, { recursive: true });
   importTools();
-  importTopics();
 }

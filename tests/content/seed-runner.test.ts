@@ -38,10 +38,9 @@ describe("seed-runner CLI 参数与离线校验", () => {
     expect(() => parseSeedArgs(["--out"])).toThrow(/必须跟/);
   });
 
-  it("在开启数据库连接前校验全量种子内容与专题内链", () => {
+  it("在开启数据库连接前校验全量种子内容", () => {
     const bundle = loadSeedBundle(SEED_DIR);
     expect(bundle.tools.length).toBe(88);
-    expect(bundle.topics.length).toBe(8);
     expect(bundle.sources.length).toBe(31);
     expect(bundle.tools.some((tool) => tool.slug === "inferyard")).toBe(true);
   });
@@ -151,7 +150,6 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
         expect(applyReport.tools.pruned).toEqual(["gguf", "tabby"]);
         expect(applyReport.tools.added).toContain("inferyard");
         expect(applyReport.verified?.toolCount).toBe(bundle.tools.length);
-        expect(applyReport.verified?.topicCount).toBe(bundle.topics.length);
 
         const remainingTabby = await db
           .select({ slug: schema.tools.slug })

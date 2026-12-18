@@ -400,10 +400,6 @@
   .v-nav__end {
     gap: var(--space-rel-tight);
   }
-
-  main:has(.docs-route) + .v-footer {
-    padding-bottom: calc(var(--layout-bottom-bar-height) + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 @media (max-width: 60rem) {

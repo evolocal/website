@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SOURCE_TRUST_LEVELS, SOURCE_TYPES, TOPIC_SLUGS } from "./contracts";
+import { SOURCE_TRUST_LEVELS, SOURCE_TYPES } from "./contracts";
 import { httpUrlField, toolInputSchema } from "./schemas";
 
 const githubRepo = httpUrlField.refine(
@@ -26,7 +26,6 @@ export const seedSourceSchema = z.object({
   homeUrl: httpUrlField.optional(),
   trust: z.enum(SOURCE_TRUST_LEVELS),
   autoApprove: z.boolean().default(false),
-  topicHints: z.array(z.enum(TOPIC_SLUGS)).default([]),
   minScore: z.number().int().min(0).max(20).optional(),
   note: z.string().trim().max(200).optional(),
 });

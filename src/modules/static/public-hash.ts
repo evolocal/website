@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 
-import { feedItems, sources, tools, topics, type Database } from "@/db";
+import { feedItems, sources, tools, type Database } from "@/db";
 import { formatIsoDate } from "@/lib/format";
 import { readAllBlogPosts } from "@/modules/blog/store";
 import { fetchOfficialCatalogSha256 } from "@/modules/community/official-catalog";
-import { getToolEnOverlay, getTopicEnOverlay } from "@/modules/i18n/catalog";
+import { getToolEnOverlay } from "@/modules/i18n/catalog";
 import { newestFirst } from "@/modules/search/search-queries";
 
 export interface PublicContentFingerprint {
@@ -13,7 +13,6 @@ export interface PublicContentFingerprint {
   officialCatalogSha256: string | null;
   counts: {
     tools: number;
-    topics: number;
     posts: number;
     feedItems: number;
   };
@@ -21,7 +20,6 @@ export interface PublicContentFingerprint {
 
 export function hashPublicContentPayload(payload: {
   tools: unknown[];
-  topics: unknown[];
   posts: unknown[];
   postsZh?: unknown[];
   feedItems: unknown[];
@@ -38,7 +36,7 @@ export async function computePublicContentHash(
     options && "officialCatalogSha256" in options
       ? Promise.resolve(options.officialCatalogSha256 ?? null)
       : fetchOfficialCatalogSha256();
-  const [toolRows, topicRows, blogPostsEn, blogPostsZh, feedRows, officialCatalogSha256] =
+  const [toolRows, blogPostsEn, blogPostsZh, feedRows, officialCatalogSha256] =
     await Promise.all([
       db
         .select({
@@ -60,7 +58,6 @@ export async function computePublicContentHash(
           docsUrl: tools.docsUrl,
           stars: tools.stars,
           starsFetchedAt: tools.starsFetchedAt,
-          topicSlugs: tools.topicSlugs,
           featured: tools.featured,
           verifiedAt: tools.verifiedAt,
           updatedAt: tools.updatedAt,
@@ -68,11 +65,6 @@ export async function computePublicContentHash(
         .from(tools)
         .where(eq(tools.published, true))
         .orderBy(asc(tools.slug)),
-      db
-        .select({ slug: topics.slug, name: topics.name })
-        .from(topics)
-        .where(eq(topics.published, true))
-        .orderBy(asc(topics.sortOrder), asc(topics.id)),
       readAllBlogPosts("en"),
       readAllBlogPosts("zh"),
       db
@@ -91,7 +83,6 @@ export async function computePublicContentHash(
           itemType: feedItems.itemType,
           score: feedItems.score,
           isFeatured: feedItems.isFeatured,
-          topicSlugs: feedItems.topicSlugs,
         })
         .from(feedItems)
         .innerJoin(sources, eq(sources.id, feedItems.sourceId))
@@ -122,10 +113,6 @@ export async function computePublicContentHash(
       verifiedAt: row.verifiedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),
     })),
-    topics: topicRows.map((row) => ({
-      ...row,
-      enOverlay: getTopicEnOverlay(row.slug),
-    })),
     posts: blogPostsEn.map(mapPost),
     postsZh: blogPostsZh.map(mapPost),
     feedItems: feedRows.map((row) => ({
@@ -140,7 +127,6 @@ export async function computePublicContentHash(
     officialCatalogSha256,
     counts: {
       tools: toolRows.length,
-      topics: topicRows.length,
       posts: blogPostsEn.length,
       feedItems: feedRows.length,
     },

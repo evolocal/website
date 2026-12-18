@@ -1,0 +1,179 @@
+{
+  "tools": [
+    {
+      "slug": "anythingllm",
+      "name": "AnythingLLM",
+      "tagline": "自带本地模型引擎的桌面文档问答应用，可离线与自己的文档对话",
+      "summary": "AnythingLLM 是 Mintplex Labs 的 MIT 许可桌面应用，把文档拖进工作区就能提问，回答会标出引用的原文段落。它自带基于 llama.cpp 的本地引擎，不装 Ollama 也能离线运行，也可外接 Ollama、LM Studio；默认的嵌入模型（把文本转成向量）和向量库 LanceDB 都在本机。近期版本把重心移向 Agent 和技能系统，文档问答仍是基础功能。多人权限功能只在 Docker 版提供。",
+      "bestFor": "适合想在个人电脑上离线搭文档问答、不想先单独配置推理服务的用户",
+      "highlights": [
+        "MIT 许可，桌面版支持 macOS、Windows、Linux，另有 Docker 版",
+        "内置 llama.cpp 引擎，CPU 或 GPU 都能跑，也可外接 Ollama 等服务",
+        "默认嵌入模型与向量库 LanceDB 均在本机运行，桌面版另有付费的 Desktop Pro 功能"
+      ],
+      "category": "rag",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "内置引擎可在 CPU 或 GPU（CUDA、Vulkan）上运行小模型；外接服务时算力取决于对方",
+      "websiteUrl": "https://anythingllm.com/",
+      "repoUrl": "https://github.com/Mintplex-Labs/anything-llm",
+      "docsUrl": "https://docs.anythingllm.com/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/Mintplex-Labs/anything-llm",
+        "https://github.com/Mintplex-Labs/anything-llm/releases",
+        "https://anythingllm.com/"
+      ]
+    },
+    {
+      "slug": "ragflow",
+      "name": "RAGFlow",
+      "tagline": "以深度文档解析见长的开源 RAG 引擎，适合答案必须带出处的知识库",
+      "summary": "RAGFlow 是 InfiniFlow 的 Apache-2.0 项目，RAG 引擎出身：先用版面分析、OCR 和表格识别把 PDF、Word、PPT 等拆成有意义的片段，再建索引检索。它把力气花在解析环节，而不是工作流编排。2026 年 11 月的 1.0 版把方向扩展为“agent 原生数据库”，新增知识编译和多步检索。部署靠 Docker Compose，镜像目前不支持 macOS，适合文档格式复杂、对出处要求高的团队。",
+      "bestFor": "适合 PDF 里表格和扫描件多、要求答案带精确引用的企业知识库",
+      "highlights": [
+        "Apache-2.0 许可，2026 年 11 月发布 1.0 稳定版，另提供付费云服务",
+        "官方建议 4 核 CPU、16 GB 内存、50 GB 磁盘，镜像不支持 macOS",
+        "版面分析、OCR 与表格识别走 CPU 推理，对话模型可接 Ollama 或 vLLM"
+      ],
+      "category": "rag",
+      "platforms": [
+        "docker",
+        "linux",
+        "web"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "官方建议 4 核 CPU、16 GB 内存、50 GB 磁盘起步；解析走 CPU 推理，对话模型可接 Ollama、vLLM",
+      "websiteUrl": "https://ragflow.io/",
+      "repoUrl": "https://github.com/infiniflow/ragflow",
+      "docsUrl": "https://ragflow.io/docs/dev/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/infiniflow/ragflow",
+        "https://github.com/infiniflow/ragflow/releases",
+        "https://github.com/infiniflow/ragflow/blob/main/docs/guides/models/deploy_local_llm.mdx"
+      ]
+    },
+    {
+      "slug": "dify",
+      "name": "Dify",
+      "tagline": "可视化编排工作流与知识库的自托管平台，经 Docker 部署",
+      "summary": "Dify 是 LangGenius 的 LLM 应用开发平台，在可视化画布上编排工作流、Agent 和知识库。相比专注文档解析的 RAGFlow，它的重心在工作流和应用发布；模型通过 Marketplace 插件接入，包括 Ollama 这类本地推理服务。许可证在 Apache-2.0 上追加条款：不得做多租户运营，不得移除前端 LOGO 和版权信息，官网因此称它为 source-available。社区版免费自托管，云端和企业版付费。",
+      "bestFor": "适合要把知识库、工作流和 Agent 放在一起管理、并有 Docker 运维能力的团队",
+      "highlights": [
+        "社区版为 Apache-2.0 加附加条件：未经书面授权不得用于多租户环境",
+        "最低 2 核 CPU、4 GiB 内存，支持 macOS、Linux、Windows（WSL 2）",
+        "本地模型经 Marketplace 的 Ollama 插件接入，支持对话模型与文本嵌入"
+      ],
+      "category": "rag",
+      "platforms": [
+        "docker",
+        "linux",
+        "macos",
+        "windows",
+        "web"
+      ],
+      "license": "Dify 开源许可（Apache-2.0 加附加条件）",
+      "isOpenSource": false,
+      "pricing": "freemium",
+      "hardware": "none",
+      "hardwareNote": "官方最低 2 核 CPU、4 GiB 内存；平台自身不运行模型，接入本地模型时算力另计",
+      "websiteUrl": "https://dify.ai/",
+      "repoUrl": "https://github.com/langgenius/dify",
+      "docsUrl": "https://docs.dify.ai/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/langgenius/dify/blob/main/LICENSE",
+        "https://docs.dify.ai/en/getting-started/install-self-hosted/docker-compose",
+        "https://marketplace.dify.ai/plugins/langgenius/ollama"
+      ]
+    },
+    {
+      "slug": "maxkb",
+      "name": "MaxKB",
+      "tagline": "飞致云开源的企业智能体平台，从本地知识库问答起家，GPL-3.0 许可",
+      "summary": "MaxKB 是飞致云的 GPLv3 项目，早期主打本地知识库问答，现在定位为企业级智能体平台：知识库负责检索增强，工作流引擎、函数库和 MCP（让模型调用外部工具的通用协议）负责编排。和 Dify、FastGPT 相比，它用的是没有附加条件的 GPL-3.0，底层是 Django 加 pgvector。部署只需一条 docker run，内网可用离线安装包。社区版免费，专业版另售，2026 年 11 月仍在发布 LTS 版本。",
+      "bestFor": "适合想快速搭一个中文知识库问答、之后再扩展到工作流和智能体的企业团队",
+      "highlights": [
+        "GPL-3.0 许可，社区版免费自托管，另有收费的专业版",
+        "一条 docker run 即可启动，内网可用离线安装包，也可经 1Panel 应用商店安装",
+        "内置工作流引擎、函数库与 MCP 工具调用，可对接本地私有大模型"
+      ],
+      "category": "rag",
+      "platforms": [
+        "docker",
+        "linux",
+        "web"
+      ],
+      "license": "GPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "平台自身不运行模型；官方文档提供用 Ollama 离线部署模型及 GPU 加速的教程",
+      "websiteUrl": "https://maxkb.cn/",
+      "repoUrl": "https://github.com/1Panel-dev/MaxKB",
+      "docsUrl": "https://docs.fit2cloud.com/maxkb/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/1Panel-dev/MaxKB",
+        "https://github.com/1Panel-dev/MaxKB/releases",
+        "https://maxkb.cn/"
+      ]
+    },
+    {
+      "slug": "fastgpt",
+      "name": "FastGPT",
+      "tagline": "labring 开发的知识库与可视化工作流平台，中英文文档齐全，可接本地模型",
+      "summary": "FastGPT 由 labring 团队开发，用可视化工作流搭建知识库问答和 Agent，知识库用混合检索（向量与关键词并用），还能导入 CSV、XLSX 结构化问答对。路线与 Dify 相近，中英文文档并行维护，对国内模型渠道适配更细。许可证是在 Apache-2.0 上追加条件：不得用它运营类似的多人 SaaS 服务，不得移除控制台的 LOGO 与版权信息。通过 Docker Compose 部署，本地模型经 Ollama 接入。",
+      "bestFor": "适合国内团队搭建中文客服机器人或内部知识库，并用工作流串起业务流程",
+      "highlights": [
+        "许可证为 Apache-2.0 加附加条件，未经授权不得运营同类的多租户 SaaS",
+        "可在 Linux、macOS、Windows（WSL 2）部署，文档有 Ollama 接入指南",
+        "向量库默认 pgvector，也可选 Milvus；支持导入 CSV、XLSX 问答对"
+      ],
+      "category": "rag",
+      "platforms": [
+        "docker",
+        "linux",
+        "macos",
+        "windows",
+        "web"
+      ],
+      "license": "FastGPT 开源许可（Apache-2.0 加附加条件）",
+      "isOpenSource": false,
+      "pricing": "freemium",
+      "hardware": "none",
+      "hardwareNote": "官方给测试环境的最小配置为 2 核 4 GB，百万级向量建议 4 核 16 GB；不含模型推理所需算力",
+      "websiteUrl": "https://fastgpt.io/",
+      "repoUrl": "https://github.com/labring/FastGPT",
+      "docsUrl": "https://doc.fastgpt.io/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/labring/FastGPT/blob/main/LICENSE",
+        "https://doc.fastgpt.io/self-host/deploy/docker",
+        "https://doc.fastgpt.io/self-host/custom-models/ollama"
+      ]
+    }
+  ]
+}

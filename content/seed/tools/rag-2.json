@@ -1,0 +1,179 @@
+{
+  "tools": [
+    {
+      "slug": "onyx",
+      "name": "Onyx",
+      "tagline": "原名 Danswer 的开源企业搜索与问答平台，可接入 50 多个办公应用",
+      "summary": "Onyx 就是原来的 Danswer，仓库已迁到 onyx-dot-app/onyx。它连接 Slack、Google Drive、Confluence 等办公工具建立索引，提供对话式问答，权限随数据源同步。与其他平台不同，它的入口是“接上已有的工具”而非“上传文档”。核心代码为 MIT，企业版功能所在的 ee 目录另有许可证。模型可接 Ollama、vLLM 等自托管服务，适合资料分散在多个工具里的团队。",
+      "bestFor": "适合资料散落在 Slack、Confluence 等多个工具里、需要统一搜索入口的团队",
+      "highlights": [
+        "原名 Danswer；核心代码为 MIT，企业版功能所在的 ee 目录另有许可证",
+        "提供 50 多个连接器，权限随数据源同步，支持 Docker、Kubernetes、Helm 部署",
+        "Standard 模式最低 4 vCPU、10 GB 内存；另有不建索引的轻量 Lite 模式"
+      ],
+      "category": "rag",
+      "platforms": [
+        "docker",
+        "linux",
+        "macos",
+        "windows",
+        "web"
+      ],
+      "license": "MIT（核心代码）+ 企业版许可（ee 目录）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "Standard 模式最低 4 vCPU、10 GB 内存；索引与推理模型容器默认本地运行，各需 2 CPU、4 Gi",
+      "websiteUrl": "https://www.onyx.app/",
+      "repoUrl": "https://github.com/onyx-dot-app/onyx",
+      "docsUrl": "https://docs.onyx.app/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/onyx-dot-app/onyx/blob/main/LICENSE",
+        "https://docs.onyx.app/deployment/getting_started/resourcing.md",
+        "https://docs.onyx.app/admins/ai_models/ollama.md"
+      ]
+    },
+    {
+      "slug": "surfsense",
+      "name": "SurfSense",
+      "tagline": "在本机运行的 NotebookLM 替代品，离线研究文档并生成播客、闪卡",
+      "summary": "SurfSense 是 Apache-2.0 许可的桌面应用，是在自己电脑上运行、索引留在本地磁盘的 NotebookLM 替代品：把 PDF、Office 文档、图片、电子书和音频放进笔记本，用本地或云端模型提问，并生成播客、幻灯片和闪卡。它内置 llama.cpp，可挑本地 Qwen、Gemma 模型，含不依赖显卡的小模型。出售许可证的公司已于 2026 年 11 月 27 日结束运营，应用转为全部免费，由作者以个人项目继续维护。",
+      "bestFor": "适合要在本机处理保密文档、又想要 NotebookLM 式笔记本体验的个人用户",
+      "highlights": [
+        "提供 Windows、Apple Silicon Mac、Linux 安装包和 Docker 脚本",
+        "内置 llama.cpp 可离线运行，v2.4.0 起全部免费，原 BSL 改 Apache-2.0",
+        "官方托管插件与托管网页搜索已于 2026 年 11 月 27 日停止，联网搜索需自备 SearXNG"
+      ],
+      "category": "rag",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux",
+        "docker"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "内置 llama.cpp，首次需联网下载所选模型，之后可离线；提供不依赖显卡的小模型",
+      "websiteUrl": "https://www.surfsense.com/",
+      "repoUrl": "https://github.com/MODSetter/SurfSense",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/MODSetter/SurfSense",
+        "https://www.surfsense.com/pricing",
+        "https://github.com/MODSetter/SurfSense/releases/tag/v2.4.0"
+      ]
+    },
+    {
+      "slug": "privategpt",
+      "name": "PrivateGPT",
+      "tagline": "架在本地模型之上的开源 API 层，为私有数据提供检索问答与工具调用",
+      "summary": "PrivateGPT 最早是一份“断网也能和文档聊天”的脚本，现在由 Zylon 重写为 1.0：一个 API 优先的后端层，自身不运行模型，而是连接 Ollama、llama.cpp、vLLM 等兼容 OpenAI 接口的推理服务。它提供文件导入、带引用的检索、Agent 式 RAG，以及网页搜索、代码执行、MCP 连接器和 text-to-SQL 等工具。和桌面应用不同，它面向想给自己的产品接一层私有文档问答能力的开发者。",
+      "bestFor": "适合要在自己的应用里集成私有文档检索、并能自行维护推理服务的开发者",
+      "highlights": [
+        "Apache-2.0 许可，1.0.1 于 2026 年 6 月发布，此后仓库仍有持续提交",
+        "自身不跑模型，可连接任何实现 /v1/chat/completions 的 OpenAI 兼容服务",
+        "支持 Homebrew、uv 安装与 Docker，内置 MCP 连接器与 text-to-SQL"
+      ],
+      "category": "rag",
+      "platforms": [
+        "macos",
+        "linux",
+        "windows",
+        "docker"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "本身不运行模型，算力取决于所连接的 Ollama、llama.cpp、vLLM 等推理服务",
+      "websiteUrl": "https://www.privategpt.dev/",
+      "repoUrl": "https://github.com/zylon-ai/private-gpt",
+      "docsUrl": "https://docs.privategpt.dev/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/zylon-ai/private-gpt",
+        "https://github.com/zylon-ai/private-gpt/releases",
+        "https://docs.privategpt.dev/"
+      ]
+    },
+    {
+      "slug": "txtai",
+      "name": "txtai",
+      "tagline": "内置嵌入数据库的 Python 语义搜索与 RAG 框架，默认在本地加载模型",
+      "summary": "txtai 是 NeuML 维护的 Apache-2.0 框架，核心是一个嵌入数据库（向量、图、关系表合在一起），提供语义搜索、流水线、工作流和 Agent。和 LangChain 这类偏编排的框架不同，它默认把模型加载到本机运行，嵌入、转写、看图等任务不依赖外部 API，对话模型默认是本地的 Gemma。整个应用用一份 YAML 描述，既能当库调用，也能启动成带 MCP 接口的 FastAPI 服务，适合想要完全离线检索服务的开发者。",
+      "bestFor": "适合想用少量代码搭一套可完全离线的文档检索与问答服务的开发者",
+      "highlights": [
+        "Apache-2.0 许可，要 Python 3.11+，2026 年 11 月发布 v9.15.0",
+        "默认在本地加载嵌入、转写与看图模型，支持文本、音频、图像、视频索引",
+        "可用 Docker 部署，另有 JavaScript、Java、Rust、Go 绑定与 MCP 接口"
+      ],
+      "category": "rag",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows",
+        "docker"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "默认安装附带 GPU 版 PyTorch，纯 CPU 环境可改用 CPU 版；默认嵌入模型是 all-MiniLM-L6-v2",
+      "websiteUrl": "https://neuml.github.io/txtai/",
+      "repoUrl": "https://github.com/neuml/txtai",
+      "docsUrl": "https://neuml.github.io/txtai/install/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/neuml/txtai",
+        "https://github.com/neuml/txtai/releases",
+        "https://neuml.github.io/txtai/install/"
+      ]
+    },
+    {
+      "slug": "lightrag",
+      "name": "LightRAG",
+      "tagline": "港大团队提出的轻量知识图谱 RAG 框架，GraphRAG 的替代方案",
+      "summary": "LightRAG 来自香港大学的 HKUDS 团队，论文发表于 EMNLP 2025，MIT 许可。它先用模型从文档里抽出实体和关系，组成知识图谱，再与向量索引结合，按局部和全局两个层级检索；与只比向量相似度的常规 RAG 相比，它多了一层实体关系。它既能当 Python 库，也能启动带 WebUI 的服务，并支持 Docker。默认后端是 OpenAI 接口，可换 Ollama 或本地模型。",
+      "bestFor": "适合想尝试图谱式检索、关注文档之间实体关联的研究者和开发者",
+      "highlights": [
+        "MIT 许可，2026 年 11 月发布 v1.5.8，仓库提交活跃",
+        "提供 local、global、hybrid、naive、mix 五种查询模式，默认 mix",
+        "支持 Docker 与离线部署；默认的内存存储仅供小规模测试，生产环境建议 PostgreSQL"
+      ],
+      "category": "rag",
+      "platforms": [
+        "linux",
+        "macos",
+        "docker",
+        "web"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "默认调用 OpenAI 接口，本机不需要显卡；改用 Ollama 等本地模型时算力取决于模型",
+      "websiteUrl": "https://github.com/HKUDS/LightRAG",
+      "repoUrl": "https://github.com/HKUDS/LightRAG",
+      "docsUrl": "https://github.com/HKUDS/LightRAG/blob/main/docs/LightRAG-API-Server.md",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/HKUDS/LightRAG",
+        "https://github.com/HKUDS/LightRAG/releases",
+        "https://github.com/microsoft/graphrag"
+      ]
+    }
+  ]
+}

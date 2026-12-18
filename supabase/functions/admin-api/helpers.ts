@@ -172,15 +172,10 @@ function asStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string").map((s) => s.trim()).filter(Boolean);
 }
 
-function filterValidSlugs(values: string[]): string[] {
-  return [...new Set(values.filter((slug) => SLUG_RE.test(slug)))];
-}
-
 export interface ValidFeedItemEdit {
   titleZh: string | null;
   summaryZh: string | null;
   url: string;
-  topicSlugs: string[];
   itemType: string;
   isFeatured: boolean;
 }
@@ -201,13 +196,12 @@ export function validateFeedItemEdit(raw: unknown): ValidationResult<ValidFeedIt
   const itemType = asTrimmedString(obj.itemType);
   if (!FEED_ITEM_TYPES.has(itemType)) addError(errors, "itemType", "内容类型不合法");
 
-  const topicSlugs = filterValidSlugs(asStringArray(obj.topicSlugs));
   const isFeatured = Boolean(obj.isFeatured);
 
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
   }
-  return { ok: true, data: { titleZh, summaryZh, url, topicSlugs, itemType, isFeatured } };
+  return { ok: true, data: { titleZh, summaryZh, url, itemType, isFeatured } };
 }
 
 export interface ValidToolInput {
@@ -227,7 +221,6 @@ export interface ValidToolInput {
   websiteUrl: string;
   repoUrl: string | null;
   docsUrl: string | null;
-  topicSlugs: string[];
   featured: boolean;
   published: boolean;
 }
@@ -283,8 +276,6 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
   const docsUrl = asOptionalString(obj.docsUrl);
   if (docsUrl && !isHttpUrl(docsUrl)) addError(errors, "docsUrl", "文档必须是 http 或 https 链接");
 
-  const topicSlugs = filterValidSlugs(asStringArray(obj.topicSlugs));
-
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
   }
@@ -308,53 +299,7 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
       websiteUrl,
       repoUrl,
       docsUrl,
-      topicSlugs,
       featured: Boolean(obj.featured),
-      published: obj.published === undefined ? true : Boolean(obj.published),
-    },
-  };
-}
-
-export interface ValidTopicInput {
-  slug: string;
-  name: string;
-  kicker: string;
-  summary: string;
-  body: string;
-  published: boolean;
-}
-
-export function validateTopicInput(raw: unknown): ValidationResult<ValidTopicInput> {
-  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const errors: FieldErrors = {};
-
-  const slug = asTrimmedString(obj.slug);
-  if (!SLUG_RE.test(slug)) addError(errors, "slug", "slug 只允许小写字母、数字和短横线");
-
-  const name = asTrimmedString(obj.name);
-  if (name.length < 1 || name.length > 40) addError(errors, "name", "标题需 1～40 字");
-
-  const kicker = asTrimmedString(obj.kicker);
-  if (kicker.length < 1 || kicker.length > 12) addError(errors, "kicker", "短标签需 1～12 字");
-
-  const summary = asTrimmedString(obj.summary);
-  if (summary.length < 20 || summary.length > 160) addError(errors, "summary", "导读需 20～160 字");
-
-  const body = asTrimmedString(obj.body);
-  if (body.length < 500) addError(errors, "body", "正文至少 500 字");
-
-  if (Object.keys(errors).length > 0) {
-    return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
-  }
-
-  return {
-    ok: true,
-    data: {
-      slug,
-      name,
-      kicker,
-      summary,
-      body,
       published: obj.published === undefined ? true : Boolean(obj.published),
     },
   };
@@ -369,7 +314,6 @@ export interface ValidSourceInput {
   trust: string;
   autoApprove: boolean;
   enabled: boolean;
-  topicHints: string[];
   minScore: number | null;
   note: string | null;
 }
@@ -413,8 +357,6 @@ export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceI
   const note = asOptionalString(obj.note);
   if (note && note.length > 200) addError(errors, "note", "备注不超过 200 字");
 
-  const topicHints = filterValidSlugs(asStringArray(obj.topicHints));
-
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
   }
@@ -430,7 +372,6 @@ export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceI
       trust,
       autoApprove: Boolean(obj.autoApprove),
       enabled: obj.enabled === undefined ? true : Boolean(obj.enabled),
-      topicHints,
       minScore,
       note,
     },

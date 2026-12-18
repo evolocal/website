@@ -44,7 +44,6 @@ async function main() {
       `changed=${changed ? "true" : "false"}`,
       `official_catalog_sha256=${fingerprint.officialCatalogSha256 ?? ""}`,
       `tools=${fingerprint.counts.tools}`,
-      `topics=${fingerprint.counts.topics}`,
       `posts=${fingerprint.counts.posts}`,
       `feed_items=${fingerprint.counts.feedItems}`,
     ];
@@ -67,7 +66,7 @@ async function main() {
   console.log(`公开内容指纹：${fingerprint.hash}`);
   console.log(`官方目录指纹：${fingerprint.officialCatalogSha256 ?? "未获取到"}`);
   console.log(
-    `公开条目：${fingerprint.counts.tools} 个工具、${fingerprint.counts.topics} 个专题分类、${fingerprint.counts.posts} 篇博客、${fingerprint.counts.feedItems} 条动态`,
+    `公开条目：${fingerprint.counts.tools} 个工具、${fingerprint.counts.posts} 篇博客、${fingerprint.counts.feedItems} 条动态`,
   );
   if (compareUrl) {
     console.log(`线上指纹：${remoteHash ?? "未获取到（视为首次发布）"}`);

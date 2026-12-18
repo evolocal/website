@@ -2,13 +2,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { TopicMarkdown } from "@/components/ui/markdown";
-import { resolveRefs } from "@/modules/content/markdown";
+import { ArticleMarkdown } from "@/components/ui/markdown";
+import { extractHeadings } from "@/modules/content/markdown";
 
-describe("站内引用与专题 Markdown 渲染", () => {
-  it("库里找不到的引用只保留文本，不生成链接", () => {
-    const resolved = resolveRefs("[[tool:not-a-tool]]", { tool: () => null, topic: () => null });
-    expect(resolved).toBe("not a tool");
+describe("文章 Markdown 渲染与标题大纲提取", () => {
+  it("提取二级与三级标题生成与渲染锚点一致的大纲", () => {
+    const headings = extractHeadings("## [方案对比](https://example.com)\n\n### **常规三列表**\n");
+    expect(headings).toEqual([
+      { level: 2, text: "方案对比", id: "h-1" },
+      { level: 3, text: "常规三列表", id: "h-2" },
+    ]);
   });
 
   it("按列数区分常规对比表与 6 列以上宽表，且链接不透传 node 属性", () => {
@@ -28,7 +31,7 @@ describe("站内引用与专题 Markdown 渲染", () => {
       "| [llama.cpp](https://github.com/ggml-org/llama.cpp) | 推理库 | 全平台 | GGUF | 单机 | 需编译 | MIT |",
     ].join("\n");
 
-    const html = renderToStaticMarkup(createElement(TopicMarkdown, { markdown }));
+    const html = renderToStaticMarkup(createElement(ArticleMarkdown, { markdown }));
 
     expect(html).toContain('<h2 id="h-1">方案对比</h2>');
     expect(html).toContain('<h3 id="h-2">常规三列表</h3>');

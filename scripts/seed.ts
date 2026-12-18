@@ -28,13 +28,8 @@ function printReport(report: SeedExecutionReport) {
       `未改动 ${report.tools.unchanged.length} 个，` +
       `清理 ${report.tools.pruned.length} 个${formatSlugList(report.tools.pruned)}。`,
   );
-  console.log(
-    `${prefix}专题：新增 ${report.topics.added} 篇，更新 ${report.topics.updated} 篇，已存在未改动 ${report.topics.unchanged} 篇。`,
-  );
   if (report.verified) {
-    console.log(
-      `落库核验通过：tools=${report.verified.toolCount}，topics=${report.verified.topicCount}，sources=${report.verified.sourceCount}。`,
-    );
+    console.log(`落库核验通过：tools=${report.verified.toolCount}，sources=${report.verified.sourceCount}。`);
   }
 }
 
@@ -46,9 +41,6 @@ async function main() {
   }
 
   const bundle = loadSeedBundle(SEED_DIR);
-  for (const warning of bundle.warnings) {
-    console.warn(`  ! ${warning}`);
-  }
 
   if (options.emitSql) {
     const sqlText = options.dryRun

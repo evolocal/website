@@ -160,14 +160,10 @@ export async function dispatchAdminAction(
     case "queue.get": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的条目 ID", 400);
-      const [itemRes, topicsRes] = await Promise.all([
-        db.rpc("admin_get_queue_item", { p_id: id }),
-        db.from("topics").select("slug, name").order("sort_order", { ascending: true }).order("id", { ascending: true }),
-      ]);
+      const itemRes = await db.rpc("admin_get_queue_item", { p_id: id });
       if (itemRes.error) return fail(itemRes.error.message, 500);
       if (!itemRes.data) return fail("条目不存在", 404);
-      if (topicsRes.error) return fail(topicsRes.error.message, 500);
-      return ok({ item: itemRes.data, topics: topicsRes.data ?? [] });
+      return ok({ item: itemRes.data });
     }
 
     case "queue.setStatus": {
@@ -220,7 +216,6 @@ export async function dispatchAdminAction(
           url: input.url,
           canonical_url: canonicalUrl,
           dedupe_key: dedupeKey,
-          topic_slugs: input.topicSlugs,
           item_type: input.itemType,
           is_featured: input.isFeatured,
           search_title: toSearchField(current.title, input.titleZh),

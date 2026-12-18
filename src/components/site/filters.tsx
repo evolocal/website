@@ -19,7 +19,6 @@ import {
 } from "@/modules/content/contracts";
 import type { ToolFilters } from "@/modules/content/filters";
 import type { ToolFacets } from "@/modules/content/queries";
-import { localizeTopicName } from "@/modules/i18n/catalog";
 
 export interface FilterOption {
   value: string;
@@ -151,14 +150,12 @@ export function directoryFilterGroups({
   filters,
   hrefFor,
   clearHrefFor,
-  topics,
   locale = DEFAULT_LOCALE,
 }: {
   facets: ToolFacets;
   filters: ToolFilters;
   hrefFor: (key: string, value: string) => string;
   clearHrefFor: (key: string) => string;
-  topics: Array<{ slug: string; name: string }>;
   locale?: Locale;
 }): FilterGroupData[] {
   const t = getContentMessages(locale);
@@ -220,14 +217,5 @@ export function directoryFilterGroups({
     group(titles.open, "open", [
       { value: "true", label: t.directory.onlyOpenSource, count: facets.open, href: hrefFor("open", "true") },
     ]),
-    group(
-      titles.topic,
-      "topic",
-      topics.map((topic) => ({
-        value: topic.slug,
-        label: localizeTopicName(topic.slug, topic.name, locale),
-        href: hrefFor("topic", topic.slug),
-      })),
-    ),
   ];
 }
