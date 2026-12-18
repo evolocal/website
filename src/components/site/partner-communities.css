@@ -1,12 +1,12 @@
-/* Horizontal big-logo partner strip shared by landing page and /about */
+/* Frameless partner communities strip shared by landing page and /about */
 
 .v-partners {
   scroll-margin-top: var(--layout-nav-height);
-  padding-block: var(--space-4) var(--space-18);
+  padding-block: var(--space-4) var(--space-16);
 }
 
 .v-partners__head {
-  margin-bottom: var(--space-rel-block);
+  margin-bottom: var(--space-rel-cluster);
 }
 
 .v-partners__head h2 {
@@ -16,22 +16,18 @@
 .partner-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-rel-cluster);
   list-style: none;
   margin: 0;
   padding: 0;
-  border-block: 1px solid var(--rule-strong);
 }
 
 .partner-strip[data-variant="about"] {
-  border-top-color: var(--ink);
+  margin-top: var(--space-rel-tight);
 }
 
 .partner-strip__item {
   min-width: 0;
-}
-
-.partner-strip__item + .partner-strip__item {
-  border-left: 1px solid var(--rule);
 }
 
 .partner-strip__link {
@@ -40,10 +36,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-rel-cluster);
+  gap: var(--space-rel-group);
   height: 100%;
-  min-height: 152px;
-  padding: var(--space-7) var(--space-inset-nested);
+  min-height: 136px;
+  padding: var(--space-6) var(--space-inset-nested);
   color: var(--ink);
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease;
@@ -55,8 +51,10 @@
   right: var(--space-3);
   width: 14px;
   height: 14px;
-  color: var(--ink-3);
-  opacity: 0.4;
+  color: var(--seal);
+  opacity: 0;
+  transform: translate(-3px, 3px);
+  pointer-events: none;
   transition:
     opacity 150ms ease,
     color 150ms ease,
@@ -175,7 +173,7 @@
 .partner-strip__link:is(:hover, :focus-visible) .partner-strip__arrow {
   opacity: 1;
   color: var(--seal);
-  transform: translate(2px, -2px);
+  transform: translate(0, 0);
 }
 
 @media (max-width: 72rem) {
@@ -189,11 +187,6 @@
 
   .partner-strip__item:nth-child(n + 4) {
     grid-column: span 3;
-    border-top: 1px solid var(--rule);
-  }
-
-  .partner-strip__item:nth-child(4) {
-    border-left: 0;
   }
 }
 
@@ -209,37 +202,27 @@
   }
 
   .v-partners__head {
-    margin-bottom: var(--space-rel-cluster);
+    margin-bottom: var(--space-rel-group);
   }
 
   .partner-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-rel-group);
   }
 
   .partner-strip__item:nth-child(-n + 3),
   .partner-strip__item:nth-child(n + 4) {
     grid-column: auto;
-    border-left: 0;
-    border-top: 0;
-  }
-
-  .partner-strip__item:nth-child(even) {
-    border-left: 1px solid var(--rule);
-  }
-
-  .partner-strip__item:nth-child(n + 3) {
-    border-top: 1px solid var(--rule);
   }
 
   .partner-strip__item:last-child {
     grid-column: 1 / -1;
-    border-left: 0;
   }
 
   .partner-strip__link {
-    min-height: 120px;
-    padding: var(--space-5) var(--space-inset-nested-sm);
-    gap: var(--space-rel-group);
+    min-height: 112px;
+    padding: var(--space-4) var(--space-inset-nested-sm);
+    gap: var(--space-rel-tight);
   }
 
   .partner-strip__stage {
