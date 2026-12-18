@@ -64,6 +64,7 @@ export interface SearchFormProps {
   action: string;
   defaultValue?: string;
   placeholder?: string;
+  size?: "md" | "lg";
   className?: string;
   hiddenParams?: Record<string, string>;
   onSubmitQuery?: (query: string) => void;
@@ -76,6 +77,7 @@ export function SearchForm({
   action,
   defaultValue = "",
   placeholder,
+  size = "md",
   className,
   hiddenParams,
   onSubmitQuery,
@@ -172,10 +174,13 @@ export function SearchForm({
 
   function handleClear() {
     cancelPendingDebounce();
+    const hadCommitted = lastCommittedRef.current !== "" || defaultValue.trim() !== "";
     lastCommittedRef.current = "";
     if (onSubmitQuery) {
-      setDraft((prev) => ({ ...recordSearchEmission(prev, ""), value: "" }));
-      onSubmitQuery("");
+      setDraft((prev) => ({ ...(hadCommitted ? recordSearchEmission(prev, "") : prev), value: "" }));
+      if (hadCommitted) {
+        onSubmitQuery("");
+      }
       inputRef.current?.focus();
       return;
     }
@@ -197,6 +202,8 @@ export function SearchForm({
     inputRef.current?.focus();
   }
 
+  const large = size === "lg";
+
   return (
     <form
       ref={formRef}
@@ -215,7 +222,10 @@ export function SearchForm({
       <div className="relative min-w-0 flex-1">
         <Search
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-3"
+          className={cn(
+            "pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3",
+            large ? "left-4" : "left-3",
+          )}
           strokeWidth={1.5}
         />
         <input
@@ -230,8 +240,17 @@ export function SearchForm({
           placeholder={placeholder ?? t.defaultPlaceholder}
           autoComplete="off"
           className={cn(
-            "h-9 w-full rounded-none border border-ink bg-transparent pl-9 text-sm leading-9 text-ink",
-            value.length > 0 ? "pr-9" : "pr-inset-control-compact-x",
+            "w-full rounded-none border border-ink bg-transparent text-ink",
+            large
+              ? "h-12 pl-11 text-[15px] leading-12"
+              : "h-9 pl-9 text-sm leading-9",
+            value.length > 0
+              ? large
+                ? "pr-11"
+                : "pr-9"
+              : large
+                ? "pr-inset-control-x"
+                : "pr-inset-control-compact-x",
             "placeholder:text-ink-3 focus:outline-none focus-visible:relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-seal",
             "[&::-webkit-search-cancel-button]:appearance-none",
           )}
@@ -242,7 +261,10 @@ export function SearchForm({
             onClick={handleClear}
             aria-label={t.clear}
             title={t.clear}
-            className="absolute top-1/2 right-1 z-20 inline-flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-none text-ink-3 transition-colors duration-100 hover:bg-seal-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink"
+            className={cn(
+              "absolute top-1/2 z-20 inline-flex -translate-y-1/2 cursor-pointer items-center justify-center rounded-none text-ink-3 transition-colors duration-100 hover:bg-seal-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink",
+              large ? "right-2 h-8 w-8" : "right-1 h-7 w-7",
+            )}
           >
             <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
           </button>
@@ -250,7 +272,12 @@ export function SearchForm({
       </div>
       <button
         type="submit"
-        className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-none border border-l-0 border-ink bg-transparent px-inset-control-compact-x font-mono text-[13px] leading-none tracking-[0.04em] whitespace-nowrap text-ink transition-colors duration-100 hover:bg-ink hover:text-paper focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className={cn(
+          "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-none border border-l-0 border-ink font-mono text-[13px] leading-none tracking-[0.06em] whitespace-nowrap transition-colors duration-100 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+          large
+            ? "h-12 bg-ink px-6 text-paper hover:border-seal hover:bg-seal"
+            : "h-9 bg-transparent px-inset-control-compact-x text-ink hover:bg-ink hover:text-paper",
+        )}
       >
         {t.submit}
       </button>

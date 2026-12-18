@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { FeedRow } from "@/components/site/feed-row";
+import { SearchEmptyState, SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
 import { ToolRow } from "@/components/site/tool-row";
 import { Button } from "@/components/ui/button";
 import { ListRow } from "@/components/ui/list-row";
@@ -29,29 +30,6 @@ import {
 } from "@/modules/static/client-loader";
 import { STATIC_PAGE_SIZE, searchStaticSite } from "@/modules/static/client-query";
 import type { StaticBlogRecord, StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
-
-function Suggestions({ title, locale }: { title: string; locale: Locale }) {
-  const suggestions = getContentMessages(locale).search.suggestions;
-  const searchPath = localizePath("/search", locale);
-
-  return (
-    <div className="border-b border-rule py-8">
-      <p className="font-display text-xl leading-snug">{title}</p>
-      <ul className="mt-4 flex flex-wrap gap-2">
-        {suggestions.map((term) => (
-          <li key={term}>
-            <Link
-              href={asRoute(buildHref(searchPath, { q: term }))}
-              className="inline-flex items-center rounded-none border border-rule-strong px-3 py-1 text-sm leading-6 text-ink hover:border-ink hover:bg-seal-tint"
-            >
-              {term}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 interface SearchBundle {
   locale: Locale;
@@ -84,7 +62,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
   const activeBundle = bundle?.locale === locale ? bundle : null;
 
   useEffect(() => {
-    if (!q || activeBundle) return;
+    if (activeBundle) return;
     let active = true;
     Promise.all([loadStaticTools(), loadStaticBlog(locale), loadStaticFeed()])
       .then(([toolsData, blogData, feedData]) => {
@@ -104,7 +82,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     return () => {
       active = false;
     };
-  }, [q, activeBundle, retryTick, locale, t.search.loadFailedFallback]);
+  }, [activeBundle, retryTick, locale, t.search.loadFailedFallback]);
 
   const result = useMemo(() => {
     if (!q || !activeBundle) return null;
@@ -119,6 +97,10 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
   const pages = totalPages(result?.itemTotal ?? 0, STATIC_PAGE_SIZE.searchItems);
   const activeLoadError = Boolean(q) && !activeBundle ? loadError : null;
   const isLoading = Boolean(q) && !activeBundle && !activeLoadError;
+  const hitCounts =
+    result && !nothingFound
+      ? { tools: result.tools.length, posts: result.posts.length, items: result.itemTotal }
+      : null;
 
   const retryLoad = () => {
     setLoadError(null);
@@ -129,42 +111,45 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     router.push(asRoute(href), { scroll: false });
   };
 
+  const replaceNavigate = (href: string) => {
+    router.replace(asRoute(href), { scroll: false });
+  };
+
   return (
     <div onClick={(event) => interceptSamePathClick(event, searchPath, navigate)}>
       <SearchParamsSync onChange={handleQueryChange} />
-      <SearchForm
-        action={searchPath}
-        defaultValue={q}
-        className="mt-6 max-w-xl"
-        locale={locale}
-        onSubmitQuery={(query) => navigate(buildHref(searchPath, { q: query || undefined }))}
-      />
+      <SearchStage locale={locale} counts={hitCounts}>
+        <SearchForm
+          action={searchPath}
+          defaultValue={q}
+          size="lg"
+          className="w-full"
+          locale={locale}
+          debounceMs={200}
+          onDebouncedQuery={(query) => replaceNavigate(buildHref(searchPath, { q: query || undefined }))}
+          onSubmitQuery={(query) => navigate(buildHref(searchPath, { q: query || undefined }))}
+        />
+      </SearchStage>
 
       {activeLoadError ? (
-        <div className="mt-6 border-b border-rule py-8">
+        <div className="mt-rel-section border-b border-rule pb-rel-section">
           <p className="text-sm text-red">{activeLoadError}</p>
-          <Button size="sm" onClick={retryLoad} className="mt-3">
+          <Button size="sm" onClick={retryLoad} className="mt-rel-group">
             {t.common.retryLoadIndex}
           </Button>
         </div>
       ) : isLoading ? (
-        <p className="mt-6 border-b border-rule py-8 text-sm text-ink-3">{t.search.loadingIndex}</p>
+        <p className="mt-rel-section border-b border-rule pb-rel-section text-sm text-ink-3">
+          {t.search.loadingIndex}
+        </p>
       ) : result === null ? (
-        <div className="mt-6">
-          <Suggestions title={t.search.initialPromptTitle} locale={locale} />
-        </div>
+        <SearchScopeStrip locale={locale} />
       ) : nothingFound ? (
-        <div className="mt-6">
-          <div className="border-b border-rule py-8">
-            <p className="font-display text-xl leading-snug">{t.search.notFoundTitle(q)}</p>
-            <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">{t.search.notFoundHint}</p>
-          </div>
-          <Suggestions title={t.search.tryAnotherTitle} locale={locale} />
-        </div>
+        <SearchEmptyState query={q} locale={locale} />
       ) : (
-        <div className="mt-8 space-y-12">
+        <div className="mt-rel-section space-y-12">
           {result.tools.length > 0 && (
-            <section>
+            <section id="search-tools" className="scroll-mt-24">
               <SectionHeading
                 title={t.search.toolsSection}
                 note={t.search.toolsCount(result.tools.length)}
@@ -183,7 +168,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
           )}
 
           {result.posts.length > 0 && (
-            <section>
+            <section id="search-blog" className="scroll-mt-24">
               <SectionHeading title={t.search.blogSection} note={t.search.blogCount(result.posts.length)} />
               <ul>
                 {result.posts.map((post) => (
@@ -207,7 +192,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
           )}
 
           {result.items.length > 0 && (
-            <section>
+            <section id="search-feed" className="scroll-mt-24">
               <SectionHeading title={t.search.feedSection} note={t.search.feedCountNote(result.itemTotal)} />
               <ul>
                 {result.items.map((item) => (

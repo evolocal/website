@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { ActiveFilters } from "@/components/site/filters";
+import { SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
 import {
   createSearchDraftState,
@@ -259,5 +262,61 @@ describe("directory search UX & parity", () => {
     );
     expect($chipsEn("a").attr("href")).toBe("/directory?category=inference");
     expect($chipsEn("a").text()).toContain("Query: GGUF");
+  });
+
+  it("wires debounced live search into StaticSearchView, SearchPage, and DirectoryPage and renders SearchStage states", () => {
+    const staticSearchSrc = readFileSync(
+      path.resolve(process.cwd(), "src/components/site/static-search-view.tsx"),
+      "utf8",
+    );
+    expect(staticSearchSrc).toContain("debounceMs={200}");
+    expect(staticSearchSrc).toContain("onDebouncedQuery=");
+
+    const searchPageSrc = readFileSync(path.resolve(process.cwd(), "src/views/search-page.tsx"), "utf8");
+    expect(searchPageSrc).toContain("<LiveSearchForm");
+
+    const directoryPageSrc = readFileSync(path.resolve(process.cwd(), "src/views/directory-page.tsx"), "utf8");
+    expect(directoryPageSrc).toContain("<LiveSearchForm");
+
+    const $lg = load(
+      renderToStaticMarkup(
+        createElement(SearchForm, {
+          action: "/zh/search",
+          size: "lg",
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($lg('input[name="q"]').attr("class")).toContain("h-12");
+    expect($lg('button[type="submit"]').attr("class")).toContain("h-12");
+
+    const $idle = load(
+      renderToStaticMarkup(
+        createElement(
+          "div",
+          null,
+          createElement(SearchStage, { locale: "zh", counts: null }, createElement("span", null, "form")),
+          createElement(SearchScopeStrip, { locale: "zh" }),
+        ),
+      ),
+    );
+    expect($idle("a[href='/zh/search?q=ollama']")).toHaveLength(1);
+    expect($idle("a[href='/zh/directory']")).toHaveLength(1);
+    expect($idle("a[href='/zh/blog']")).toHaveLength(1);
+    expect($idle("a[href='/zh/feed']")).toHaveLength(1);
+
+    const $hits = load(
+      renderToStaticMarkup(
+        createElement(
+          SearchStage,
+          { locale: "zh", counts: { tools: 4, posts: 2, items: 0 } },
+          createElement("span", null, "form"),
+        ),
+      ),
+    );
+    expect($hits.text()).toContain("共命中 6 项");
+    expect($hits('a[href="#search-tools"]')).toHaveLength(1);
+    expect($hits('a[href="#search-blog"]')).toHaveLength(1);
+    expect($hits('a[href="#search-feed"]')).toHaveLength(0);
   });
 });

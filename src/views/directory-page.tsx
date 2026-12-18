@@ -12,7 +12,7 @@ import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
 import { Pagination } from "@/components/ui/pagination";
-import { SearchForm } from "@/components/ui/search-form";
+import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
@@ -142,7 +142,7 @@ async function DirectoryBody({
       <CommunityToolSpotlight tool={spotlightTool} locale={locale} />
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
-        <SearchForm
+        <LiveSearchForm
           action={directoryPath}
           defaultValue={filters.q}
           placeholder={t.directory.searchPlaceholder}

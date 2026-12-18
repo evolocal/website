@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { FeedRow } from "@/components/site/feed-row";
+import { SearchEmptyState, SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
 import { StaticSearchView } from "@/components/site/static-search-view";
 import { ToolRow } from "@/components/site/tool-row";
 import { ListRow } from "@/components/ui/list-row";
+import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { Pagination } from "@/components/ui/pagination";
-import { SearchForm } from "@/components/ui/search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { formatFullDate } from "@/lib/format";
@@ -29,29 +30,6 @@ export function buildSearchMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   };
 }
 
-function Suggestions({ title, locale }: { title: string; locale: Locale }) {
-  const suggestions = getContentMessages(locale).search.suggestions;
-  const searchPath = localizePath("/search", locale);
-
-  return (
-    <div className="border-b border-rule py-8">
-      <p className="font-display text-xl leading-snug">{title}</p>
-      <ul className="mt-4 flex flex-wrap gap-2">
-        {suggestions.map((term) => (
-          <li key={term}>
-            <Link
-              href={asRoute(buildHref(searchPath, { q: term }))}
-              className="inline-flex items-center rounded-none border border-rule-strong px-3 py-1 text-sm leading-6 text-ink hover:border-ink hover:bg-seal-tint"
-            >
-              {term}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 async function SearchBody({
   searchParams,
   locale,
@@ -70,27 +48,31 @@ async function SearchBody({
     result.posts.length === 0 &&
     result.items.length === 0;
   const pages = totalPages(result?.itemTotal ?? 0, PAGE_SIZE.searchItems);
+  const hitCounts =
+    result && !nothingFound
+      ? { tools: result.tools.length, posts: result.posts.length, items: result.itemTotal }
+      : null;
 
   return (
     <>
-      <SearchForm action={searchPath} defaultValue={q} className="mt-6 max-w-xl" locale={locale} />
+      <SearchStage locale={locale} counts={hitCounts}>
+        <LiveSearchForm
+          action={searchPath}
+          defaultValue={q}
+          size="lg"
+          className="w-full"
+          locale={locale}
+        />
+      </SearchStage>
 
       {result === null ? (
-        <div className="mt-6">
-          <Suggestions title={t.initialPromptTitle} locale={locale} />
-        </div>
+        <SearchScopeStrip locale={locale} />
       ) : nothingFound ? (
-        <div className="mt-6">
-          <div className="border-b border-rule py-8">
-            <p className="font-display text-xl leading-snug">{t.notFoundTitle(q)}</p>
-            <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">{t.notFoundHint}</p>
-          </div>
-          <Suggestions title={t.tryAnotherTitle} locale={locale} />
-        </div>
+        <SearchEmptyState query={q} locale={locale} />
       ) : (
-        <div className="mt-8 space-y-12">
+        <div className="mt-rel-section space-y-12">
           {result.tools.length > 0 && (
-            <section>
+            <section id="search-tools" className="scroll-mt-24">
               <SectionHeading
                 title={t.toolsSection}
                 note={t.toolsCount(result.tools.length)}
@@ -109,7 +91,7 @@ async function SearchBody({
           )}
 
           {result.posts.length > 0 && (
-            <section>
+            <section id="search-blog" className="scroll-mt-24">
               <SectionHeading title={t.blogSection} note={t.blogCount(result.posts.length)} />
               <ul>
                 {result.posts.map((post) => (
@@ -133,7 +115,7 @@ async function SearchBody({
           )}
 
           {result.items.length > 0 && (
-            <section>
+            <section id="search-feed" className="scroll-mt-24">
               <SectionHeading title={t.feedSection} note={t.feedCountNote(result.itemTotal)} />
               <ul>
                 {result.items.map((item) => (
