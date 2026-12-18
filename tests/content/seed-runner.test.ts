@@ -11,6 +11,7 @@ import * as schema from "@/db/schema";
 import { runMigrations } from "@/db/migrate";
 import { loadSeedBundle, parseSeedArgs, runSeed } from "@/modules/content/seed-runner";
 import { renderSeedApplySql, renderSeedPreviewSql } from "@/modules/content/seed-sql";
+import { importTools } from "../../scripts/import-drafts";
 
 const SEED_DIR = path.join(process.cwd(), "content/seed");
 const MIGRATIONS_DIR = path.join(process.cwd(), "drizzle");
@@ -43,6 +44,42 @@ describe("seed-runner CLI 参数与离线校验", () => {
     expect(bundle.tools.length).toBe(88);
     expect(bundle.sources.length).toBe(31);
     expect(bundle.tools.some((tool) => tool.slug === "inferyard")).toBe(true);
+  });
+
+  it("重复导入已分片分类草稿时清理旧分片、自动分片并通过种子预演校验", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "website-draft-import-"));
+    try {
+      const seedCopy = path.join(tempRoot, "seed");
+      const draftsDir = path.join(tempRoot, "drafts");
+      fs.cpSync(SEED_DIR, seedCopy, { recursive: true });
+      fs.mkdirSync(draftsDir, { recursive: true });
+
+      const toolsOutDir = path.join(seedCopy, "tools");
+      const avTools = fs
+        .readdirSync(toolsOutDir)
+        .filter((name) => /^av(?:-\d+)?\.json$/.test(name))
+        .sort()
+        .flatMap((name) => (JSON.parse(fs.readFileSync(path.join(toolsOutDir, name), "utf8")) as { tools: unknown[] }).tools);
+      expect(avTools.length).toBeGreaterThan(8);
+
+      fs.writeFileSync(
+        path.join(draftsDir, "tools.av.json"),
+        `${JSON.stringify({ category: "av", tools: avTools }, null, 2)}\n`,
+        "utf8",
+      );
+
+      const result = importTools(draftsDir, toolsOutDir);
+      expect(result.accepted).toBe(avTools.length);
+      expect(result.rejected).toBe(0);
+      expect(result.writtenFiles.length).toBeGreaterThanOrEqual(2);
+      expect(fs.existsSync(path.join(toolsOutDir, "av.json"))).toBe(false);
+
+      const bundle = loadSeedBundle(seedCopy);
+      expect(bundle.tools.length).toBe(88);
+      expect(renderSeedPreviewSql(bundle, { prune: true })).toContain("seed_tools");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });
 

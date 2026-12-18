@@ -161,13 +161,39 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
         .readdirSync(path.resolve("drizzle"))
         .filter((file) => file.endsWith(".sql"))
         .sort();
-      for (const file of migrations) {
+      const applyMigrationFile = async (file: string) => {
         const sqlText = fs.readFileSync(path.resolve("drizzle", file), "utf8");
         const statements = sqlText.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
         for (const stmt of statements) {
           await admin.query(stmt);
         }
+      };
+
+      for (const file of migrations) {
+        if (file === "0014_remove_topics.sql") {
+          // Seed pre-0014 sources to verify min_score adjusts by topic_hints length before dropping the column.
+          await admin.query(`
+            INSERT INTO public.sources (name, type, query, trust, topic_hints, min_score)
+            VALUES
+              ('Pre-0014 arXiv default', 'arxiv_query', 'abs:GGUF', 'community', '["inference-engines"]'::jsonb, 7),
+              ('Pre-0014 custom multi-hint', 'arxiv_query', 'abs:quant', 'community', '["quantization-formats","hardware-guide"]'::jsonb, 9),
+              ('Pre-0014 RSS no hints', 'rss', NULL, 'editorial', '[]'::jsonb, 4),
+              ('Pre-0014 null threshold', 'hn_query', 'ollama', 'community', '["inference-engines"]'::jsonb, NULL)
+          `);
+        }
+        await applyMigrationFile(file);
       }
+
+      const migratedThresholds = await admin.query(`
+        SELECT name, min_score FROM public.sources WHERE name LIKE 'Pre-0014 %' ORDER BY name
+      `);
+      expect(migratedThresholds.rows).toEqual([
+        { name: "Pre-0014 RSS no hints", min_score: 4 },
+        { name: "Pre-0014 arXiv default", min_score: 6 },
+        { name: "Pre-0014 custom multi-hint", min_score: 7 },
+        { name: "Pre-0014 null threshold", min_score: null },
+      ]);
+      await admin.query(`DELETE FROM public.sources WHERE name LIKE 'Pre-0014 %'`);
 
       // 0. Verify 0014_remove_topics removed topics table, RPC, and topic columns
       const removedChecks = await admin.query(`

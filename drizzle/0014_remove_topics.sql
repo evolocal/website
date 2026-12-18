@@ -2,6 +2,11 @@ DROP FUNCTION IF EXISTS "public"."admin_next_topic_sort_order"();--> statement-b
 DROP TABLE "topics" CASCADE;--> statement-breakpoint
 DROP INDEX "feed_items_topic_slugs_idx";--> statement-breakpoint
 DROP INDEX "tools_topic_slugs_idx";--> statement-breakpoint
+UPDATE "sources"
+SET "min_score" = GREATEST(0, "min_score" - jsonb_array_length("topic_hints"))
+WHERE "min_score" IS NOT NULL
+  AND jsonb_typeof("topic_hints") = 'array'
+  AND jsonb_array_length("topic_hints") > 0;--> statement-breakpoint
 ALTER TABLE "feed_items" DROP COLUMN "topic_slugs";--> statement-breakpoint
 ALTER TABLE "sources" DROP COLUMN "topic_hints";--> statement-breakpoint
 ALTER TABLE "tools" DROP COLUMN "topic_slugs";--> statement-breakpoint
