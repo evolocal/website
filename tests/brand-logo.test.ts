@@ -17,6 +17,41 @@ import { SiteHeader } from "@/components/site/site-header";
 
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 const APP_DIR = path.resolve(process.cwd(), "src/app");
+const VIEWS_DIR = path.resolve(process.cwd(), "src/views");
+
+function walkTsxFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkTsxFiles(fullPath));
+    } else if (entry.name.endsWith(".tsx")) {
+      results.push(fullPath);
+    }
+  }
+  return results.sort();
+}
+
+function extractOpenGraphBlocks(source: string): string[] {
+  const blocks: string[] = [];
+  for (const match of source.matchAll(/\bopenGraph\s*:\s*\{/g)) {
+    const start = match.index + match[0].length - 1;
+    let depth = 0;
+    let end = -1;
+    for (let i = start; i < source.length; i++) {
+      if (source[i] === "{") depth += 1;
+      else if (source[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    if (end > start) blocks.push(source.slice(start, end));
+  }
+  return blocks;
+}
 
 describe("社媒分享卡片", () => {
   it("分享卡片统一使用寄居蟹吉祥物标志", () => {
@@ -30,19 +65,24 @@ describe("社媒分享卡片", () => {
   });
 
   it("每个声明 openGraph 的页面都带分享卡片图", () => {
-    const files = [
-      path.join(APP_DIR, "(site)", "_topics", "[slug]", "page.tsx"),
-      ...readdirSync(path.resolve(process.cwd(), "src/views"))
-        .filter((name) => name.endsWith(".tsx"))
-        .map((name) => path.resolve(process.cwd(), "src/views", name)),
-    ].filter((file) => readFileSync(file, "utf8").includes("openGraph: {"));
+    const files = [...walkTsxFiles(APP_DIR), ...walkTsxFiles(VIEWS_DIR)].filter((file) =>
+      /\bopenGraph\s*:\s*\{/.test(readFileSync(file, "utf8")),
+    );
 
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const source = readFileSync(file, "utf8");
-      const blocks = source.split("openGraph: {").length - 1;
-      const wired = source.split("images: shareCardImages(),").length - 1;
-      expect(wired, `${file} 缺少分享卡片图`).toBe(blocks);
+      const blocks = extractOpenGraphBlocks(source);
+      expect(blocks.length, `${file} 未解析出 openGraph 块`).toBeGreaterThan(0);
+      const isViewFile = file.startsWith(`${VIEWS_DIR}${path.sep}`);
+      for (const block of blocks) {
+        expect(block, `${file} 缺少 openGraph.images`).toMatch(/\bimages\s*:/);
+        if (isViewFile) {
+          expect(block, `${file} 应通过 shareCardImages() 声明分享卡片图`).toMatch(
+            /\bimages\s*:\s*shareCardImages\(/,
+          );
+        }
+      }
     }
   });
 });

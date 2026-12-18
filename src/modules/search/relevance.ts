@@ -33,5 +33,5 @@ export function parseQuery(query: string): ParsedQuery | null {
   const groups = queryTokenGroups(query);
   const tsquery = buildTsqueryFromGroups(groups);
   if (!tsquery) return null;
-  return { raw: normalizeQueryText(query), tokens: groups.flat(), groups, tsquery };
+  return { raw: normalizeQueryText(query), tokens: [...new Set(groups.flat())], groups, tsquery };
 }

@@ -20,26 +20,29 @@ export function scoreBlogRecord(
   const titleWords = record.searchTitle ? record.searchTitle.split(" ") : [];
   const bodyWords = record.searchBody ? record.searchBody.split(" ") : [];
 
-  let titleHits = 0;
-  let anyHits = 0;
+  const matchedTitle = new Set<string>();
+  const matchedAny = new Set<string>();
   for (const group of queryGroups) {
-    let groupTitleHits = 0;
-    let groupAnyHits = 0;
+    let groupMatched = false;
     for (const token of group) {
-      if (titleWords.some((word) => word.startsWith(token))) {
-        groupTitleHits += 1;
-        groupAnyHits += 1;
+      if (matchedTitle.has(token)) {
+        groupMatched = true;
         continue;
       }
-      if (bodyWords.some((word) => word.startsWith(token))) {
-        groupAnyHits += 1;
+      if (titleWords.some((word) => word.startsWith(token))) {
+        matchedTitle.add(token);
+        matchedAny.add(token);
+        groupMatched = true;
+        continue;
+      }
+      if (matchedAny.has(token) || bodyWords.some((word) => word.startsWith(token))) {
+        matchedAny.add(token);
+        groupMatched = true;
       }
     }
-    if (groupAnyHits === 0) return 0;
-    titleHits += groupTitleHits;
-    anyHits += groupAnyHits;
+    if (!groupMatched) return 0;
   }
-  return titleHits * 2 + anyHits;
+  return matchedTitle.size * 2 + matchedAny.size;
 }
 
 async function readLocalizedPostFile(dirPath: string, locale: Locale): Promise<string | null> {

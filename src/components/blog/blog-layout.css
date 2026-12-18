@@ -26,7 +26,7 @@
 
   .blog-outline-mobile__summary {
     cursor: pointer;
-    padding: var(--space-3) 0;
+    padding: var(--space-inset-row-y) 0;
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.4;
@@ -45,7 +45,7 @@
   .blog-outline-mobile__link {
     display: block;
     margin-left: -1px;
-    padding: var(--space-2) 0 var(--space-2) var(--space-inset-control-compact-x);
+    padding: var(--space-inset-control-y) 0 var(--space-inset-control-y) var(--space-inset-control-compact-x);
     border-left: 2px solid transparent;
     font-size: 0.8125rem;
     line-height: 1.45;
@@ -486,13 +486,6 @@
 /* Tighten global SiteFooter top gap on blog pages so there is no dead gap below the article footer */
 main:has(.blog-route) + .v-footer {
   margin-top: var(--space-rel-chapter);
-}
-
-/* docs-layout.css hides .docs-outline at <= 70rem, but the blog page only switches to
-   the mobile outline at 64rem. Keep the sticky outline visible in the 64rem–70rem band
-   so the two-column grid never renders an empty 224px column. */
-.blog-route .docs-outline {
-  display: flex;
 }
 
 @media (max-width: 64rem) {

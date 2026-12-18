@@ -38,9 +38,13 @@ export function tokenizeGroups(text: string): string[][] {
 
 export function queryTokenGroups(query: string): string[][] {
   const groups: string[][] = [];
+  const seen = new Set<string>();
   let budget = MAX_QUERY_TOKENS;
   for (const group of tokenizeGroups(query)) {
     if (budget <= 0) break;
+    const key = group.join("\0");
+    if (seen.has(key)) continue;
+    seen.add(key);
     const slice = group.slice(0, budget);
     groups.push(slice);
     budget -= slice.length;
