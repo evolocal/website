@@ -55,27 +55,38 @@ describe("seed-runner CLI 参数与离线校验", () => {
       fs.mkdirSync(draftsDir, { recursive: true });
 
       const toolsOutDir = path.join(seedCopy, "tools");
-      const avTools = fs
-        .readdirSync(toolsOutDir)
-        .filter((name) => /^av(?:-\d+)?\.json$/.test(name))
-        .sort()
-        .flatMap((name) => (JSON.parse(fs.readFileSync(path.join(toolsOutDir, name), "utf8")) as { tools: unknown[] }).tools);
+      const readCategoryTools = (category: string) =>
+        fs
+          .readdirSync(toolsOutDir)
+          .filter((name) => new RegExp(`^${category}(?:-\\d+)?\\.json$`).test(name))
+          .sort()
+          .flatMap((name) => (JSON.parse(fs.readFileSync(path.join(toolsOutDir, name), "utf8")) as { tools: unknown[] }).tools);
+
+      const avTools = readCategoryTools("av");
+      const resourceTools = readCategoryTools("resources");
       expect(avTools.length).toBeGreaterThan(8);
+      expect(resourceTools.length).toBeGreaterThan(0);
 
       fs.writeFileSync(
         path.join(draftsDir, "tools.av.json"),
         `${JSON.stringify({ category: "av", tools: avTools }, null, 2)}\n`,
         "utf8",
       );
+      fs.writeFileSync(
+        path.join(draftsDir, "tools.resources.json"),
+        `${JSON.stringify({ category: "resources", tools: resourceTools }, null, 2)}\n`,
+        "utf8",
+      );
 
       const result = importTools(draftsDir, toolsOutDir);
-      expect(result.accepted).toBe(avTools.length);
+      expect(result.accepted).toBe(avTools.length + resourceTools.length);
       expect(result.rejected).toBe(0);
-      expect(result.writtenFiles.length).toBeGreaterThanOrEqual(2);
+      expect(result.writtenFiles.length).toBeGreaterThanOrEqual(4);
       expect(fs.existsSync(path.join(toolsOutDir, "av.json"))).toBe(false);
 
       const bundle = loadSeedBundle(seedCopy);
       expect(bundle.tools.length).toBe(88);
+      expect(bundle.tools.some((tool) => tool.category === "resources" && tool.slug === "inferyard")).toBe(true);
       expect(renderSeedPreviewSql(bundle, { prune: true })).toContain("seed_tools");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
