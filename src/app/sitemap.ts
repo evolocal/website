@@ -37,6 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...bilingualEntry("/", { changeFrequency: "daily", priority: 1 }),
     ...bilingualEntry("/directory", { changeFrequency: "daily", priority: 0.9 }),
     ...bilingualEntry("/benchmarks", { changeFrequency: "daily", priority: 0.9 }),
+    ...bilingualEntry("/benchmarks/pelican", { changeFrequency: "weekly", priority: 0.7 }),
     ...bilingualEntry("/blog", { changeFrequency: "weekly", priority: 0.9 }),
     ...bilingualEntry("/feed", { changeFrequency: "daily", priority: 0.8 }),
     ...bilingualEntry("/about", { changeFrequency: "monthly", priority: 0.4 }),

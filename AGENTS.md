@@ -36,6 +36,7 @@ The repository runs in **two modes** from the same codebase:
 ### Static Export Mode (`STATIC_EXPORT=1`)
 
 - **Maintain parity between dynamic and static public views**: Changes to filtering, sorting, pagination, facets, or search on `/directory`, `/feed`, or `/search` must update both server pages and client static views (`src/components/site/static-directory-view.tsx`, `static-feed-view.tsx`, `static-search-view.tsx`, `src/modules/static/client-query.ts`, `export-data.ts`).
+- **Keep both sitemaps in sync**: `scripts/build-static.ts` drops `src/app/sitemap.ts`, so the deployed `public/sitemap.xml` comes from `renderStaticSitemapXml` in `src/modules/static/export-data.ts`. Any route added to one sitemap must be added to the other, and asserted in `tests/static/export-data.test.ts`.
 - **Keep `stripUseCacheDirectives` in sync**: `scripts/build-static.ts` copies the repo to `.static-stage/` and regex-strips `next/cache` imports, `"use cache";`, `cacheLife(...)`, and `cacheTag(...)` from `src/modules/content/queries.ts`. If you change how caching directives are written in `queries.ts`, update `scripts/build-static.ts` accordingly.
 - **Respect Supabase connection & session-lock limits**: `src/db/client.ts` defaults to `max: 5` (dynamic) / `max: 1` (`STATIC_EXPORT=1`, paired with `experimental.cpus: 3` and `staticGenerationMaxConcurrency: 2` in `next.config.ts`) plus `connectionTimeoutMillis`, `statement_timeout`, `lock_timeout`, and `idle_in_transaction_session_timeout` — avoid overriding `DB_POOL_MAX` upward during static builds to stay within Supabase free-tier Session Pooler limits (15 connections). Always use the IPv4 Session Pooler (`5432`), never the `6543` Transaction Pooler, because `src/db/migrate.ts` and `src/modules/ingest/lock.ts` rely on Postgres session-level advisory locks.
 - **Keep `useSearchParams()` isolated**: In static client views, read query params via `src/components/ui/search-params-sync.tsx` (wrapped in its own `<Suspense fallback={null}>`) so the prerendered HTML preserves default content instead of falling back to a skeleton.
@@ -66,7 +67,18 @@ The repository runs in **two modes** from the same codebase:
 | Seed content | `content/seed/tools/*.json`, `sources.json` | Generate preview/sync SQL via `npm run db:seed -- --update --prune [--dry-run] --out=...` and execute with `npx supabase db query --remote` (or direct `npm run db:seed` for local embedded DB) |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
+| Locale routing & remembered language | `src/lib/i18n/config.ts`, `routing.ts`, `preference.ts` | Run `npm run test` after touching routing or the entry redirect |
+| UI copy (both languages) | `src/lib/i18n/messages/*.ts` | Every message key needs an `en` and a `zh` value |
+| English tool copy | `content/i18n/tools/*.en.json` | `tests/i18n/i18n.test.ts` fails until every seeded slug is covered |
 | Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+
+### Bilingual Content (EN default at `/`, ZH at `/zh`)
+
+- **Routes carry the language**: English is unprefixed, Chinese lives under `/zh`; `localizePath` / `switchLocalePath` in `src/lib/i18n/routing.ts` are the only places that add or strip the prefix. Every public page needs both a `src/app/(site)/...` and a `src/app/zh/(site)/...` entry, and `generateMetadata` must call `buildLocaleAlternates` so each language is indexed separately.
+- **Adding a blog post**: create `content/blog/<slug>/index.md` (Chinese) **and** `index.en.md` (English) with the same front matter. `readAllBlogPosts` falls back to `index.md` when a locale file is missing, so a Chinese-only post would render Chinese inside the English chrome — `tests/i18n/i18n.test.ts` fails the build until both files exist.
+- **Adding a tool**: append the entry to `content/seed/**`, then add the English copy to the matching `content/i18n/tools/*.en.json`. The same test enforces 100% slug coverage and rejects leftover CJK in English copy, so a half-translated page cannot merge.
+- **Feed items are not translated**: English shows the source's original title and excerpt, Chinese adds the AI-written `titleZh` / `summaryZh`; the feed page states this in `languageNote`. Do not machine-translate full feed bodies.
+- **Language choice is remembered client-side** (`evolocal.locale` in `localStorage`): the toggle writes it, and only the site entry `/` redirects to `/zh`. Never redirect deep links or `/zh` paths — crawlers and shared links must keep the language of the URL.
 
 ## UI & Code Conventions
 

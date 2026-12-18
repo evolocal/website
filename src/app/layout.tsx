@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Suspense } from "react";
 
+import { LocaleEntryRedirect } from "@/components/site/locale-entry-redirect";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PageScrollbar, PageScrollbarProvider } from "@/components/ui/scroll-area";
 import { LocaleProvider } from "@/lib/i18n/context";
+import { LOCALE_ENTRY_SCRIPT } from "@/lib/i18n/entry-script";
 import { getSiteMeta } from "@/lib/site";
 
 import "./globals.css";
@@ -65,8 +68,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${grotesk.variable} ${geologica.variable} ${jetbrainsMono.variable} ${chakraPetch.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_ENTRY_SCRIPT }} />
         <ThemeProvider>
           <LocaleProvider locale="en">
+            <Suspense fallback={null}>
+              <LocaleEntryRedirect />
+            </Suspense>
             <PageScrollbarProvider>
               {children}
               <PageScrollbar />

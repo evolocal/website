@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { writeLocalePreference } from "@/lib/i18n/preference";
 import { localizePath, switchLocalePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
 import { asRoute } from "@/lib/routes";
@@ -100,7 +101,10 @@ function MountedDrawerLanguageLink({
       href={asRoute(href)}
       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
       className="v-nav__drawer-link"
-      onClick={onSelect}
+      onClick={() => {
+        writeLocalePreference(targetLocale);
+        onSelect();
+      }}
     >
       {t.language.switchToLabel}
     </Link>
@@ -355,7 +359,10 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                       href={asRoute(localizePath("/", targetLocale))}
                       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
                       className="v-nav__drawer-link"
-                      onClick={() => setMenuOpen(false)}
+                      onClick={() => {
+                        writeLocalePreference(targetLocale);
+                        setMenuOpen(false);
+                      }}
                     >
                       {t.language.switchToLabel}
                     </Link>
