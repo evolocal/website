@@ -92,6 +92,13 @@
       "when": 1797511062815,
       "tag": "0012_feedback_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797572569753,
+      "tag": "0013_community_aggregates_materialized",
+      "breakpoints": true
     }
   ]
 }
