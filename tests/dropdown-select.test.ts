@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildFacetDropdownOptions } from "@/components/site/benchmarks-toolbar";
 import {
   DropdownSelect,
+  computeDropdownMenuMaxHeight,
   findNextDropdownIndex,
   findTypeaheadOptionIndex,
   type DropdownSelectOption,
@@ -33,6 +34,13 @@ describe("DropdownSelect keyboard & typeahead helpers", () => {
     expect(findTypeaheadOptionIndex(SAMPLE_OPTIONS, "rtx", 0)).toBe(3);
     expect(findTypeaheadOptionIndex(SAMPLE_OPTIONS, "5090", 0)).toBe(2);
     expect(findTypeaheadOptionIndex(SAMPLE_OPTIONS, "nonexistent", 0)).toBe(-1);
+  });
+
+  it("clamps menu viewport max-height to available vertical space in short viewports", () => {
+    expect(computeDropdownMenuMaxHeight(500)).toBe(272);
+    expect(computeDropdownMenuMaxHeight(202)).toBe(196);
+    expect(computeDropdownMenuMaxHeight(120.8)).toBe(114);
+    expect(computeDropdownMenuMaxHeight(40)).toBe(72);
   });
 });
 

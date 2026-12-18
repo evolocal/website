@@ -48,8 +48,18 @@ export interface DropdownSelectProps {
 
 const VIEWPORT_MARGIN_PX = 16;
 const STICKY_HEADER_CLEARANCE_PX = 88;
+const DEFAULT_MENU_MAX_HEIGHT_PX = 272;
+const MIN_MENU_HEIGHT_PX = 72;
+const MENU_OFFSET_AND_BORDER_PX = 6;
 const TYPEAHEAD_RESET_MS = 500;
 const SCROLLABLE_THRESHOLD = 7;
+
+export function computeDropdownMenuMaxHeight(availableSpace: number): number {
+  return Math.min(
+    DEFAULT_MENU_MAX_HEIGHT_PX,
+    Math.max(MIN_MENU_HEIGHT_PX, Math.floor(availableSpace - MENU_OFFSET_AND_BORDER_PX)),
+  );
+}
 
 export function findNextDropdownIndex(
   currentIndex: number,
@@ -118,6 +128,7 @@ export function DropdownSelect({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -200,14 +211,22 @@ export function DropdownSelect({
 
     panel.dataset.side = "bottom";
     panel.style.transform = "";
+    if (viewportRef.current) {
+      viewportRef.current.style.maxHeight = "";
+    }
 
     const triggerRect = trigger.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
     const spaceBelow = window.innerHeight - triggerRect.bottom - VIEWPORT_MARGIN_PX;
     const spaceAbove = triggerRect.top - STICKY_HEADER_CLEARANCE_PX;
+    const flipUp = spaceBelow < panelRect.height && spaceAbove > spaceBelow;
 
-    if (spaceBelow < panelRect.height && spaceAbove > spaceBelow) {
+    if (flipUp) {
       panel.dataset.side = "top";
+    }
+    if (viewportRef.current) {
+      const availableSpace = flipUp ? spaceAbove : spaceBelow;
+      viewportRef.current.style.maxHeight = `${computeDropdownMenuMaxHeight(availableSpace)}px`;
     }
 
     const updatedRect = panel.getBoundingClientRect();
@@ -409,6 +428,7 @@ export function DropdownSelect({
             variant="menu"
             overscrollContain
             padEdge={false}
+            viewportRef={viewportRef}
             viewportClassName="max-h-[272px]"
           >
             <div
