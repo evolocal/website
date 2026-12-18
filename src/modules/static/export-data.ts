@@ -13,6 +13,7 @@ import type { FeedFacets, ToolFacets } from "@/modules/content/queries";
 import { escapeXml, renderRssXml } from "@/modules/content/rss";
 import { getToolEnglishSearchFields } from "@/modules/i18n/catalog";
 import { approvedItem, newestFirst, publishedTool, starsFirst, verifiedFirst } from "@/modules/search/search-queries";
+import { mergeSearchFields } from "@/modules/search/tokenize";
 
 import { computePublicContentHash } from "./public-hash";
 import type {
@@ -269,8 +270,8 @@ export async function exportStaticArtifacts(
       stars: row.stars,
       featured: row.featured,
       verifiedAt: row.verifiedAt?.toISOString() ?? null,
-      searchTitle: [row.searchTitle, enSearch.searchTitle].filter(Boolean).join(" "),
-      searchBody: [row.searchBody, enSearch.searchBody].filter(Boolean).join(" "),
+      searchTitle: mergeSearchFields(row.searchTitle, enSearch.searchTitle),
+      searchBody: mergeSearchFields(row.searchBody, enSearch.searchBody),
     };
   });
 

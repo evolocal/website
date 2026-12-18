@@ -12,6 +12,64 @@
   padding: var(--space-inset-page-y) var(--space-inset-page-x) 0;
 }
 
+/* Mobile-only article outline: the sticky right outline is hidden below 64rem. */
+.blog-outline-mobile {
+  display: none;
+}
+
+@media (max-width: 64rem) {
+  .blog-outline-mobile {
+    display: block;
+    margin-top: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .blog-outline-mobile__summary {
+    cursor: pointer;
+    padding: var(--space-inset-row-y) 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .blog-outline-mobile__list {
+    list-style: none;
+    margin: 0 0 var(--space-rel-cluster);
+    padding: 0;
+    border-left: 1px solid var(--rule);
+  }
+
+  .blog-outline-mobile__link {
+    display: block;
+    margin-left: -1px;
+    padding: var(--space-inset-control-y) 0 var(--space-inset-control-y) var(--space-inset-control-compact-x);
+    border-left: 2px solid transparent;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .blog-outline-mobile__link:hover {
+    color: var(--ink);
+  }
+
+  .blog-outline-mobile__summary:focus-visible,
+  .blog-outline-mobile__link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .blog-outline-mobile__list li[data-level="3"] .blog-outline-mobile__link {
+    padding-left: var(--space-rel-block);
+    font-size: 0.78125rem;
+  }
+}
+
 /* Two-column editorial reading layout for /blog/[slug] body + sticky outline */
 .blog-grid {
   display: grid;

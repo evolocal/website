@@ -10,7 +10,7 @@ import {
   searchTools,
 } from "../src/modules/search/search-queries";
 
-const TERMS = ["量化", "ollama", "RAG"];
+const TERMS = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["量化", "ollama", "RAG"];
 
 function describe(rows: Array<{ name?: string; title?: string; titleZh?: string | null }>): string {
   const names = rows.map((row) => row.name ?? row.titleZh ?? row.title ?? "");

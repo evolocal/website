@@ -22,7 +22,7 @@ import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { atRequestTime } from "@/lib/request-time";
 import { asRoute } from "@/lib/routes";
-import { SITE_URL } from "@/lib/site";
+import { shareCardImages, SITE_URL } from "@/lib/site";
 import {
   getHardwareHint,
   getHardwareLabel,
@@ -53,6 +53,7 @@ export async function buildToolDetailMetadata(
     description: tool.summary.slice(0, 150),
     alternates: buildLocaleAlternates(`/tools/${slug}`, locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       url: canonical,
