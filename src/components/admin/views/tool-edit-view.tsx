@@ -14,11 +14,10 @@ import {
   createToolApi,
   deleteToolApi,
   fetchTool,
-  fetchToolMeta,
   setToolPublishedApi,
   updateToolApi,
 } from "@/modules/admin/client-api";
-import type { AdminToolDetailRow, TopicRef } from "@/modules/admin/client-types";
+import type { AdminToolDetailRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
   HARDWARE_LABELS,
@@ -41,8 +40,7 @@ export function ToolEditView({ id }: { id?: number }) {
   const isNew = id === undefined;
 
   const [tool, setTool] = useState<AdminToolDetailRow | null>(null);
-  const [topics, setTopics] = useState<TopicRef[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<ActionState | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,45 +61,37 @@ export function ToolEditView({ id }: { id?: number }) {
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [docsUrl, setDocsUrl] = useState("");
-  const [topicSlugs, setTopicSlugs] = useState<string[]>([]);
   const [featured, setFeatured] = useState(false);
   const [published, setPublished] = useState(true);
 
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    if (isNew) return;
     let cancelled = false;
     const run = async () => {
-      if (isNew) {
-        const res = await fetchToolMeta();
-        if (cancelled) return;
-        setTopics(res.topics);
-      } else {
-        const res = await fetchTool(id);
-        if (cancelled) return;
-        const t = res.tool;
-        setTool(t);
-        setTopics(res.topics);
-        setSlug(t.slug);
-        setName(t.name);
-        setTagline(t.tagline);
-        setSummary(t.summary);
-        setBestFor(t.best_for);
-        setHighlightsText((t.highlights ?? []).join("\n"));
-        setCategory(t.category);
-        setPlatforms(t.platforms ?? []);
-        setLicense(t.license);
-        setIsOpenSource(t.is_open_source);
-        setPricing(t.pricing);
-        setHardware(t.hardware);
-        setHardwareNote(t.hardware_note ?? "");
-        setWebsiteUrl(t.website_url);
-        setRepoUrl(t.repo_url ?? "");
-        setDocsUrl(t.docs_url ?? "");
-        setTopicSlugs(t.topic_slugs ?? []);
-        setFeatured(t.featured);
-        setPublished(t.published);
-      }
+      const res = await fetchTool(id);
+      if (cancelled) return;
+      const t = res.tool;
+      setTool(t);
+      setSlug(t.slug);
+      setName(t.name);
+      setTagline(t.tagline);
+      setSummary(t.summary);
+      setBestFor(t.best_for);
+      setHighlightsText((t.highlights ?? []).join("\n"));
+      setCategory(t.category);
+      setPlatforms(t.platforms ?? []);
+      setLicense(t.license);
+      setIsOpenSource(t.is_open_source);
+      setPricing(t.pricing);
+      setHardware(t.hardware);
+      setHardwareNote(t.hardware_note ?? "");
+      setWebsiteUrl(t.website_url);
+      setRepoUrl(t.repo_url ?? "");
+      setDocsUrl(t.docs_url ?? "");
+      setFeatured(t.featured);
+      setPublished(t.published);
       setLoadError(null);
     };
     void run()
@@ -141,7 +131,6 @@ export function ToolEditView({ id }: { id?: number }) {
       websiteUrl,
       repoUrl,
       docsUrl,
-      topicSlugs,
       featured,
       published,
     };
@@ -310,27 +299,6 @@ export function ToolEditView({ id }: { id?: number }) {
                 {errorFor(status, "platforms") && (
                   <p className="text-xs text-red">{errorFor(status, "platforms")}</p>
                 )}
-              </fieldset>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-ink">关联专题</legend>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {topics.map((t) => (
-                    <CheckboxField
-                      key={t.slug}
-                      checked={topicSlugs.includes(t.slug)}
-                      onChange={(e) =>
-                        setTopicSlugs((prev) =>
-                          e.target.checked
-                            ? [...new Set([...prev, t.slug])]
-                            : prev.filter((slugItem) => slugItem !== t.slug),
-                        )
-                      }
-                    >
-                      {t.name}
-                    </CheckboxField>
-                  ))}
-                </div>
               </fieldset>
             </section>
 

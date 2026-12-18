@@ -25,7 +25,6 @@
       "websiteUrl": "https://www.comfy.org",
       "repoUrl": "https://github.com/Comfy-Org/ComfyUI",
       "docsUrl": "https://docs.comfy.org",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -61,7 +60,6 @@
       "websiteUrl": "https://invoke.ai",
       "repoUrl": "https://github.com/invoke-ai/InvokeAI",
       "docsUrl": "https://invoke.ai/start-here/installation/",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -97,7 +95,6 @@
       "websiteUrl": "https://swarmui.net/",
       "repoUrl": "https://github.com/mcmonkeyprojects/SwarmUI",
       "docsUrl": "https://github.com/mcmonkeyprojects/SwarmUI/blob/master/docs/README.md",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -133,7 +130,6 @@
       "websiteUrl": "https://github.com/Haoming02/sd-webui-forge-classic",
       "repoUrl": "https://github.com/Haoming02/sd-webui-forge-classic",
       "docsUrl": "https://github.com/Haoming02/sd-webui-forge-classic/wiki",
-      "topicSlugs": [],
       "featured": false,
       "published": true,
       "verifiedAt": "2026-12-13",
@@ -168,7 +164,6 @@
       "websiteUrl": "https://www.interstice.cloud",
       "repoUrl": "https://github.com/Acly/krita-ai-diffusion",
       "docsUrl": "https://docs.interstice.cloud/installation",
-      "topicSlugs": [],
       "featured": true,
       "published": true,
       "verifiedAt": "2026-11-27",
@@ -176,181 +171,6 @@
         "https://github.com/Acly/krita-ai-diffusion",
         "https://github.com/Acly/krita-ai-diffusion/releases",
         "https://www.interstice.cloud"
-      ]
-    },
-    {
-      "slug": "draw-things",
-      "name": "Draw Things",
-      "tagline": "苹果设备上的本地出图应用，iPhone、iPad、Mac 通用",
-      "summary": "iPhone、iPad 和 Mac 上的出图应用，Draw Things 在模型下载到设备后可断网生成，另带图生视频和无限画布，还能在本机训练 LoRA（一种小型微调模型）。它并非完整开源：推理、采样器和训练器的代码以 GPL-3.0 放在 GitHub，其余部分闭源。免费版已含本地生成和 LoRA 训练；每月 8.99 美元的 Draw Things+ 卖的是云端算力，只想本地使用可以不订。",
-      "bestFor": "手上只有苹果设备、不想折腾 Python 环境的用户",
-      "highlights": [
-        "同一款应用覆盖 iOS、iPadOS 与 macOS，生成在本机完成",
-        "公开仓库只含推理、采样与训练代码，另提供可自建的 macOS 命令行版",
-        "另有面向 NVIDIA 显卡的 Linux 服务器版和 Docker 镜像，可供 App 连接"
-      ],
-      "category": "image",
-      "platforms": [
-        "macos",
-        "ios"
-      ],
-      "license": "专有软件（推理、采样与训练部分代码为 GPL-3.0）",
-      "isOpenSource": false,
-      "pricing": "freemium",
-      "hardware": "gpu",
-      "websiteUrl": "https://drawthings.ai",
-      "repoUrl": "https://github.com/drawthingsai/draw-things-community",
-      "docsUrl": "https://docs.drawthings.ai",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://drawthings.ai/pricing",
-        "https://github.com/drawthingsai/draw-things-community",
-        "https://drawthings.ai"
-      ]
-    },
-    {
-      "slug": "diffusers",
-      "name": "Diffusers",
-      "tagline": "Hugging Face 的扩散模型 Python 库，几行代码即可出图",
-      "summary": "Hugging Face 维护的 Python 库，Diffusers 把扩散模型封装成 DiffusionPipeline：几行代码即可完成文生图、图生图或局部重绘，也能直接加载 LoRA 等适配器。它没有操作界面，适合写脚本批处理或把生成能力接进自己的应用。Apache-2.0 许可，v0.43.0 发布于 2026 年 11 月，图像、视频、音频模型都在范围内。",
-      "bestFor": "要在 Python 项目或脚本里集成图像生成的开发者",
-      "highlights": [
-        "Pipeline 覆盖文生图、图生图、局部重绘等任务，并支持 LoRA 等适配器",
-        "提供权重量化与 offload，方便在显存有限的设备上跑大模型",
-        "另有 Modular Diffusers，可把生成流程拆成模块自行重组"
-      ],
-      "category": "image",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "license": "Apache-2.0",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "文档提供 offloading 与量化来降低显存占用，并配有 Apple Silicon 的 MPS 优化指南。",
-      "websiteUrl": "https://huggingface.co/docs/diffusers",
-      "repoUrl": "https://github.com/huggingface/diffusers",
-      "docsUrl": "https://huggingface.co/docs/diffusers/index",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/huggingface/diffusers",
-        "https://huggingface.co/docs/diffusers/index",
-        "https://github.com/huggingface/diffusers/releases"
-      ]
-    },
-    {
-      "slug": "stability-matrix",
-      "name": "Stability Matrix",
-      "tagline": "集中安装和管理多款出图软件的桌面工具，自带推理界面",
-      "summary": "把它当成出图软件的启动器就好：Stability Matrix 里点几下就能安装、更新 ComfyUI、Forge、SwarmUI 等工具，Git 和 Python 都已内嵌。它自带一套推理界面，并能从 CivitAI、Hugging Face 下载模型，各软件共用同一个模型库。源码为 AGPL-3.0，安装包另受最终用户协议约束；v2.17.0 发布于 2026 年 11 月。",
-      "bestFor": "第一次接触本地出图、不想手动安装 Python 和 Git 的新手",
-      "highlights": [
-        "可装 ComfyUI、A1111、Forge、SD.Next、InvokeAI、SwarmUI 等",
-        "自带推理界面、模型浏览器，以及供各软件共用的 Checkpoint 管理器",
-        "Windows、Linux、Apple Silicon Mac 均有安装包，支持 AUR"
-      ],
-      "category": "image",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux"
-      ],
-      "license": "AGPL-3.0（源码）；官方二进制适用最终用户协议",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "gpu",
-      "hardwareNote": "它本身只负责安装与管理，算力要求取决于所安装的出图软件和模型。",
-      "websiteUrl": "https://lykos.ai",
-      "repoUrl": "https://github.com/LykosAI/StabilityMatrix",
-      "docsUrl": "https://github.com/LykosAI/StabilityMatrix/tree/main/docs",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/LykosAI/StabilityMatrix",
-        "https://github.com/LykosAI/StabilityMatrix/releases",
-        "https://lykos.ai"
-      ]
-    },
-    {
-      "slug": "fastsd-cpu",
-      "name": "FastSD CPU",
-      "tagline": "给没有显卡的电脑用的出图工具，在 CPU 上跑少步数模型",
-      "summary": "FastSD CPU 面向没有独立显卡的电脑：它用 LCM、Turbo 等几步出图的蒸馏模型，配合 Intel 的 OpenVINO 加速，让 Stable Diffusion 在纯 CPU 上达到可用速度。提供桌面界面、WebUI 和命令行，支持的模型比 ComfyUI 少得多，最低 2GB 内存即可运行，也能装进树莓派和安卓的 Termux。MIT 许可，2026 年 11 月仍有提交。",
-      "bestFor": "只有核显或纯 CPU 笔记本、想先低成本试试本地出图的人",
-      "highlights": [
-        "最低内存：LCM 2GB、LCM-LoRA 4GB、OpenVINO 跑 FLUX.2 需 8GB",
-        "OpenVINO 加速面向 Intel 平台，M 系列 Mac 不支持 OpenVINO",
-        "除 SD 1.5、SDXL 外也支持 FLUX.2-klein-4B 等新模型"
-      ],
-      "category": "image",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker",
-        "android"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "cpu",
-      "hardwareNote": "README 给出的最低内存：LCM 模式 2GB，LCM-LoRA 4GB，OpenVINO 跑 FLUX.2 为 8GB；FLUX.1-schnell 出 512px 图约需 30GB 内存。",
-      "websiteUrl": "https://github.com/rupeshs/fastsdcpu",
-      "repoUrl": "https://github.com/rupeshs/fastsdcpu",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/rupeshs/fastsdcpu",
-        "https://github.com/rupeshs/fastsdcpu/commits/main"
-      ]
-    },
-    {
-      "slug": "stable-diffusion-cpp",
-      "name": "stable-diffusion.cpp",
-      "tagline": "纯 C/C++ 的扩散模型推理引擎，基于 ggml，不依赖 PyTorch",
-      "summary": "stable-diffusion.cpp 用纯 C/C++ 重新实现了扩散模型的推理，底层是 llama.cpp 同款的 ggml，不依赖 Python 和 PyTorch，编译出来是命令行工具和带浏览器界面的 sd-server。它没有现成的图形应用，定位是嵌进自己程序的引擎，而不是拿来即用的出图软件。MIT 许可，2026 年 11 月仍在每天构建。",
-      "bestFor": "想把出图能力嵌进 C/C++ 程序或部署到轻量环境的开发者",
-      "highlights": [
-        "支持 ckpt、safetensors 与 GGUF 格式，可将权重转换为 GGUF",
-        "模型覆盖 SD、SDXL、SD3、FLUX、Qwen Image 及 Wan 等视频模型",
-        "支持 LoRA、ControlNet、IP-Adapter，并提供面向 Termux 的安卓支持"
-      ],
-      "category": "image",
-      "platforms": [
-        "macos",
-        "windows",
-        "linux",
-        "docker",
-        "android"
-      ],
-      "license": "MIT",
-      "isOpenSource": true,
-      "pricing": "open",
-      "hardware": "cpu",
-      "hardwareNote": "有 CPU 后端即可运行，速度取决于模型大小与硬件；可按设备选用 CUDA、Vulkan、Metal 等后端。",
-      "websiteUrl": "https://github.com/leejet/stable-diffusion.cpp",
-      "repoUrl": "https://github.com/leejet/stable-diffusion.cpp",
-      "docsUrl": "https://github.com/leejet/stable-diffusion.cpp/tree/master/docs",
-      "topicSlugs": [],
-      "featured": false,
-      "published": true,
-      "verifiedAt": "2026-11-27",
-      "evidence": [
-        "https://github.com/leejet/stable-diffusion.cpp",
-        "https://github.com/leejet/stable-diffusion.cpp/releases",
-        "https://github.com/leejet/stable-diffusion.cpp/tree/master/docs"
       ]
     }
   ]

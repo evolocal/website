@@ -1,15 +1,11 @@
-import type { TopicSlug } from "@/modules/content/contracts";
-
-// ~ 前缀在 score.ts 中强制整词匹配；topic 为 null 仅计相关性，不归入专题。
+// ~ 前缀在 score.ts 中强制整词匹配。
 export interface LexiconRule {
-  topic: TopicSlug | null;
   weight: 1 | 2;
   terms: string[];
 }
 
 export const LEXICON: LexiconRule[] = [
   {
-    topic: null,
     weight: 1,
     terms: [
       "local llm",
@@ -44,12 +40,10 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "getting-started",
     weight: 2,
     terms: ["beginner", "getting started", "入门", "first steps", "how to start", "my setup", "tutorial"],
   },
   {
-    topic: "inference-engines",
     weight: 2,
     terms: [
       "llama.cpp",
@@ -85,7 +79,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "quantization-formats",
     weight: 2,
     terms: [
       "gguf",
@@ -108,7 +101,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "hardware-guide",
     weight: 1,
     terms: [
       "apple silicon",
@@ -148,7 +140,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "local-rag",
     weight: 2,
     terms: [
       "~rag",
@@ -181,7 +172,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "local-coding-agents",
     weight: 2,
     terms: [
       "coding agent",
@@ -212,7 +202,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "local-image-generation",
     weight: 2,
     terms: [
       "stable diffusion",
@@ -238,7 +227,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
   {
-    topic: "local-speech",
     weight: 2,
     terms: [
       "whisper",
@@ -262,8 +250,6 @@ export const LEXICON: LexiconRule[] = [
     ],
   },
 ];
-
-export const TOPIC_ASSIGN_THRESHOLD = 2;
 
 export function sourceBonus(source: { type: string; trust: string }): number {
   if (source.type === "hn_query" || source.type === "arxiv_query") return 3;

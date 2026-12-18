@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 
-import { feedItems, sources, tools, topics, type Database } from "@/db";
+import { feedItems, sources, tools, type Database } from "@/db";
 import type { ToolFilters } from "@/modules/content/filters";
 import type { SourceTrust } from "@/modules/content/contracts";
 import { matchesQuery, relevanceScore, type ParsedQuery } from "./relevance";
@@ -19,12 +19,6 @@ export type ToolListItem = Pick<
   | "stars"
   | "featured"
   | "verifiedAt"
-  | "topicSlugs"
->;
-
-export type TopicListItem = Pick<
-  typeof topics.$inferSelect,
-  "slug" | "name" | "kicker" | "summary" | "sortOrder" | "updatedAt"
 >;
 
 export type FeedItemListItem = Pick<
@@ -41,7 +35,6 @@ export type FeedItemListItem = Pick<
   | "itemType"
   | "score"
   | "isFeatured"
-  | "topicSlugs"
 > & { sourceName: string; sourceTrust: SourceTrust };
 
 export const publishedTool = eq(tools.published, true);
@@ -63,16 +56,6 @@ export const toolListColumns = {
   stars: tools.stars,
   featured: tools.featured,
   verifiedAt: tools.verifiedAt,
-  topicSlugs: tools.topicSlugs,
-};
-
-export const topicListColumns = {
-  slug: topics.slug,
-  name: topics.name,
-  kicker: topics.kicker,
-  summary: topics.summary,
-  sortOrder: topics.sortOrder,
-  updatedAt: topics.updatedAt,
 };
 
 export const feedListColumns = {
@@ -88,7 +71,6 @@ export const feedListColumns = {
   itemType: feedItems.itemType,
   score: feedItems.score,
   isFeatured: feedItems.isFeatured,
-  topicSlugs: feedItems.topicSlugs,
   sourceName: sources.name,
   sourceTrust: sources.trust,
 };
@@ -102,7 +84,6 @@ export function toolWhere(filters: ToolFilters, query: ParsedQuery | null): SQL 
   if (filters.pricing) conditions.push(eq(tools.pricing, filters.pricing));
   if (filters.hardware) conditions.push(eq(tools.hardware, filters.hardware));
   if (filters.open) conditions.push(eq(tools.isOpenSource, filters.open === "true"));
-  if (filters.topic) conditions.push(contains(tools.topicSlugs, filters.topic));
   if (query) conditions.push(matchesQuery(tools.searchVector, query.tsquery));
   return and(...conditions);
 }

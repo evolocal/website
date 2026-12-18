@@ -28,7 +28,7 @@ export default function AdminLoginPage() {
         <div className="mx-auto max-w-[28rem] py-16 lg:py-24">
           <h1 className="font-display text-[32px] leading-[1.15] tracking-[-0.02em]">登录管理后台</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-            使用已授权的 GitHub 账号登录，在线审核动态与社区测评、维护工具目录和专题，并一键触发抓取与线上发布。
+            使用已授权的 GitHub 账号登录，在线审核动态与社区测评、维护工具目录，并一键触发抓取与线上发布。
           </p>
           <div className="mt-8 border-t border-rule-strong pt-8">
             <Suspense fallback={<p className="font-mono text-xs text-ink-3">正在加载登录入口...</p>}>

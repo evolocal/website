@@ -178,7 +178,7 @@ components:
 
 # 设计系统：EvoLocal Lab
 
-> 本文记录的是已经建成的系统，每个数值都来自 `src/app/globals.css`、`src/app/spacing.css` 和 `src/components/` 里的实际代码。范围是公开站（首页、目录、条目详情、技术方案、动态、搜索、关于、404 与出错页）。后台 `/admin` 用的是同一套变量和基础控件，只在它有独有做法的地方提到。站名 EvoLocal Lab 集中在 `src/lib/site.ts` 一处。
+> 本文记录的是已经建成的系统，每个数值都来自 `src/app/globals.css`、`src/app/spacing.css` 和 `src/components/` 里的实际代码。范围是公开站（首页、目录、条目详情、实测榜单、博客、动态、搜索、关于、404 与出错页）。后台 `/admin` 用的是同一套变量和基础控件，只在它有独有做法的地方提到。站名 EvoLocal Lab 集中在 `src/lib/site.ts` 一处。
 
 ## Overview
 
@@ -198,7 +198,7 @@ components:
 - 没有投影；层次靠线、实心墨块和纸面的色偏
 - 一种拉丁字（Schibsted Grotesk，仅 400 一档）；中文用系统黑体；事实与标签用 JetBrains Mono
 - 列表行按自己所在容器的宽度决定数据栏放在右边还是标题下方
-- 专题正文每个块最宽 612px，只有对比表用满整栏
+- 博客正文常规块最宽 612px（博客双栏阅读模式下与配图、表格齐宽），只有对比表用满整栏
 
 ## 规范目录
 

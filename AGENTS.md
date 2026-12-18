@@ -63,8 +63,7 @@ The repository runs in **two modes** from the same codebase:
 | Site name & public URL | `src/lib/site.ts` | Rebuild static/standalone bundle if `SITE_URL` changes |
 | Database schema | `src/db/schema.ts` | Run `npm run db:generate` and verify migration |
 | Content contracts & schemas | `src/modules/content/contracts.ts`, `schemas.ts`, `seed-schema.ts` | Keep seed files and admin forms aligned |
-| Seed content | `content/seed/tools/*.json`, `topics/*.md`, `sources.json` | Generate preview/sync SQL via `npm run db:seed -- --update --prune [--dry-run] --out=...` and execute with `npx supabase db query --remote` (or direct `npm run db:seed` for local embedded DB) |
-| Unlisted / archived tool labels | `src/modules/content/unlisted-names.ts` | Used when rendering `[[tool:slug]]` for tools not in directory |
+| Seed content | `content/seed/tools/*.json`, `sources.json` | Generate preview/sync SQL via `npm run db:seed -- --update --prune [--dry-run] --out=...` and execute with `npx supabase db query --remote` (or direct `npm run db:seed` for local embedded DB) |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
 | Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |

@@ -1,0 +1,209 @@
+{
+  "tools": [
+    {
+      "slug": "exo",
+      "name": "exo",
+      "tagline": "把多台 Apple Silicon Mac 组成集群、一起跑大模型的运行时",
+      "summary": "exo 让同一网络里的多台 Mac 自动发现并组成 AI 集群，以 MLX 为推理后端，把超出单机内存的大模型切分到各台设备。它靠多台机器的内存合计跑大模型，Mac 需 Apple Silicon 和 macOS 15.1 以上，Linux 目前只有 CPU 路径。Apache-2.0 许可，主分支 2026 年 11 月仍有提交，最近带版本号的发布是 4 月的 v1.0.71。",
+      "bestFor": "手边有多台大内存 Mac、想跑单机装不下的模型的用户",
+      "highlights": [
+        "以 MLX 为后端在多台 Mac 间做张量并行，Thunderbolt 5 可启用 RDMA",
+        "兼容 OpenAI、Claude Messages、Ollama 等四种 API",
+        "需 Apple Silicon 与 macOS 15.1 以上；Linux 目前只有 CPU 路径"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "linux"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "面向 Apple Silicon Mac，多台设备的内存合起来决定能跑多大的模型；Linux 暂时只有 CPU 路径",
+      "websiteUrl": "https://github.com/exo-explore/exo",
+      "repoUrl": "https://github.com/exo-explore/exo",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/exo-explore/exo",
+        "https://github.com/exo-explore/exo/releases",
+        "https://github.com/exo-explore/exo/commits/main"
+      ]
+    },
+    {
+      "slug": "tabbyapi",
+      "name": "TabbyAPI",
+      "tagline": "基于 ExLlamaV3 的 OpenAI 兼容服务，加载 EXL3 格式模型",
+      "summary": "TabbyAPI 是用 FastAPI 写的推理服务，后端只接 ExLlamaV3，也是 ExLlama 官方的 API 服务器。它加载 EXL3 和 FP16/BF16 模型而不是 GGUF，支持 draft 模型投机解码和按 JSON Schema 约束输出。作者写明这是面向少量用户的爱好项目，不建议用于生产。AGPL-3.0 许可，GitHub 不发 Releases。",
+      "bestFor": "有 NVIDIA 或 AMD 显卡、想尝试 EXL3 量化模型的个人玩家",
+      "highlights": [
+        "只支持 EXL3 与 FP16/BF16 模型，后端为 ExLlamaV3，不读 GGUF",
+        "支持 JSON Schema、正则、EBNF 约束输出和 draft 模型投机解码",
+        "README 自述为爱好项目、不建议用于生产，GitHub 上不发 Releases"
+      ],
+      "category": "inference",
+      "platforms": [
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "AGPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "分页注意力批处理面向 NVIDIA Ampere 及更新的显卡；AMD 显卡需在 Linux 上用 ROCm",
+      "websiteUrl": "https://github.com/theroyallab/TabbyAPI",
+      "repoUrl": "https://github.com/theroyallab/TabbyAPI",
+      "docsUrl": "https://github.com/theroyallab/TabbyAPI/wiki",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/theroyallab/TabbyAPI",
+        "https://github.com/theroyallab/TabbyAPI/commits/main",
+        "https://github.com/theroyallab/tabbyAPI/wiki/01.-Getting-Started"
+      ]
+    },
+    {
+      "slug": "llama-swap",
+      "name": "llama-swap",
+      "tagline": "按请求里的模型名自动切换本地推理进程的轻量代理",
+      "summary": "llama-swap 自己不跑模型，而是用 Go 写的本地代理：它从 OpenAI 格式请求里读出模型名，再按配置拉起或切换对应的推理进程，默认同一时间只跑一个模型。上游可以是 llama.cpp（支持最好）、vLLM 或任何 OpenAI 兼容服务。与 Ollama 的区别是它不绑定引擎，模型和启动参数由你决定。MIT 许可，2026 年 11 月发布 v276。",
+      "bestFor": "显存有限、又想在多个模型之间随请求自动切换的本地用户",
+      "highlights": [
+        "Go 编写、零依赖，提供 Linux、macOS、Windows 预编译二进制",
+        "上游可接 llama.cpp 及其分支、vLLM、stable-diffusion.cpp 等",
+        "默认一次只跑一个模型，可用 matrix 配置让多个模型同时驻留"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "自身只是代理，实际显存需求取决于它启动的上游引擎和模型",
+      "websiteUrl": "https://llama-swap.ai",
+      "repoUrl": "https://github.com/mostlygeek/llama-swap",
+      "docsUrl": "https://llama-swap.ai/docs",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/mostlygeek/llama-swap",
+        "https://github.com/mostlygeek/llama-swap/releases"
+      ]
+    },
+    {
+      "slug": "transformers-js",
+      "name": "Transformers.js",
+      "tagline": "在浏览器和 Node.js 里跑 Transformers 模型的 JS 库",
+      "summary": "Transformers.js 是 Hugging Face 维护的 JavaScript 库，让网页和 Node.js 用相似的 API 跑模型，底层是 ONNX Runtime。浏览器里默认走 WASM 跑在 CPU 上，设为 webgpu 可用 GPU。它的任务面比 LLM 引擎宽，文本生成、句向量、语音识别与合成、图像分类都支持。Apache-2.0 许可。",
+      "bestFor": "想在不依赖服务器的网页应用里加 AI 功能的前端开发者",
+      "highlights": [
+        "底层调用 ONNX Runtime：浏览器默认 WASM（CPU），可切换 WebGPU",
+        "依赖 onnxruntime-web 和 onnxruntime-node，Node.js 可运行",
+        "支持文本生成、句向量、语音识别、语音合成、图像分类，权重可选 fp16/q8/q4"
+      ],
+      "category": "inference",
+      "platforms": [
+        "web",
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "默认用 WASM 跑在 CPU 上；WebGPU 加速在许多浏览器里仍标注为实验性",
+      "websiteUrl": "https://huggingface.co/docs/transformers.js/index",
+      "repoUrl": "https://github.com/huggingface/transformers.js",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/huggingface/transformers.js",
+        "https://github.com/huggingface/transformers.js/releases",
+        "https://www.npmjs.com/package/@huggingface/transformers"
+      ]
+    },
+    {
+      "slug": "llamafile",
+      "name": "llamafile",
+      "tagline": "把模型权重和推理程序合成单个可执行文件的打包方案",
+      "summary": "llamafile 现由 Mozilla.ai 接手重启：把 llama.cpp、Cosmopolitan Libc 和模型权重合成一个可执行文件，下载后赋予执行权限即可运行。0.10 系列换了新构建系统，跟进新版 llama.cpp。主要限制在 Windows：单个可执行文件不能超过 4GB，更大的模型要改用外部 GGUF。最新版 v0.10.6 发布于 2026-09-15。",
+      "bestFor": "想把模型连程序一起分发、对方不必安装任何环境的场景",
+      "highlights": [
+        "模型与推理程序合成单文件，macOS、Linux、BSD 下加执行权限即可运行",
+        "Windows 下可执行文件不能超过 4GB，更大的模型需外挂 GGUF",
+        "0.10 起更换构建系统以跟进新版 llama.cpp，README 提醒部分旧功能暂缺"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "权重与程序合成单文件，内存要装得下整个模型；Windows 下单文件不能超过 4GB",
+      "websiteUrl": "https://github.com/mozilla-ai/llamafile",
+      "repoUrl": "https://github.com/mozilla-ai/llamafile",
+      "docsUrl": "https://docs.mozilla.ai/llamafile",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/mozilla-ai/llamafile",
+        "https://github.com/mozilla-ai/llamafile/releases",
+        "https://github.com/mozilla-ai/llamafile/commits/main"
+      ]
+    },
+    {
+      "slug": "mlc-llm",
+      "name": "MLC LLM",
+      "tagline": "用编译器思路把大模型部署到手机、浏览器和各类 GPU 的引擎",
+      "summary": "MLC LLM 先用编译器把模型编译成面向目标平台的模块，再交给统一的 MLCEngine 运行，对外提供 OpenAI 兼容的 REST 接口。它的价值在平台覆盖：同一套代码能落到 NVIDIA、AMD、Intel 的 GPU、Apple Metal、浏览器和手机上。代价是每个平台都要先编译，流程比直接下载 GGUF 复杂；主分支 2026 年 11 月下旬仍有提交。",
+      "bestFor": "想把模型带进手机 App 或浏览器、需要跨硬件交付的开发者",
+      "highlights": [
+        "后端从 NVIDIA、AMD 显卡到 Apple Metal、WebGPU 和手机端都有",
+        "OpenAI 兼容 REST 服务，含 Python、JavaScript 与移动端绑定",
+        "Apache-2.0 许可；GitHub 上没有正式版本，主要随主分支更新"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "windows",
+        "macos",
+        "ios",
+        "android",
+        "web"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "手机、核显和浏览器都能跑，不要求独立显卡；模型需先编译，内存要装得下权重",
+      "websiteUrl": "https://llm.mlc.ai/",
+      "repoUrl": "https://github.com/mlc-ai/mlc-llm",
+      "docsUrl": "https://llm.mlc.ai/docs/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/mlc-ai/mlc-llm",
+        "https://github.com/mlc-ai/mlc-llm/commits/main",
+        "https://llm.mlc.ai/"
+      ]
+    }
+  ]
+}

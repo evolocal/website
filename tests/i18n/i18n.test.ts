@@ -15,9 +15,7 @@ import { readAllBlogPosts } from "@/modules/blog/store";
 import { seedToolsFileSchema } from "@/modules/content/seed-schema";
 import {
   getToolEnOverlay,
-  getTopicEnOverlay,
   listToolEnOverlaySlugs,
-  listTopicEnOverlaySlugs,
 } from "@/modules/i18n/catalog";
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -131,23 +129,6 @@ describe("bilingual content coverage", () => {
     }
 
     expect(listToolEnOverlaySlugs().sort()).toEqual(seedSlugs.sort());
-  });
-
-  it("covers 100% of seed topics in English without leftover Chinese text", () => {
-    const topicsDir = path.join(process.cwd(), "content/seed/topics");
-    const seedSlugs = readdirSync(topicsDir)
-      .filter((file) => file.endsWith(".md"))
-      .map((file) => file.slice(0, -3));
-
-    for (const slug of seedSlugs) {
-      const overlay = getTopicEnOverlay(slug);
-      expect(overlay, `Missing English overlay for topic "${slug}"`).not.toBeNull();
-      expect(CJK_RE.test(overlay!.name)).toBe(false);
-      expect(CJK_RE.test(overlay!.kicker)).toBe(false);
-      expect(CJK_RE.test(overlay!.summary)).toBe(false);
-    }
-
-    expect(listTopicEnOverlaySlugs().sort()).toEqual(seedSlugs.sort());
   });
 
   it("loads English and Chinese blog posts with matching slugs and issue numbers", async () => {

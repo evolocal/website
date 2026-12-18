@@ -13,11 +13,8 @@ import type {
   AdminSourceRow,
   AdminToolDetailRow,
   AdminToolSummaryRow,
-  AdminTopicDetailRow,
-  AdminTopicSummaryRow,
   DashboardResponse,
   SourceRef,
-  TopicRef,
 } from "./client-types";
 
 export class AdminApiError extends Error {
@@ -135,7 +132,7 @@ export function fetchQueue(params: {
 }
 
 export function fetchQueueItem(id: number) {
-  return callAdminApi<{ item: AdminQueueItemRow; topics: TopicRef[] }>("queue.get", { id });
+  return callAdminApi<{ item: AdminQueueItemRow }>("queue.get", { id });
 }
 
 export function setQueueStatus(ids: number[], status: FeedItemStatus) {
@@ -182,12 +179,8 @@ export function fetchTools(params: { page: number; category?: string; q?: string
   }>("tools.list", params);
 }
 
-export function fetchToolMeta() {
-  return callAdminApi<{ topics: TopicRef[] }>("tools.meta");
-}
-
 export function fetchTool(id: number) {
-  return callAdminApi<{ tool: AdminToolDetailRow; topics: TopicRef[] }>("tools.get", { id });
+  return callAdminApi<{ tool: AdminToolDetailRow }>("tools.get", { id });
 }
 
 export function createToolApi(data: Record<string, unknown>) {
@@ -206,42 +199,13 @@ export function deleteToolApi(id: number) {
   return callAdminApi<{ deleted: boolean }>("tools.delete", { id });
 }
 
-export function fetchTopics() {
-  return callAdminApi<{ items: AdminTopicSummaryRow[] }>("topics.list");
-}
-
-export function fetchTopic(id: number) {
-  return callAdminApi<{ topic: AdminTopicDetailRow }>("topics.get", { id });
-}
-
-export function createTopicApi(data: Record<string, unknown>) {
-  return callAdminApi<{ id: number; message: string }>("topics.create", { data });
-}
-
-export function updateTopicApi(id: number, data: Record<string, unknown>) {
-  return callAdminApi<{ message: string }>("topics.update", { id, data });
-}
-
-export function setTopicPublishedApi(id: number, published: boolean) {
-  return callAdminApi<{ published: boolean }>("topics.setPublished", { id, published });
-}
-
-export function deleteTopicApi(id: number) {
-  return callAdminApi<{ deleted: boolean }>("topics.delete", { id });
-}
-
 export function fetchSources() {
   return callAdminApi<{ items: AdminSourceRow[] }>("sources.list");
-}
-
-export function fetchSourceMeta() {
-  return callAdminApi<{ topics: TopicRef[] }>("sources.meta");
 }
 
 export function fetchSource(id: number) {
   return callAdminApi<{
     source: AdminSourceRow;
-    topics: TopicRef[];
     feedCounts: { total: number; approved: number };
   }>("sources.get", { id });
 }

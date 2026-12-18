@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
-import { TopicMarkdown } from "@/components/ui/markdown";
+import { ArticleMarkdown } from "@/components/ui/markdown";
 import { parseMermaidFlowchart } from "@/components/ui/mermaid-diagram";
 import { formatSocialHandle, getBlogAuthor } from "@/modules/blog/authors";
 import { formatIssueNumber, parseBlogPostSource } from "@/modules/blog/parse";
@@ -166,7 +166,7 @@ ${"正文内容测试。".repeat(25)}
 
       const post = posts.find((item) => item.slug === "local-ai-hardware-math")!;
       const html = renderToStaticMarkup(
-        createElement(TopicMarkdown, {
+        createElement(ArticleMarkdown, {
           markdown: post.body,
           assetBasePath: `/blog/${post.slug}`,
           locale,
@@ -186,7 +186,7 @@ ${"正文内容测试。".repeat(25)}
 
       const post2 = posts.find((item) => item.slug === "local-ai-formats-quantization")!;
       const html2 = renderToStaticMarkup(
-        createElement(TopicMarkdown, {
+        createElement(ArticleMarkdown, {
           markdown: post2.body,
           assetBasePath: `/blog/${post2.slug}`,
           locale,
@@ -207,7 +207,7 @@ ${"正文内容测试。".repeat(25)}
 
       const post3 = posts.find((item) => item.slug === "local-ai-engines-openai-api")!;
       const html3 = renderToStaticMarkup(
-        createElement(TopicMarkdown, {
+        createElement(ArticleMarkdown, {
           markdown: post3.body,
           assetBasePath: `/blog/${post3.slug}`,
           locale,
@@ -228,7 +228,7 @@ ${"正文内容测试。".repeat(25)}
 
       const post4 = posts.find((item) => item.slug === "local-ai-agent-runtime-params")!;
       const html4 = renderToStaticMarkup(
-        createElement(TopicMarkdown, {
+        createElement(ArticleMarkdown, {
           markdown: post4.body,
           assetBasePath: `/blog/${post4.slug}`,
           locale,

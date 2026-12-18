@@ -38,11 +38,10 @@ import {
   totalPages,
   type Params,
 } from "@/modules/content/filters";
-import { PAGE_SIZE, getTool, getToolFacets, listTools, listTopics } from "@/modules/content/queries";
-import { localizeTopicName } from "@/modules/i18n/catalog";
+import { PAGE_SIZE, getTool, getToolFacets, listTools } from "@/modules/content/queries";
 import type { StaticToolRecord } from "@/modules/static/types";
 
-const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open", "topic"] as const;
+const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open"] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -76,10 +75,9 @@ async function DirectoryBody({
   const t = getContentMessages(locale);
   const directoryPath = localizePath("/directory", locale);
   const filters = parseToolFilters(await searchParams);
-  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+  const [{ items, total }, facets, spotlightTool] = await Promise.all([
     listTools(filters),
     getToolFacets(),
-    listTopics(),
     getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
 
@@ -104,10 +102,6 @@ async function DirectoryBody({
         return getHardwareLabel(value as HardwareTier, locale) ?? value;
       case "open":
         return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
-      case "topic": {
-        const fallback = topicList.find((topic) => topic.slug === value)?.name ?? value;
-        return localizeTopicName(value, fallback, locale);
-      }
     }
   };
 
@@ -197,7 +191,6 @@ async function DirectoryBody({
               filters,
               hrefFor,
               clearHrefFor,
-              topics: topicList,
               locale,
             })}
           />
@@ -252,10 +245,9 @@ async function DirectoryBody({
 
 async function StaticDirectoryBody({ locale }: { locale: Locale }) {
   const defaultFilters = parseToolFilters({});
-  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+  const [{ items, total }, facets, spotlightTool] = await Promise.all([
     listTools(defaultFilters),
     getToolFacets(),
-    listTopics(),
     getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
   const initialItems: StaticToolRecord[] = items.map((tool) => ({
@@ -264,7 +256,6 @@ async function StaticDirectoryBody({ locale }: { locale: Locale }) {
     searchTitle: "",
     searchBody: "",
   }));
-  const initialTopics = topicList.map((topic) => ({ slug: topic.slug, name: topic.name }));
 
   return (
     <>
@@ -273,7 +264,6 @@ async function StaticDirectoryBody({ locale }: { locale: Locale }) {
         initialItems={initialItems}
         initialTotal={total}
         initialFacets={facets}
-        initialTopics={initialTopics}
         locale={locale}
       />
     </>

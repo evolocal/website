@@ -12,8 +12,6 @@ import {
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
-const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 const pageField = z.coerce.number().int().min(1).max(200).catch(1);
@@ -25,13 +23,11 @@ export const toolFiltersSchema = z.object({
   pricing: z.enum(PRICING_MODELS).optional().catch(undefined),
   hardware: z.enum(HARDWARE_TIERS).optional().catch(undefined),
   open: z.enum(["true", "false"]).optional().catch(undefined),
-  topic: z.string().regex(slugPattern).optional().catch(undefined),
   sort: z.enum(TOOL_SORTS).catch("recommended"),
   page: pageField,
 });
 
 export const feedFiltersSchema = z.object({
-  topic: z.string().regex(slugPattern).optional().catch(undefined),
   source: z.coerce.number().int().min(1).optional().catch(undefined),
   type: z.enum(FEED_ITEM_TYPES).optional().catch(undefined),
   sort: z.enum(FEED_SORTS).catch("latest"),
@@ -65,7 +61,6 @@ export function toolFiltersToParams(filters: ToolFilters): Params {
     pricing: filters.pricing,
     hardware: filters.hardware,
     open: filters.open,
-    topic: filters.topic,
     sort: filters.sort === "recommended" ? undefined : filters.sort,
     page: filters.page > 1 ? filters.page : undefined,
   };
@@ -73,7 +68,6 @@ export function toolFiltersToParams(filters: ToolFilters): Params {
 
 export function feedFiltersToParams(filters: FeedFilters): Params {
   return {
-    topic: filters.topic,
     source: filters.source,
     type: filters.type,
     sort: filters.sort === "latest" ? undefined : filters.sort,

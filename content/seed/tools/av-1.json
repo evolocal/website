@@ -1,0 +1,211 @@
+{
+  "tools": [
+    {
+      "slug": "whisper",
+      "name": "Whisper",
+      "tagline": "OpenAI 开源的 Whisper 语音识别模型参考实现",
+      "summary": "Whisper 是 OpenAI 开源的语音识别模型，这个仓库是它的 PyTorch 参考实现，负责训练和推理。它不做推理优化，转写速度和显存占用都不如后来的重写版本，本地部署常改用 faster-whisper 或 whisper.cpp。但它是整个 Whisper 生态的源头，模型权重和语言列表都由这里定义，中文和粤语都在支持之列。仓库更新不频繁，2026 年 8 月仍有提交。",
+      "bestFor": "想读懂 Whisper 原始实现、做微调或核对模型行为的开发者",
+      "highlights": [
+        "官方语言表有 100 个语言代码，含中文 zh 和粤语 yue",
+        "提供 tiny 到 large 五档模型，另有 809M 参数的 turbo 版",
+        "README 标注 turbo 约需 6 GB 显存，且不承担翻译任务"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "README 的显存参考：tiny/base 约 1 GB，small 约 2 GB，medium 约 5 GB，large 约 10 GB，turbo 约 6 GB",
+      "websiteUrl": "https://github.com/openai/whisper",
+      "repoUrl": "https://github.com/openai/whisper",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/openai/whisper",
+        "https://github.com/openai/whisper/blob/main/README.md",
+        "https://github.com/openai/whisper/blob/main/whisper/tokenizer.py"
+      ]
+    },
+    {
+      "slug": "faster-whisper",
+      "name": "faster-whisper",
+      "tagline": "基于 CTranslate2 的 Whisper 重写实现，更快更省显存",
+      "summary": "faster-whisper 是 SYSTRAN 用 CTranslate2 重写的 Whisper 推理库，接口和原版基本对齐。它支持 CPU 和 GPU 上的 int8 量化，显存占用更低，还带批量推理管线。自带 Silero VAD 过滤静音，靠 PyAV 解码音频，不用另装 ffmpeg。中文效果取决于所选的 Whisper 模型。v1.2.1 发布于 2025 年 10 月，此后主分支保持零星修复，暂未发新版。",
+      "bestFor": "想在 Python 服务里转写长音频、显存或算力有限的开发者和研究者",
+      "highlights": [
+        "README 基准：large-v2 int8 占用 2926 MB 显存",
+        "GPU 路径只覆盖 NVIDIA，需 CUDA 12 的 cuBLAS 与 cuDNN 9",
+        "靠 PyAV 解码音频，不要求系统安装 ffmpeg"
+      ],
+      "category": "av",
+      "platforms": [
+        "linux",
+        "windows",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "README 的 GPU 基准在 RTX 3070 Ti 上跑，CPU 基准用 8 线程的 i7-12700K；两条路径都支持 int8 量化",
+      "websiteUrl": "https://github.com/SYSTRAN/faster-whisper",
+      "repoUrl": "https://github.com/SYSTRAN/faster-whisper",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/SYSTRAN/faster-whisper",
+        "https://github.com/SYSTRAN/faster-whisper/releases",
+        "https://github.com/SYSTRAN/faster-whisper/blob/master/README.md"
+      ]
+    },
+    {
+      "slug": "whisper-cpp",
+      "name": "whisper.cpp",
+      "tagline": "用 C/C++ 移植的 Whisper，面向 CPU 与边缘设备",
+      "summary": "whisper.cpp 是 Whisper 的 C/C++ 移植版，不依赖 PyTorch，模型转成 ggml 格式后纯 CPU 就能推理。同一份代码能编译到桌面系统、iOS、Android 和 WebAssembly，Apple Silicon 上走 Metal，也能经 Core ML 用上神经引擎。它更适合嵌进应用或没有显卡的机器。更新非常频繁，2026 年 11 月发布 v1.9.6。",
+      "bestFor": "没有独立显卡、想在 Mac 或旧电脑上本地转写语音的人",
+      "highlights": [
+        "支持 macOS、Windows、Linux、iOS、Android 和 WebAssembly",
+        "Apple Silicon 上走 Metal，编码器可经 Core ML 用上 ANE",
+        "自带 whisper-stream 示例，每半秒采样一次做连续转写"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker",
+        "ios",
+        "android",
+        "web"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "纯 CPU 可推理；可选 CUDA、Vulkan、Metal、OpenVINO 等后端加速，模型为 ggml 格式并支持整数量化",
+      "websiteUrl": "https://github.com/ggml-org/whisper.cpp",
+      "repoUrl": "https://github.com/ggml-org/whisper.cpp",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/ggml-org/whisper.cpp",
+        "https://github.com/ggml-org/whisper.cpp/releases"
+      ]
+    },
+    {
+      "slug": "sherpa-onnx",
+      "name": "sherpa-onnx",
+      "tagline": "基于 onnxruntime 的离线语音工具包，识别合成都能做",
+      "summary": "sherpa-onnx 是 next-gen Kaldi 的部署版本，把识别、合成、说话人分离做成一套基于 onnxruntime 的库，全程离线。同一套接口能跑在 Android、iOS、HarmonyOS、桌面系统和 WebAssembly 上，有 12 种编程语言绑定。中文有 Paraformer、SenseVoice 等中英模型，部分支持方言。2026 年 11 月发布 v2.0.3。",
+      "bestFor": "要把语音识别或合成嵌进 App、嵌入式设备或跨平台产品的开发者",
+      "highlights": [
+        "提供 C++、Python、Java、Kotlin、Swift、Go 等 12 种语言绑定",
+        "内置中英 Paraformer、SenseVoice 等识别模型，部分支持方言",
+        "可在 RK NPU、昇腾 NPU、Intel NPU 等设备上加速"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android",
+        "web"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "基于 onnxruntime，面向离线与嵌入式设备；支持 x86、ARM、RISC-V 架构",
+      "websiteUrl": "https://github.com/k2-fsa/sherpa-onnx",
+      "repoUrl": "https://github.com/k2-fsa/sherpa-onnx",
+      "docsUrl": "https://k2-fsa.github.io/sherpa/onnx/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/k2-fsa/sherpa-onnx",
+        "https://github.com/k2-fsa/sherpa-onnx/releases",
+        "https://k2-fsa.github.io/sherpa/onnx/"
+      ]
+    },
+    {
+      "slug": "piper",
+      "name": "Piper",
+      "tagline": "轻量本地 TTS 引擎，CPU 就能合成语音",
+      "summary": "Piper 是轻量的本地语音合成引擎，靠内嵌的 espeak-ng 处理音素，模型为 ONNX 格式，默认 CPU 推理。2025 年 10 月旧仓库归档后，开发转到 Open Home Foundation 的 piper1-gpl，许可证由 MIT 变为 GPL-3.0。简体中文只有 3 个音色，v1.4.0 起加入基于 g2pW 的中文音素器。官方写明面向个人使用和研究。",
+      "bestFor": "想给家庭助手或朗读工具加一个轻量离线 TTS 的开发者和爱好者",
+      "highlights": [
+        "语音模型为 ONNX 格式，默认 CPU 推理，加 --cuda 才用 GPU",
+        "简体中文目前只有 chaowen、huayan、xiao_ya 3 个音色",
+        "旧仓库 rhasspy/piper 已于 2025 年 10 月归档"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "GPL-3.0-or-later（引擎；音色模型单独授权）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "默认用 onnxruntime 在 CPU 上推理；安装包覆盖 macOS、Linux、Windows",
+      "websiteUrl": "https://github.com/OHF-Voice/piper1-gpl",
+      "repoUrl": "https://github.com/OHF-Voice/piper1-gpl",
+      "docsUrl": "https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/OHF-Voice/piper1-gpl",
+        "https://github.com/OHF-Voice/piper1-gpl/releases",
+        "https://huggingface.co/rhasspy/piper-voices/tree/main/zh/zh_CN"
+      ]
+    },
+    {
+      "slug": "fish-speech",
+      "name": "Fish Speech",
+      "tagline": "Fish Audio 的语音合成项目，含声音克隆与情绪控制",
+      "summary": "Fish Speech 是 Fish Audio 开源的语音合成项目，仓库含 Drama 3 和 S2-Pro 两代模型的代码、API 和 WebUI，用参考音频克隆音色，靠行内标签控制情绪。许可证为 Fish Audio Community License，年营收 50 万美元以下免费商用，托管服务需另行授权，不算标准开源。系统只支持 Linux 与 WSL，2026 年 10 月仍有提交。",
+      "bestFor": "有 24 GB 以上显存、需要多语言配音与情绪控制的创作者",
+      "highlights": [
+        "S2-Pro 为 4B 参数，Drama 3 为 35B-A3B 的 MoE 模型",
+        "官方要求 S2-Pro 24 GB 显存，Drama 3 48 GB 且仅限 NVIDIA",
+        "许可证按年营收 50 万美元划线，托管服务需另行授权"
+      ],
+      "category": "av",
+      "platforms": [
+        "linux",
+        "windows",
+        "docker"
+      ],
+      "license": "Fish Audio Community License v1.0（自定义）",
+      "isOpenSource": false,
+      "pricing": "free",
+      "hardware": "high-end",
+      "hardwareNote": "官方文档：S2-Pro 至少 24 GB 显存或 CPU；Drama 3 至少 48 GB（FP8）且仅支持 NVIDIA GPU",
+      "websiteUrl": "https://github.com/fishaudio/fish-speech",
+      "repoUrl": "https://github.com/fishaudio/fish-speech",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/fishaudio/fish-speech",
+        "https://github.com/fishaudio/fish-speech/blob/main/LICENSE",
+        "https://github.com/fishaudio/fish-speech/blob/main/docs/zh/install.md"
+      ]
+    }
+  ]
+}

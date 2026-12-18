@@ -27,11 +27,6 @@ export interface AdminProfile {
   avatarUrl: string;
 }
 
-export interface TopicRef {
-  slug: string;
-  name: string;
-}
-
 export interface SourceRef {
   id: number;
   name: string;
@@ -61,7 +56,6 @@ export interface AdminQueueItemRow {
   status: FeedItemStatus;
   reject_reason: string | null;
   is_featured: boolean;
-  topic_slugs: string[];
   approved_at: string | null;
   decided_at: string | null;
   raw: Record<string, unknown> | null;
@@ -126,23 +120,6 @@ export interface AdminToolDetailRow extends AdminToolSummaryRow {
   repo_full_name: string | null;
   docs_url: string | null;
   stars_fetched_at: string | null;
-  topic_slugs: string[];
-  created_at: string;
-}
-
-export interface AdminTopicSummaryRow {
-  id: number;
-  slug: string;
-  name: string;
-  kicker: string;
-  published: boolean;
-  sort_order: number;
-  updated_at: string;
-}
-
-export interface AdminTopicDetailRow extends AdminTopicSummaryRow {
-  summary: string;
-  body: string;
   created_at: string;
 }
 
@@ -156,7 +133,6 @@ export interface AdminSourceRow {
   trust: SourceTrust;
   auto_approve: boolean;
   enabled: boolean;
-  topic_hints: string[];
   min_score: number | null;
   note: string | null;
   last_fetched_at: string | null;
