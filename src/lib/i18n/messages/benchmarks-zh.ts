@@ -107,6 +107,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     suiteFilterAria: "按测评套件筛选",
     allSuites: "全部套件",
     allOptionLabel: (allLabel, kinds, total) => `${allLabel} · ${kinds} 种 (${total})`,
+    allTriggerMeta: (kinds) => `${kinds} 种`,
     unlabeledQuant: "未标注量化",
     groupLabel: "分组",
     groupAria: "分组维度",
