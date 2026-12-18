@@ -30,8 +30,15 @@ export function ListRow({
   className,
 }: ListRowProps) {
   const compact = size === "sm";
+  const hasFolio = folio !== undefined;
   const content = (
-    <div className="min-w-0 flex-1">
+    <div
+      className={cn(
+        "min-w-0 flex-1",
+        media && hasFolio && "@md:pr-rel-cluster",
+        media && !children && "self-center",
+      )}
+    >
       <div className="flex items-baseline gap-rel-group">
         {leading}
         <Link
@@ -57,25 +64,36 @@ export function ListRow({
   return (
     // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
     <li className={cn("group relative @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
-      <div className="grid grid-cols-1 gap-y-rel-atomic @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster">
-        {media ? (
-          <div className={cn("flex min-w-0", children ? "items-start gap-rel-cluster" : "items-center gap-rel-group")}>
-            <div
-              aria-hidden="true"
-              className={cn("shrink-0", children ? "mt-rel-atomic" : "")}
-            >
-              {media}
-            </div>
-            {content}
-          </div>
-        ) : (
-          content
+      <div
+        className={cn(
+          "grid gap-y-rel-atomic @md:h-full",
+          media
+            ? hasFolio
+              ? "grid-cols-[auto_minmax(0,1fr)] @md:grid-cols-[auto_minmax(0,1fr)_auto]"
+              : "grid-cols-[auto_minmax(0,1fr)]"
+            : "grid-cols-1 @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster",
         )}
-        {folio !== undefined && (
+      >
+        {media && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "shrink-0",
+              children ? "mt-rel-atomic mr-rel-cluster self-start" : "mr-rel-group self-center",
+            )}
+          >
+            {media}
+          </div>
+        )}
+        {content}
+        {hasFolio && (
           <span
             className={cn(
-              "font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-inset-nested",
-              compact ? "text-xs leading-6 @md:whitespace-nowrap" : "text-[13px] leading-6 @md:w-64 @md:whitespace-normal",
+              "min-w-0 font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-inset-nested",
+              media && "col-start-2 @md:col-start-3 @md:row-start-1",
+              compact
+                ? "text-xs leading-5 @md:w-44 @md:whitespace-normal"
+                : "text-[13px] leading-6 @md:w-64 @md:whitespace-normal",
             )}
           >
             {folio}

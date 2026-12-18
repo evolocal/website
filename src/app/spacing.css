@@ -31,7 +31,6 @@
   --space-rel-band: var(--space-16);
 
   --layout-container: 1440px;
-  --layout-container-reading: 72rem;
   --layout-nav-height: var(--space-18);
   --layout-sticky-top: calc(var(--layout-nav-height) + var(--space-rel-block));
   --layout-bottom-bar-height: var(--space-14);

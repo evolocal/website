@@ -387,8 +387,7 @@ em, i, cite, var, address, dfn {
   margin-block: var(--space-rel-block);
 }
 
-.article-body table,
-.spec-table {
+.article-body table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.84375rem;
@@ -399,17 +398,14 @@ em, i, cite, var, address, dfn {
 }
 
 .article-body th,
-.article-body td,
-.spec-table th,
-.spec-table td {
+.article-body td {
   text-align: left;
   vertical-align: top;
   padding: var(--space-inset-row-y) var(--space-inset-nested-sm);
   border-bottom: 1px solid var(--rule);
 }
 
-.article-body thead th,
-.spec-table thead th {
+.article-body thead th {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 500;
@@ -460,18 +456,40 @@ em, i, cite, var, address, dfn {
   background: color-mix(in oklab, var(--paper) 97%, var(--ink) 3%);
 }
 
-.article-body tr:last-child td,
-.spec-table tr:last-child td,
-.spec-table tr:last-child th {
+.article-body tr:last-child td {
   border-bottom: 0;
 }
 
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.spec-table th,
+.spec-table td {
+  text-align: left;
+  vertical-align: baseline;
+  padding-block: var(--space-inset-row-y);
+  border-bottom: 1px solid var(--rule);
+}
+
 .spec-table th[scope="row"] {
-  width: 10.5em;
+  width: 7rem;
+  padding-left: 0;
+  padding-right: var(--space-rel-cluster);
   white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 400;
+  line-height: 1.5rem;
   letter-spacing: 0.08em;
   color: var(--ink-3);
+}
+
+.spec-table td {
+  padding-inline: 0;
+  overflow-wrap: break-word;
 }

@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 import { LandingInferYard } from "@/components/landing/landing-inferyard";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { shortLicense, ToolRow } from "@/components/site/tool-row";
 import { ListRow } from "@/components/ui/list-row";
+import type { ToolListItem } from "@/modules/content/queries";
 
 const SRC_DIR = path.resolve(process.cwd(), "src");
 
@@ -57,6 +59,44 @@ describe("首次访问导航与列表行体验修复", () => {
     const mediaWrapper = li.find('[aria-hidden="true"]').first();
     expect(mediaWrapper.prop("tagName")).toBe("DIV");
     expect(mediaWrapper.find(".tool-logo")).toHaveLength(1);
+  });
+
+  it("ListRow size=\"sm\" 固定数据栏宽度并允许换行，且 ToolRow compact 宽窄容器自适应排布", () => {
+    const sampleTool: ToolListItem = {
+      slug: "mistral",
+      name: "Mistral",
+      tagline: "开放权重模型家族",
+      category: "models",
+      platforms: ["linux", "macos"],
+      hardware: "cpu",
+      pricing: "open",
+      isOpenSource: true,
+      license: "Apache 2.0；Large 4 为改版 MIT，限 MaaS 业务",
+      stars: null,
+      featured: false,
+      verifiedAt: null,
+      topicSlugs: [],
+    };
+
+    expect(shortLicense("Apache 2.0；Large 4 为改版 MIT，限 MaaS 业务")).toBe("Apache 2.0");
+    expect(shortLicense("Apache 2.0; Large 4 uses a modified MIT license")).toBe("Apache 2.0");
+    expect(shortLicense("Apache-2.0（JetBrains 插件未开源）")).toBe("Apache-2.0");
+
+    const html = renderToStaticMarkup(
+      createElement("ul", null, createElement(ToolRow, { tool: sampleTool, compact: true, locale: "zh" })),
+    );
+    const $ = load(html);
+    const folio = $("li > div > span.font-mono");
+    expect(folio).toHaveLength(1);
+    const folioClasses = folio.attr("class")?.split(/\s+/) ?? [];
+    expect(folioClasses).toContain("@md:w-44");
+    expect(folioClasses).toContain("@md:whitespace-normal");
+    expect(folioClasses).not.toContain("@md:whitespace-nowrap");
+    expect(folioClasses).toContain("col-start-2");
+    expect(folioClasses).toContain("@md:col-start-3");
+
+    const folioParts = folio.children("span").map((_, el) => $(el).text().trim()).get();
+    expect(folioParts).toEqual(["Apache 2.0 · CPU 即可", "Apache 2.0", "CPU 即可"]);
   });
 
   it("SiteHeader 顶栏 .v-nav__end 提供中英文站内搜索图标入口并复用现有文案", () => {

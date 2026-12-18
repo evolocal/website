@@ -96,7 +96,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         index: "01",
         name: "Curated Source Pool",
         gateLabel: "SOURCE GATE",
-        desc: "Feed items are pulled on a schedule from a vetted source list rather than scraping the open web indiscriminately.",
+        desc: "Feed items update on a schedule from a vetted source list rather than scanning the open web indiscriminately.",
       },
       {
         index: "02",
@@ -141,7 +141,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     refusals: [
       {
         index: "01",
-        title: "No Content Scraping",
+        title: "No Full-Text Reposting",
         desc: "We provide structured guides and comparisons while keeping original docs and announcements at their official sources.",
       },
       {
@@ -222,7 +222,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         index: "01",
         name: "固定来源跟进",
         gateLabel: "来源筛选",
-        desc: "动态仅从持续维护的来源池定时获取，不在全网漫无目的地抓取资讯。",
+        desc: "动态仅从持续维护的来源列表定时更新，不面向全网泛收资讯。",
       },
       {
         index: "02",
