@@ -11,6 +11,7 @@
   --vc-rule-2: var(--rule-strong);
   --vc-control-border: var(--ink-3);
   --vc-accent: var(--seal);
+  --vc-accent-tint: var(--seal-tint);
   --vc-display: var(--font-geologica), -apple-system, BlinkMacSystemFont, "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --vc-container: var(--layout-container);
@@ -153,6 +154,32 @@
   display: flex;
   align-items: center;
   gap: var(--space-rel-group);
+}
+
+.v-nav .v-nav__end > a.v-nav__search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--vc-rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--vc-ink);
+  text-decoration: none;
+  box-shadow: none;
+  transition:
+    color 150ms var(--vc-ease),
+    border-color 150ms var(--vc-ease),
+    background-color 150ms var(--vc-ease);
+}
+
+.v-nav .v-nav__end > a.v-nav__search:hover {
+  color: var(--vc-accent);
+  border-color: var(--vc-ink);
+  background: var(--vc-accent-tint);
 }
 
 .v-nav__menu-btn {
@@ -362,6 +389,18 @@
 }
 
 @media (max-width: 70rem) {
+  .v-nav__inner {
+    gap: var(--space-rel-cluster);
+  }
+
+  .v-nav__links {
+    gap: var(--space-rel-cluster);
+  }
+
+  .v-nav__end {
+    gap: var(--space-rel-tight);
+  }
+
   main:has(.docs-route) + .v-footer {
     padding-bottom: calc(var(--layout-bottom-bar-height) + env(safe-area-inset-bottom, 0px));
   }
@@ -369,6 +408,10 @@
 
 @media (max-width: 60rem) {
   .v-nav__links {
+    display: none;
+  }
+
+  .v-nav .v-nav__end > a.v-nav__search {
     display: none;
   }
 
@@ -432,6 +475,7 @@
   .v-nav[data-floating="visible"],
   .v-nav[data-floating="exiting"],
   .v-nav__link,
+  .v-nav__search,
   .v-footer__col-link,
   .v-footer__icon-btn {
     transition: none !important;

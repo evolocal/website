@@ -6,7 +6,7 @@ import Link from "next/link";
 import { PlatformLogo } from "@/components/site/benchmarks-model-cells";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
-import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { formatSuiteOptionLabel } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
@@ -15,11 +15,12 @@ import {
   type FacetOption,
   type GroupBy,
 } from "@/modules/community/benchmark-dimensions";
-import type {
-  HardwareOption,
-  PlatformFilter,
-  ReasoningFilter,
-  SortKey,
+import {
+  isUnknownHardware,
+  type HardwareOption,
+  type PlatformFilter,
+  type ReasoningFilter,
+  type SortKey,
 } from "@/modules/community/benchmark-rows";
 import type { BenchmarkViewState } from "@/modules/community/benchmark-url-state";
 import { OS_OPS_KEYS, OS_OPS_SUITE } from "@/modules/community/os-ops";
@@ -47,6 +48,7 @@ function FacetSelect({
   label,
   allLabel,
   formatAllLabel,
+  formatMissingValue,
   value,
   options,
   onChange,
@@ -54,6 +56,7 @@ function FacetSelect({
   label: string;
   allLabel: string;
   formatAllLabel: (allLabel: string, kinds: number, total: number) => string;
+  formatMissingValue?: (value: string) => string;
   value: string;
   options: FacetOption[];
   onChange: (value: string) => void;
@@ -64,7 +67,7 @@ function FacetSelect({
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={SELECT_CLASS}>
       <option value="all">{formatAllLabel(allLabel, options.length, total)}</option>
-      {!known && <option value={value}>{value} (0)</option>}
+      {!known && <option value={value}>{formatMissingValue ? formatMissingValue(value) : value} (0)</option>}
       {options.map((option) => (
         <option key={option.key} value={option.key}>
           {option.label} ({option.count})
@@ -105,7 +108,8 @@ export function BenchmarksToolbar({
 }: BenchmarksToolbarProps) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
-  const t = getBenchmarksMessages(locale).toolbar;
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.toolbar;
   const DirIcon = state.dir === "asc" ? ArrowUp : ArrowDown;
 
   const platformChips: readonly (readonly [PlatformFilter, string])[] = [
@@ -118,6 +122,11 @@ export function BenchmarksToolbar({
     ["off", t.reasoningOff],
     ["on", t.reasoningOn],
   ];
+  const localizedHardwareOptions = hardwareOptions.map((option) =>
+    isUnknownHardware(option.key, option.label)
+      ? { ...option, label: messages.hardware.unknownLabel }
+      : option,
+  );
   const localizedQuantOptions = quantOptions.map((option) =>
     option.key === UNLABELED_QUANT ? { ...option, label: t.unlabeledQuant } : option,
   );
@@ -159,8 +168,9 @@ export function BenchmarksToolbar({
           label={t.hardwareFilterAria}
           allLabel={t.allHardware}
           formatAllLabel={t.allOptionLabel}
+          formatMissingValue={(val) => formatHardwareDisplay(val, undefined, locale)}
           value={state.hardware}
-          options={hardwareOptions}
+          options={localizedHardwareOptions}
           onChange={(hardware) => onChange({ hardware })}
         />
         <FacetSelect

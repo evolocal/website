@@ -1,7 +1,12 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { BENCHMARKS_ZH_MESSAGES } from "@/lib/i18n/messages/benchmarks-zh";
 import type { GroupBy } from "@/modules/community/benchmark-dimensions";
-import type { BenchmarkTab, SortDir, SortKey } from "@/modules/community/benchmark-rows";
+import {
+  isUnknownHardware,
+  type BenchmarkTab,
+  type SortDir,
+  type SortKey,
+} from "@/modules/community/benchmark-rows";
 
 export type ResolvedGroupBy = Exclude<GroupBy, "auto">;
 
@@ -84,6 +89,7 @@ const EN_MESSAGES = {
     downloadPrefix: "Download ",
     downloadProductSr: "InferYard ",
     downloadProduct: "Studio",
+    projectDetails: "Project details",
     howToSummary: "How to benchmark & upload",
     step1Title: "Install Studio",
     step1BeforeCode: "Under Assets on the release page, download the installer starting with ",
@@ -242,6 +248,60 @@ const EN_MESSAGES = {
       `Show ${count} more ${enGroupUnit(groupBy, count, kind)}`,
     showMoreWithUnit: (count: number, unit: string) => `Show ${count} more ${unit}`,
     showAll: "Show all",
+    detailsColumn: "Details",
+    showDetails: "Details",
+    hideDetails: "Hide",
+    mobileShowDetails: "Test conditions & breakdown",
+    mobileHideDetails: "Hide details",
+    detailsToggleAria: (open: boolean, model: string) =>
+      `${open ? "Hide" : "Details"}: ${model} test conditions & breakdown`,
+    mobileDetailsToggleAria: (open: boolean, model: string) =>
+      `${open ? "Hide details" : "Test conditions & breakdown"}: ${model}`,
+  },
+  rowDetail: {
+    conditionsHeading: "Test Conditions & Scope",
+    categoriesHeading: "Category Breakdown",
+    suiteBundleLabel: "Suite / Bundle",
+    scorerLabel: "Scorer",
+    engineBackendLabel: "Engine / Backend",
+    reasoningLabel: "Reasoning",
+    reasoningOn: "On",
+    reasoningOff: "Off",
+    contextLabel: "Context",
+    speedLabel: "Speed Metrics",
+    primaryMetric: (metric: string) => `Primary: ${metric}`,
+    decodePrefix: "Decode",
+    outputPrefix: "Output",
+    iqrPrefix: "P25–P75",
+    latencyLabel: "Latency",
+    memoryLabel: "Peak Memory",
+    ramPrefix: "RAM",
+    vramPrefix: "VRAM",
+    hardwareLabel: "Hardware",
+    artifactIdLabel: "Artifact ID",
+    samplesLabel: "Samples",
+    dateLabels: {
+      official: "Measured",
+      aggregates: "Updated",
+      submissions: "Verified",
+    } as Record<BenchmarkTab, string>,
+    categoryLabels: {
+      instruction: "Instruction",
+      extraction: "Extraction",
+      qa: "QA",
+      math: "Math",
+      classification: "Classification",
+      structured: "Structured",
+      os_windows: "Windows",
+      os_linux: "Linux",
+      os_macos: "macOS",
+    } as Record<string, string>,
+    summaryBoundaryNote:
+      "This page displays verified benchmark summaries; full per-case breakdowns and local reports stay on the device that ran them.",
+  },
+  hardware: {
+    unknownLabel: "Unidentified hardware",
+    unknownNote: "Hardware model not captured; reference only, excluded from hardware aggregates",
   },
   cells: {
     ram: "RAM",
@@ -267,4 +327,15 @@ const BENCHMARKS_MESSAGES: Record<Locale, BenchmarksMessages> = {
 
 export function getBenchmarksMessages(locale: Locale = DEFAULT_LOCALE): BenchmarksMessages {
   return BENCHMARKS_MESSAGES[locale];
+}
+
+export function formatHardwareDisplay(
+  hardwareKey: string,
+  hardwareLabel?: string | null,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  if (isUnknownHardware(hardwareKey, hardwareLabel)) {
+    return getBenchmarksMessages(locale).hardware.unknownLabel;
+  }
+  return hardwareLabel?.trim() || hardwareKey;
 }

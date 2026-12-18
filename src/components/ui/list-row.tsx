@@ -37,7 +37,7 @@ export function ListRow({
         <Link
           href={asRoute(href)}
           className={cn(
-            "min-w-0 text-ink transition-colors group-hover:text-seal group-hover:underline",
+            "min-w-0 text-ink transition-colors group-hover:text-seal group-hover:underline after:absolute after:inset-0 after:content-['']",
             compact ? "text-[15px] leading-6" : "text-base leading-6",
             wrap ? "text-balance" : "truncate",
             LINK_FOCUS,
@@ -56,18 +56,16 @@ export function ListRow({
 
   return (
     // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
-    <li className={cn("group @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
+    <li className={cn("group relative @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
       <div className="grid grid-cols-1 gap-y-rel-atomic @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster">
         {media ? (
           <div className={cn("flex min-w-0", children ? "items-start gap-rel-cluster" : "items-center gap-rel-group")}>
-            <Link
-              href={asRoute(href)}
-              tabIndex={-1}
+            <div
               aria-hidden="true"
               className={cn("shrink-0", children ? "mt-rel-atomic" : "")}
             >
               {media}
-            </Link>
+            </div>
             {content}
           </div>
         ) : (
