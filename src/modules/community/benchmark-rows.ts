@@ -439,9 +439,10 @@ export type OsBestPass = Record<
 >;
 
 export interface BenchmarkSummary {
-  officialCount: number;
-  communityCount: number;
-  totalRuns: number;
+  officialCount: number | null;
+  communityCount: number | null;
+  communityGroupCount: number | null;
+  totalRuns: number | null;
   modelCount: number;
   hardwareCount: number;
   bestPass: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
@@ -460,9 +461,22 @@ export interface BenchmarkSummary {
   bestLatency: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
 }
 
+export interface SummarizeOptions {
+  communityKind?: "submissions" | "aggregates";
+}
+
+function countRuns(rows: readonly BenchmarkRow[]): number {
+  let total = 0;
+  for (const row of rows) {
+    total += row.sampleCount ?? 1;
+  }
+  return total;
+}
+
 export function summarize(
-  official: readonly BenchmarkRow[],
-  community: readonly BenchmarkRow[],
+  official: readonly BenchmarkRow[] | null,
+  community: readonly BenchmarkRow[] | null,
+  options?: SummarizeOptions,
 ): BenchmarkSummary {
   const models = new Set<string>();
   const hardware = new Set<string>();
@@ -473,7 +487,7 @@ export function summarize(
   let bestLatency: BenchmarkSummary["bestLatency"] = null;
   const engines = new Set<string>();
   const quants = new Set<string>();
-  for (const row of [...official, ...community]) {
+  for (const row of [...(official ?? []), ...(community ?? [])]) {
     const label = modelLabel(row);
     models.add(label);
     if (!isUnknownHardware(row.hardwareKey, row.hardwareLabel)) {
@@ -528,10 +542,24 @@ export function summarize(
       };
     }
   }
+  const officialCount = official === null ? null : countRuns(official);
+  const communityCount = community === null ? null : countRuns(community);
+  const isAggregates =
+    options?.communityKind === "aggregates" ||
+    (options?.communityKind === undefined &&
+      community !== null &&
+      community.length > 0 &&
+      community.every((row) => row.sampleCount !== null));
+  const communityGroupCount = community !== null && isAggregates ? community.length : null;
+  const totalRuns =
+    officialCount === null && communityCount === null
+      ? null
+      : (officialCount ?? 0) + (communityCount ?? 0);
   return {
-    officialCount: official.length,
-    communityCount: community.length,
-    totalRuns: official.length + community.length,
+    officialCount,
+    communityCount,
+    communityGroupCount,
+    totalRuns,
     modelCount: models.size,
     hardwareCount: hardware.size,
     bestPass,

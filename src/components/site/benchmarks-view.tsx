@@ -211,14 +211,21 @@ export function BenchmarksView({
     [activeSorted, groupBy],
   );
 
+  const communityReady = status === "ready";
   const summary = useMemo(() => {
     if (!hasDeferredFilters) {
-      return summarize(rows.official, rows.submissions);
+      return summarize(rows.official, communityReady ? rows.submissions : null);
     }
-    return tab === "official" ? summarize(activeSorted, []) : summarize([], activeSorted);
-  }, [hasDeferredFilters, rows.official, rows.submissions, tab, activeSorted]);
-
-  const communityReady = status === "ready";
+    if (tab === "official") {
+      return summarize(activeSorted, null);
+    }
+    if (!communityReady) {
+      return summarize(null, null);
+    }
+    return summarize(null, activeSorted, {
+      communityKind: tab === "aggregates" ? "aggregates" : "submissions",
+    });
+  }, [hasDeferredFilters, rows.official, rows.submissions, communityReady, tab, activeSorted]);
   const tabCount = (id: BenchmarkTab): number | null | undefined => {
     if (id !== "official" && !communityReady) {
       if (status === "loading") return null;
@@ -368,7 +375,12 @@ export function BenchmarksView({
   return (
     <div className="space-y-6">
       <SearchParamsSync onChange={handleQueryString} />
-      <BenchmarksSummaryBar summary={summary} suite={suite} locale={locale} />
+      <BenchmarksSummaryBar
+        summary={summary}
+        suite={suite}
+        loading={isCommunityTab && status === "loading"}
+        locale={locale}
+      />
 
       <div className="@container z-20 border-b border-rule bg-paper md:sticky md:top-[72px]">
         <BenchmarksToolbar

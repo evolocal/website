@@ -2,14 +2,41 @@ import { createHash } from "node:crypto";
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const mockUseBenchmarkData = vi.fn();
+const mockUseBenchmarkUrlState = vi.fn();
+
+vi.mock("@/components/site/use-benchmark-data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/site/use-benchmark-data")>();
+  return {
+    ...actual,
+    useBenchmarkData: (...args: unknown[]) => mockUseBenchmarkData(...args),
+  };
+});
+
+vi.mock("@/components/site/use-benchmark-url-state", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/site/use-benchmark-url-state")>();
+  return {
+    ...actual,
+    useBenchmarkUrlState: (...args: unknown[]) => mockUseBenchmarkUrlState(...args),
+  };
+});
 
 import { BenchmarksTabs } from "@/components/site/benchmarks-tabs";
-import { resolveCommunityStatus } from "@/components/site/use-benchmark-data";
+import { BenchmarksView } from "@/components/site/benchmarks-view";
+import { resolveCommunityStatus, type CommunityStatus } from "@/components/site/use-benchmark-data";
 import {
   DEFAULT_VIEW_STATE,
+  applyViewStatePatch,
+  buildViewStateUrl,
   parseHashTab,
   parseViewState,
+  type BenchmarkViewState,
 } from "@/modules/community/benchmark-url-state";
 import {
   DEFAULT_CATALOG_BUNDLE_URL,
@@ -18,6 +45,8 @@ import {
   fetchOfficialCatalogIfChanged,
 } from "@/modules/community/official-catalog";
 import { sha256HexSync } from "@/modules/community/sha256";
+
+import { aggregate, official, submission } from "./benchmark-test-fixtures";
 
 const SAMPLE_BUNDLE = {
   catalog: {
@@ -186,6 +215,34 @@ describe("lazy community tab status, hash direct-link routing, and tab badges", 
     });
   });
 
+  it("clears conflicting tab hashes when serializing back to official or another tab while preserving unrelated anchors", () => {
+    const fromHash = parseViewState("", "#benchmarks-tab-submissions");
+    expect(fromHash.tab).toBe("submissions");
+
+    const backToOfficial = applyViewStatePatch(fromHash, { tab: "official" });
+    const officialUrl = buildViewStateUrl("/benchmarks", backToOfficial, "#benchmarks-tab-submissions");
+    expect(officialUrl).toBe("/benchmarks");
+    const parsedOfficialUrl = new URL(officialUrl, "https://evolocal.dev");
+    expect(parseViewState(parsedOfficialUrl.search, parsedOfficialUrl.hash).tab).toBe("official");
+
+    const switchedTab = applyViewStatePatch(parseViewState("", "#aggregates"), { tab: "submissions" });
+    const switchedUrl = buildViewStateUrl("/benchmarks", switchedTab, "#aggregates");
+    expect(switchedUrl).toBe("/benchmarks?tab=submissions");
+    const parsedSwitchedUrl = new URL(switchedUrl, "https://evolocal.dev");
+    expect(parseViewState(parsedSwitchedUrl.search, parsedSwitchedUrl.hash).tab).toBe("submissions");
+
+    const sameTabFiltered = applyViewStatePatch(fromHash, { suite: "zh-core" });
+    expect(buildViewStateUrl("/benchmarks", sameTabFiltered, "#benchmarks-tab-submissions")).toBe(
+      "/benchmarks?tab=submissions&suite=zh-core#benchmarks-tab-submissions",
+    );
+
+    const unrelatedAnchor = parseViewState("", "#notes");
+    expect(buildViewStateUrl("/benchmarks", applyViewStatePatch(unrelatedAnchor, { tab: "aggregates" }), "#notes")).toBe(
+      "/benchmarks?tab=aggregates#notes",
+    );
+    expect(buildViewStateUrl("/benchmarks", unrelatedAnchor, "#notes")).toBe("/benchmarks#notes");
+  });
+
   it("omits count badges for unloaded or deferred tabs and renders loading ellipsis / counts cleanly", () => {
     const $ = load(
       renderToStaticMarkup(
@@ -207,5 +264,125 @@ describe("lazy community tab status, hash direct-link routing, and tab badges", 
     expect(tabs.eq(1).find("span")).toHaveLength(1);
     expect(tabs.eq(2).text()).toBe("Community Runs…");
     expect(tabs.eq(2).find("span")).toHaveLength(2);
+  });
+});
+
+describe("BenchmarksView summary scoping across lazy-loaded, unfiltered, and filtered tabs", () => {
+  const officialEntry = official({ id: "o-zh", suite: "zh-core" });
+  const sub1 = submission({ id: 101, suite: "zh-core", speed_tps: 30, pass_rate: 0.8 });
+  const sub2 = submission({ id: 102, suite: "zh-core", speed_tps: 40, pass_rate: 0.84 });
+  const aggBucket = aggregate({ suite: "zh-core", sample_count: 2, contributor_count: 2, median_tps: 35 });
+
+  beforeEach(() => {
+    mockUseBenchmarkData.mockReset();
+    mockUseBenchmarkUrlState.mockReset();
+  });
+
+  function renderViewSummary(params: {
+    state: Partial<BenchmarkViewState>;
+    status: CommunityStatus;
+    withCommunity?: boolean;
+    locale?: "zh" | "en";
+  }) {
+    const viewState: BenchmarkViewState = { ...DEFAULT_VIEW_STATE, ...params.state };
+    const withCommunity = params.withCommunity ?? params.status === "ready";
+    mockUseBenchmarkUrlState.mockReturnValue({
+      state: viewState,
+      update: () => {},
+      handleQueryString: () => {},
+    });
+    mockUseBenchmarkData.mockReturnValue({
+      official: [officialEntry],
+      artifactMeta: {},
+      community: withCommunity
+        ? {
+            aggregates: [aggBucket],
+            submissions: [sub1, sub2],
+            aggregateTotal: 1,
+            submissionTotal: 2,
+          }
+        : {
+            aggregates: [],
+            submissions: [],
+            aggregateTotal: 0,
+            submissionTotal: 0,
+          },
+      status: params.status,
+      error: null,
+    });
+
+    const $ = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksView, {
+          officialBenchmarks: [officialEntry],
+          locale: params.locale ?? "zh",
+        }),
+      ),
+    );
+    const firstStat = $("dl").first().children("div").first();
+    return {
+      label: firstStat.find("dt").text().trim(),
+      value: firstStat.find("dd").text().trim(),
+      note: firstStat.find("p").text().trim(),
+      fullText: firstStat.text().trim(),
+    };
+  }
+
+  it("omits unloaded community counts on official initial load and shows cross-source totals once loaded without filters", () => {
+    const idleZh = renderViewSummary({ state: { tab: "official" }, status: "idle", locale: "zh" });
+    expect(idleZh).toMatchObject({ label: "收录实测", value: "1", note: "官方基线" });
+    expect(idleZh.fullText).not.toContain("社区 0");
+
+    const idleEn = renderViewSummary({ state: { tab: "official" }, status: "idle", locale: "en" });
+    expect(idleEn).toMatchObject({ label: "Total Runs", value: "1", note: "Official baselines" });
+    expect(idleEn.fullText).not.toContain("Community 0");
+
+    for (const tab of ["official", "aggregates", "submissions"] as const) {
+      const readyZh = renderViewSummary({ state: { tab }, status: "ready", locale: "zh" });
+      expect(readyZh).toMatchObject({ label: "收录实测", value: "3", note: "官方 1 · 社区 2" });
+    }
+  });
+
+  it("scopes filtered summaries to the active tab without reporting uncomputed sources as 0 and sums aggregate sampleCount", () => {
+    const aggZh = renderViewSummary({
+      state: { tab: "aggregates", suite: "zh-core" },
+      status: "ready",
+      locale: "zh",
+    });
+    expect(aggZh).toMatchObject({ label: "收录实测", value: "2", note: "社区聚合 · 1 组" });
+    expect(aggZh.fullText).not.toContain("官方 0");
+
+    const aggEn = renderViewSummary({
+      state: { tab: "aggregates", suite: "zh-core" },
+      status: "ready",
+      locale: "en",
+    });
+    expect(aggEn).toMatchObject({ label: "Total Runs", value: "2", note: "Community · 1 group" });
+    expect(aggEn.fullText).not.toContain("Official 0");
+
+    const subsZh = renderViewSummary({
+      state: { tab: "submissions", suite: "zh-core" },
+      status: "ready",
+      locale: "zh",
+    });
+    expect(subsZh).toMatchObject({ label: "收录实测", value: "2", note: "社区明细" });
+    expect(subsZh.fullText).not.toContain("官方 0");
+
+    const officialZh = renderViewSummary({
+      state: { tab: "official", suite: "zh-core" },
+      status: "ready",
+      locale: "zh",
+    });
+    expect(officialZh).toMatchObject({ label: "收录实测", value: "1", note: "官方基线" });
+    expect(officialZh.fullText).not.toContain("社区 0");
+
+    const loadingFilteredZh = renderViewSummary({
+      state: { tab: "aggregates", suite: "zh-core" },
+      status: "loading",
+      locale: "zh",
+    });
+    expect(loadingFilteredZh).toMatchObject({ label: "收录实测", value: "—", note: "加载中..." });
+    expect(loadingFilteredZh.fullText).not.toContain("官方 0");
+    expect(loadingFilteredZh.fullText).not.toContain("社区 0");
   });
 });

@@ -118,8 +118,12 @@ const EN_MESSAGES = {
   },
   summary: {
     noRecords: "No records",
+    loading: "Loading...",
     totalRunsLabel: "Total Runs",
     totalRunsNote: (official: number, community: number) => `Official ${official} · Community ${community}`,
+    officialScopeNote: "Official baselines",
+    submissionsScopeNote: "Community runs",
+    aggregatesScopeNote: (groups: number) => `Community · ${pluralEn(groups, "group")}`,
     modelsLabel: "Models",
     modelsNote: (hardware: number, engines: number, quants: number) =>
       `${pluralEn(hardware, "device")} · ${pluralEn(engines, "engine")} · ${pluralEn(quants, "quant")}`,

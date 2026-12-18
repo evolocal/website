@@ -863,4 +863,219 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       fs.rmSync(pre0015Dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("serializes concurrent submission approval and user blocking across both transaction orders and 20 auto-commit races with zero drift", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-agg-race-"));
+    const port = 54540;
+    const pg = new EmbeddedPostgres({
+      databaseDir: dataDir,
+      user: "postgres",
+      password: "postgres",
+      port,
+      persistent: false,
+    });
+
+    await pg.initialise();
+    await pg.start();
+    const connectionString = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
+    const admin = new Client({ connectionString });
+    const connA = new Client({ connectionString });
+    const connB = new Client({ connectionString });
+    await admin.connect();
+    await connA.connect();
+    await connB.connect();
+
+    try {
+      await admin.query(`
+        CREATE ROLE anon NOLOGIN;
+        CREATE ROLE authenticated NOLOGIN;
+        CREATE ROLE service_role NOLOGIN;
+        CREATE SCHEMA auth;
+        CREATE TABLE auth.users (
+          id uuid PRIMARY KEY,
+          raw_user_meta_data jsonb DEFAULT '{}'::jsonb
+        );
+        CREATE TABLE auth.identities (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+          provider text NOT NULL,
+          provider_id text NOT NULL,
+          identity_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+          created_at timestamptz NOT NULL DEFAULT now()
+        );
+        CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+          SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+        $$;
+        GRANT USAGE ON SCHEMA auth TO anon, authenticated;
+        GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
+      `);
+
+      await runMigrations(connectionString, path.resolve("drizzle"));
+
+      const runAs = async <T>(
+        role: "anon" | "authenticated" | "service_role",
+        uid: string | null,
+        fn: (c: Client) => Promise<T>,
+      ): Promise<T> => {
+        await admin.query("BEGIN");
+        try {
+          await admin.query(`SET LOCAL ROLE ${role}`);
+          await admin.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [uid ?? ""]);
+          const res = await fn(admin);
+          await admin.query("COMMIT");
+          return res;
+        } catch (err) {
+          await admin.query("ROLLBACK");
+          throw err;
+        }
+      };
+
+      await admin.query("INSERT INTO auth.users (id) VALUES ($1)", [USER_A]);
+      await admin.query(
+        `INSERT INTO auth.identities (user_id, provider, provider_id, identity_data)
+         VALUES ($1, 'github', 'gh-race-a', '{"user_name":"race_alice","name":"Race Alice","avatar_url":"https://a/1.png"}'::jsonb)`,
+        [USER_A],
+      );
+      await runAs("authenticated", USER_A, (c) => c.query("SELECT * FROM public.ensure_my_profile()"));
+
+      const makePayload = (shaChar: string, artifactId: string) =>
+        JSON.stringify({
+          schema_version: "community-submission.v1",
+          source_manifest_sha256: shaChar.repeat(64),
+          artifact_id: artifactId,
+          binding_confidence: "catalog_matched",
+          engine: "llama-cpp",
+          backend: "metal",
+          suite: "zh-core",
+          bundle_version: "3.1.0",
+          scorer_version: "phase2.v3",
+          reasoning_mode: "off",
+          speed_metric: "decode_tps",
+          speed_tps: 72,
+          passed: 90,
+          total: 100,
+          pass_rate: 0.9,
+          peak_mem_bytes: 5_000_000_000,
+          hardware_label: "Apple M4 Max 64GB",
+          hardware_class: "apple-m4-max-64g",
+          visibility: "public",
+          note: "",
+        });
+
+      const ingest = async (shaChar: string, artifactId: string): Promise<number> => {
+        const res = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 50) AS r", [
+          USER_A,
+          makePayload(shaChar, artifactId),
+        ]);
+        expect(res.rows[0].r.outcome).toBe("created");
+        return res.rows[0].r.submission_id as number;
+      };
+
+      const readPublicCounts = async () =>
+        runAs("anon", null, async (c) => {
+          const visibleRes = await c.query("SELECT count(*)::int AS visible FROM public.public_benchmark_submissions");
+          const cachedRes = await c.query(
+            "SELECT COALESCE(sum(sample_count), 0)::int AS cached FROM public.public_community_aggregates",
+          );
+          return {
+            visible: visibleRes.rows[0].visible as number,
+            cached: cachedRes.rows[0].cached as number,
+          };
+        });
+
+      const approveSql =
+        "UPDATE public.benchmark_submissions SET status = 'approved', reject_reason = NULL, reviewed_at = now(), updated_at = now() WHERE id = $1 AND status IN ('pending', 'rejected')";
+      const blockSql =
+        "UPDATE public.user_profiles SET trust_level = 'blocked', updated_at = now() WHERE user_id = $1";
+
+      const targetId = await ingest("a", "race-target-model");
+
+      // 1. Deterministic interleaving (Approve runs first, Block runs concurrently before Approve commits).
+      await connA.query("BEGIN");
+      const approve1 = await connA.query(approveSql, [targetId]);
+      expect(approve1.rowCount).toBe(1);
+
+      await connB.query("BEGIN");
+      let block1Settled = false;
+      const block1Promise = connB.query(blockSql, [USER_A]).then((res) => {
+        block1Settled = true;
+        return res;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(block1Settled).toBe(false);
+
+      await connA.query("COMMIT");
+      const block1 = await block1Promise;
+      expect(block1.rowCount).toBe(1);
+      await connB.query("COMMIT");
+
+      expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
+      await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
+      expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
+
+      // 2. Deterministic reverse interleaving (Block runs first, Approve runs concurrently before Block commits).
+      await admin.query("UPDATE public.benchmark_submissions SET status = 'pending', reviewed_at = NULL WHERE id = $1", [
+        targetId,
+      ]);
+      await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
+
+      await connB.query("BEGIN");
+      const block2 = await connB.query(blockSql, [USER_A]);
+      expect(block2.rowCount).toBe(1);
+
+      await connA.query("BEGIN");
+      let approve2Settled = false;
+      const approve2Promise = connA.query(approveSql, [targetId]).then((res) => {
+        approve2Settled = true;
+        return res;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(approve2Settled).toBe(false);
+
+      await connB.query("COMMIT");
+      const approve2 = await approve2Promise;
+      expect(approve2.rowCount).toBe(1);
+      await connA.query("COMMIT");
+
+      expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
+      await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
+      expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
+
+      // 3. 20 consecutive auto-commit concurrent races when the user already has another approved bucket.
+      await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
+      const otherId = await ingest("b", "race-other-model");
+      await admin.query(approveSql, [otherId]);
+
+      let drift = 0;
+      for (let i = 0; i < 20; i += 1) {
+        await admin.query(
+          "UPDATE public.benchmark_submissions SET status = 'rejected', reject_reason = 'reset' WHERE id = $1",
+          [targetId],
+        );
+        await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
+
+        const [approveRes, blockRes] = await Promise.all([
+          connA.query(approveSql, [targetId]),
+          connB.query(blockSql, [USER_A]),
+        ]);
+        expect(approveRes.rowCount).toBe(1);
+        expect(blockRes.rowCount).toBe(1);
+
+        const actual = await readPublicCounts();
+        if (actual.visible !== 0 || actual.cached !== 0) {
+          drift += 1;
+        }
+      }
+
+      expect(drift).toBe(0);
+      await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
+      expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
+    } finally {
+      await connA.end().catch(() => {});
+      await connB.end().catch(() => {});
+      await admin.end().catch(() => {});
+      await pg.stop();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

@@ -92,6 +92,23 @@ export function serializeViewState(state: BenchmarkViewState): string {
   return params.toString();
 }
 
+export function resolveSerializedHash(state: BenchmarkViewState, currentHash?: string): string {
+  if (!currentHash) return "";
+  const hashTab = parseHashTab(currentHash);
+  if (hashTab !== null && hashTab !== state.tab) return "";
+  return currentHash;
+}
+
+export function buildViewStateUrl(
+  pathname: string,
+  state: BenchmarkViewState,
+  currentHash?: string,
+): string {
+  const qs = serializeViewState(state);
+  const hash = resolveSerializedHash(state, currentHash);
+  return `${pathname}${qs ? `?${qs}` : ""}${hash}`;
+}
+
 export function hasActiveFilters(state: BenchmarkViewState): boolean {
   const d = DEFAULT_VIEW_STATE;
   return (

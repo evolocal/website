@@ -379,6 +379,22 @@ AS $$
 DECLARE
   v_bucket record;
 BEGIN
+  -- Serialize with concurrent user_profiles.trust_level updates before refreshing buckets.
+  -- Lock order: user_profiles(user_id ASC) -> bucket advisory lock.
+  PERFORM 1
+  FROM "public"."user_profiles" p
+  WHERE p."user_id" IN (
+    SELECT DISTINCT n."user_id"
+    FROM new_rows n
+    WHERE n."status" = 'approved'
+      AND n."binding_confidence" = 'catalog_matched'
+      AND n."speed_tps" IS NOT NULL
+      AND lower(btrim(n."hardware_class")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+      AND lower(btrim(n."hardware_label")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+  )
+  ORDER BY p."user_id"
+  FOR SHARE;
+
   FOR v_bucket IN
     SELECT
       b."artifact_id",
@@ -440,6 +456,47 @@ AS $$
 DECLARE
   v_bucket record;
 BEGIN
+  -- Serialize with concurrent user_profiles.trust_level updates whenever rows gain or retain
+  -- aggregate eligibility so a concurrent block cannot miss newly approved buckets.
+  -- Lock order: user_profiles(user_id ASC) -> bucket advisory lock.
+  PERFORM 1
+  FROM "public"."user_profiles" p
+  WHERE p."user_id" IN (
+    SELECT DISTINCT n."user_id"
+    FROM old_rows o
+    JOIN new_rows n ON n."id" = o."id"
+    WHERE n."status" = 'approved'
+      AND n."binding_confidence" = 'catalog_matched'
+      AND n."speed_tps" IS NOT NULL
+      AND lower(btrim(n."hardware_class")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+      AND lower(btrim(n."hardware_label")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+      AND (
+        o."artifact_id" IS DISTINCT FROM n."artifact_id"
+        OR o."hardware_class" IS DISTINCT FROM n."hardware_class"
+        OR o."hardware_label" IS DISTINCT FROM n."hardware_label"
+        OR o."engine" IS DISTINCT FROM n."engine"
+        OR o."backend" IS DISTINCT FROM n."backend"
+        OR o."suite" IS DISTINCT FROM n."suite"
+        OR o."bundle_version" IS DISTINCT FROM n."bundle_version"
+        OR o."scorer_version" IS DISTINCT FROM n."scorer_version"
+        OR o."reasoning_mode" IS DISTINCT FROM n."reasoning_mode"
+        OR o."speed_metric" IS DISTINCT FROM n."speed_metric"
+        OR o."status" IS DISTINCT FROM n."status"
+        OR o."binding_confidence" IS DISTINCT FROM n."binding_confidence"
+        OR o."user_id" IS DISTINCT FROM n."user_id"
+        OR o."speed_tps" IS DISTINCT FROM n."speed_tps"
+        OR o."pass_rate" IS DISTINCT FROM n."pass_rate"
+        OR o."reviewed_at" IS DISTINCT FROM n."reviewed_at"
+        OR o."created_at" IS DISTINCT FROM n."created_at"
+        OR o."peak_mem_bytes" IS DISTINCT FROM n."peak_mem_bytes"
+        OR o."peak_gpu_mem_bytes" IS DISTINCT FROM n."peak_gpu_mem_bytes"
+        OR o."latency_p50_ms" IS DISTINCT FROM n."latency_p50_ms"
+        OR o."category_scores" IS DISTINCT FROM n."category_scores"
+      )
+  )
+  ORDER BY p."user_id"
+  FOR SHARE;
+
   FOR v_bucket IN
     WITH changed AS (
       SELECT
