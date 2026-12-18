@@ -340,9 +340,11 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                     {t.nav.mySpace}
                   </Link>
                 </li>
-                <li className="border-b border-rule py-2">
-                  <AuthNavControl />
-                </li>
+                {menuOpen && (
+                  <li className="border-b border-rule py-2">
+                    <AuthNavControl />
+                  </li>
+                )}
                 <li>
                   <Link
                     href={asRoute(localizePath("/search", locale))}

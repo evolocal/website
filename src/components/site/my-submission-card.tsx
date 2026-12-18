@@ -86,6 +86,7 @@ export function SubmissionCard({
   const [withdrawing, setWithdrawing] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "seal" | "red"; message: string } | null>(null);
 
+  const mutating = savingVisibility || savingNote || withdrawing;
   const noteDirty = note.trim() !== item.note;
   const canWithdraw = item.status === "pending" || item.status === "approved";
   const editNoteLabel =
@@ -93,6 +94,7 @@ export function SubmissionCard({
   const shortNotePrefix = t.noteLabel.split(/[（(]/)[0]?.trim() || t.noteLabel;
 
   const handleVisibilityChange = async (nextVisibility: SubmissionVisibility) => {
+    if (mutating) return;
     const previous = visibility;
     setVisibility(nextVisibility);
     setSavingVisibility(true);
@@ -118,6 +120,7 @@ export function SubmissionCard({
   };
 
   const handleSaveNote = async () => {
+    if (mutating) return;
     setSavingNote(true);
     setFeedback(null);
     try {
@@ -137,6 +140,7 @@ export function SubmissionCard({
   };
 
   const handleWithdraw = async () => {
+    if (mutating) return;
     setWithdrawing(true);
     setFeedback(null);
     try {
@@ -267,7 +271,7 @@ export function SubmissionCard({
               <StatusSelect<SubmissionVisibility>
                 value={visibility}
                 pending={savingVisibility}
-                disabled={withdrawing}
+                disabled={mutating}
                 controlSize="sm"
                 aria-label={t.visibilityPreference}
                 options={[
@@ -288,7 +292,7 @@ export function SubmissionCard({
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={withdrawing}
+                disabled={mutating}
                 aria-expanded={editingNote}
                 onClick={() => {
                   setFeedback(null);
@@ -304,14 +308,14 @@ export function SubmissionCard({
 
               {canWithdraw && (
                 <ActionMenu
-                  disabled={withdrawing}
+                  disabled={mutating}
                   items={[
                     {
                       id: "withdraw",
                       label: withdrawing ? t.withdrawing : t.withdraw,
                       confirmLabel: t.confirmWithdraw,
                       tone: "danger",
-                      disabled: withdrawing,
+                      disabled: mutating,
                       onClick: handleWithdraw,
                     },
                   ]}
@@ -331,6 +335,7 @@ export function SubmissionCard({
               type="text"
               maxLength={280}
               value={note}
+              disabled={mutating}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t.notePlaceholder}
             />
@@ -339,7 +344,7 @@ export function SubmissionCard({
             <Button
               variant="solid"
               size="sm"
-              disabled={!noteDirty || savingNote}
+              disabled={!noteDirty || mutating}
               onClick={() => void handleSaveNote()}
             >
               {savingNote ? t.saving : t.saveChanges}
@@ -347,7 +352,7 @@ export function SubmissionCard({
             <Button
               variant="ghost"
               size="sm"
-              disabled={savingNote}
+              disabled={mutating}
               onClick={() => {
                 setNote(item.note);
                 setEditingNote(false);

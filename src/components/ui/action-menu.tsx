@@ -122,29 +122,50 @@ export function ActionMenu({
   const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
+      event.stopPropagation();
       const activeIdx = itemRefs.current.findIndex((el) => el === document.activeElement);
       const step = event.key === "ArrowDown" ? 1 : -1;
       const start = activeIdx === -1 ? (step === 1 ? 0 : items.length - 1) : activeIdx + step;
       focusEnabledItem(start, step);
     } else if (event.key === "Home") {
       event.preventDefault();
+      event.stopPropagation();
       focusEnabledItem(0, 1);
     } else if (event.key === "End") {
       event.preventDefault();
+      event.stopPropagation();
       focusEnabledItem(items.length - 1, -1);
     }
   };
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowDown" && !open) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
+      event.stopPropagation();
+      const startIdx = event.key === "ArrowUp" ? items.length - 1 : 0;
+      const step: 1 | -1 = event.key === "ArrowUp" ? -1 : 1;
+      if (!open) {
+        setOpen(true);
+      }
+      requestAnimationFrame(() => focusEnabledItem(startIdx, step));
+    } else if ((event.key === "Enter" || event.key === " ") && !open) {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(true);
       requestAnimationFrame(() => focusEnabledItem(0, 1));
     }
   };
 
   return (
-    <div ref={rootRef} className={cn("relative inline-flex", className)}>
+    <div
+      ref={rootRef}
+      className={cn("relative inline-flex", className)}
+      onBlur={(event) => {
+        if (open && !rootRef.current?.contains(event.relatedTarget as Node | null)) {
+          closeMenu();
+        }
+      }}
+    >
       <IconButton
         ref={triggerRef}
         label={resolvedLabel}
@@ -183,7 +204,7 @@ export function ActionMenu({
             const isDanger = item.tone === "danger";
             const isArmed = armedIndex === idx;
             const itemClass = cn(
-              "flex w-full cursor-pointer items-center gap-rel-tight px-inset-control-compact-x py-inset-control-y text-start text-[13px] leading-5 no-underline transition-colors duration-100 focus:outline-none",
+              "flex w-full cursor-pointer items-center gap-rel-tight px-inset-control-compact-x py-inset-control-y text-start text-[13px] leading-5 no-underline transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink",
               isArmed
                 ? "bg-red text-paper hover:bg-red focus-visible:bg-red"
                 : isDanger

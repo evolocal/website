@@ -68,7 +68,9 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) {
     return true;
   }
-  return Boolean(target.closest('[role="menu"], [role="tablist"]'));
+  return Boolean(
+    target.closest('[role="menu"], [role="menuitem"], [role="tablist"], [aria-haspopup="menu"]'),
+  );
 }
 
 export function FeedbackView() {
@@ -100,6 +102,7 @@ export function FeedbackView() {
   const [reloadTick, setReloadTick] = useState(0);
 
   const [selectedId, setSelectedId] = useState<number | null>(urlTicketId);
+  const [missingUrlTicketId, setMissingUrlTicketId] = useState<number | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(Boolean(urlTicketId));
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
 
@@ -107,35 +110,55 @@ export function FeedbackView() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetchAdminFeedback({
-      status: statusTab,
-      source: sourceParam,
-      category: categoryParam,
-      q: qParam,
-    })
-      .then((res) => {
+    void (async () => {
+      try {
+        const res = await fetchAdminFeedback({
+          status: statusTab,
+          source: sourceParam,
+          category: categoryParam,
+          q: qParam,
+        });
         if (cancelled) return;
+        let nextItems = res.items;
+        let missingId: number | null = null;
+        if (urlTicketId !== null && !nextItems.some((row) => row.id === urlTicketId)) {
+          const direct = await fetchAdminFeedback({ status: "all", q: `#${urlTicketId}` });
+          if (cancelled) return;
+          const exact = direct.items.find((row) => row.id === urlTicketId);
+          if (exact) {
+            nextItems = [exact, ...nextItems.filter((row) => row.id !== exact.id)];
+          } else {
+            missingId = urlTicketId;
+          }
+        }
         setCounts(res.counts);
-        setItems(res.items);
+        setItems(nextItems);
+        setMissingUrlTicketId(missingId);
         setGithubIssuesConfigured(res.githubIssuesConfigured);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelled) setStatusMsg(errorToActionState(err, "加载用户反馈失败"));
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [statusTab, sourceParam, categoryParam, qParam, reloadTick]);
+  }, [statusTab, sourceParam, categoryParam, qParam, urlTicketId, reloadTick]);
+
+  const urlTargetMissing =
+    missingUrlTicketId !== null &&
+    missingUrlTicketId === urlTicketId &&
+    (selectedId === null || selectedId === urlTicketId);
 
   const effectiveSelectedId =
     selectedId !== null && items.some((row) => row.id === selectedId)
       ? selectedId
-      : urlTicketId !== null && items.some((row) => row.id === urlTicketId)
-        ? urlTicketId
-        : (items[0]?.id ?? null);
+      : urlTargetMissing
+        ? null
+        : urlTicketId !== null && items.some((row) => row.id === urlTicketId)
+          ? urlTicketId
+          : (items[0]?.id ?? null);
 
   const selectedIndex =
     effectiveSelectedId !== null ? items.findIndex((row) => row.id === effectiveSelectedId) : -1;
@@ -165,6 +188,7 @@ export function FeedbackView() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
+        e.defaultPrevented ||
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
@@ -367,7 +391,9 @@ export function FeedbackView() {
         </div>
       ) : items.length === 0 ? (
         <div className="border border-rule p-8 text-sm text-ink-3">
-          当前筛选条件下暂无反馈记录。
+          {urlTargetMissing
+            ? `未找到反馈工单 #${missingUrlTicketId}，可能已被删除。`
+            : "当前筛选条件下暂无反馈记录。"}
         </div>
       ) : (
         <div className="grid grid-cols-1 border border-rule-strong bg-paper lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
@@ -427,8 +453,21 @@ export function FeedbackView() {
                 onMobileBack={() => setMobileDetailOpen(false)}
               />
             ) : (
-              <div className="flex h-full min-h-64 items-center justify-center p-8 text-sm text-ink-3">
-                从左侧选择一条反馈查看详情。
+              <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-8 text-center text-sm text-ink-3">
+                <p>
+                  {urlTargetMissing
+                    ? `未找到反馈工单 #${missingUrlTicketId}，可能已被删除；可从左侧选择其他工单。`
+                    : "从左侧选择一条反馈查看详情。"}
+                </p>
+                {mobileDetailOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setMobileDetailOpen(false)}
+                    className="cursor-pointer border border-rule bg-paper px-inset-control-compact-x py-inset-control-y font-mono text-xs text-ink hover:border-rule-strong lg:hidden"
+                  >
+                    返回列表
+                  </button>
+                )}
               </div>
             )}
           </section>

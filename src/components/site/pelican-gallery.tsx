@@ -22,7 +22,6 @@ import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery
 import {
   fetchOfficialCatalogBrowser,
   type CatalogArtifactMeta,
-  type ModelHostLink,
 } from "@/modules/community/official-catalog";
 import { svgDataUri } from "@/modules/community/svg-thumb";
 
@@ -46,13 +45,6 @@ function artworkCaption(row: PublicBenchmarkSvg, meta?: CatalogArtifactMeta): st
   const title = meta?.title || row.artifact_id;
   const label = meta?.quantization ? `${title} (${meta.quantization})` : title;
   return `${label} · ${row.hardware_label} · ${row.engine}`;
-}
-
-function formatSourcesMeta(sources?: readonly ModelHostLink[]): string | undefined {
-  if (!sources || sources.length === 0) return undefined;
-  return sources
-    .map((src) => `${src.platform === "huggingface" ? "HF" : "MS"}: ${src.repo}`)
-    .join(" · ");
 }
 
 function GalleryCard({
@@ -244,7 +236,16 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
 
   const activeMeta = active ? metaOf(active) : undefined;
   const activeCaption = active ? artworkCaption(active, activeMeta) : "";
-  const activePrimarySource = activeMeta?.sources?.[0];
+  const activeSources = activeMeta?.sources ?? [];
+  const activePrimarySource = activeSources[0];
+  const activeSourceLinks = activeSources.map((src) => {
+    const platformName = src.platform === "huggingface" ? "Hugging Face" : "ModelScope";
+    return {
+      label: `${platformName} · ${src.repo}`,
+      href: src.url,
+      title: messages.modelCells.platformTitle(platformName, src.repo),
+    };
+  });
   const activeOpenExternalLabel = activePrimarySource
     ? messages.modelCells.platformTitle(
         activePrimarySource.platform === "huggingface" ? "Hugging Face" : "ModelScope",
@@ -293,13 +294,13 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
               src: svgDataUri(active.svg),
               alt: activeCaption,
               caption: activeCaption,
-              meta: formatSourcesMeta(activeMeta?.sources),
-              externalHref: activePrimarySource?.url,
+              externalHref: activeSources.length === 1 ? activePrimarySource?.url : undefined,
+              links: activeSourceLinks.length > 0 ? activeSourceLinks : undefined,
             },
           ]}
           canvas
           zoomable
-          showOpenExternal={Boolean(activePrimarySource?.url)}
+          showOpenExternal={activeSources.length === 1 && Boolean(activePrimarySource?.url)}
           cropMarks
           locale={locale}
           labels={activeOpenExternalLabel ? { openExternal: activeOpenExternalLabel } : undefined}

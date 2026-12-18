@@ -11,6 +11,12 @@ import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
+export interface LightboxImageLink {
+  label: string;
+  href: string;
+  title?: string;
+}
+
 export interface LightboxImageItem {
   id?: string;
   src?: string;
@@ -19,6 +25,7 @@ export interface LightboxImageItem {
   caption?: string;
   meta?: string;
   externalHref?: string;
+  links?: readonly LightboxImageLink[];
 }
 
 export interface LightboxLabels {
@@ -320,6 +327,29 @@ export function LightboxDialog({
             </div>
           )}
         </ScrollArea>
+
+        {current.links && current.links.length > 0 && (
+          <div className="flex shrink-0 flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic border-t border-rule px-inset-nested-sm py-inset-row-compact-y sm:px-inset-nested">
+            {current.links.map((link) => {
+              const safeHref = resolveExternalHref(link.href);
+              if (!safeHref) return null;
+              return (
+                <a
+                  key={`${link.label}-${safeHref}`}
+                  href={safeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={link.title ?? link.label}
+                  className="inline-flex items-center gap-rel-atomic font-mono text-xs text-ink-2 no-underline transition-colors hover:text-seal hover:underline"
+                >
+                  <span>{link.label}</span>
+                  <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
+                  <span className="sr-only">{common.opensInNewTab}</span>
+                </a>
+              );
+            })}
+          </div>
+        )}
       </div>
     </dialog>
   );

@@ -186,7 +186,7 @@ export async function BlogPostPageView({
 
             {post.tags.length > 0 && (
               <div className="blog-header__tags" aria-label={t.tagsAria}>
-                <TagList items={post.tags} max={3} tone="neutral" />
+                <TagList items={post.tags} max={post.tags.length} tone="neutral" />
               </div>
             )}
           </div>
