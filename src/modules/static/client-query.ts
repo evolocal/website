@@ -2,7 +2,7 @@ import type { BlogPostSummary } from "@/modules/blog/parse";
 import { PAGE_SIZE, SEARCH_LIMITS } from "@/modules/content/contracts";
 import type { FeedFilters, SearchFilters, ToolFilters } from "@/modules/content/filters";
 import type { FeedItemListItem, SearchResults, ToolListItem } from "@/modules/content/queries";
-import { normalizeQueryText, queryTokenGroups, tokenize } from "@/modules/search/tokenize";
+import { normalizeQueryText, queryTokenGroups, scoreSearchRecord, tokenize } from "@/modules/search/tokenize";
 
 import {
   toBlogPostSummary,
@@ -15,42 +15,11 @@ import {
 
 export const STATIC_PAGE_SIZE = PAGE_SIZE;
 
-function splitField(field: string): string[] {
-  return field ? field.split(" ") : [];
-}
-
-// 与服务端一致：组内任一词命中即可，组间必须全部命中；跨组共享的词只计分一次。
 export function scoreStaticRecord(
   record: { searchTitle: string; searchBody: string },
   queryGroups: readonly string[][],
 ): number {
-  if (queryGroups.length === 0) return 0;
-  const titleWords = splitField(record.searchTitle);
-  const bodyWords = splitField(record.searchBody);
-
-  const matchedTitle = new Set<string>();
-  const matchedAny = new Set<string>();
-  for (const group of queryGroups) {
-    let groupMatched = false;
-    for (const token of group) {
-      if (matchedTitle.has(token)) {
-        groupMatched = true;
-        continue;
-      }
-      if (titleWords.some((word) => word.startsWith(token))) {
-        matchedTitle.add(token);
-        matchedAny.add(token);
-        groupMatched = true;
-        continue;
-      }
-      if (matchedAny.has(token) || bodyWords.some((word) => word.startsWith(token))) {
-        matchedAny.add(token);
-        groupMatched = true;
-      }
-    }
-    if (!groupMatched) return 0;
-  }
-  return matchedTitle.size * 2 + matchedAny.size;
+  return scoreSearchRecord(record, queryGroups);
 }
 
 function isExactName(tool: { name: string; slug: string }, raw: string): boolean {

@@ -106,7 +106,6 @@ function nameTokenMatch(table: ToolsTable, token: string): SQL {
 }
 
 function nameFamilyMatch(table: ToolsTable, query: ParsedQuery): SQL {
-  if (query.groups.length === 0) return exactToolMatch(table, query.raw);
   const groupMatches = query.groups.map((group) => {
     const tokenMatches = group.map((token) => nameTokenMatch(table, token));
     return tokenMatches.length === 1 ? tokenMatches[0]! : sql`(${sql.join(tokenMatches, sql` or `)})`;

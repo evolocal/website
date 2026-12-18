@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { scoreBlogRecord } from "@/modules/blog/store";
 import { parseQuery } from "@/modules/search/relevance";
-import { buildTsquery, queryTokenGroups, tokenize, toSearchField } from "@/modules/search/tokenize";
+import {
+  buildTsquery,
+  mergeSearchFields,
+  queryTokenGroups,
+  scoreSearchRecord,
+  tokenize,
+  toSearchField,
+} from "@/modules/search/tokenize";
 import { queryStaticTools, scoreStaticRecord, searchStaticSite } from "@/modules/static/client-query";
 import type { StaticToolRecord } from "@/modules/static/types";
 
@@ -40,10 +47,12 @@ describe("查询分词分组", () => {
     expect(buildTsquery("寄居蟹 ollama")).toBe("(寄居:* | 居蟹:*) & ollama:*");
   });
 
-  it("索引字段切分与查询分组互不影响", () => {
+  it("索引字段切分、合并去重与查询分组互不影响", () => {
     expect(toSearchField("vLLM 推理引擎")).toBe("vllm 推理 理引 引擎");
     expect(tokenize("vLLM 推理引擎")).toEqual(["vllm", "推理", "理引", "引擎"]);
     expect(queryTokenGroups("vLLM 推理引擎")).toEqual([["vllm"], ["推理", "理引", "引擎"]]);
+    expect(mergeSearchFields("vllm 推理", "", null, undefined, "vllm serving 推理")).toBe("vllm 推理 serving");
+    expect(mergeSearchFields("", null, undefined)).toBe("");
   });
 
   it("重复查询分组会去重且不消耗预算，不同分组共享词元时 tokens 去重不重复计分", () => {
@@ -60,6 +69,7 @@ describe("查询分词分组", () => {
     expect(overlapping?.tokens).toEqual(["本地", "地部", "部署"]);
 
     const record = { searchTitle: "部署", searchBody: "本地" };
+    expect(scoreSearchRecord(record, overlapping!.groups)).toBe(4);
     expect(scoreStaticRecord(record, overlapping!.groups)).toBe(4);
     expect(scoreBlogRecord(record, overlapping!.groups)).toBe(4);
   });

@@ -60,6 +60,44 @@ export function toSearchField(...parts: Array<string | null | undefined>): strin
   return joinUnique(parts.flatMap((part) => (part ? tokenize(part) : [])));
 }
 
+export function mergeSearchFields(...fields: Array<string | null | undefined>): string {
+  return joinUnique(fields.flatMap((field) => (field ? field.split(/\s+/).filter(Boolean) : [])));
+}
+
+// 与 Postgres 检索一致：组内任一词命中即可，组间必须全部命中；跨组共享的词只计分一次。
+export function scoreSearchRecord(
+  record: { searchTitle: string; searchBody: string },
+  queryGroups: readonly string[][],
+): number {
+  if (queryGroups.length === 0) return 0;
+  const titleWords = record.searchTitle ? record.searchTitle.split(" ") : [];
+  const bodyWords = record.searchBody ? record.searchBody.split(" ") : [];
+
+  const matchedTitle = new Set<string>();
+  const matchedAny = new Set<string>();
+  for (const group of queryGroups) {
+    let groupMatched = false;
+    for (const token of group) {
+      if (matchedTitle.has(token)) {
+        groupMatched = true;
+        continue;
+      }
+      if (titleWords.some((word) => word.startsWith(token))) {
+        matchedTitle.add(token);
+        matchedAny.add(token);
+        groupMatched = true;
+        continue;
+      }
+      if (matchedAny.has(token) || bodyWords.some((word) => word.startsWith(token))) {
+        matchedAny.add(token);
+        groupMatched = true;
+      }
+    }
+    if (!groupMatched) return 0;
+  }
+  return matchedTitle.size * 2 + matchedAny.size;
+}
+
 export function normalizeQueryText(query: string): string {
   return query.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 }

@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import { queryTokenGroups } from "@/modules/search/tokenize";
+import { queryTokenGroups, scoreSearchRecord } from "@/modules/search/tokenize";
 
 import { parseBlogPostSource, type BlogPost, type BlogPostSummary } from "./parse";
 
@@ -16,33 +16,7 @@ export function scoreBlogRecord(
   record: { searchTitle: string; searchBody: string },
   queryGroups: string[][],
 ): number {
-  if (queryGroups.length === 0) return 0;
-  const titleWords = record.searchTitle ? record.searchTitle.split(" ") : [];
-  const bodyWords = record.searchBody ? record.searchBody.split(" ") : [];
-
-  const matchedTitle = new Set<string>();
-  const matchedAny = new Set<string>();
-  for (const group of queryGroups) {
-    let groupMatched = false;
-    for (const token of group) {
-      if (matchedTitle.has(token)) {
-        groupMatched = true;
-        continue;
-      }
-      if (titleWords.some((word) => word.startsWith(token))) {
-        matchedTitle.add(token);
-        matchedAny.add(token);
-        groupMatched = true;
-        continue;
-      }
-      if (matchedAny.has(token) || bodyWords.some((word) => word.startsWith(token))) {
-        matchedAny.add(token);
-        groupMatched = true;
-      }
-    }
-    if (!groupMatched) return 0;
-  }
-  return matchedTitle.size * 2 + matchedAny.size;
+  return scoreSearchRecord(record, queryGroups);
 }
 
 async function readLocalizedPostFile(dirPath: string, locale: Locale): Promise<string | null> {
