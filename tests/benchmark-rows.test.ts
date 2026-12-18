@@ -664,6 +664,50 @@ describe("summarize & hardwareOptions", () => {
     );
     expect($adminKnown.root().text()).not.toContain("未识别硬件 · 不参与聚合");
   });
+
+  it("keeps valid hardware aggregates regardless of submission order and preserves single-field unknown identity", () => {
+    const valid = submission({
+      id: 201,
+      hardware_class: "apple-m4-max-64g",
+      hardware_label: "Apple M4 Max 64GB",
+    });
+    const unknownLabel = submission({
+      id: 202,
+      hardware_class: "apple-m4-max-64g",
+      hardware_label: "Unknown Hardware",
+    });
+    const unknownClass = submission({
+      id: 203,
+      hardware_class: "unknown-hardware",
+      hardware_label: "Apple M4 Max 64GB",
+    });
+    const agg = aggregate({ hardware_class: "apple-m4-max-64g" });
+
+    for (const order of [
+      [valid, unknownLabel],
+      [unknownLabel, valid],
+    ]) {
+      const hw = buildHardwareIndex([], order, [agg]);
+      expect(hw.resolve("apple-m4-max-64g")).toBe("apple-m4-max-64gb");
+      const aggRows = filterAggregateRows([agg], {}, hw);
+      expect(aggRows).toHaveLength(1);
+      expect(aggRows[0]?.hardwareLabel).toBe("Apple M4 Max 64GB");
+
+      const unknownRow = submissionToRow(unknownLabel, undefined, hw);
+      expect(isUnknownHardware(unknownRow.hardwareKey, unknownRow.hardwareLabel)).toBe(true);
+      expect(summarize([], [unknownRow]).hardwareCount).toBe(0);
+    }
+
+    const legacyOnlyHw = buildHardwareIndex([], [unknownLabel], [agg]);
+    expect(legacyOnlyHw.resolve("apple-m4-max-64g")).toBe("unknown-hardware");
+    expect(filterAggregateRows([agg], {}, legacyOnlyHw)).toHaveLength(0);
+
+    const singleFieldHw = buildHardwareIndex([], [unknownClass], []);
+    const yRow = submissionToRow(unknownClass, undefined, singleFieldHw);
+    expect(isUnknownHardware(yRow.hardwareKey, yRow.hardwareLabel)).toBe(true);
+    expect(yRow.hardwareKey).toBe("unknown-hardware");
+    expect(summarize([], [yRow]).hardwareCount).toBe(0);
+  });
 });
 
 describe("benchmark URL state", () => {

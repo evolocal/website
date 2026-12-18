@@ -151,7 +151,7 @@ export function MobileCards({
                         <button
                           type="button"
                           aria-expanded={detailOpen}
-                          aria-controls={detailId}
+                          aria-controls={detailOpen ? detailId : undefined}
                           aria-label={t.mobileDetailsToggleAria(detailOpen, modelLabel(row))}
                           onClick={() => onToggleDetail?.(row.key)}
                           className={`inline-flex cursor-pointer items-center gap-rel-atomic border px-inset-control-compact-x py-inset-control-y font-mono text-[11px] leading-none transition-colors duration-150 ${

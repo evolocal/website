@@ -95,14 +95,14 @@ export function ActiveFilters({
   const removeFilterSr = getContentMessages(locale).common.removeFilterSr;
 
   return (
-    <div className="flex flex-wrap items-center gap-rel-tight">
+    <div className="flex max-w-full min-w-0 flex-wrap items-center gap-rel-tight">
       {chips.map((chip) => (
         <a
           key={chip.key}
           href={chip.href}
-          className="inline-flex max-w-full items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
+          className="inline-flex max-w-full min-w-0 items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
         >
-          <span className="truncate">{chip.label}</span>
+          <span className="min-w-0 truncate">{chip.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
           <span className="sr-only">{removeFilterSr}</span>
         </a>

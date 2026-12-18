@@ -141,6 +141,7 @@ export function buildHardwareIndex(
   aggregates: readonly PublicCommunityAggregate[],
 ): HardwareIndex {
   const aliasToCanonical = new Map<string, string>();
+  const unknownAlias = new Map<string, string>();
   const labels = new Map<string, string>();
 
   for (const row of official) {
@@ -149,6 +150,13 @@ export function buildHardwareIndex(
     if (!labels.has(key)) labels.set(key, row.hardware_label);
   }
   for (const row of submissions) {
+    if (isUnknownHardware(row.hardware_class, row.hardware_label)) {
+      if (row.hardware_class) {
+        unknownAlias.set(row.hardware_class, "unknown-hardware");
+        unknownAlias.set(normalizeHardwareKey(row.hardware_class), "unknown-hardware");
+      }
+      continue;
+    }
     const source = row.hardware_label || row.hardware_class;
     if (!source) continue;
     const canonical = normalizeHardwareKey(source);
@@ -161,10 +169,16 @@ export function buildHardwareIndex(
     }
   }
 
-  const resolve = (raw: string): string =>
-    aliasToCanonical.get(raw) ??
-    aliasToCanonical.get(normalizeHardwareKey(raw)) ??
-    normalizeHardwareKey(raw);
+  const resolve = (raw: string): string => {
+    const normalized = normalizeHardwareKey(raw);
+    return (
+      aliasToCanonical.get(raw) ??
+      aliasToCanonical.get(normalized) ??
+      unknownAlias.get(raw) ??
+      unknownAlias.get(normalized) ??
+      normalized
+    );
+  };
 
   for (const row of aggregates) {
     if (!row.hardware_class) continue;
@@ -313,13 +327,19 @@ export function submissionToRow(
   meta: CatalogArtifactMeta | undefined,
   hw: HardwareIndex,
 ): BenchmarkRow {
-  const hardwareKey = hw.resolve(row.hardware_label || row.hardware_class);
+  const unknown = isUnknownHardware(row.hardware_class, row.hardware_label);
+  const hardwareKey = unknown
+    ? "unknown-hardware"
+    : hw.resolve(row.hardware_label || row.hardware_class);
+  const hardwareLabel = unknown
+    ? "Unknown Hardware"
+    : row.hardware_label || hw.label(hardwareKey);
   return {
     key: `submission:${row.id}`,
     artifactId: row.artifact_id,
     meta: resolveSubmissionMeta(row, meta),
     hardwareKey,
-    hardwareLabel: row.hardware_label || hw.label(hardwareKey),
+    hardwareLabel,
     engine: row.engine,
     backend: row.backend,
     suite: row.suite,

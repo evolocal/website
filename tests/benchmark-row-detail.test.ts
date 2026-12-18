@@ -360,7 +360,9 @@ describe("BenchmarkTable row detail expansion & InferYardGuide project details l
       expect($collapsed("tbody tr")).toHaveLength(1);
       expect($collapsed("tbody tr").first().attr("class")).toContain("cursor-pointer");
       expect($collapsed('tbody button[aria-expanded="false"]')).toHaveLength(1);
+      expect($collapsed('tbody button[aria-expanded="false"]').attr("aria-controls")).toBeUndefined();
       expect($collapsed('ul button[aria-expanded="false"]')).toHaveLength(1);
+      expect($collapsed('ul button[aria-expanded="false"]').attr("aria-controls")).toBeUndefined();
       expect($collapsed.root().text()).not.toContain("测试条件与口径摘要");
 
       const $expanded = load(

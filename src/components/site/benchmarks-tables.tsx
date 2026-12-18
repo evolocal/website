@@ -231,7 +231,7 @@ function DesktopTable({
                           <button
                             type="button"
                             aria-expanded={detailOpen}
-                            aria-controls={detailId}
+                            aria-controls={detailOpen ? detailId : undefined}
                             aria-label={t.detailsToggleAria(detailOpen, modelLabel(row))}
                             onClick={(event) => {
                               event.stopPropagation();

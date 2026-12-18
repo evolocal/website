@@ -177,8 +177,8 @@ async function DirectoryBody({
         locale={locale}
         summary={
           <>
-            <div className="flex flex-wrap items-baseline gap-x-rel-tight">
-              <p className="font-mono text-[13px] leading-6 text-ink-2">
+            <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
+              <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
                 {t.directory.totalTools(total, filters.q || undefined)}
               </p>
               {filters.q && total > 0 && (
