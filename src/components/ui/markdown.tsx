@@ -110,7 +110,7 @@ function buildComponents(locale: Locale, assetBasePath?: string): Components {
   };
 }
 
-export function TopicMarkdown({
+export function ArticleMarkdown({
   markdown,
   assetBasePath,
   locale = DEFAULT_LOCALE,

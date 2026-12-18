@@ -30,14 +30,21 @@ export function ListRow({
   className,
 }: ListRowProps) {
   const compact = size === "sm";
+  const hasFolio = folio !== undefined;
   const content = (
-    <div className="min-w-0 flex-1">
+    <div
+      className={cn(
+        "min-w-0 flex-1",
+        media && hasFolio && "@md:pe-rel-cluster",
+        media && !children && "self-center",
+      )}
+    >
       <div className="flex items-baseline gap-rel-group">
         {leading}
         <Link
           href={asRoute(href)}
           className={cn(
-            "min-w-0 text-ink transition-colors group-hover:text-seal group-hover:underline",
+            "min-w-0 text-ink transition-colors group-hover:text-seal group-hover:underline after:absolute after:inset-0 after:content-['']",
             compact ? "text-[15px] leading-6" : "text-base leading-6",
             wrap ? "text-balance" : "truncate",
             LINK_FOCUS,
@@ -56,28 +63,37 @@ export function ListRow({
 
   return (
     // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
-    <li className={cn("group @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
-      <div className="grid grid-cols-1 gap-y-rel-atomic @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster">
-        {media ? (
-          <div className={cn("flex min-w-0", children ? "items-start gap-rel-cluster" : "items-center gap-rel-group")}>
-            <Link
-              href={asRoute(href)}
-              tabIndex={-1}
-              aria-hidden="true"
-              className={cn("shrink-0", children ? "mt-rel-atomic" : "")}
-            >
-              {media}
-            </Link>
-            {content}
-          </div>
-        ) : (
-          content
+    <li className={cn("group relative @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
+      <div
+        className={cn(
+          "grid gap-y-rel-atomic @md:h-full",
+          media
+            ? hasFolio
+              ? "grid-cols-[auto_minmax(0,1fr)] @md:grid-cols-[auto_minmax(0,1fr)_auto]"
+              : "grid-cols-[auto_minmax(0,1fr)]"
+            : "grid-cols-1 @md:grid-cols-[minmax(0,1fr)_auto] @md:gap-x-rel-cluster",
         )}
-        {folio !== undefined && (
+      >
+        {media && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "shrink-0",
+              children ? "mt-rel-atomic me-rel-cluster self-start" : "me-rel-group self-center",
+            )}
+          >
+            {media}
+          </div>
+        )}
+        {content}
+        {hasFolio && (
           <span
             className={cn(
-              "font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-inset-nested",
-              compact ? "text-xs leading-6 @md:whitespace-nowrap" : "text-[13px] leading-6 @md:w-64 @md:whitespace-normal",
+              "min-w-0 font-mono text-ink-3 @md:border-s @md:border-rule @md:ps-inset-nested",
+              media && "col-start-2 @md:col-start-3 @md:row-start-1",
+              compact
+                ? "text-xs leading-5 @md:w-44 @md:whitespace-normal"
+                : "text-[13px] leading-6 @md:w-64 @md:whitespace-normal",
             )}
           >
             {folio}

@@ -9,14 +9,16 @@ import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
 import { DocsOutline } from "@/components/docs/docs-outline";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
-import { TopicMarkdown } from "@/components/ui/markdown";
+import { ArticleMarkdown } from "@/components/ui/markdown";
 import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
+import { TagList } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { getBlogAuthor } from "@/modules/blog/authors";
 import { formatIssueNumber } from "@/modules/blog/parse";
 import { getAdjacentBlogPosts, getBlogPost } from "@/modules/blog/posts";
@@ -46,6 +48,7 @@ export async function buildBlogDetailMetadata(
       },
     },
     openGraph: {
+      images: shareCardImages(),
       type: "article",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -88,6 +91,7 @@ export async function BlogPostPageView({
   if (!post) notFound();
 
   const t = getContentMessages(locale).blog;
+  const common = getCommonMessages(locale).docs;
   const site = getSiteMeta(locale);
   const { newer, older } = await getAdjacentBlogPosts(slug, locale);
   const authorProfile = getBlogAuthor(post.author, locale);
@@ -184,23 +188,33 @@ export async function BlogPostPageView({
             </dl>
 
             {post.tags.length > 0 && (
-              <ul className="blog-header__tags" aria-label={t.tagsAria}>
-                {post.tags.map((tag) => (
-                  <li
-                    key={tag}
-                    className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
+              <div className="blog-header__tags" aria-label={t.tagsAria}>
+                <TagList items={post.tags} max={post.tags.length} tone="neutral" />
+              </div>
             )}
           </div>
         </header>
 
+        {headings.length > 0 && (
+          <details className="blog-outline-mobile">
+            <summary className="blog-outline-mobile__summary">{common.outlineHeading}</summary>
+            <nav aria-label={common.outlineNavAria}>
+              <ol className="blog-outline-mobile__list">
+                {headings.map((heading) => (
+                  <li key={heading.id} data-level={heading.level}>
+                    <a href={`#${heading.id}`} className="blog-outline-mobile__link">
+                      {heading.text}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        )}
+
         <div className="blog-grid mt-8">
           <article className="blog-article-main">
-            <TopicMarkdown markdown={post.body} assetBasePath={`/blog/${post.slug}`} locale={locale} />
+            <ArticleMarkdown markdown={post.body} assetBasePath={`/blog/${post.slug}`} locale={locale} />
 
             <footer className="blog-footer">
               <div className="blog-footer__bar">

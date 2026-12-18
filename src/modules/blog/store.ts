@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import { MAX_QUERY_TOKENS, tokenize } from "@/modules/search/tokenize";
+import { queryTokenGroups, scoreSearchRecord } from "@/modules/search/tokenize";
 
 import { parseBlogPostSource, type BlogPost, type BlogPostSummary } from "./parse";
 
@@ -14,25 +14,9 @@ export function toBlogSummary(post: BlogPost): BlogPostSummary {
 
 export function scoreBlogRecord(
   record: { searchTitle: string; searchBody: string },
-  queryTokens: string[],
+  queryGroups: string[][],
 ): number {
-  if (queryTokens.length === 0) return 0;
-  const titleWords = record.searchTitle ? record.searchTitle.split(" ") : [];
-  const bodyWords = record.searchBody ? record.searchBody.split(" ") : [];
-
-  let titleHits = 0;
-  let anyHits = 0;
-  for (const token of queryTokens) {
-    if (titleWords.some((word) => word.startsWith(token))) {
-      titleHits += 1;
-      anyHits += 1;
-      continue;
-    }
-    if (bodyWords.some((word) => word.startsWith(token))) {
-      anyHits += 1;
-    }
-  }
-  return anyHits === 0 ? 0 : titleHits * 2 + anyHits;
+  return scoreSearchRecord(record, queryGroups);
 }
 
 async function readLocalizedPostFile(dirPath: string, locale: Locale): Promise<string | null> {
@@ -105,10 +89,10 @@ export async function readAllBlogPosts(locale: Locale = DEFAULT_LOCALE): Promise
 }
 
 export function matchBlogPosts(posts: readonly BlogPostSummary[], query: string, limit = 8): BlogPostSummary[] {
-  const tokens = [...new Set(tokenize(query))].slice(0, MAX_QUERY_TOKENS);
-  if (tokens.length === 0) return [];
+  const groups = queryTokenGroups(query);
+  if (groups.length === 0) return [];
   return posts
-    .map((post) => ({ post, score: scoreBlogRecord(post, tokens) }))
+    .map((post) => ({ post, score: scoreBlogRecord(post, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>

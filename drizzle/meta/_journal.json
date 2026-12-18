@@ -96,8 +96,22 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1797572569753,
-      "tag": "0013_community_aggregates_materialized",
+      "when": 1797562800000,
+      "tag": "0013_exclude_unknown_hardware_aggregates",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797574343629,
+      "tag": "0014_remove_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797594835382,
+      "tag": "0015_community_aggregates_materialized",
       "breakpoints": true
     }
   ]

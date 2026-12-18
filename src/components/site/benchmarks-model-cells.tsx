@@ -28,7 +28,7 @@ function getPlatformLabels(platform: ModelHostPlatform): { short: string; full: 
 
 export function PlatformLogo({
   platform,
-  className = "h-3.5 w-3.5",
+  className = "h-4 w-4",
 }: {
   platform: ModelHostPlatform;
   className?: string;
@@ -39,8 +39,8 @@ export function PlatformLogo({
       src={PLATFORM_LOGO_SRC[platform]}
       alt=""
       aria-hidden="true"
-      width={14}
-      height={14}
+      width={16}
+      height={16}
       decoding="async"
       className={`${className} shrink-0 object-contain select-none`}
     />
@@ -57,7 +57,7 @@ function PlatformLinks({
   if (sources.length === 0) return null;
   const t = getBenchmarksMessages(locale).modelCells;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-rel-tight">
       {sources.map((src) => {
         const labels = getPlatformLabels(src.platform);
         return (
@@ -67,11 +67,11 @@ function PlatformLinks({
             target="_blank"
             rel="noopener noreferrer"
             title={t.platformTitle(labels.full, src.repo)}
-            className="inline-flex items-center gap-rel-atomic border border-rule-strong px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2 no-underline transition-colors duration-150 hover:border-seal hover:bg-seal-tint/60 hover:text-seal"
+            className="inline-flex items-center gap-rel-atomic font-mono text-[11px] leading-4 text-ink-3 no-underline transition-colors duration-150 hover:text-seal hover:underline"
           >
             <PlatformLogo platform={src.platform} className="h-3 w-3" />
             <span>{labels.short}</span>
-            <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0" strokeWidth={1.5} />
+            <ArrowUpRight aria-hidden="true" size={12} strokeWidth={1.5} className="shrink-0" />
             <span className="sr-only">{t.platformSr(labels.full, src.repo)}</span>
           </a>
         );
@@ -88,6 +88,7 @@ export function ModelIdentity({
   artifactPublisher,
   sources = [],
   compact = false,
+  showLinks = true,
   locale = DEFAULT_LOCALE,
 }: {
   artifactId: string;
@@ -97,13 +98,15 @@ export function ModelIdentity({
   artifactPublisher?: string;
   sources?: readonly ModelHostLink[];
   compact?: boolean;
+  showLinks?: boolean;
   locale?: Locale;
 }) {
   const t = getBenchmarksMessages(locale).modelCells;
   const displayTitle = title && title !== artifactId ? title : artifactId;
   const hasTitle = displayTitle !== artifactId;
   const authors = resolveArtifactAuthors(modelPublisher, artifactPublisher, sources);
-  const showMetaRow = Boolean(authors.primary || hasTitle || sources.length > 0);
+  const visibleSources = showLinks ? sources : [];
+  const showMetaRow = Boolean(authors.primary || hasTitle || visibleSources.length > 0);
   const titleClass = hasTitle
     ? compact
       ? "break-words text-sm leading-snug text-ink"
@@ -119,7 +122,7 @@ export function ModelIdentity({
           {displayTitle}
         </span>
         {quantization ? (
-          <span className="bg-seal-tint/60 px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
+          <span className="bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
             {quantization}
           </span>
         ) : null}
@@ -146,7 +149,7 @@ export function ModelIdentity({
           ) : hasTitle ? (
             <span className="break-all">{artifactId}</span>
           ) : null}
-          <PlatformLinks sources={sources} locale={locale} />
+          {showLinks && <PlatformLinks sources={sources} locale={locale} />}
         </div>
       ) : null}
     </div>

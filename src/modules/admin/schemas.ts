@@ -4,11 +4,10 @@ import {
   FEED_ITEM_TYPES,
   SOURCE_TRUST_LEVELS,
   SOURCE_TYPES,
-  TOPIC_SLUGS,
 } from "@/modules/content/contracts";
-import { httpUrlField, toolInputSchema, topicInputSchema } from "@/modules/content/schemas";
+import { httpUrlField, toolInputSchema } from "@/modules/content/schemas";
 
-export { toolInputSchema, topicInputSchema };
+export { toolInputSchema };
 
 export const sourceInputSchema = z
   .object({
@@ -20,7 +19,6 @@ export const sourceInputSchema = z
     trust: z.enum(SOURCE_TRUST_LEVELS),
     autoApprove: z.boolean(),
     enabled: z.boolean(),
-    topicHints: z.array(z.enum(TOPIC_SLUGS)),
     minScore: z.coerce.number<number>().int().min(0).max(20).optional(),
     note: z.string().trim().max(200).optional(),
   })
@@ -33,7 +31,6 @@ export const feedItemEditSchema = z.object({
   titleZh: z.string().trim().max(200).optional(),
   summaryZh: z.string().trim().max(500).optional(),
   url: httpUrlField,
-  topicSlugs: z.array(z.enum(TOPIC_SLUGS)),
   itemType: z.enum(FEED_ITEM_TYPES),
   isFeatured: z.boolean(),
 });
@@ -98,19 +95,7 @@ export function toolInputFromForm(formData: FormData): unknown {
     websiteUrl: str(formData.get("websiteUrl")).trim(),
     repoUrl: optionalText(formData, "repoUrl"),
     docsUrl: optionalText(formData, "docsUrl"),
-    topicSlugs: formData.getAll("topicSlugs").map(str),
     featured: checked(formData, "featured"),
-    published: checked(formData, "published"),
-  };
-}
-
-export function topicInputFromForm(formData: FormData): unknown {
-  return {
-    slug: str(formData.get("slug")).trim(),
-    name: str(formData.get("name")).trim(),
-    kicker: str(formData.get("kicker")).trim(),
-    summary: str(formData.get("summary")),
-    body: str(formData.get("body")).trim(),
     published: checked(formData, "published"),
   };
 }
@@ -125,7 +110,6 @@ export function sourceInputFromForm(formData: FormData): unknown {
     trust: str(formData.get("trust")),
     autoApprove: checked(formData, "autoApprove"),
     enabled: checked(formData, "enabled"),
-    topicHints: formData.getAll("topicHints").map(str),
     minScore: optionalText(formData, "minScore"),
     note: optionalText(formData, "note"),
   };
@@ -136,7 +120,6 @@ export function feedItemEditFromForm(formData: FormData): unknown {
     titleZh: optionalText(formData, "titleZh"),
     summaryZh: optionalText(formData, "summaryZh"),
     url: str(formData.get("url")).trim(),
-    topicSlugs: formData.getAll("topicSlugs").map(str),
     itemType: str(formData.get("itemType")),
     isFeatured: checked(formData, "isFeatured"),
   };

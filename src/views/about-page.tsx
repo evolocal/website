@@ -8,13 +8,15 @@ import "@/app/(site)/about/about-sections.css";
 import { AboutMotionController } from "@/components/about/about-motion";
 import { AboutSeal } from "@/components/about/about-seal";
 import { QualitySignalShowcase } from "@/components/about/signal-filter-canvas";
+import { PartnerCommunitiesStrip } from "@/components/site/partner-communities";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getAboutMessages } from "@/lib/i18n/messages/about";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
+import { getPartnerCommunitiesCopy } from "@/lib/partners";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 
 export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getAboutMessages(locale);
@@ -27,6 +29,7 @@ export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/about", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -40,6 +43,7 @@ export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
 export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getAboutMessages(locale);
   const common = getContentMessages(locale).common;
+  const partnersCopy = getPartnerCommunitiesCopy(locale);
   const site = getSiteMeta(locale);
 
   const exitChannels = [
@@ -172,6 +176,16 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
             </ol>
           </div>
         </div>
+      </section>
+
+      <section className="ab-chapter ab-chapter--ruled" aria-labelledby="ab-partners-heading" data-reveal="">
+        <div className="ab-chapter__head">
+          <h2 id="ab-partners-heading" className="ab-chapter__title">
+            {partnersCopy.heading}
+          </h2>
+        </div>
+
+        <PartnerCommunitiesStrip locale={locale} variant="about" revealStagger />
       </section>
 
       <section className="ab-chapter ab-chapter--ruled" aria-labelledby="ab-follow-heading" data-reveal="">

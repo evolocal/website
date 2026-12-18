@@ -6,7 +6,10 @@ import { useEffect, useState } from "react";
 
 import { FeedbackAttachmentGallery } from "@/components/site/feedback-attachment-gallery";
 import { Button } from "@/components/ui/button";
+import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { Tag, TagList, type TagTone } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -32,16 +35,16 @@ function formatLocalizedDate(iso: string, locale: Locale): string {
   return formatFullDate(parsed, locale);
 }
 
-function statusClass(status: FeedbackStatus): string {
+function statusTagTone(status: FeedbackStatus): { tone: TagTone; className?: string } {
   switch (status) {
     case "open":
-      return "text-amber";
+      return { tone: "amber" };
     case "investigating":
-      return "text-seal";
+      return { tone: "seal" };
     case "resolved":
-      return "text-ink";
+      return { tone: "neutral", className: "text-ink" };
     case "closed":
-      return "text-ink-3";
+      return { tone: "neutral" };
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -80,19 +83,24 @@ function FeedbackTicketRow({
   const t = getCommunityFeedbackMessages(locale).myFeedback;
   const [confirmClose, setConfirmClose] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
+  const tags = [
+    getFeedbackCategoryLabel(item.category, locale),
+    ...(item.error_code ? [item.error_code] : []),
+  ];
+
   const metaParts = [
-    item.app_version && t.versionMeta(item.app_version),
+    formatLocalizedDate(item.created_at, locale),
+    getFeedbackSourceLabel(item.source, locale),
+    item.app_version,
     item.os_platform,
     item.hardware_label || item.hardware_class,
   ].filter(Boolean);
 
   const hasDiagnostics = item.diagnostics !== null && Object.keys(item.diagnostics).length > 0;
+  const statusAppearance = statusTagTone(item.status);
 
   const handleClose = async () => {
     setClosing(true);
@@ -111,62 +119,43 @@ function FeedbackTicketRow({
   };
 
   const handleDelete = async () => {
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteMyFeedbackTicket(item.id, locale);
-      setConfirmDelete(false);
-      onDeleted();
-    } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : t.deleteFallbackError);
-    } finally {
-      setDeleting(false);
-    }
+    await deleteMyFeedbackTicket(item.id, locale);
+    onDeleted();
   };
 
   return (
     <article
       id={`feedback-${item.id}`}
-      className={`scroll-mt-24 border-t border-rule py-5 ${
-        highlighted ? "border-l-2 border-l-seal pl-4" : ""
+      className={`scroll-mt-24 border-t border-rule py-rel-block first:border-t-0 ${
+        highlighted ? "border-s-2 border-seal ps-inset-nested" : ""
       }`}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs font-semibold text-ink-3">#{item.id}</span>
-          <h3 className="text-base font-semibold text-ink">{item.title}</h3>
-          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-2">
-            {getFeedbackCategoryLabel(item.category, locale)}
-          </span>
-          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-3">
-            {getFeedbackSourceLabel(item.source, locale)}
-          </span>
-          {item.error_code && (
-            <span className="border border-amber px-inset-micro-x py-inset-micro-y font-mono text-xs text-amber">
-              {item.error_code}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-rel-cluster gap-y-rel-atomic">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic">
+            <span className="font-mono text-xs font-semibold text-ink-3 tabular-nums">
+              #{item.id}
             </span>
-          )}
+            <h3 className="text-base leading-6 font-semibold text-ink">{item.title}</h3>
+          </div>
+          <TagList items={tags} max={2} tone="neutral" className="mt-rel-atomic" />
         </div>
-        <div className="flex items-center gap-2 font-mono text-xs">
-          <span className={statusClass(item.status)}>
-            {getFeedbackStatusLabel(item.status, locale)}
-          </span>
-          <span className="text-ink-3">{formatLocalizedDate(item.created_at, locale)}</span>
-        </div>
+        <Tag
+          tone={statusAppearance.tone}
+          className={`shrink-0 ${statusAppearance.className ?? ""}`}
+        >
+          {getFeedbackStatusLabel(item.status, locale)}
+        </Tag>
       </div>
 
-      {metaParts.length > 0 && (
-        <p className="mt-2 font-mono text-xs text-ink-3">{metaParts.join(" · ")}</p>
-      )}
-
       {item.description && (
-        <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-ink-2">
+        <p className="mt-rel-group text-sm leading-relaxed whitespace-pre-wrap text-ink-2">
           {item.description}
         </p>
       )}
 
       {item.attachments.length > 0 && (
-        <div className="mt-4">
+        <div className="mt-rel-cluster">
           <FeedbackAttachmentGallery
             attachments={item.attachments}
             urls={attachmentUrls}
@@ -179,15 +168,15 @@ function FeedbackTicketRow({
       )}
 
       {hasDiagnostics && (
-        <details className="mt-3">
+        <details className="mt-rel-group">
           <summary className="cursor-pointer font-mono text-xs text-ink-3 transition-colors hover:text-ink">
             {t.viewDiagnostics}
           </summary>
           <ScrollArea
             axis="both"
             overscrollContain
-            className="mt-2 border border-rule"
-            viewportClassName="max-h-72 p-4"
+            className="mt-rel-tight bg-surface-subtle"
+            viewportClassName="max-h-72 p-inset-nested"
           >
             <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
               {JSON.stringify(item.diagnostics, null, 2)}
@@ -197,27 +186,27 @@ function FeedbackTicketRow({
       )}
 
       {item.admin_reply && (
-        <div className="mt-4 border border-rule border-l-2 border-l-seal p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
+        <div className="mt-rel-cluster border-s-2 border-seal bg-surface-subtle px-inset-nested py-inset-nested">
+          <div className="flex flex-wrap items-baseline justify-between gap-rel-tight font-mono text-xs">
             <span className="text-seal">{t.adminReplyTitle}</span>
-            <span className="text-ink-3">
+            <span className="text-ink-3 tabular-nums">
               {item.admin_replied_by ? `@${item.admin_replied_by}` : t.maintainerFallback}
               {item.admin_replied_at ? ` · ${formatLocalizedDate(item.admin_replied_at, locale)}` : ""}
             </span>
           </div>
-          <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-ink">
+          <p className="mt-rel-tight text-sm leading-relaxed whitespace-pre-wrap text-ink">
             {item.admin_reply}
           </p>
         </div>
       )}
 
       {item.github_issue_url && (
-        <div className="mt-3">
+        <div className="mt-rel-group">
           <a
             href={item.github_issue_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-rel-atomic border border-seal px-inset-control-compact-x py-inset-control-compact-y font-mono text-xs text-seal no-underline transition-colors hover:bg-seal-tint"
+            className="inline-flex items-center gap-rel-atomic font-mono text-xs leading-5 text-seal no-underline hover:underline"
           >
             <span>
               {t.githubIssuePrefix}
@@ -231,71 +220,45 @@ function FeedbackTicketRow({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-start gap-2">
-        {item.status !== "closed" && !confirmClose && (
-          <Button variant="outline" size="sm" onClick={() => setConfirmClose(true)}>
-            {t.closeButton}
-          </Button>
-        )}
-        {item.status !== "closed" && confirmClose && (
-          <div className="flex flex-wrap items-center gap-2 border border-rule-strong px-3 py-2">
-            <span className="text-xs text-ink-2">{t.closeConfirmPrompt}</span>
-            <Button variant="solid" size="sm" disabled={closing} onClick={() => void handleClose()}>
-              {closing ? t.processing : t.confirmClose}
-            </Button>
-            <Button variant="outline" size="sm" disabled={closing} onClick={() => setConfirmClose(false)}>
-              {t.cancel}
-            </Button>
-          </div>
-        )}
+      <div className="mt-rel-cluster flex flex-wrap items-start justify-between gap-rel-group">
+        <p className="font-mono text-xs leading-5 text-ink-3 tabular-nums">
+          {metaParts.join(" · ")}
+        </p>
 
-        {!confirmDelete ? (
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => {
-              setDeleteError(null);
-              setConfirmDelete(true);
-            }}
-          >
-            {t.deleteButton}
-          </Button>
-        ) : (
-          <div className="space-y-rel-group border border-red/40 bg-red-tint p-inset-nested-sm">
-            <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
-            {deleteError && (
-              <p role="alert" className="border border-red/40 bg-paper px-inset-nested-sm py-inset-control-compact-y text-xs text-red">
-                {t.deleteActionFailed(deleteError)}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={deleting}
-                onClick={() => void handleDelete()}
-              >
-                {deleting ? t.deleting : t.confirmDelete}
+        <div className="flex flex-wrap items-start gap-rel-tight">
+          {item.status !== "closed" && !confirmClose && (
+            <Button variant="ghost" size="sm" onClick={() => setConfirmClose(true)}>
+              {t.closeButton}
+            </Button>
+          )}
+          {item.status !== "closed" && confirmClose && (
+            <div className="flex flex-wrap items-center gap-rel-tight bg-surface-subtle px-inset-nested-sm py-inset-control-y">
+              <span className="text-xs text-ink-2">{t.closeConfirmPrompt}</span>
+              <Button variant="solid" size="sm" disabled={closing} onClick={() => void handleClose()}>
+                {closing ? t.processing : t.confirmClose}
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={deleting}
-                onClick={() => {
-                  setDeleteError(null);
-                  setConfirmDelete(false);
-                }}
-              >
+              <Button variant="ghost" size="sm" disabled={closing} onClick={() => setConfirmClose(false)}>
                 {t.cancel}
               </Button>
             </div>
-          </div>
-        )}
+          )}
+
+          <InlineConfirmButton
+            label={t.deleteButton}
+            confirmLabel={t.confirmDelete}
+            warning={t.deleteWarning}
+            onConfirm={handleDelete}
+          />
+        </div>
       </div>
 
-      {notice && <p className="mt-2 font-mono text-xs text-seal">{notice}</p>}
+      {notice && (
+        <p role="status" className="mt-rel-tight font-mono text-xs text-seal">
+          {notice}
+        </p>
+      )}
       {errMsg && (
-        <p role="alert" className="mt-2 font-mono text-xs text-red">
+        <p role="alert" className="mt-rel-tight font-mono text-xs text-red">
           {errMsg}
         </p>
       )}
@@ -391,24 +354,28 @@ export function MyFeedbackSection({
 
   return (
     <section id="feedback" aria-labelledby="my-feedback-heading" className="scroll-mt-24">
-      <div className="flex items-baseline justify-between border-b border-rule-strong pb-3">
-        <h2 id="my-feedback-heading" aria-live="polite" className="text-lg font-semibold text-ink">
-          {t.heading(tickets.length)}
-        </h2>
-        <Link
-          href={asRoute(feedbackHref)}
-          className="font-mono text-xs text-seal no-underline hover:underline"
-        >
-          {t.submitNew}
-        </Link>
-      </div>
+      <SectionHeading
+        title={
+          <span id="my-feedback-heading" aria-live="polite">
+            {t.heading(tickets.length)}
+          </span>
+        }
+        actions={
+          <Link
+            href={asRoute(feedbackHref)}
+            className="text-seal no-underline hover:underline"
+          >
+            {t.submitNew}
+          </Link>
+        }
+      />
 
       {loadError ? (
-        <div role="alert" className="mt-4 border border-red bg-red-tint p-4 text-sm text-red">
+        <div role="alert" className="mt-rel-cluster border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
           {t.loadFailed(loadError)}
         </div>
       ) : tickets.length === 0 ? (
-        <div className="border-b border-rule py-10 text-sm text-ink-2">
+        <div className="border-b border-rule py-rel-split text-sm text-ink-2">
           {t.emptyBefore}
           <Link href={asRoute(feedbackHref)} className="text-seal underline underline-offset-4">
             {t.emptyLinkLabel}

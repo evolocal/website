@@ -9,6 +9,7 @@ import { FormStatus } from "@/components/admin/form-status";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/forms";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tag } from "@/components/ui/tag";
 import { asRoute } from "@/lib/routes";
 import { fetchTools, setToolPublishedApi } from "@/modules/admin/client-api";
 import type { AdminToolSummaryRow } from "@/modules/admin/client-types";
@@ -117,12 +118,13 @@ function ToolsListView() {
           const qVal = String(new FormData(e.currentTarget).get("q") ?? "").trim();
           navigate({ q: qVal || undefined, page: 1 });
         }}
-        className="flex flex-wrap items-center gap-3"
+        className="flex flex-wrap items-center gap-rel-group"
       >
         <Select
+          controlSize="sm"
           value={category}
           onChange={(e) => navigate({ category: e.target.value || undefined, page: 1 })}
-          className="h-9 w-48 text-xs"
+          className="w-48 text-xs"
           aria-label="按分类筛选"
         >
           <option value="">全部分类</option>
@@ -134,12 +136,13 @@ function ToolsListView() {
         </Select>
         <Input
           key={qParam}
+          controlSize="sm"
           name="q"
           defaultValue={qParam}
           placeholder="搜索工具名称..."
-          className="h-9 w-56 text-xs"
+          className="w-56 text-xs"
         />
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" size="sm" className="h-9">
           搜索
         </Button>
       </form>
@@ -152,21 +155,21 @@ function ToolsListView() {
         <p className="border border-rule p-6 text-sm text-ink-3">没有匹配的工具条目。</p>
       ) : (
         <ScrollArea axis="x" stickyHorizontal>
-          <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
+          <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
             <thead>
               <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
-                <th className="py-3 pr-4">名称</th>
-                <th className="py-3 pr-4">分类</th>
-                <th className="py-3 pr-4">Stars</th>
-                <th className="py-3 pr-4">核实日期</th>
-                <th className="py-3 pr-4">状态</th>
-                <th className="py-3 text-right">操作</th>
+                <th className="py-3 pe-4">名称</th>
+                <th className="py-3 pe-4">分类</th>
+                <th className="py-3 pe-4 text-end">Stars</th>
+                <th className="py-3 pe-4 text-end">核实日期</th>
+                <th className="py-3 ps-4 pe-4">状态</th>
+                <th className="py-3 text-end">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule">
               {items.map((row) => (
                 <tr key={row.id}>
-                  <td className="py-3 pr-4">
+                  <td className="py-3 pe-4">
                     <Link
                       href={asRoute(`/admin/tools?id=${row.id}`)}
                       className="font-medium text-ink no-underline hover:text-seal hover:underline"
@@ -174,40 +177,35 @@ function ToolsListView() {
                       {row.name}
                     </Link>
                     {row.featured && (
-                      <span className="ml-2 border border-seal px-inset-micro-x py-inset-micro-y font-mono text-[10px] text-seal">
+                      <Tag tone="seal" className="ms-2">
                         精选
-                      </span>
+                      </Tag>
                     )}
                     <p className="mt-rel-atomic text-xs text-ink-3">{row.tagline}</p>
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-ink-2">
+                  <td className="py-3 pe-4 font-mono text-xs text-ink-2">
                     {toolCategory(row.category).label}
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-ink-2">
+                  <td className="py-3 pe-4 text-end font-mono text-xs text-ink-2 tabular-nums">
                     {row.stars !== null ? row.stars.toLocaleString() : "—"}
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-ink-3">
+                  <td className="py-3 pe-4 text-end font-mono text-xs text-ink-3 whitespace-nowrap tabular-nums">
                     {formatShortDate(row.verified_at)}
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs">
+                  <td className="py-3 ps-4 pe-4 font-mono text-xs whitespace-nowrap">
                     <span className={row.published ? "text-seal" : "text-ink-3"}>
                       {row.published ? "已发布" : "已下架"}
                     </span>
                   </td>
-                  <td className="py-3 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-2">
-                      <ButtonLink href={asRoute(`/admin/tools?id=${row.id}`)} variant="outline" size="sm">
-                        编辑
-                      </ButtonLink>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busyId === row.id}
-                        onClick={() => void handleToggle(row)}
-                      >
-                        {row.published ? "下架" : "发布"}
-                      </Button>
-                    </div>
+                  <td className="py-3 text-end whitespace-nowrap">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busyId === row.id}
+                      onClick={() => void handleToggle(row)}
+                    >
+                      {row.published ? "下架" : "发布"}
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -217,11 +215,11 @@ function ToolsListView() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 font-mono text-xs text-ink-2">
+        <div className="flex items-center justify-between pt-2 font-mono text-xs text-ink-2 tabular-nums">
           <span>
             第 {page} / {totalPages} 页（共 {total} 条）
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-rel-tight">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => navigate({ page: page - 1 })}>
               上一页
             </Button>

@@ -19,6 +19,18 @@ export function AuthNavControl() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(false);
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!mounted) return;
     const client = getSupabaseBrowserClient();
     if (!client) return;
@@ -55,7 +67,7 @@ export function AuthNavControl() {
     return (
       <Link
         href={asRoute(meHref)}
-        className="inline-flex h-8 items-center border border-rule px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal"
+        className="inline-flex h-8 max-w-[7.5rem] shrink-0 items-center truncate whitespace-nowrap border border-rule px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal sm:max-w-none"
       >
         @{login}
       </Link>
@@ -70,7 +82,7 @@ export function AuthNavControl() {
         setBusy(true);
         void signInWithGitHub(meHref).catch(() => setBusy(false));
       }}
-      className="inline-flex h-8 cursor-pointer items-center border border-rule bg-transparent px-inset-control-compact-x font-mono text-xs leading-none tracking-[0.06em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:opacity-50"
+      className="inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap border border-rule bg-transparent px-inset-micro-x font-mono text-xs leading-none tracking-[0.04em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper disabled:opacity-50 sm:px-inset-control-compact-x sm:tracking-[0.06em]"
     >
       {busy ? t.redirecting : t.signInGitHub}
     </button>

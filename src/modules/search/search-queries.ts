@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
-import { feedItems, sources, tools, topics, type Database } from "@/db";
+import { feedItems, sources, tools, type Database } from "@/db";
 import type { ToolFilters } from "@/modules/content/filters";
 import type { SourceTrust } from "@/modules/content/contracts";
 import { matchesQuery, relevanceScore, type ParsedQuery } from "./relevance";
@@ -19,12 +20,6 @@ export type ToolListItem = Pick<
   | "stars"
   | "featured"
   | "verifiedAt"
-  | "topicSlugs"
->;
-
-export type TopicListItem = Pick<
-  typeof topics.$inferSelect,
-  "slug" | "name" | "kicker" | "summary" | "sortOrder" | "updatedAt"
 >;
 
 export type FeedItemListItem = Pick<
@@ -41,7 +36,6 @@ export type FeedItemListItem = Pick<
   | "itemType"
   | "score"
   | "isFeatured"
-  | "topicSlugs"
 > & { sourceName: string; sourceTrust: SourceTrust };
 
 export const publishedTool = eq(tools.published, true);
@@ -63,16 +57,6 @@ export const toolListColumns = {
   stars: tools.stars,
   featured: tools.featured,
   verifiedAt: tools.verifiedAt,
-  topicSlugs: tools.topicSlugs,
-};
-
-export const topicListColumns = {
-  slug: topics.slug,
-  name: topics.name,
-  kicker: topics.kicker,
-  summary: topics.summary,
-  sortOrder: topics.sortOrder,
-  updatedAt: topics.updatedAt,
 };
 
 export const feedListColumns = {
@@ -88,28 +72,70 @@ export const feedListColumns = {
   itemType: feedItems.itemType,
   score: feedItems.score,
   isFeatured: feedItems.isFeatured,
-  topicSlugs: feedItems.topicSlugs,
   sourceName: sources.name,
   sourceTrust: sources.trust,
 };
 
 export const contains = (column: SQLWrapper, value: string) => sql`${column} @> ${JSON.stringify([value])}::jsonb`;
 
+const namedTools = alias(tools, "named");
+type ToolsTable = typeof tools | typeof namedTools;
+
+const ASCII_ALNUM = /^[a-z0-9]+$/;
+const EMPTY_TOOL_FILTERS: ToolFilters = { q: "", sort: "recommended", page: 1 };
+
+function toolFilterConditions(filters: ToolFilters, table: ToolsTable = tools): SQL[] {
+  const conditions: SQL[] = [eq(table.published, true)];
+  if (filters.category) conditions.push(eq(table.category, filters.category));
+  if (filters.platform) conditions.push(contains(table.platforms, filters.platform));
+  if (filters.pricing) conditions.push(eq(table.pricing, filters.pricing));
+  if (filters.hardware) conditions.push(eq(table.hardware, filters.hardware));
+  if (filters.open) conditions.push(eq(table.isOpenSource, filters.open === "true"));
+  return conditions;
+}
+
+function exactToolMatch(table: ToolsTable, raw: string): SQL {
+  return sql`(btrim(regexp_replace(lower(normalize(${table.name}, NFKC)), '\\s+', ' ', 'g')) = ${raw} or ${table.slug} = ${raw})`;
+}
+
+function nameTokenMatch(table: ToolsTable, token: string): SQL {
+  if (ASCII_ALNUM.test(token)) {
+    return sql`(${token} = any(regexp_split_to_array(lower(normalize(${table.name}, NFKC)), '[^a-z0-9]+')) or ${token} = any(string_to_array(${table.slug}, '-')))`;
+  }
+  return sql`strpos(lower(normalize(${table.name}, NFKC)), ${token}) > 0`;
+}
+
+function nameFamilyMatch(table: ToolsTable, query: ParsedQuery): SQL {
+  const groupMatches = query.groups.map((group) => {
+    const tokenMatches = group.map((token) => nameTokenMatch(table, token));
+    return tokenMatches.length === 1 ? tokenMatches[0]! : sql`(${sql.join(tokenMatches, sql` or `)})`;
+  });
+  const allGroupsMatch = groupMatches.length === 1 ? groupMatches[0]! : sql`(${sql.join(groupMatches, sql` and `)})`;
+  return sql`(${exactToolMatch(table, query.raw)} or ${allGroupsMatch})`;
+}
+
+// 当前筛选范围内存在同名工具时收窄到同名及同名衍生家族，避免正文顺带提及混入；
+// 精确分支不叠加 searchVector 过滤，确保未入全文索引的 slug（如 sd-webui-forge）仍能命中。
+function toolSearchCondition(filters: ToolFilters, query: ParsedQuery): SQL {
+  const scopedExact = and(...toolFilterConditions(filters, namedTools), exactToolMatch(namedTools, query.raw));
+  const hasExactInScope = sql`exists (select 1 from tools named where ${scopedExact})`;
+  return sql`((${hasExactInScope} and ${nameFamilyMatch(tools, query)}) or (not ${hasExactInScope} and ${matchesQuery(tools.searchVector, query.tsquery)}))`;
+}
+
 export function toolWhere(filters: ToolFilters, query: ParsedQuery | null): SQL | undefined {
-  const conditions: SQL[] = [publishedTool];
-  if (filters.category) conditions.push(eq(tools.category, filters.category));
-  if (filters.platform) conditions.push(contains(tools.platforms, filters.platform));
-  if (filters.pricing) conditions.push(eq(tools.pricing, filters.pricing));
-  if (filters.hardware) conditions.push(eq(tools.hardware, filters.hardware));
-  if (filters.open) conditions.push(eq(tools.isOpenSource, filters.open === "true"));
-  if (filters.topic) conditions.push(contains(tools.topicSlugs, filters.topic));
-  if (query) conditions.push(matchesQuery(tools.searchVector, query.tsquery));
+  const conditions = toolFilterConditions(filters, tools);
+  if (query) conditions.push(toolSearchCondition(filters, query));
   return and(...conditions);
 }
 
 export function toolOrder(sort: ToolFilters["sort"], query: ParsedQuery | null) {
   if (query) {
-    return [desc(relevanceScore(tools.searchVector, tools.searchTitleVector, query.tokens)), starsFirst, asc(tools.slug)];
+    return [
+      desc(exactToolMatch(tools, query.raw)),
+      desc(relevanceScore(tools.searchVector, tools.searchTitleVector, query.tokens)),
+      starsFirst,
+      asc(tools.slug),
+    ];
   }
   switch (sort) {
     case "popular":
@@ -140,7 +166,7 @@ export async function searchTools(db: Database, query: ParsedQuery, limit: numbe
   return db
     .select(toolListColumns)
     .from(tools)
-    .where(and(publishedTool, matchesQuery(tools.searchVector, query.tsquery)))
+    .where(toolWhere(EMPTY_TOOL_FILTERS, query))
     .orderBy(...toolOrder("recommended", query))
     .limit(limit);
 }

@@ -14,7 +14,6 @@ import {
   validateFeedItemEdit,
   validateSourceInput,
   validateToolInput,
-  validateTopicInput,
 } from "../supabase/functions/admin-api/helpers";
 import {
   isWorkflowDispatchConfigured,
@@ -40,7 +39,7 @@ describe("admin-api helpers & workflow dispatch", () => {
     expect(await sha1Hex("https://example.com/a")).toBe(appSha1("https://example.com/a"));
   });
 
-  it("validates tool, topic, source, and feed item inputs with clear fieldErrors", () => {
+  it("validates tool, source, and feed item inputs with clear fieldErrors", () => {
     expect(validateToolInput({}).ok).toBe(false);
     const validTool = validateToolInput({
       slug: "ollama-test",
@@ -57,16 +56,8 @@ describe("admin-api helpers & workflow dispatch", () => {
       hardware: "cpu",
       websiteUrl: "https://ollama.com",
       repoUrl: "https://github.com/ollama/ollama",
-      topicSlugs: ["inference-engines"],
     });
     expect(validTool.ok).toBe(true);
-
-    const badTopic = validateTopicInput({ slug: "Bad Slug", name: "t", kicker: "k", summary: "short", body: "short" });
-    expect(badTopic.ok).toBe(false);
-    if (!badTopic.ok) {
-      expect(badTopic.fieldErrors.slug).toBeDefined();
-      expect(badTopic.fieldErrors.body).toBeDefined();
-    }
 
     const querySourceMissingQuery = validateSourceInput({
       name: "HN Local AI",
@@ -83,7 +74,6 @@ describe("admin-api helpers & workflow dispatch", () => {
       summaryZh: "中文导读",
       url: "https://example.com/post",
       itemType: "blog",
-      topicSlugs: ["getting-started"],
       isFeatured: true,
     });
     expect(validFeedEdit.ok).toBe(true);
@@ -167,20 +157,62 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
         GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
       `);
 
-      const migrations = [
-        "0000_init.sql",
-        "0001_harden_rls_constraints_and_indexes.sql",
-        "0002_community_benchmarks.sql",
-        "0003_community_rls_and_rpcs.sql",
-        "0004_admin_github_auth.sql",
-      ];
-      for (const file of migrations) {
+      const migrations = fs
+        .readdirSync(path.resolve("drizzle"))
+        .filter((file) => file.endsWith(".sql"))
+        .sort();
+      const applyMigrationFile = async (file: string) => {
         const sqlText = fs.readFileSync(path.resolve("drizzle", file), "utf8");
         const statements = sqlText.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
         for (const stmt of statements) {
           await admin.query(stmt);
         }
+      };
+
+      for (const file of migrations) {
+        if (file === "0014_remove_topics.sql") {
+          // Seed pre-0014 sources to verify min_score adjusts by topic_hints length before dropping the column.
+          await admin.query(`
+            INSERT INTO public.sources (name, type, query, trust, topic_hints, min_score)
+            VALUES
+              ('Pre-0014 arXiv default', 'arxiv_query', 'abs:GGUF', 'community', '["inference-engines"]'::jsonb, 7),
+              ('Pre-0014 custom multi-hint', 'arxiv_query', 'abs:quant', 'community', '["quantization-formats","hardware-guide"]'::jsonb, 9),
+              ('Pre-0014 RSS no hints', 'rss', NULL, 'editorial', '[]'::jsonb, 4),
+              ('Pre-0014 null threshold', 'hn_query', 'ollama', 'community', '["inference-engines"]'::jsonb, NULL)
+          `);
+        }
+        await applyMigrationFile(file);
       }
+
+      const migratedThresholds = await admin.query(`
+        SELECT name, min_score FROM public.sources WHERE name LIKE 'Pre-0014 %' ORDER BY name
+      `);
+      expect(migratedThresholds.rows).toEqual([
+        { name: "Pre-0014 RSS no hints", min_score: 4 },
+        { name: "Pre-0014 arXiv default", min_score: 6 },
+        { name: "Pre-0014 custom multi-hint", min_score: 7 },
+        { name: "Pre-0014 null threshold", min_score: null },
+      ]);
+      await admin.query(`DELETE FROM public.sources WHERE name LIKE 'Pre-0014 %'`);
+
+      // 0. Verify 0014_remove_topics removed topics table, RPC, and topic columns
+      const removedChecks = await admin.query(`
+        SELECT
+          to_regclass('public.topics') AS topics_table,
+          to_regprocedure('public.admin_next_topic_sort_order()') AS topic_sort_fn,
+          (SELECT count(*)::int FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND (
+                (table_name = 'tools' AND column_name = 'topic_slugs') OR
+                (table_name = 'feed_items' AND column_name = 'topic_slugs') OR
+                (table_name = 'sources' AND column_name = 'topic_hints')
+              )) AS leftover_cols
+      `);
+      expect(removedChecks.rows[0]).toEqual({
+        topics_table: null,
+        topic_sort_fn: null,
+        leftover_cols: 0,
+      });
 
       // 1. Seeded sunny0826 admin exists
       const seeded = await admin.query(
@@ -245,8 +277,23 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
       );
 
       const queueRes = await admin.query(`SELECT public.admin_list_queue_items('pending', 1, 20, NULL, NULL, NULL) AS res`);
-      const titles = (queueRes.rows[0].res.items as Array<{ title: string }>).map((r) => r.title);
-      expect(titles).toEqual(["Approve item", "Maybe item", "Untriaged item", "Reject item"]);
+      const items = queueRes.rows[0].res.items as Array<{ id: number; title: string }>;
+      expect(items.map((r) => r.title)).toEqual(["Approve item", "Maybe item", "Untriaged item", "Reject item"]);
+      expect(items[0]).not.toHaveProperty("topic_slugs");
+
+      const itemRes = await admin.query(`SELECT public.admin_get_queue_item($1) AS item`, [items[0]!.id]);
+      expect(itemRes.rows[0].item.title).toBe("Approve item");
+      expect(itemRes.rows[0].item).not.toHaveProperty("topic_slugs");
+
+      await admin.query(`BEGIN`);
+      await admin.query(`SET LOCAL ROLE authenticated`);
+      await expect(admin.query(`SELECT public.admin_list_queue_items('pending', 1, 20, NULL, NULL, NULL)`)).rejects.toThrow(/permission denied/);
+      await admin.query(`ROLLBACK`);
+
+      await admin.query(`BEGIN`);
+      await admin.query(`SET LOCAL ROLE authenticated`);
+      await expect(admin.query(`SELECT public.admin_get_queue_item($1)`, [items[0]!.id])).rejects.toThrow(/permission denied/);
+      await admin.query(`ROLLBACK`);
 
       const countsRes = await admin.query(`SELECT public.admin_queue_counts() AS counts`);
       expect(countsRes.rows[0].counts).toEqual({ pending: 4, approved: 0, rejected: 0, archived: 0 });

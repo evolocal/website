@@ -54,12 +54,15 @@ export const metadata: Metadata = {
   description: DEFAULT_SITE.description,
   applicationName: DEFAULT_SITE.name,
   robots: { index: true, follow: true },
+  // 分享图是 1:1 标志，用小卡片避免被裁成 2:1。
+  twitter: { card: "summary" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${grotesk.variable} ${geologica.variable} ${jetbrainsMono.variable} ${chakraPetch.variable} h-full antialiased`}
     >

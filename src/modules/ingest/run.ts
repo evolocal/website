@@ -119,7 +119,6 @@ function buildFeedItem(prepared: PreparedEntry, now: Date): NewFeedItem {
     score: scored.score,
     status,
     rejectReason,
-    topicSlugs: scored.topics,
     approvedAt: status === "approved" ? now : null,
     decidedAt: status === "pending" ? null : now,
     raw: { ...raw.extra, matchedTerms: scored.matchedTerms },

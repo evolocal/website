@@ -1,5 +1,6 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
@@ -285,8 +286,18 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
           </nav>
 
           <div className="v-nav__end">
+            <Link
+              href={asRoute(localizePath("/search", locale))}
+              className="v-nav__search"
+              aria-label={t.footer.siteSearch}
+              title={t.footer.siteSearch}
+            >
+              <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Link>
             <LanguageToggle />
-            <AuthNavControl />
+            <div className="v-nav__auth">
+              <AuthNavControl />
+            </div>
             <ThemeToggle />
             <button
               type="button"
@@ -329,6 +340,11 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                     {t.nav.mySpace}
                   </Link>
                 </li>
+                {menuOpen && (
+                  <li className="border-b border-rule py-2">
+                    <AuthNavControl />
+                  </li>
+                )}
                 <li>
                   <Link
                     href={asRoute(localizePath("/search", locale))}

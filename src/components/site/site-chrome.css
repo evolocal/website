@@ -11,6 +11,7 @@
   --vc-rule-2: var(--rule-strong);
   --vc-control-border: var(--ink-3);
   --vc-accent: var(--seal);
+  --vc-accent-tint: var(--seal-tint);
   --vc-display: var(--font-geologica), -apple-system, BlinkMacSystemFont, "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --vc-container: var(--layout-container);
@@ -152,7 +153,31 @@
 .v-nav__end {
   display: flex;
   align-items: center;
-  gap: var(--space-rel-group);
+  gap: var(--space-rel-tight);
+}
+
+.v-nav .v-nav__end > a.v-nav__search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vc-ink-2);
+  text-decoration: none;
+  box-shadow: none;
+  transition:
+    color 150ms var(--vc-ease),
+    background-color 150ms var(--vc-ease);
+}
+
+.v-nav .v-nav__end > a.v-nav__search:hover {
+  color: var(--vc-ink);
+  background: var(--surface-hover);
 }
 
 .v-nav__menu-btn {
@@ -324,7 +349,7 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 999px;
+  border-radius: 0;
   border: 1px solid var(--vc-rule-2);
   background: transparent;
   color: var(--vc-ink-2);
@@ -362,13 +387,25 @@
 }
 
 @media (max-width: 70rem) {
-  main:has(.docs-route) + .v-footer {
-    padding-bottom: calc(var(--layout-bottom-bar-height) + env(safe-area-inset-bottom, 0px));
+  .v-nav__inner {
+    gap: var(--space-rel-cluster);
+  }
+
+  .v-nav__links {
+    gap: var(--space-rel-cluster);
+  }
+
+  .v-nav__end {
+    gap: var(--space-rel-tight);
   }
 }
 
 @media (max-width: 60rem) {
   .v-nav__links {
+    display: none;
+  }
+
+  .v-nav .v-nav__end > a.v-nav__search {
     display: none;
   }
 
@@ -405,17 +442,33 @@
   }
 }
 
+@media (max-width: 36rem) {
+  .v-nav__auth {
+    display: none;
+  }
+}
+
 @media (max-width: 32rem) {
   .v-nav__inner {
-    gap: var(--space-rel-tight);
+    gap: var(--space-rel-atomic);
+  }
+
+  .v-nav__end {
+    gap: var(--space-rel-atomic);
   }
 
   .v-nav__end > a {
     max-width: 8.5rem;
   }
 
+  .v-nav__menu-btn {
+    padding: 0 var(--space-rel-tight);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
   .v-nav__logo {
-    height: 21px;
+    height: 20px;
   }
 }
 
@@ -432,6 +485,7 @@
   .v-nav[data-floating="visible"],
   .v-nav[data-floating="exiting"],
   .v-nav__link,
+  .v-nav__search,
   .v-footer__col-link,
   .v-footer__icon-btn {
     transition: none !important;

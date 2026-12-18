@@ -1,0 +1,212 @@
+{
+  "tools": [
+    {
+      "slug": "open-webui",
+      "name": "Open WebUI",
+      "tagline": "可自托管、可离线的网页版聊天界面，默认接 Ollama",
+      "summary": "Open WebUI 是自托管的网页聊天平台，默认连 Ollama，也接其他 OpenAI 兼容接口。功能在同类里最全：文档检索（RAG，先查你的资料再回答）、双模型并排对比、Python 工具、多用户权限，代价是体量大。2026 年 11 月发了 5 个版本。许可证要留意：v0.6.6 起为自定义的 Open WebUI License，须保留品牌，50 人以上去品牌需企业授权。",
+      "bestFor": "已经在用 Ollama，想要功能齐全、家里多台设备都能访问的人",
+      "highlights": [
+        "同时提供 Docker 镜像、pip 安装和 macOS/Windows/Linux 桌面版",
+        "自带文档检索（RAG）、联网搜索、双模型并排对比和多用户权限",
+        "许可证要求保留品牌，50 人以上的去品牌部署需要企业授权"
+      ],
+      "category": "chat",
+      "platforms": [
+        "web",
+        "docker",
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "Open WebUI License（BSD-3-Clause 加品牌条款）",
+      "isOpenSource": false,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "界面本身不跑模型，算力取决于所连后端：Ollama 或其他兼容接口在哪台机器上跑多大的模型。",
+      "websiteUrl": "https://openwebui.com",
+      "repoUrl": "https://github.com/open-webui/open-webui",
+      "docsUrl": "https://docs.openwebui.com",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/open-webui/open-webui/blob/main/LICENSE",
+        "https://docs.openwebui.com/license",
+        "https://docs.openwebui.com/features/"
+      ]
+    },
+    {
+      "slug": "cherry-studio",
+      "name": "Cherry Studio",
+      "tagline": "带知识库和智能体的多模型桌面客户端，支持 Ollama 与 LM Studio",
+      "summary": "Cherry Studio 定位是“AI 工作站”：除了多模型聊天，还有本地知识库（导入文件后向模型提问）、能读文件和运行命令的智能体，以及通过 MCP 接入外部工具。本地模型经 Ollama、LM Studio 或自定义的兼容服务接入，应用自身不带推理引擎。社区版 AGPL-3.0 开源，另售企业版。覆盖三大桌面系统和 iOS、Android，v2.2.8 于 2026 年 12 月发布。",
+      "bestFor": "想在同一个桌面或手机应用里混用各家云模型和本地模型，并需要知识库的人",
+      "highlights": [
+        "本地模型可通过 Ollama、LM Studio 或自定义的兼容服务接入",
+        "本地知识库支持 PDF、DOCX、PPTX、XLSX、TXT、MD 等格式",
+        "社区版 AGPL-3.0 开源，另有付费企业版和 iOS、Android 应用"
+      ],
+      "category": "chat",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android"
+      ],
+      "license": "AGPL-3.0（社区版）；企业版为商业许可",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "应用自己不带推理引擎；本地模型的内存和显卡需求取决于所连的 Ollama 或 LM Studio 跑的模型。",
+      "websiteUrl": "https://cherryai.com",
+      "repoUrl": "https://github.com/CherryHQ/cherry-studio",
+      "docsUrl": "https://docs.cherry-ai.com",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/CherryHQ/cherry-studio",
+        "https://docs.cherry-ai.com",
+        "https://github.com/CherryHQ/cherry-studio/releases"
+      ]
+    },
+    {
+      "slug": "jan",
+      "name": "Jan",
+      "tagline": "开源桌面聊天应用，自带 llama.cpp 引擎，可完全离线使用",
+      "summary": "Jan 是开源的桌面版 ChatGPT 替代品：在应用内下载 Llama、Qwen 等模型，由内置的 llama.cpp 引擎在本机推理，断网也能用，也能接 OpenAI 等云端接口。与 Open WebUI 等要先部署的工具相比，它不用 Docker，装好就能聊，还能在本机 1337 端口开一个 OpenAI 兼容接口给别的软件调用。Apache-2.0 许可，2026 年 10 月发布 v0.8.8。",
+      "bestFor": "想在自己电脑上离线跑模型、不想折腾 Docker 和服务器的个人用户",
+      "highlights": [
+        "内置 llama.cpp 引擎，应用内可直接下载并运行开源模型",
+        "在本机 1337 端口提供 OpenAI 兼容接口，可供其他软件调用",
+        "官方内存参考：8GB 跑 3B 模型、16GB 跑 7B、32GB 跑 13B"
+      ],
+      "category": "chat",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "官方内存参考：8GB 跑 3B 模型、16GB 跑 7B、32GB 跑 13B；有 NVIDIA、AMD 或 Intel Arc 显卡可加速。",
+      "websiteUrl": "https://jan.ai",
+      "repoUrl": "https://github.com/janhq/jan",
+      "docsUrl": "https://docs.jan.ai/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/janhq/jan",
+        "https://github.com/janhq/jan/releases",
+        "https://jan.ai/"
+      ]
+    },
+    {
+      "slug": "chatbox",
+      "name": "Chatbox",
+      "tagline": "跨平台的 AI 聊天客户端，有桌面、网页和手机版，可接本地模型",
+      "summary": "Chatbox 是多模型聊天客户端，覆盖 Windows、macOS、Linux、网页、iOS、Android。用本地模型时，在设置里“添加服务商”，选 Ollama 并填入本机地址即可，LM Studio 等同理。社区版 GPL-3.0 开源，另有同步开发的 Pro 仓库；Chatbox AI 是按算力点数计费的付费订阅，只用本地模型不必购买。v1.24.4 于 2026 年 11 月发布。",
+      "bestFor": "想在自己现有的设备上用现成客户端接 Ollama 或 LM Studio 的人",
+      "highlights": [
+        "设置中添加 Ollama 服务商并填入 localhost:11434 即可使用本地模型",
+        "同一产品覆盖 Windows、macOS、Linux、iOS、Android 和网页",
+        "社区版 GPL-3.0 开源；Chatbox AI 订阅按算力点数计费"
+      ],
+      "category": "chat",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "web",
+        "ios",
+        "android"
+      ],
+      "license": "GPL-3.0（社区版）；Pro 版闭源",
+      "isOpenSource": true,
+      "pricing": "freemium",
+      "hardware": "none",
+      "hardwareNote": "客户端本身不跑模型，本地推理交给 Ollama、LM Studio 等服务，配置要求由那边决定。",
+      "websiteUrl": "https://chatboxai.app",
+      "repoUrl": "https://github.com/chatboxai/chatbox",
+      "docsUrl": "https://chatboxai.app/en/help-center",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/chatboxai/chatbox",
+        "https://chatboxai.app/pricing.md",
+        "https://chatboxai.app/en/guide/byok/ollama"
+      ]
+    },
+    {
+      "slug": "msty",
+      "name": "Msty",
+      "tagline": "闭源桌面 AI 聊天应用，本地模型与云端模型放在同一处用",
+      "summary": "Msty Studio 是 CloudStack 公司的闭源桌面应用，个人免费档永久免费。它把本地和云端模型放在一处：可在应用内按引导安装 llama.cpp 或 MLX（Apple 芯片上的推理框架），也能连接现成的 Ollama。与开源的 Jan 不同，Msty 另设付费档 Aurum：149 美元/人/年或 349 美元买断，增加网页版和 Azure、Bedrock 接口。2026 年 11 月发布 3.0.1。",
+      "bestFor": "想要成熟的桌面界面、本地和云端模型混用，并且不介意闭源的人",
+      "highlights": [
+        "覆盖 macOS 11+、Windows 10/11 和 Linux（AppImage、.deb）",
+        "可在应用内安装 llama.cpp 或 MLX 引擎，也可连接现有的 Ollama",
+        "免费档永久免费；Aurum 档 149 美元/人/年，或 349 美元买断"
+      ],
+      "category": "chat",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "专有软件",
+      "isOpenSource": false,
+      "pricing": "freemium",
+      "hardware": "cpu",
+      "hardwareNote": "只连云端模型时本机没有算力要求；在本地跑模型时，内存和显卡需求取决于模型大小。",
+      "websiteUrl": "https://msty.ai",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://msty.ai/pricing",
+        "https://msty.ai/studio",
+        "https://msty.ai/resources/changelog/studio/"
+      ]
+    },
+    {
+      "slug": "librechat",
+      "name": "LibreChat",
+      "tagline": "多用户、自托管的网页聊天平台，可接 Ollama 等本地后端",
+      "summary": "LibreChat 是 Docker Compose 部署的自托管网页聊天平台，长处是多用户：自带 OAuth2、LDAP 和邮箱登录。本地后端可接 Ollama、koboldcpp 等或任意 OpenAI 兼容接口，另带 Agent（自定义助手）、MCP 工具和代码解释器。MIT 许可，已被 ClickHouse 收购但保持开源。发行版多标为预发布，最新为 2026 年 11 月的 v0.8.9。",
+      "bestFor": "要给团队或家庭多名成员搭一套共享聊天服务、愿意用 Docker 部署的人",
+      "highlights": [
+        "支持 OAuth2、LDAP 和邮箱登录，自带管理员后台",
+        "本地后端可接 Ollama、Apple MLX、koboldcpp 或任意 OpenAI 兼容接口",
+        "内置自定义 Agent、MCP 工具调用和代码解释器；MIT 许可"
+      ],
+      "category": "chat",
+      "platforms": [
+        "web",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "none",
+      "hardwareNote": "服务端只负责界面和业务逻辑，模型由所连的 Ollama 等后端运行，算力要求在那一边。",
+      "websiteUrl": "https://www.librechat.ai",
+      "repoUrl": "https://github.com/LibreChat-AI/LibreChat",
+      "docsUrl": "https://www.librechat.ai/docs",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/LibreChat-AI/LibreChat",
+        "https://github.com/LibreChat-AI/LibreChat/releases",
+        "https://clickhouse.com/blog/librechat-open-source-agentic-data-stack"
+      ]
+    }
+  ]
+}

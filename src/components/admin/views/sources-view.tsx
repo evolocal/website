@@ -86,21 +86,20 @@ function SourcesListView() {
         <p className="border border-rule p-6 text-sm text-ink-3">暂无抓取来源。</p>
       ) : (
         <ScrollArea axis="x" stickyHorizontal>
-          <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
+          <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
             <thead>
               <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
-                <th className="py-3 pr-4">名称</th>
-                <th className="py-3 pr-4">类型 / 可信度</th>
-                <th className="py-3 pr-4">最近抓取</th>
-                <th className="py-3 pr-4">自动通过</th>
-                <th className="py-3 pr-4">启用</th>
-                <th className="py-3 text-right">操作</th>
+                <th className="py-3 pe-4">名称</th>
+                <th className="py-3 pe-4">类型 / 可信度</th>
+                <th className="py-3 pe-4 text-end">最近抓取</th>
+                <th className="py-3 ps-4 pe-4">自动通过</th>
+                <th className="py-3 text-end">启用</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule">
               {items.map((row) => (
                 <tr key={row.id}>
-                  <td className="py-3 pr-4">
+                  <td className="py-3 pe-4">
                     <Link
                       href={asRoute(`/admin/sources?id=${row.id}`)}
                       className="font-medium text-ink no-underline hover:text-seal hover:underline"
@@ -113,13 +112,13 @@ function SourcesListView() {
                       </p>
                     )}
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-ink-2">
+                  <td className="py-3 pe-4 font-mono text-xs text-ink-2">
                     {SOURCE_TYPE_LABELS[row.type]} · {SOURCE_TRUST_LABELS[row.trust]}
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-ink-3">
+                  <td className="py-3 pe-4 text-end font-mono text-xs text-ink-3 whitespace-nowrap tabular-nums">
                     {row.last_status ?? "—"} · {formatDateTime(row.last_fetched_at)}
                   </td>
-                  <td className="py-3 pr-4">
+                  <td className="py-3 ps-4 pe-4">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -133,7 +132,7 @@ function SourcesListView() {
                       {row.auto_approve ? "是" : "否"}
                     </Button>
                   </td>
-                  <td className="py-3 pr-4">
+                  <td className="py-3 text-end whitespace-nowrap">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -146,11 +145,6 @@ function SourcesListView() {
                         {row.enabled ? "启用" : "停用"}
                       </span>
                     </Button>
-                  </td>
-                  <td className="py-3 text-right">
-                    <ButtonLink href={asRoute(`/admin/sources?id=${row.id}`)} variant="outline" size="sm">
-                      编辑
-                    </ButtonLink>
                   </td>
                 </tr>
               ))}

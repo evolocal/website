@@ -85,7 +85,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/feed",
         title: "Feed",
         description:
-          "Ongoing updates from official blogs, GitHub releases, papers, and technical discussions — filterable by topic, source, and type, plus RSS.",
+          "Ongoing updates from official blogs, GitHub releases, papers, and technical discussions — filterable by source and type, plus RSS.",
       },
     ],
     qualityHeading: "How Entries Are Verified",
@@ -96,13 +96,13 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         index: "01",
         name: "Curated Source Pool",
         gateLabel: "SOURCE GATE",
-        desc: "Feed items are pulled on a schedule from a vetted source list rather than scraping the open web indiscriminately.",
+        desc: "Feed items update on a schedule from a vetted source list rather than scanning the open web indiscriminately.",
       },
       {
         index: "02",
-        name: "Tiered Publishing & Tagging",
+        name: "Tiered Publishing & Summaries",
         gateLabel: "TRIAGE",
-        desc: "Core official release channels publish directly; other items are reviewed, summarized, and tagged into topics before appearing.",
+        desc: "Core official release channels publish directly; other items are reviewed and summarized before appearing.",
       },
       {
         index: "03",
@@ -141,7 +141,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     refusals: [
       {
         index: "01",
-        title: "No Content Scraping",
+        title: "No Full-Text Reposting",
         desc: "We provide structured guides and comparisons while keeping original docs and announcements at their official sources.",
       },
       {
@@ -211,7 +211,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/feed",
         title: "最新动态",
         description:
-          "持续跟进官方博客、版本发布、论文与社区讨论，支持按专题、来源和类型筛选，并提供 RSS 订阅。",
+          "持续跟进官方博客、版本发布、论文与社区讨论，支持按来源和类型筛选，并提供 RSS 订阅。",
       },
     ],
     qualityHeading: "核实与筛选流程",
@@ -222,13 +222,13 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         index: "01",
         name: "固定来源跟进",
         gateLabel: "来源筛选",
-        desc: "动态仅从持续维护的来源池定时获取，不在全网漫无目的地抓取资讯。",
+        desc: "动态仅从持续维护的来源列表定时更新，不面向全网泛收资讯。",
       },
       {
         index: "02",
         name: "分级发布与整理",
-        gateLabel: "审核归类",
-        desc: "少数官方核心渠道的更新直接发布；其余内容经筛选核对后上线，补充中文标题与导读并归入对应专题。",
+        gateLabel: "审核整理",
+        desc: "少数官方核心渠道的更新直接发布；其余内容经筛选核对后上线，补充中文标题与导读。",
       },
       {
         index: "03",

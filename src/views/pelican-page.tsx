@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
 
 export function buildPelicanMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -20,6 +20,7 @@ export function buildPelicanMetadata(locale: Locale = DEFAULT_LOCALE): Metadata 
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/benchmarks/pelican", locale, SITE_URL),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,

@@ -202,8 +202,10 @@ describe("lazy community tab status, hash direct-link routing, and tab badges", 
     );
     const tabs = $('[role="tab"]');
     expect(tabs.eq(0).text()).toBe("Official Baselines42");
+    expect(tabs.eq(0).find("span")).toHaveLength(2);
     expect(tabs.eq(1).text()).toBe("Community Medians");
-    expect(tabs.eq(1).find("span")).toHaveLength(0);
+    expect(tabs.eq(1).find("span")).toHaveLength(1);
     expect(tabs.eq(2).text()).toBe("Community Runs…");
+    expect(tabs.eq(2).find("span")).toHaveLength(2);
   });
 });

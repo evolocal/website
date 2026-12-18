@@ -1,12 +1,14 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { EditHeader, EditLayout } from "@/components/admin/form-layout";
+import { EditHeader, EditLayout, EditStickyFooter } from "@/components/admin/form-layout";
 import { FormStatus, errorFor } from "@/components/admin/form-status";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonAnchor } from "@/components/ui/button";
+import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { CheckboxField, Field, Input, Select, Textarea } from "@/components/ui/forms";
 import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
 import { asRoute } from "@/lib/routes";
@@ -14,10 +16,9 @@ import {
   createSourceApi,
   deleteSourceApi,
   fetchSource,
-  fetchSourceMeta,
   updateSourceApi,
 } from "@/modules/admin/client-api";
-import type { AdminSourceRow, TopicRef } from "@/modules/admin/client-types";
+import type { AdminSourceRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
   SOURCE_TRUST_LABELS,
@@ -35,12 +36,11 @@ export function SourceEditView({ id }: { id?: number }) {
   const isNew = id === undefined;
 
   const [source, setSource] = useState<AdminSourceRow | null>(null);
-  const [topics, setTopics] = useState<TopicRef[]>([]);
   const [feedCounts, setFeedCounts] = useState<{ total: number; approved: number }>({
     total: 0,
     approved: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<ActionState | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,38 +53,30 @@ export function SourceEditView({ id }: { id?: number }) {
   const [trust, setTrust] = useState<SourceTrust>("official");
   const [autoApprove, setAutoApprove] = useState(false);
   const [enabled, setEnabled] = useState(true);
-  const [topicHints, setTopicHints] = useState<string[]>([]);
   const [minScore, setMinScore] = useState("");
   const [note, setNote] = useState("");
 
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    if (isNew) return;
     let cancelled = false;
     const run = async () => {
-      if (isNew) {
-        const res = await fetchSourceMeta();
-        if (cancelled) return;
-        setTopics(res.topics);
-      } else {
-        const res = await fetchSource(id);
-        if (cancelled) return;
-        const s = res.source;
-        setSource(s);
-        setTopics(res.topics);
-        setFeedCounts(res.feedCounts);
-        setName(s.name);
-        setType(s.type);
-        setUrl(s.url ?? "");
-        setQuery(s.query ?? "");
-        setHomeUrl(s.home_url ?? "");
-        setTrust(s.trust);
-        setAutoApprove(s.auto_approve);
-        setEnabled(s.enabled);
-        setTopicHints(s.topic_hints ?? []);
-        setMinScore(s.min_score !== null ? String(s.min_score) : "");
-        setNote(s.note ?? "");
-      }
+      const res = await fetchSource(id);
+      if (cancelled) return;
+      const s = res.source;
+      setSource(s);
+      setFeedCounts(res.feedCounts);
+      setName(s.name);
+      setType(s.type);
+      setUrl(s.url ?? "");
+      setQuery(s.query ?? "");
+      setHomeUrl(s.home_url ?? "");
+      setTrust(s.trust);
+      setAutoApprove(s.auto_approve);
+      setEnabled(s.enabled);
+      setMinScore(s.min_score !== null ? String(s.min_score) : "");
+      setNote(s.note ?? "");
       setLoadError(null);
     };
     void run()
@@ -114,7 +106,6 @@ export function SourceEditView({ id }: { id?: number }) {
       trust,
       autoApprove,
       enabled,
-      topicHints,
       minScore: minScore.trim() === "" ? null : Number(minScore),
       note,
     };
@@ -154,18 +145,81 @@ export function SourceEditView({ id }: { id?: number }) {
     );
   }
 
+  const fetchStatusFacts: FactItemData[] = source
+    ? [
+        {
+          key: "lastStatus",
+          label: "最近抓取",
+          value: source.last_status ?? "尚未抓取",
+          mono: true,
+          tone:
+            source.last_status === "ok"
+              ? "seal"
+              : source.last_status === "error"
+                ? "red"
+                : "default",
+        },
+        {
+          key: "lastCount",
+          label: "上次条数",
+          value: source.last_item_count ?? "—",
+          mono: true,
+        },
+        {
+          key: "lastFetchedAt",
+          label: "抓取时间",
+          value: formatDateTime(source.last_fetched_at),
+          fullWidth: true,
+          mono: true,
+          tone: "muted",
+        },
+        ...(source.last_error
+          ? [
+              {
+                key: "lastError",
+                label: "异常信息",
+                value: source.last_error,
+                fullWidth: true,
+                mono: true,
+                tone: "red" as const,
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   return (
     <div>
       <EditHeader
+        breadcrumb={
+          <div className="flex flex-wrap items-center gap-rel-tight">
+            <Link
+              href="/admin/sources"
+              className="inline-flex items-center gap-rel-atomic text-ink-2 no-underline hover:text-seal hover:underline"
+            >
+              <ArrowLeft size={13} strokeWidth={1.5} aria-hidden="true" />
+              返回列表
+            </Link>
+            {source && (
+              <>
+                <span aria-hidden="true">/</span>
+                <span className="tabular-nums">#{source.id}</span>
+              </>
+            )}
+          </div>
+        }
         title={isNew ? "新建来源" : source?.name ?? "编辑来源"}
-        meta={source ? `#${source.id} · ${SOURCE_TYPE_LABELS[source.type]} · ${source.enabled ? "已启用" : "已停用"}` : "新增抓取白名单来源"}
+        meta={
+          source
+            ? `${SOURCE_TYPE_LABELS[source.type]} · ${source.enabled ? "已启用" : "已停用"}`
+            : "新增抓取白名单来源"
+        }
         links={
-          <Link
-            href="/admin/sources"
-            className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
-          >
-            返回来源列表
-          </Link>
+          source?.home_url ? (
+            <ButtonAnchor href={source.home_url} variant="outline" size="sm">
+              访问来源主页
+            </ButtonAnchor>
+          ) : undefined
         }
       />
 
@@ -259,52 +313,26 @@ export function SourceEditView({ id }: { id?: number }) {
                 </CheckboxField>
               </div>
 
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-ink">默认专题提示</legend>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {topics.map((t) => (
-                    <CheckboxField
-                      key={t.slug}
-                      checked={topicHints.includes(t.slug)}
-                      onChange={(e) =>
-                        setTopicHints((prev) =>
-                          e.target.checked
-                            ? [...new Set([...prev, t.slug])]
-                            : prev.filter((item) => item !== t.slug),
-                        )
-                      }
-                    >
-                      {t.name}
-                    </CheckboxField>
-                  ))}
-                </div>
-              </fieldset>
-
               <Field label="维护备注（可选，≤ 200 字）" htmlFor="source-note" error={errorFor(status, "note")}>
                 <Textarea id="source-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
               </Field>
             </section>
 
-            <div className="border-t border-rule pt-5">
+            <EditStickyFooter>
               <Button type="submit" variant="solid" disabled={saving}>
                 {saving ? "保存中..." : isNew ? "添加来源" : "保存修改"}
               </Button>
-            </div>
+            </EditStickyFooter>
           </form>
         }
         side={
           source ? (
             <>
-              <section className="space-y-2 border border-rule p-4 font-mono text-xs">
-                <h2 className="text-ink-3 uppercase">最近抓取状态</h2>
-                <p className="text-ink-2">状态：{source.last_status ?? "尚未抓取"}</p>
-                <p className="text-ink-2">时间：{formatDateTime(source.last_fetched_at)}</p>
-                <p className="text-ink-2">上次条数：{source.last_item_count ?? "—"}</p>
-                {source.last_error && <p className="break-words text-red">错误：{source.last_error}</p>}
+              <section>
+                <FactGrid columns={2} density="compact" items={fetchStatusFacts} />
               </section>
 
-              <section className="space-y-3 border border-rule p-4">
-                <h2 className="font-mono text-xs text-ink-3 uppercase">危险操作</h2>
+              <section className="border-t border-rule pt-rel-block">
                 <InlineConfirmButton
                   label="删除这个来源"
                   confirmLabel="确认级联删除"
@@ -315,9 +343,9 @@ export function SourceEditView({ id }: { id?: number }) {
               </section>
             </>
           ) : (
-            <section className="border border-rule p-4 text-xs leading-relaxed text-ink-3">
+            <p className="text-xs leading-relaxed text-ink-3">
               新增来源后将在下一次自动抓取或手动触发抓取时生效。
-            </section>
+            </p>
           )
         }
       />

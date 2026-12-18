@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
-import { ToolRow } from "@/components/site/tool-row";
-import { Button } from "@/components/ui/button";
+import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchForm } from "@/components/ui/search-form";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
@@ -35,7 +34,6 @@ import {
   type Params,
 } from "@/modules/content/filters";
 import type { ToolFacets, ToolListItem } from "@/modules/content/queries";
-import { localizeTopicName } from "@/modules/i18n/catalog";
 import {
   interceptSamePathClick,
   loadStaticTools,
@@ -44,14 +42,13 @@ import {
 import { STATIC_PAGE_SIZE, queryStaticTools } from "@/modules/static/client-query";
 import { toToolListItem, type StaticToolRecord, type StaticToolsPayload } from "@/modules/static/types";
 
-const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open", "topic"] as const;
+const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open"] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 interface StaticDirectoryViewProps {
   initialItems: StaticToolRecord[];
   initialTotal: number;
   initialFacets: ToolFacets;
-  initialTopics: Array<{ slug: string; name: string }>;
   locale?: Locale;
 }
 
@@ -59,7 +56,6 @@ export function StaticDirectoryView({
   initialItems,
   initialTotal,
   initialFacets,
-  initialTopics,
   locale: explicitLocale,
 }: StaticDirectoryViewProps) {
   const contextLocale = useLocale();
@@ -88,7 +84,6 @@ export function StaticDirectoryView({
     !filters.pricing &&
     !filters.hardware &&
     !filters.open &&
-    !filters.topic &&
     filters.sort === "recommended" &&
     filters.page === 1;
 
@@ -113,7 +108,6 @@ export function StaticDirectoryView({
   }, [payload, retryTick, queryString, t.directory.loadFailedFallback]);
 
   const facets = payload?.facets ?? initialFacets;
-  const topicList = payload?.topics ?? initialTopics;
 
   const { items, total }: { items: ToolListItem[]; total: number } = useMemo(() => {
     if (isDefaultView) {
@@ -146,19 +140,26 @@ export function StaticDirectoryView({
         return getHardwareLabel(value as HardwareTier, locale) ?? value;
       case "open":
         return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
-      case "topic": {
-        const fallback = topicList.find((topic) => topic.slug === value)?.name ?? value;
-        return localizeTopicName(value, fallback, locale);
-      }
     }
   };
 
   const sep = locale === "zh" ? "：" : ": ";
-  const chips = FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
-    key,
-    label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
-    href: clearHrefFor(key),
-  }));
+  const chips = [
+    ...(filters.q
+      ? [
+          {
+            key: "q",
+            label: `${t.directory.queryChipTitle}${sep}${filters.q}`,
+            href: clearHrefFor("q"),
+          },
+        ]
+      : []),
+    ...FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
+      key,
+      label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
+      href: clearHrefFor(key),
+    })),
+  ];
 
   const pages = totalPages(total, STATIC_PAGE_SIZE.tools);
   const hasAnyFilter = filters.q !== "" || chips.length > 0;
@@ -174,6 +175,10 @@ export function StaticDirectoryView({
     router.push(asRoute(href), { scroll: false });
   };
 
+  const replaceNavigate = (href: string) => {
+    router.replace(asRoute(href), { scroll: false });
+  };
+
   return (
     <div onClick={(event) => interceptSamePathClick(event, directoryPath, navigate)}>
       <SearchParamsSync onChange={handleQueryChange} />
@@ -182,8 +187,12 @@ export function StaticDirectoryView({
           action={directoryPath}
           defaultValue={filters.q}
           placeholder={t.directory.searchPlaceholder}
-          className="w-full sm:w-96"
+          className="w-full sm:max-w-md"
           locale={locale}
+          debounceMs={200}
+          onDebouncedQuery={(query) =>
+            replaceNavigate(buildHref(directoryPath, { ...base, q: query || undefined, page: undefined }))
+          }
           onSubmitQuery={(query) =>
             navigate(buildHref(directoryPath, { ...base, q: query || undefined, page: undefined }))
           }
@@ -215,11 +224,18 @@ export function StaticDirectoryView({
         locale={locale}
         summary={
           <>
-            <p className="font-mono text-[13px] leading-6 text-ink-2">
-              {isLoadingFiltered
-                ? t.directory.loadingIndex
-                : t.directory.totalTools(total, filters.q || undefined)}
-            </p>
+            <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
+              <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
+                {isLoadingFiltered
+                  ? t.directory.loadingIndex
+                  : t.directory.totalTools(total, filters.q || undefined)}
+              </p>
+              {!isLoadingFiltered && filters.q && total > 0 && (
+                <span className="font-mono text-xs leading-6 text-ink-3">
+                  · {t.directory.searchMatchScope}
+                </span>
+              )}
+            </div>
             <ActiveFilters chips={chips} locale={locale} />
           </>
         }
@@ -230,7 +246,6 @@ export function StaticDirectoryView({
               filters,
               hrefFor,
               clearHrefFor,
-              topics: topicList,
               locale,
             })}
           />
@@ -254,19 +269,30 @@ export function StaticDirectoryView({
                     {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
                   </p>
                   {hasAnyFilter && (
-                    <Link
+                    <ButtonLink
                       href={asRoute(directoryPath)}
-                      className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                      variant="outline"
+                      size="sm"
+                      className="mt-rel-cluster no-underline"
                     >
                       <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
                       {t.common.clearFilters}
-                    </Link>
+                    </ButtonLink>
                   )}
                 </div>
               ) : (
                 <ul className="border-t border-rule">
                   {items.map((tool) => (
-                    <ToolRow key={tool.slug} tool={tool} locale={locale} />
+                    <ToolRow
+                      key={tool.slug}
+                      tool={tool}
+                      locale={locale}
+                      matchHint={
+                        filters.q && !hasVisibleToolMatch(tool, filters.q, locale)
+                          ? t.directory.matchedInDetails
+                          : undefined
+                      }
+                    />
                   ))}
                 </ul>
               )}

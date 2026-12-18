@@ -11,6 +11,7 @@ import * as schema from "@/db/schema";
 import { runMigrations } from "@/db/migrate";
 import { loadSeedBundle, parseSeedArgs, runSeed } from "@/modules/content/seed-runner";
 import { renderSeedApplySql, renderSeedPreviewSql } from "@/modules/content/seed-sql";
+import { importTools } from "../../scripts/import-drafts";
 
 const SEED_DIR = path.join(process.cwd(), "content/seed");
 const MIGRATIONS_DIR = path.join(process.cwd(), "drizzle");
@@ -38,12 +39,58 @@ describe("seed-runner CLI 参数与离线校验", () => {
     expect(() => parseSeedArgs(["--out"])).toThrow(/必须跟/);
   });
 
-  it("在开启数据库连接前校验全量种子内容与专题内链", () => {
+  it("在开启数据库连接前校验全量种子内容", () => {
     const bundle = loadSeedBundle(SEED_DIR);
     expect(bundle.tools.length).toBe(88);
-    expect(bundle.topics.length).toBe(8);
     expect(bundle.sources.length).toBe(31);
     expect(bundle.tools.some((tool) => tool.slug === "inferyard")).toBe(true);
+  });
+
+  it("重复导入已分片分类草稿时清理旧分片、自动分片并通过种子预演校验", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "website-draft-import-"));
+    try {
+      const seedCopy = path.join(tempRoot, "seed");
+      const draftsDir = path.join(tempRoot, "drafts");
+      fs.cpSync(SEED_DIR, seedCopy, { recursive: true });
+      fs.mkdirSync(draftsDir, { recursive: true });
+
+      const toolsOutDir = path.join(seedCopy, "tools");
+      const readCategoryTools = (category: string) =>
+        fs
+          .readdirSync(toolsOutDir)
+          .filter((name) => new RegExp(`^${category}(?:-\\d+)?\\.json$`).test(name))
+          .sort()
+          .flatMap((name) => (JSON.parse(fs.readFileSync(path.join(toolsOutDir, name), "utf8")) as { tools: unknown[] }).tools);
+
+      const avTools = readCategoryTools("av");
+      const resourceTools = readCategoryTools("resources");
+      expect(avTools.length).toBeGreaterThan(8);
+      expect(resourceTools.length).toBeGreaterThan(0);
+
+      fs.writeFileSync(
+        path.join(draftsDir, "tools.av.json"),
+        `${JSON.stringify({ category: "av", tools: avTools }, null, 2)}\n`,
+        "utf8",
+      );
+      fs.writeFileSync(
+        path.join(draftsDir, "tools.resources.json"),
+        `${JSON.stringify({ category: "resources", tools: resourceTools }, null, 2)}\n`,
+        "utf8",
+      );
+
+      const result = importTools(draftsDir, toolsOutDir);
+      expect(result.accepted).toBe(avTools.length + resourceTools.length);
+      expect(result.rejected).toBe(0);
+      expect(result.writtenFiles.length).toBeGreaterThanOrEqual(4);
+      expect(fs.existsSync(path.join(toolsOutDir, "av.json"))).toBe(false);
+
+      const bundle = loadSeedBundle(seedCopy);
+      expect(bundle.tools.length).toBe(88);
+      expect(bundle.tools.some((tool) => tool.category === "resources" && tool.slug === "inferyard")).toBe(true);
+      expect(renderSeedPreviewSql(bundle, { prune: true })).toContain("seed_tools");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });
 
@@ -151,7 +198,6 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
         expect(applyReport.tools.pruned).toEqual(["gguf", "tabby"]);
         expect(applyReport.tools.added).toContain("inferyard");
         expect(applyReport.verified?.toolCount).toBe(bundle.tools.length);
-        expect(applyReport.verified?.topicCount).toBe(bundle.topics.length);
 
         const remainingTabby = await db
           .select({ slug: schema.tools.slug })

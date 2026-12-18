@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+
 import {
   HardwareBlock,
   LatencyBlock,
@@ -6,10 +8,12 @@ import {
   SpeedBlock,
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
+import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import {
   ExpandToggle,
   GroupHeading,
   RowIdentity,
+  formatGroupHeadingLabel,
   formatRank,
   getColumnLabels,
   hiddenCount,
@@ -20,9 +24,10 @@ import {
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { OsMobileGrid } from "@/components/site/os-ops-scores";
+import { IconButton } from "@/components/ui/icon-button";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
+import { cn } from "@/lib/utils";
 import {
   modelLabel,
   type BenchmarkGroup,
@@ -31,7 +36,17 @@ import {
 } from "@/modules/community/benchmark-rows";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
-function MetricsRow({
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest("a, button, input, summary, select, textarea, label") !== null;
+}
+
+function hasTextSelection(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.getSelection?.()?.toString().trim());
+}
+
+function SecondaryMetrics({
   row,
   kind,
   locale = DEFAULT_LOCALE,
@@ -42,25 +57,16 @@ function MetricsRow({
 }) {
   const labels = getColumnLabels(kind, locale);
   return (
-    <dl className="mt-3 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3 @min-[46rem]:grid-cols-[repeat(4,minmax(0,1fr))_11rem]">
+    <dl className="mt-rel-group grid grid-cols-2 gap-rel-group @min-[26rem]:grid-cols-3">
       {(
         [
-          [labels.pass, <PassRateBlock key="p" row={row} />],
           [labels.speed, <SpeedBlock key="s" row={row} />],
           [labels.memory, <ResourceBlock key="m" row={row} locale={locale} />],
           [labels.latency, <LatencyBlock key="l" row={row} />],
-          [labels.trailing, <TrailingBlock key="t" row={row} kind={kind} locale={locale} />],
         ] as const
       ).map(([label, value]) => (
-        <div
-          key={label}
-          className={
-            kind === "submissions" && label === labels.trailing
-              ? "col-span-2 min-w-0 @min-[46rem]:col-span-1"
-              : "min-w-0"
-          }
-        >
-          <dt className="mb-1 font-mono text-[11px] tracking-[0.08em] text-ink-3">{label}</dt>
+        <div key={label} className="min-w-0">
+          <dt className="mb-rel-atomic font-mono text-[11px] tracking-[0.08em] text-ink-3">{label}</dt>
           <dd>{value}</dd>
         </div>
       ))}
@@ -77,6 +83,9 @@ export function MobileCards({
   activeMatchKey,
   expanded,
   onToggle,
+  openDetails,
+  onToggleDetail,
+  tableId,
   locale = DEFAULT_LOCALE,
 }: {
   kind: BenchmarkTab;
@@ -87,9 +96,13 @@ export function MobileCards({
   activeMatchKey?: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
+  openDetails?: Set<string>;
+  onToggleDetail?: (key: string) => void;
+  tableId?: string;
   locale?: Locale;
 }) {
   const messages = getBenchmarksMessages(locale);
+  const t = messages.table;
   const dimension = isDimensionGroup(groupBy);
   return (
     <ul className="border-y border-ink @min-[64rem]:hidden">
@@ -97,48 +110,113 @@ export function MobileCards({
         const open = expanded.has(group.key);
         const hidden = hiddenCount(group, groupBy);
         const rows = visibleRows(group, open, groupBy);
-        const groupLabel =
-          groupBy === "quant" && group.key === UNLABELED_QUANT
-            ? messages.toolbar.unlabeledQuant
-            : (group.label ?? modelLabel(group.lead));
+        const groupLabel = formatGroupHeadingLabel(group, groupBy, locale);
         return (
-          <li key={group.key} className="border-b border-rule py-4 last:border-b-0">
+          <li key={group.key} className="border-b border-rule py-inset-nested last:border-b-0">
             {dimension && (
               <div
                 data-sb-group-heading={groupLabel}
-                className="mb-3 bg-seal-tint/20 px-2 py-2"
+                className="mb-rel-group bg-surface-subtle px-inset-micro-x py-inset-row-compact-y"
               >
                 <GroupHeading group={group} groupBy={groupBy} locale={locale} />
               </div>
             )}
-            <ul className="space-y-4">
+            <ul className="space-y-rel-cluster">
               {rows.map((row, rowIdx) => {
                 const rank = rankFor(groupBy, showRank, groupIdx, rowIdx);
                 const sameModel = groupBy === "model" && rowIdx > 0;
+                const detailOpen = openDetails?.has(row.key) ?? false;
+                const detailId = `${tableId ?? "mobile"}-m-${groupIdx}-${rowIdx}`;
                 return (
                   <li
                     key={row.key}
                     data-sb-match-row={row.key}
                     data-sb-match-active={activeMatchKey === row.key ? "true" : undefined}
                     data-sb-row-group={modelLabel(row)}
-                    className={`flex gap-3 ${sameModel ? "border-l border-rule pl-3" : ""}`}
+                    data-detail-open={detailOpen ? "true" : undefined}
+                    className={cn(sameModel && "border-s border-rule ps-3")}
                   >
-                    {rank !== null && (
-                      <span className={`pt-rel-atomic font-mono text-xs tabular-nums ${rankClass(rank)}`}>
-                        {formatRank(rank)}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      {!sameModel && <RowIdentity row={row} locale={locale} />}
-                      <div className={sameModel ? "" : "mt-3"}>
-                        <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
+                    <div
+                      onClick={(event) => {
+                        if (isInteractiveTarget(event.target) || hasTextSelection()) return;
+                        onToggleDetail?.(row.key);
+                      }}
+                      className={cn(
+                        "cursor-pointer transition-colors duration-150",
+                        detailOpen && "bg-surface-selected px-inset-nested-sm py-inset-nested-sm",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-rel-group">
+                        <div className="flex min-w-0 flex-1 items-start gap-rel-tight">
+                          {rank !== null && (
+                            <span
+                              className={`pt-rel-atomic font-mono text-xs tabular-nums ${rankClass(rank)}`}
+                            >
+                              {formatRank(rank)}
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            {sameModel ? (
+                              <span className="font-mono text-[11px] text-ink-3">{t.sameModel}</span>
+                            ) : (
+                              <RowIdentity row={row} locale={locale} />
+                            )}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-end">
+                          <PassRateBlock row={row} align="end" size="sm" />
+                        </div>
                       </div>
-                      <MetricsRow row={row} kind={kind} locale={locale} />
+
+                      <SecondaryMetrics row={row} kind={kind} locale={locale} />
                       <OsMobileGrid
                         scores={row.categoryScores}
                         showEmpty={row.suite === OS_OPS_SUITE}
                       />
+
+                      <div className="mt-rel-group flex items-end justify-between gap-rel-group border-t border-rule pt-rel-tight">
+                        <div className="min-w-0 flex-1">
+                          <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
+                        </div>
+                        <div className="flex shrink-0 items-center gap-rel-tight">
+                          <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
+                          <IconButton
+                            size="sm"
+                            variant="ghost"
+                            label={t.mobileDetailsToggleAria(detailOpen, modelLabel(row))}
+                            title={detailOpen ? t.mobileHideDetails : t.mobileShowDetails}
+                            aria-expanded={detailOpen}
+                            aria-controls={detailOpen ? detailId : undefined}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onToggleDetail?.(row.key);
+                            }}
+                            className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
+                          >
+                            <ChevronDown
+                              aria-hidden="true"
+                              size={16}
+                              strokeWidth={1.5}
+                              className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
+                            />
+                          </IconButton>
+                        </div>
+                      </div>
                     </div>
+
+                    {detailOpen && (
+                      <div
+                        id={detailId}
+                        className="border-t border-rule bg-surface-subtle px-inset-nested-sm py-inset-nested-sm"
+                      >
+                        <BenchmarkRowDetail
+                          row={row}
+                          kind={kind}
+                          mode="incremental"
+                          locale={locale}
+                        />
+                      </div>
+                    )}
                   </li>
                 );
               })}

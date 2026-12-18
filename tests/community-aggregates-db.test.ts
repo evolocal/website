@@ -26,8 +26,8 @@ function collectPlanNodes(root: PlanNode): PlanNode[] {
   return out;
 }
 
-function createPre0013MigrationsDir(sourceDir: string): string {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-migrations-pre-0013-"));
+function createPre0015MigrationsDir(sourceDir: string): string {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-migrations-pre-0015-"));
   fs.cpSync(sourceDir, tmpDir, { recursive: true });
   const journalPath = path.join(tmpDir, "meta", "_journal.json");
   const journal = JSON.parse(fs.readFileSync(journalPath, "utf8")) as {
@@ -35,16 +35,16 @@ function createPre0013MigrationsDir(sourceDir: string): string {
     dialect: string;
     entries: Array<{ idx: number; tag: string }>;
   };
-  journal.entries = journal.entries.filter((entry) => entry.idx < 13);
+  journal.entries = journal.entries.filter((entry) => entry.idx < 15);
   fs.writeFileSync(journalPath, JSON.stringify(journal, null, 2));
   return tmpDir;
 }
 
-describe("0013_community_aggregates_materialized migration, triggers, 9 categories & partial indexes", () => {
-  it("backfills on upgrade, maintains exact aggregates via triggers & concurrency locks, computes all 9 categories, enforces RLS, and uses partial indexes", async () => {
+describe("0015_community_aggregates_materialized migration, triggers, unknown-hardware exclusion, 9 categories & partial indexes", () => {
+  it("backfills on upgrade, excludes unknown hardware, maintains exact aggregates via triggers & concurrency locks, computes all 9 categories, enforces RLS, and uses partial indexes", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-agg-mat-"));
-    const pre0013Dir = createPre0013MigrationsDir(path.resolve("drizzle"));
-    const port = 54536;
+    const pre0015Dir = createPre0015MigrationsDir(path.resolve("drizzle"));
+    const port = 54539;
     const pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: "postgres",
@@ -84,8 +84,8 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
         GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
       `);
 
-      // 1. Run migrations 0000..0012 first to exercise the real production upgrade backfill path.
-      await runMigrations(connectionString, pre0013Dir);
+      // 1. Run migrations 0000..0014 first to exercise the real production upgrade backfill path.
+      await runMigrations(connectionString, pre0015Dir);
 
       const runAs = async <T>(
         role: "anon" | "authenticated" | "service_role",
@@ -187,14 +187,16 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
         return res.rows[0].r.submission_id as number;
       };
 
-      // Pre-0013 data:
+      // Pre-0015 data:
       const idA1 = await ingest(USER_A, makePayload("a", { speed_tps: 60, pass_rate: 0.8, peak_mem_bytes: 4_000_000_000, peak_gpu_mem_bytes: 5_000_000_000, latency_p50_ms: 800, category_scores: zhCoreScoresA }));
       await ingest(USER_B, makePayload("b", { speed_tps: 80, pass_rate: 0.9, peak_mem_bytes: 6_000_000_000, peak_gpu_mem_bytes: 7_000_000_000, latency_p50_ms: 1200, category_scores: zhCoreScoresB }));
       const idBOs = await ingest(USER_B, makePayload("c", { suite: "zh-os-ops", bundle_version: "1.0.0", speed_tps: 55, category_scores: osScoresB }));
-      // Excluded rows: pending, unmatched_local, null speed_tps, blocked user
+      // Excluded rows: pending, unmatched_local, null speed_tps, blocked user, unknown hardware
       await ingest(USER_A, makePayload("d", { speed_tps: 999 })); // stays pending
       const idUnmatched = await ingest(USER_B, makePayload("e", { binding_confidence: "unmatched_local", speed_tps: 999 }));
       const idNullSpeed = await ingest(USER_B, makePayload("f", { speed_tps: null }));
+      await ingest(USER_B, makePayload("0", { hardware_class: "unknown", hardware_label: "Apple M4 Max 64GB", speed_tps: 999, pass_rate: 0.1 }));
+      await ingest(USER_B, makePayload("9", { hardware_class: "apple-m4-max-64g", hardware_label: "  Unknown Hardware  ", speed_tps: 888, pass_rate: 0.1 }));
       const idCBlocked = await admin.query(
         `INSERT INTO public.benchmark_submissions (
           user_id, artifact_id, binding_confidence, engine, backend, suite, bundle_version, scorer_version,
@@ -214,7 +216,7 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
         [[idA1, idUnmatched, idNullSpeed]],
       );
 
-      // Capture exact pre-0013 view schema (column names + data types) before applying 0013.
+      // Capture exact pre-0015 view schema (column names + data types) before applying 0015.
       const preCols = await admin.query(`
         SELECT column_name, data_type, ordinal_position
         FROM information_schema.columns
@@ -222,7 +224,7 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
         ORDER BY ordinal_position
       `);
 
-      // 2. Apply migration 0013 on top of existing pre-0013 rows!
+      // 2. Apply migration 0015 on top of existing pre-0015 rows!
       await runMigrations(connectionString, path.resolve("drizzle"));
 
       // Verify 100% column compatibility (exact names, order, and Postgres types).
@@ -234,7 +236,8 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
       `);
       expect(postCols.rows).toEqual(preCols.rows);
 
-      // Verify migration 0013 backfilled both buckets accurately with all 6 zh-core + 3 OS categories.
+      // Verify migration 0015 backfilled both buckets accurately with all 6 zh-core + 3 OS categories
+      // and excluded unknown-hardware rows.
       const backfilled = await runAs("anon", null, (c) =>
         c.query("SELECT * FROM public.public_community_aggregates ORDER BY suite"),
       );
@@ -372,6 +375,76 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
         ),
       );
       expect(afterMoveBack.rows).toEqual([{ hardware_class: "apple-m4-max-64g", sample_count: 3 }]);
+
+      // 7b. Unknown-hardware rows are excluded across INSERT and UPDATE triggers (both hardware_class & hardware_label).
+      await ingest(
+        USER_B,
+        makePayload("7", {
+          hardware_class: "unknown",
+          hardware_label: "Unknown",
+          speed_tps: 500,
+        }),
+      );
+      await ingest(
+        USER_B,
+        makePayload("8", {
+          hardware_class: "apple-m4-max-64g",
+          hardware_label: "unknown_hardware",
+          speed_tps: 500,
+        }),
+      );
+      const afterUnknownInserts = await runAs("anon", null, (c) =>
+        c.query(
+          "SELECT hardware_class, sample_count, median_tps FROM public.public_community_aggregates WHERE suite = 'zh-core' ORDER BY hardware_class",
+        ),
+      );
+      expect(afterUnknownInserts.rows).toEqual([
+        { hardware_class: "apple-m4-max-64g", sample_count: 3, median_tps: 80 },
+      ]);
+
+      // Updating hardware_class to 'unknown' removes the row from aggregates; restoring re-includes it.
+      await admin.query(
+        "UPDATE public.benchmark_submissions SET hardware_class = 'unknown' WHERE id = $1",
+        [idB2],
+      );
+      const afterMarkClassUnknown = await runAs("anon", null, (c) =>
+        c.query(
+          "SELECT hardware_class, sample_count, median_tps FROM public.public_community_aggregates WHERE suite = 'zh-core' ORDER BY hardware_class",
+        ),
+      );
+      expect(afterMarkClassUnknown.rows).toEqual([
+        { hardware_class: "apple-m4-max-64g", sample_count: 2, median_tps: 70 },
+      ]);
+      await admin.query(
+        "UPDATE public.benchmark_submissions SET hardware_class = 'apple-m4-max-64g' WHERE id = $1",
+        [idB2],
+      );
+
+      // Updating hardware_label to 'Unknown Hardware' (keeping hardware_class valid) also excludes the row.
+      await admin.query(
+        "UPDATE public.benchmark_submissions SET hardware_label = 'Unknown Hardware' WHERE id = $1",
+        [idB2],
+      );
+      const afterMarkLabelUnknown = await runAs("anon", null, (c) =>
+        c.query(
+          "SELECT hardware_class, sample_count, median_tps FROM public.public_community_aggregates WHERE suite = 'zh-core' ORDER BY hardware_class",
+        ),
+      );
+      expect(afterMarkLabelUnknown.rows).toEqual([
+        { hardware_class: "apple-m4-max-64g", sample_count: 2, median_tps: 70 },
+      ]);
+      await admin.query(
+        "UPDATE public.benchmark_submissions SET hardware_label = 'Apple M4 Max 64GB' WHERE id = $1",
+        [idB2],
+      );
+      const afterRestoreLabel = await runAs("anon", null, (c) =>
+        c.query(
+          "SELECT hardware_class, sample_count, median_tps FROM public.public_community_aggregates WHERE suite = 'zh-core' ORDER BY hardware_class",
+        ),
+      );
+      expect(afterRestoreLabel.rows).toEqual([
+        { hardware_class: "apple-m4-max-64g", sample_count: 3, median_tps: 80 },
+      ]);
 
       // 8. Direct SQL DELETE of the last approved row in a bucket removes the bucket row completely.
       await admin.query("DELETE FROM public.benchmark_submissions WHERE id = $1", [idBOs]);
@@ -596,6 +669,8 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
           AND s.binding_confidence = 'catalog_matched'
           AND p.trust_level <> 'blocked'
           AND s.speed_tps IS NOT NULL
+          AND lower(btrim(s.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND lower(btrim(s.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
         GROUP BY
           s.artifact_id, s.hardware_class, s.engine, s.backend,
           s.suite, s.bundle_version, s.scorer_version, s.reasoning_mode, s.speed_metric
@@ -756,6 +831,8 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
           AND s.binding_confidence = 'catalog_matched'
           AND p.trust_level <> 'blocked'
           AND s.speed_tps IS NOT NULL
+          AND lower(btrim(s.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND lower(btrim(s.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
           AND s.artifact_id = $1
           AND s.hardware_class = $2
           AND s.engine = $3
@@ -783,7 +860,7 @@ describe("0013_community_aggregates_materialized migration, triggers, 9 categori
       await admin.end().catch(() => {});
       await pg.stop();
       fs.rmSync(dataDir, { recursive: true, force: true });
-      fs.rmSync(pre0013Dir, { recursive: true, force: true });
+      fs.rmSync(pre0015Dir, { recursive: true, force: true });
     }
   }, 60_000);
 });

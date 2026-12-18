@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksOsOpsMessages } from "@/lib/i18n/messages/benchmarks-os-ops";
 import type { BenchmarkSummary } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
@@ -43,7 +43,7 @@ function Stat({
         )}
       </dt>
       <dd
-        className={`mt-rel-tight font-mono tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
+        className={`mt-rel-tight flex items-baseline font-mono leading-8 tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
       >
         {value}
       </dd>
@@ -54,21 +54,26 @@ function Stat({
   );
 }
 
-function leaderNote(entry: { label: string; hardware: string } | null, emptyText: string) {
+function leaderNote(
+  entry: { label: string; hardware: string; hardwareKey?: string } | null,
+  emptyText: string,
+  locale: Locale,
+) {
   if (!entry) return { note: emptyText, title: undefined };
+  const hardware = formatHardwareDisplay(entry.hardwareKey ?? entry.hardware, entry.hardware, locale);
   return {
     note: (
       <>
         {entry.label}
-        <span className="text-ink-3"> · {entry.hardware}</span>
+        <span className="text-ink-3"> · {hardware}</span>
       </>
     ),
-    title: `${entry.label} · ${entry.hardware}`,
+    title: `${entry.label} · ${hardware}`,
   };
 }
 
 function Unit({ children }: { children: ReactNode }) {
-  return <span className="ml-1 text-xs text-ink-3">{children}</span>;
+  return <span className="ms-1 text-xs leading-none text-ink-3">{children}</span>;
 }
 
 export function BenchmarksSummaryBar({
@@ -83,10 +88,10 @@ export function BenchmarksSummaryBar({
   const t = getBenchmarksMessages(locale).summary;
   const osOpsT = getBenchmarksOsOpsMessages(locale);
   const showOsOps = suite === OS_OPS_SUITE;
-  const pass = leaderNote(summary.bestPass, t.noRecords);
-  const speed = leaderNote(summary.bestSpeed, t.noRecords);
-  const memory = leaderNote(summary.lowestMemory, t.noRecords);
-  const latency = leaderNote(summary.bestLatency, t.noRecords);
+  const pass = leaderNote(summary.bestPass, t.noRecords, locale);
+  const speed = leaderNote(summary.bestSpeed, t.noRecords, locale);
+  const memory = leaderNote(summary.lowestMemory, t.noRecords, locale);
+  const latency = leaderNote(summary.bestLatency, t.noRecords, locale);
   const memoryParts = summary.lowestMemory
     ? [
         summary.lowestMemory.ram !== null ? `${t.ramPrefix} ${formatBytes(summary.lowestMemory.ram)}` : null,
@@ -164,7 +169,7 @@ export function BenchmarksSummaryBar({
         <dl className="grid grid-cols-3 gap-px border-b border-rule-strong bg-rule">
           {OS_OPS_PLATFORMS.map((platform) => {
             const best = summary.bestOsPass[platform.key];
-            const bestNote = leaderNote(best, t.noRecords);
+            const bestNote = leaderNote(best, t.noRecords, locale);
             return (
               <Stat
                 key={platform.key}

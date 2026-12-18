@@ -7,21 +7,80 @@
 
 .blog-shell {
   width: 100%;
-  max-width: var(--layout-container-reading);
+  max-width: var(--layout-container);
   margin-inline: auto;
   padding: var(--space-inset-page-y) var(--space-inset-page-x) 0;
+}
+
+/* Mobile-only article outline: the sticky right outline is hidden below 64rem. */
+.blog-outline-mobile {
+  display: none;
+}
+
+@media (max-width: 64rem) {
+  .blog-outline-mobile {
+    display: block;
+    margin-top: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .blog-outline-mobile__summary {
+    cursor: pointer;
+    padding: var(--space-inset-row-y) 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .blog-outline-mobile__list {
+    list-style: none;
+    margin: 0 0 var(--space-rel-cluster);
+    padding: 0;
+    border-left: 1px solid var(--rule);
+  }
+
+  .blog-outline-mobile__link {
+    display: block;
+    margin-left: -1px;
+    padding: var(--space-inset-control-y) 0 var(--space-inset-control-y) var(--space-inset-control-compact-x);
+    border-left: 2px solid transparent;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    text-decoration: none;
+    transition: color 150ms ease;
+  }
+
+  .blog-outline-mobile__link:hover {
+    color: var(--ink);
+  }
+
+  .blog-outline-mobile__summary:focus-visible,
+  .blog-outline-mobile__link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .blog-outline-mobile__list li[data-level="3"] .blog-outline-mobile__link {
+    padding-left: var(--space-rel-block);
+    font-size: 0.78125rem;
+  }
 }
 
 /* Two-column editorial reading layout for /blog/[slug] body + sticky outline */
 .blog-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 224px;
-  gap: var(--space-14);
+  grid-template-columns: minmax(0, 1fr) 256px;
+  gap: var(--space-16);
   align-items: start;
 }
 
 @media (max-width: 72rem) {
   .blog-grid {
+    grid-template-columns: minmax(0, 1fr) 224px;
     gap: var(--space-rel-split);
   }
 }
@@ -95,9 +154,9 @@
 }
 
 .blog-meta-strip__item + .blog-meta-strip__item {
-  margin-left: var(--space-rel-group);
-  padding-left: var(--space-rel-group);
-  border-left: 1px solid var(--rule);
+  margin-inline-start: var(--space-rel-group);
+  padding-inline-start: var(--space-rel-group);
+  border-inline-start: 1px solid var(--rule);
 }
 
 .blog-meta-strip__item dt {
@@ -147,7 +206,7 @@
 .blog-author-pop__layer {
   position: absolute;
   top: 100%;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 40;
   width: min(360px, calc(100vw - 2.5rem));
   padding-top: var(--space-rel-tight);
@@ -173,7 +232,7 @@
   border: 1px solid var(--ink);
   background: var(--paper);
   padding: var(--space-inset-nested);
-  text-align: left;
+  text-align: start;
   font-family: var(--font-display);
   letter-spacing: normal;
   color: var(--ink);
@@ -269,7 +328,7 @@
   min-width: 0;
 }
 
-/* Fill the 760px editorial column cleanly so text aligns flush with figures, tables, and the outline gap */
+/* Fill the editorial column cleanly so text aligns flush with figures, tables, and the outline gap */
 .blog-article-main .article-body > * {
   max-width: none;
 }
@@ -325,12 +384,12 @@
 }
 
 .blog-article-main .article-body tr > :first-child {
-  padding-left: var(--space-rel-atomic);
+  padding-inline-start: var(--space-rel-atomic);
   white-space: nowrap;
 }
 
 .blog-article-main .article-body tr > :last-child {
-  padding-right: var(--space-rel-atomic);
+  padding-inline-end: var(--space-rel-atomic);
 }
 
 /* Keep compact numeric blog tables fitting on one screen without sticky wide-table scroll */
@@ -342,7 +401,7 @@
   position: static;
   max-width: none;
   background: transparent;
-  border-right: 0;
+  border-inline-end: 0;
 }
 
 .blog-article-main .article-body td code {
@@ -421,7 +480,7 @@
 }
 
 .blog-pager__card--next {
-  text-align: right;
+  text-align: end;
 }
 
 /* Tighten global SiteFooter top gap on blog pages so there is no dead gap below the article footer */
@@ -450,9 +509,9 @@ main:has(.blog-route) + .v-footer {
   }
 
   .blog-meta-strip__item + .blog-meta-strip__item {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: 0;
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .blog-pager {
@@ -460,6 +519,6 @@ main:has(.blog-route) + .v-footer {
   }
 
   .blog-pager__card--next {
-    text-align: left;
+    text-align: start;
   }
 }

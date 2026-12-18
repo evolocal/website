@@ -16,6 +16,7 @@ export interface LandingMessages {
     description: string;
     downloadPrefix: string;
     downloadProduct: string;
+    projectDetails: string;
     viewBenchmarks: string;
     features: {
       recommendTitle: string;
@@ -53,6 +54,7 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
         "InferYard is an open-source local AI workbench built by the EvoLocal Lab community. Pick models for your machine, launch local inference servers, and share real benchmark results with peers on similar hardware. Studio ships with the matching inferyard CLI, kept in sync automatically.",
       downloadPrefix: "Download",
       downloadProduct: "Studio",
+      projectDetails: "Project Details",
       viewBenchmarks: "View Benchmarks",
       features: {
         recommendTitle: "Hardware-Aware Recommendations",
@@ -91,6 +93,7 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
         "InferYard 是 EvoLocal Lab 社区开发的开源 AI 工作台。用它挑选模型、启动本地推理服务，还能把实测结果分享给使用同款硬件的人。下载 Studio 即内置同版本 inferyard CLI，随更新自动同步。",
       downloadPrefix: "下载",
       downloadProduct: "Studio",
+      projectDetails: "项目详情",
       viewBenchmarks: "查看实测榜单",
       features: {
         recommendTitle: "按硬件推荐模型",

@@ -1,7 +1,8 @@
 import { TOOL_CATEGORY_BY_ID } from "./contracts";
+import { getToolEnOverlay } from "@/modules/i18n/catalog";
 import { toSearchField } from "@/modules/search/tokenize";
 
-import type { ToolInput, TopicInput } from "./schemas";
+import type { ToolInput } from "./schemas";
 
 export function repoFullNameOf(repoUrl: string | null | undefined): string | null {
   const match = repoUrl ? /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/?$/.exec(repoUrl) : null;
@@ -10,6 +11,7 @@ export function repoFullNameOf(repoUrl: string | null | undefined): string | nul
 
 export function toolContentValues(input: ToolInput & { verifiedAt?: Date | null }) {
   const category = TOOL_CATEGORY_BY_ID[input.category];
+  const overlay = getToolEnOverlay(input.slug);
   return {
     slug: input.slug,
     name: input.name,
@@ -28,29 +30,24 @@ export function toolContentValues(input: ToolInput & { verifiedAt?: Date | null 
     repoUrl: input.repoUrl ?? null,
     repoFullName: repoFullNameOf(input.repoUrl),
     docsUrl: input.docsUrl ?? null,
-    topicSlugs: input.topicSlugs,
     featured: input.featured,
     published: input.published,
     verifiedAt: input.verifiedAt ?? null,
-    searchTitle: toSearchField(input.name, input.tagline),
-    searchBody: toSearchField(input.summary, input.bestFor, input.license, category.label, category.en),
-  };
-}
-
-export function topicContentValues(
-  input: Omit<TopicInput, "published"> & { published?: boolean; sortOrder?: number; updatedAt?: Date },
-) {
-  return {
-    slug: input.slug,
-    name: input.name,
-    kicker: input.kicker,
-    summary: input.summary,
-    body: input.body,
-    sortOrder: input.sortOrder ?? 0,
-    published: input.published ?? true,
-    updatedAt: input.updatedAt ?? new Date(),
-    searchTitle: toSearchField(input.name, input.slug),
-    searchBody: toSearchField(input.summary),
+    searchTitle: toSearchField(input.name, input.tagline, overlay?.tagline),
+    searchBody: toSearchField(
+      input.summary,
+      input.bestFor,
+      ...input.highlights,
+      input.hardwareNote,
+      input.license,
+      category.label,
+      category.en,
+      overlay?.summary,
+      overlay?.bestFor,
+      ...(overlay?.highlights ?? []),
+      overlay?.hardwareNote,
+      overlay?.license,
+    ),
   };
 }
 

@@ -62,29 +62,6 @@ function searchVectors() {
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export const topics = pgTable(
-  "topics",
-  {
-    id: serial("id").primaryKey(),
-    slug: text("slug").notNull(),
-    name: text("name").notNull(),
-    kicker: text("kicker").notNull(),
-    summary: text("summary").notNull(),
-    body: text("body").notNull(),
-    sortOrder: integer("sort_order").notNull().default(0),
-    published: boolean("published").notNull().default(true),
-    searchTitle: text("search_title").notNull().default(""),
-    searchBody: text("search_body").notNull().default(""),
-    ...searchVectors(),
-    createdAt,
-    updatedAt,
-  },
-  (t) => [
-    uniqueIndex("topics_slug_idx").on(t.slug),
-    index("topics_search_idx").using("gin", t.searchVector).where(sql`${t.published} = true`),
-  ],
-).enableRLS();
-
 export const tools = pgTable(
   "tools",
   {
@@ -108,7 +85,6 @@ export const tools = pgTable(
     docsUrl: text("docs_url"),
     stars: integer("stars"),
     starsFetchedAt: timestamp("stars_fetched_at", { withTimezone: true }),
-    topicSlugs: jsonb("topic_slugs").$type<string[]>().notNull().default([]),
     featured: boolean("featured").notNull().default(false),
     published: boolean("published").notNull().default(true),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
@@ -122,7 +98,6 @@ export const tools = pgTable(
     uniqueIndex("tools_slug_idx").on(t.slug),
     index("tools_category_idx").on(t.category),
     index("tools_platforms_idx").using("gin", t.platforms.op("jsonb_path_ops")).where(sql`${t.published} = true`),
-    index("tools_topic_slugs_idx").using("gin", t.topicSlugs.op("jsonb_path_ops")).where(sql`${t.published} = true`),
     index("tools_search_idx").using("gin", t.searchVector).where(sql`${t.published} = true`),
     check(
       "tools_category_check",
@@ -145,7 +120,6 @@ export const sources = pgTable(
     trust: text("trust").$type<SourceTrust>().notNull(),
     autoApprove: boolean("auto_approve").notNull().default(false),
     enabled: boolean("enabled").notNull().default(true),
-    topicHints: jsonb("topic_hints").$type<string[]>().notNull().default([]),
     minScore: integer("min_score"),
     note: text("note"),
     lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
@@ -184,7 +158,6 @@ export const feedItems = pgTable(
     status: text("status").$type<FeedItemStatus>().notNull().default("pending"),
     rejectReason: text("reject_reason"),
     isFeatured: boolean("is_featured").notNull().default(false),
-    topicSlugs: jsonb("topic_slugs").$type<string[]>().notNull().default([]),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     raw: jsonb("raw").$type<Record<string, unknown>>(),
@@ -206,9 +179,6 @@ export const feedItems = pgTable(
     index("feed_items_status_decided_idx").on(t.status, t.decidedAt.desc().nullsLast(), t.id.desc()),
     index("feed_items_type_idx").on(t.itemType),
     index("feed_items_title_key_idx").on(t.titleKey, t.createdAt).where(sql`${t.titleKey} is not null`),
-    index("feed_items_topic_slugs_idx")
-      .using("gin", t.topicSlugs.op("jsonb_path_ops"))
-      .where(sql`${t.status} = 'approved'`),
     index("feed_items_search_idx").using("gin", t.searchVector).where(sql`${t.status} = 'approved'`),
     check(
       "feed_items_type_check",
@@ -365,7 +335,7 @@ export const benchmarkSubmissions = pgTable(
         t.speedMetric,
       )
       .where(
-        sql`${t.status} = 'approved' and ${t.bindingConfidence} = 'catalog_matched' and ${t.speedTps} is not null`,
+        sql`${t.status} = 'approved' and ${t.bindingConfidence} = 'catalog_matched' and ${t.speedTps} is not null and lower(btrim(${t.hardwareClass})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware') and lower(btrim(${t.hardwareLabel})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')`,
       ),
     check(
       "benchmark_submissions_binding_check",

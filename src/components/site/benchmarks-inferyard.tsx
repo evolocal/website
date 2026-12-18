@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, Star } from "lucide-react";
 import Link from "next/link";
 
 import { ToolLogo } from "@/components/site/tool-logo";
@@ -15,7 +15,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
   return (
     <aside
       aria-labelledby="inferyard-guide"
-      className="min-w-0 border-t border-rule pt-2 lg:border-t-0 lg:pt-0 lg:pl-8"
+      className="min-w-0 border-t border-rule pt-2 lg:border-t-0 lg:pt-0 lg:ps-8"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="tool-logo-trigger flex min-w-0 items-center gap-2 sm:gap-3">
@@ -53,7 +53,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
         {t.descriptionMain}
         <span className="hidden sm:inline">{t.descriptionExtra}</span>
       </p>
-      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 sm:mt-3">
+      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1 sm:mt-3 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-5 lg:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_auto_minmax(0,1fr)]">
         <ButtonAnchor
           href={INFERYARD_DOWNLOAD_URL}
           size="sm"
@@ -67,7 +67,14 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
             {t.downloadProduct}
           </span>
         </ButtonAnchor>
-        <details className="group">
+        <Link
+          href={asRoute(localizePath("/tools/inferyard", locale))}
+          className="flex min-h-11 w-fit items-center gap-rel-atomic whitespace-nowrap text-[13px] text-seal no-underline underline-offset-4 hover:underline lg:min-h-9"
+        >
+          <span>{t.projectDetails}</span>
+          <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+        </Link>
+        <details className="group col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
           <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-rel-atomic text-[13px] text-seal underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
             {t.howToSummary}
             <ChevronDown
@@ -82,7 +89,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
               <ol className="grid gap-4 text-sm leading-relaxed text-pretty text-ink-2 md:grid-cols-3 md:gap-8">
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">01</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">01</span>
                     {t.step1Title}
                   </h3>
                   {t.step1BeforeCode}
@@ -97,7 +104,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">02</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">02</span>
                     {t.step2Title}
                   </h3>
                   {t.step2BeforeNav}
@@ -108,7 +115,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="mr-2 font-mono text-xs text-seal">03</span>
+                    <span aria-hidden className="me-2 font-mono text-xs text-seal">03</span>
                     {t.step3Title}
                   </h3>
                   {t.step3BeforeAction}

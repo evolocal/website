@@ -200,7 +200,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <GateShell>
         <h1 className="font-display text-[32px] leading-[1.15] tracking-[-0.02em]">登录管理后台</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-          使用已授权的 GitHub 账号登录，在线审核待审动态与社区测评、维护工具目录和专题，并触发抓取与线上发布。
+          使用已授权的 GitHub 账号登录，在线审核待审动态与社区测评、维护工具目录，并触发抓取与线上发布。
         </p>
         <div className="mt-8 border-t border-rule-strong pt-8">
           <Button variant="solid" disabled={busy} onClick={() => void handleGitHubLogin()}>

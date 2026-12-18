@@ -2,7 +2,7 @@ import type { BlogPostSummary } from "@/modules/blog/parse";
 import { PAGE_SIZE, SEARCH_LIMITS } from "@/modules/content/contracts";
 import type { FeedFilters, SearchFilters, ToolFilters } from "@/modules/content/filters";
 import type { FeedItemListItem, SearchResults, ToolListItem } from "@/modules/content/queries";
-import { MAX_QUERY_TOKENS, tokenize } from "@/modules/search/tokenize";
+import { normalizeQueryText, queryTokenGroups, scoreSearchRecord, tokenize } from "@/modules/search/tokenize";
 
 import {
   toBlogPostSummary,
@@ -15,37 +15,36 @@ import {
 
 export const STATIC_PAGE_SIZE = PAGE_SIZE;
 
-export function parseClientTokens(query: string): string[] {
-  return [...new Set(tokenize(query))].slice(0, MAX_QUERY_TOKENS);
-}
-
-function splitField(field: string): string[] {
-  return field ? field.split(" ") : [];
-}
-
 export function scoreStaticRecord(
   record: { searchTitle: string; searchBody: string },
-  queryTokens: string[],
+  queryGroups: readonly string[][],
 ): number {
-  if (queryTokens.length === 0) return 0;
-  const titleWords = splitField(record.searchTitle);
-  const bodyWords = splitField(record.searchBody);
+  return scoreSearchRecord(record, queryGroups);
+}
 
-  let titleHits = 0;
-  let anyHits = 0;
-  for (const token of queryTokens) {
-    const inTitle = titleWords.some((word) => word.startsWith(token));
-    if (inTitle) {
-      titleHits += 1;
-      anyHits += 1;
-      continue;
-    }
-    if (bodyWords.some((word) => word.startsWith(token))) {
-      anyHits += 1;
-    }
-  }
-  if (anyHits === 0) return 0;
-  return titleHits * 2 + anyHits;
+function isExactName(tool: { name: string; slug: string }, raw: string): boolean {
+  return raw.length > 0 && (normalizeQueryText(tool.name) === raw || tool.slug === raw);
+}
+
+function isNameFamilyMatch(
+  tool: { name: string; slug: string },
+  raw: string,
+  groups: readonly string[][],
+): boolean {
+  if (isExactName(tool, raw)) return true;
+  if (groups.length === 0) return false;
+  const nameTokens = new Set([
+    ...tokenize(tool.name),
+    ...tool.slug.split("-").filter((part) => part.length >= 2),
+  ]);
+  return groups.every((group) => group.some((token) => nameTokens.has(token)));
+}
+
+function narrowsToExactName(
+  tools: readonly { name: string; slug: string }[],
+  raw: string,
+): boolean {
+  return raw.length > 0 && tools.some((tool) => isExactName(tool, raw));
 }
 
 function compareNullableNumberDesc(a: number | null, b: number | null): number {
@@ -62,57 +61,75 @@ function compareIsoDateDesc(a: string | null, b: string | null): number {
   return b.localeCompare(a);
 }
 
+function matchStaticTools(
+  scopedTools: readonly StaticToolRecord[],
+  raw: string,
+  groups: readonly string[][],
+): StaticToolRecord[] {
+  const exactOnly = narrowsToExactName(scopedTools, raw);
+  const matched: Array<{ record: StaticToolRecord; exact: boolean; score: number }> = [];
+  for (const record of scopedTools) {
+    if (exactOnly) {
+      if (!isNameFamilyMatch(record, raw, groups)) continue;
+      matched.push({ record, exact: isExactName(record, raw), score: scoreStaticRecord(record, groups) });
+      continue;
+    }
+    const score = scoreStaticRecord(record, groups);
+    if (score > 0) matched.push({ record, exact: false, score });
+  }
+  matched.sort(
+    (a, b) =>
+      Number(b.exact) - Number(a.exact) ||
+      b.score - a.score ||
+      compareNullableNumberDesc(a.record.stars, b.record.stars) ||
+      a.record.slug.localeCompare(b.record.slug),
+  );
+  return matched.map(({ record }) => record);
+}
+
 export function queryStaticTools(
   allTools: readonly StaticToolRecord[],
   filters: ToolFilters,
   pageSize: number = STATIC_PAGE_SIZE.tools,
 ): { items: ToolListItem[]; total: number } {
-  const tokens = parseClientTokens(filters.q);
-
-  const matched: Array<{ record: StaticToolRecord; score: number }> = [];
-  for (const tool of allTools) {
-    if (filters.category && tool.category !== filters.category) continue;
-    if (filters.platform && !tool.platforms.includes(filters.platform)) continue;
-    if (filters.pricing && tool.pricing !== filters.pricing) continue;
-    if (filters.hardware && tool.hardware !== filters.hardware) continue;
-    if (filters.open && tool.isOpenSource !== (filters.open === "true")) continue;
-    if (filters.topic && !tool.topicSlugs.includes(filters.topic)) continue;
-
-    let score = 0;
-    if (tokens.length > 0) {
-      score = scoreStaticRecord(tool, tokens);
-      if (score === 0) continue;
-    }
-    matched.push({ record: tool, score });
-  }
-
-  matched.sort((a, b) => {
-    if (tokens.length > 0) {
-      if (b.score !== a.score) return b.score - a.score;
-      return compareNullableNumberDesc(a.record.stars, b.record.stars) || a.record.slug.localeCompare(b.record.slug);
-    }
-    switch (filters.sort) {
-      case "popular":
-        return compareNullableNumberDesc(a.record.stars, b.record.stars) || a.record.slug.localeCompare(b.record.slug);
-      case "newest":
-        return (
-          compareIsoDateDesc(a.record.verifiedAt, b.record.verifiedAt) ||
-          compareNullableNumberDesc(a.record.stars, b.record.stars) ||
-          a.record.slug.localeCompare(b.record.slug)
-        );
-      default:
-        return (
-          Number(b.record.featured) - Number(a.record.featured) ||
-          compareNullableNumberDesc(a.record.stars, b.record.stars) ||
-          compareIsoDateDesc(a.record.verifiedAt, b.record.verifiedAt) ||
-          a.record.slug.localeCompare(b.record.slug)
-        );
-    }
+  const scopedTools = allTools.filter((tool) => {
+    if (filters.category && tool.category !== filters.category) return false;
+    if (filters.platform && !tool.platforms.includes(filters.platform)) return false;
+    if (filters.pricing && tool.pricing !== filters.pricing) return false;
+    if (filters.hardware && tool.hardware !== filters.hardware) return false;
+    if (filters.open && tool.isOpenSource !== (filters.open === "true")) return false;
+    return true;
   });
 
+  const groups = queryTokenGroups(filters.q);
+  const raw = normalizeQueryText(filters.q);
+
+  const ordered =
+    groups.length > 0
+      ? matchStaticTools(scopedTools, raw, groups)
+      : scopedTools.sort((a, b) => {
+          switch (filters.sort) {
+            case "popular":
+              return compareNullableNumberDesc(a.stars, b.stars) || a.slug.localeCompare(b.slug);
+            case "newest":
+              return (
+                compareIsoDateDesc(a.verifiedAt, b.verifiedAt) ||
+                compareNullableNumberDesc(a.stars, b.stars) ||
+                a.slug.localeCompare(b.slug)
+              );
+            default:
+              return (
+                Number(b.featured) - Number(a.featured) ||
+                compareNullableNumberDesc(a.stars, b.stars) ||
+                compareIsoDateDesc(a.verifiedAt, b.verifiedAt) ||
+                a.slug.localeCompare(b.slug)
+              );
+          }
+        });
+
   const offset = (filters.page - 1) * pageSize;
-  const pageItems = matched.slice(offset, offset + pageSize).map(({ record }) => toToolListItem(record));
-  return { items: pageItems, total: matched.length };
+  const pageItems = ordered.slice(offset, offset + pageSize).map(toToolListItem);
+  return { items: pageItems, total: ordered.length };
 }
 
 export function queryStaticFeed(
@@ -121,7 +138,6 @@ export function queryStaticFeed(
   pageSize: number = STATIC_PAGE_SIZE.feed,
 ): { items: FeedItemListItem[]; total: number } {
   const matched = allItems.filter((item) => {
-    if (filters.topic && !item.topicSlugs.includes(filters.topic)) return false;
     if (filters.source && item.sourceId !== filters.source) return false;
     if (filters.type && item.itemType !== filters.type) return false;
     return true;
@@ -148,25 +164,17 @@ export function searchStaticSite(
   filters: SearchFilters,
   pageSize: number = STATIC_PAGE_SIZE.searchItems,
 ): SearchResults {
-  const tokens = parseClientTokens(filters.q);
-  if (tokens.length === 0) {
+  const groups = queryTokenGroups(filters.q);
+  if (groups.length === 0) {
     return { query: filters.q, tools: [], posts: [], items: [], itemTotal: 0 };
   }
-
-  const matchedTools: ToolListItem[] = data.tools
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
-    .filter((entry) => entry.score > 0)
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        compareNullableNumberDesc(a.record.stars, b.record.stars) ||
-        a.record.slug.localeCompare(b.record.slug),
-    )
+  const raw = normalizeQueryText(filters.q);
+  const matchedTools = matchStaticTools(data.tools, raw, groups)
     .slice(0, SEARCH_LIMITS.tools)
-    .map(({ record }) => toToolListItem(record));
+    .map(toToolListItem);
 
   const matchedPosts: BlogPostSummary[] = (data.posts ?? [])
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
+    .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>
@@ -178,7 +186,7 @@ export function searchStaticSite(
     .map(({ record }) => toBlogPostSummary(record));
 
   const matchedFeed = data.feed
-    .map((record) => ({ record, score: scoreStaticRecord(record, tokens) }))
+    .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
       (a, b) =>

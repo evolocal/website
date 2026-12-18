@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { X } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -10,16 +9,17 @@ import {
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
-import { ToolRow } from "@/components/site/tool-row";
+import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
+import { ButtonLink } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
-import { SearchForm } from "@/components/ui/search-form";
+import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
 import {
   getHardwareLabel,
@@ -38,11 +38,10 @@ import {
   totalPages,
   type Params,
 } from "@/modules/content/filters";
-import { PAGE_SIZE, getTool, getToolFacets, listTools, listTopics } from "@/modules/content/queries";
-import { localizeTopicName } from "@/modules/i18n/catalog";
+import { PAGE_SIZE, getTool, getToolFacets, listTools } from "@/modules/content/queries";
 import type { StaticToolRecord } from "@/modules/static/types";
 
-const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open", "topic"] as const;
+const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open"] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -56,6 +55,7 @@ export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadat
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/directory", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -76,10 +76,9 @@ async function DirectoryBody({
   const t = getContentMessages(locale);
   const directoryPath = localizePath("/directory", locale);
   const filters = parseToolFilters(await searchParams);
-  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+  const [{ items, total }, facets, spotlightTool] = await Promise.all([
     listTools(filters),
     getToolFacets(),
-    listTopics(),
     getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
 
@@ -104,19 +103,26 @@ async function DirectoryBody({
         return getHardwareLabel(value as HardwareTier, locale) ?? value;
       case "open":
         return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
-      case "topic": {
-        const fallback = topicList.find((topic) => topic.slug === value)?.name ?? value;
-        return localizeTopicName(value, fallback, locale);
-      }
     }
   };
 
   const sep = locale === "zh" ? "：" : ": ";
-  const chips = FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
-    key,
-    label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
-    href: clearHrefFor(key),
-  }));
+  const chips = [
+    ...(filters.q
+      ? [
+          {
+            key: "q",
+            label: `${t.directory.queryChipTitle}${sep}${filters.q}`,
+            href: clearHrefFor("q"),
+          },
+        ]
+      : []),
+    ...FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
+      key,
+      label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
+      href: clearHrefFor(key),
+    })),
+  ];
 
   const pages = totalPages(total, PAGE_SIZE.tools);
   const hasAnyFilter = filters.q !== "" || chips.length > 0;
@@ -131,11 +137,11 @@ async function DirectoryBody({
       <CommunityToolSpotlight tool={spotlightTool} locale={locale} />
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
-        <SearchForm
+        <LiveSearchForm
           action={directoryPath}
           defaultValue={filters.q}
           placeholder={t.directory.searchPlaceholder}
-          className="w-full sm:w-96"
+          className="w-full sm:max-w-md"
           hiddenParams={hiddenParams}
           locale={locale}
         />
@@ -166,9 +172,16 @@ async function DirectoryBody({
         locale={locale}
         summary={
           <>
-            <p className="font-mono text-[13px] leading-6 text-ink-2">
-              {t.directory.totalTools(total, filters.q || undefined)}
-            </p>
+            <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
+              <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
+                {t.directory.totalTools(total, filters.q || undefined)}
+              </p>
+              {filters.q && total > 0 && (
+                <span className="font-mono text-xs leading-6 text-ink-3">
+                  · {t.directory.searchMatchScope}
+                </span>
+              )}
+            </div>
             <ActiveFilters chips={chips} locale={locale} />
           </>
         }
@@ -179,7 +192,6 @@ async function DirectoryBody({
               filters,
               hrefFor,
               clearHrefFor,
-              topics: topicList,
               locale,
             })}
           />
@@ -193,19 +205,30 @@ async function DirectoryBody({
                   {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
                 </p>
                 {hasAnyFilter && (
-                  <Link
+                  <ButtonLink
                     href={asRoute(directoryPath)}
-                    className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                    variant="outline"
+                    size="sm"
+                    className="mt-rel-cluster no-underline"
                   >
                     <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
                     {t.common.clearFilters}
-                  </Link>
+                  </ButtonLink>
                 )}
               </div>
             ) : (
               <ul className="border-t border-rule">
                 {items.map((tool) => (
-                  <ToolRow key={tool.slug} tool={tool} locale={locale} />
+                  <ToolRow
+                    key={tool.slug}
+                    tool={tool}
+                    locale={locale}
+                    matchHint={
+                      filters.q && !hasVisibleToolMatch(tool, filters.q, locale)
+                        ? t.directory.matchedInDetails
+                        : undefined
+                    }
+                  />
                 ))}
               </ul>
             )}
@@ -225,10 +248,9 @@ async function DirectoryBody({
 
 async function StaticDirectoryBody({ locale }: { locale: Locale }) {
   const defaultFilters = parseToolFilters({});
-  const [{ items, total }, facets, topicList, spotlightTool] = await Promise.all([
+  const [{ items, total }, facets, spotlightTool] = await Promise.all([
     listTools(defaultFilters),
     getToolFacets(),
-    listTopics(),
     getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
   const initialItems: StaticToolRecord[] = items.map((tool) => ({
@@ -237,7 +259,6 @@ async function StaticDirectoryBody({ locale }: { locale: Locale }) {
     searchTitle: "",
     searchBody: "",
   }));
-  const initialTopics = topicList.map((topic) => ({ slug: topic.slug, name: topic.name }));
 
   return (
     <>
@@ -246,7 +267,6 @@ async function StaticDirectoryBody({ locale }: { locale: Locale }) {
         initialItems={initialItems}
         initialTotal={total}
         initialFacets={facets}
-        initialTopics={initialTopics}
         locale={locale}
       />
     </>
