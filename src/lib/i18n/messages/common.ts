@@ -65,6 +65,8 @@ export interface CommonMessages {
   searchForm: {
     label: string;
     defaultPlaceholder: string;
+    submit: string;
+    clear: string;
   };
   stamp: {
     unlabeled: string;
@@ -171,6 +173,8 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     searchForm: {
       label: "Search",
       defaultPlaceholder: "Search tools, blog posts, and feed",
+      submit: "Search",
+      clear: "Clear search",
     },
     stamp: {
       unlabeled: "N/A",
@@ -275,6 +279,8 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     searchForm: {
       label: "搜索",
       defaultPlaceholder: "搜索工具、博客、动态",
+      submit: "搜索",
+      clear: "清除搜索",
     },
     stamp: {
       unlabeled: "未标注",

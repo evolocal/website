@@ -3,12 +3,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BenchmarkCard as AdminBenchmarkCard } from "@/components/admin/views/benchmarks-view";
+import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
+import { GroupHeading } from "@/components/site/benchmarks-table-parts";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
 import {
   aggregateToRow,
   buildHardwareIndex,
+  filterAggregateRows,
   filterRows,
   hardwareOptions,
+  isUnknownHardware,
   officialToRow,
   resolveSubmissionMeta,
   sortRows,
@@ -18,6 +24,7 @@ import {
   type BenchmarkRow,
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
+import type { AdminBenchmarkRow } from "@/modules/admin/client-types";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   DEFAULT_VIEW_STATE,
@@ -322,6 +329,64 @@ describe("dimension grouping, facets and resource metrics", () => {
     expect(row.decodeTps).toBeNull();
   });
 
+  it("maps scorerVersion and preserves zh-core categoryScores across official, submission, and aggregate rows", () => {
+    const zhCoreScores = {
+      instruction: { passed: 9, total: 10, pass_rate: 0.9 },
+      extraction: { passed: 8, total: 10, pass_rate: 0.8 },
+      qa: { passed: 7, total: 10, pass_rate: 0.7 },
+      math: { passed: 6, total: 10, pass_rate: 0.6 },
+      classification: { passed: 10, total: 10, pass_rate: 1 },
+      structured: { passed: 5, total: 10, pass_rate: 0.5 },
+      custom_eval: { passed: 4, total: 5, pass_rate: 0.8 },
+    };
+
+    const offRow = officialToRow(
+      official({ scorer_version: "phase2.v3", category_scores: zhCoreScores }),
+      hw,
+    );
+    expect(offRow.scorerVersion).toBe("phase2.v3");
+    expect(Object.keys(offRow.categoryScores ?? {})).toEqual(Object.keys(zhCoreScores));
+    expect(offRow.categoryScores?.instruction).toEqual({ passed: 9, total: 10, passRate: 0.9 });
+    expect(offRow.categoryScores?.structured).toEqual({ passed: 5, total: 10, passRate: 0.5 });
+
+    const offEmptyScorer = officialToRow(official({ scorer_version: "" }), hw);
+    expect(offEmptyScorer.scorerVersion).toBeNull();
+
+    const subRow = submissionToRow(
+      submission({ scorer_version: "phase2.v2", category_scores: zhCoreScores }),
+      undefined,
+      hw,
+    );
+    expect(subRow.scorerVersion).toBe("phase2.v2");
+    expect(Object.keys(subRow.categoryScores ?? {})).toEqual(Object.keys(zhCoreScores));
+    expect(subRow.categoryScores?.math).toEqual({ passed: 6, total: 10, passRate: 0.6 });
+
+    const aggRow = aggregateToRow(
+      aggregate({
+        scorer_version: "phase2.v3",
+        median_category_pass_rates: {
+          instruction: 0.9,
+          extraction: 0.85,
+          qa: 0.75,
+          math: 0.65,
+          classification: 0.95,
+          structured: 0.55,
+        },
+      }),
+      undefined,
+      hw,
+    );
+    expect(aggRow.scorerVersion).toBe("phase2.v3");
+    expect(aggRow.categoryScores).toEqual({
+      instruction: { passed: null, total: null, passRate: 0.9 },
+      extraction: { passed: null, total: null, passRate: 0.85 },
+      qa: { passed: null, total: null, passRate: 0.75 },
+      math: { passed: null, total: null, passRate: 0.65 },
+      classification: { passed: null, total: null, passRate: 0.95 },
+      structured: { passed: null, total: null, passRate: 0.55 },
+    });
+  });
+
   it("falls back to submitted model identity when the artifact is not in the catalog", () => {
     const unmatched = submission({
       artifact_id: "Balanced",
@@ -377,6 +442,227 @@ describe("summarize & hardwareOptions", () => {
       { key: officialRows[0].hardwareKey, label: "Apple M4 Max 64GB", count: 2 },
       { key: "rtx-3060-12g", label: "RTX 3060 12G", count: 1 },
     ]);
+  });
+
+  it("detects unknown hardware variants, excludes them from hardwareCount & aggregates, and sinks them to the bottom of hardwareOptions", () => {
+    expect(isUnknownHardware("")).toBe(true);
+    expect(isUnknownHardware("   ")).toBe(true);
+    expect(isUnknownHardware("unknown")).toBe(true);
+    expect(isUnknownHardware("UNKNOWN")).toBe(true);
+    expect(isUnknownHardware("unknown-hardware")).toBe(true);
+    expect(isUnknownHardware("Unknown Hardware")).toBe(true);
+    expect(isUnknownHardware("unknown_hardware")).toBe(true);
+    expect(isUnknownHardware("custom-class", "Unknown")).toBe(true);
+    expect(isUnknownHardware("custom-class", "Unknown Hardware")).toBe(true);
+    expect(isUnknownHardware("apple-m4-max-64gb")).toBe(false);
+    expect(isUnknownHardware("apple-m4-max-64gb", null)).toBe(false);
+    expect(isUnknownHardware("apple-m4-max-64gb", "")).toBe(false);
+    expect(isUnknownHardware("nvidia-rtx-4090-24gb", "NVIDIA RTX 4090 24GB")).toBe(false);
+
+    const zotacOfficial = official({
+      id: "o-zotac",
+      hardware_label: "Zotac RTX 5090 32GB",
+      speed_tps: 90,
+      pass_rate: 0.85,
+    });
+    const validSub = submission({
+      id: 98,
+      artifact_id: "model-b",
+      hardware_label: "Apple M4 Max 64GB",
+      hardware_class: "apple-m4-max-64g",
+      speed_tps: 65,
+      pass_rate: 0.82,
+    });
+    const unknownSub = submission({
+      id: 99,
+      artifact_id: "model-unknown-hw",
+      hardware_label: "Unknown Hardware",
+      hardware_class: "unknown-hardware",
+      speed_tps: 180,
+      pass_rate: 0.95,
+    });
+    const aliasedUnknownSub = submission({
+      id: 100,
+      artifact_id: "model-aliased-unknown",
+      hardware_label: "Unknown Hardware",
+      hardware_class: "legacy-empty-class",
+      speed_tps: 55,
+      pass_rate: 0.7,
+    });
+    const validAgg = aggregate({
+      artifact_id: "model-b",
+      hardware_class: "apple-m4-max-64g",
+    });
+    const unknownAgg = aggregate({
+      artifact_id: "model-unknown-hw",
+      hardware_class: "unknown-hardware",
+    });
+    const aliasedUnknownAgg = aggregate({
+      artifact_id: "model-aliased-unknown",
+      hardware_class: "legacy-empty-class",
+    });
+    const emptyAgg = aggregate({
+      artifact_id: "model-empty-hw",
+      hardware_class: "   ",
+    });
+
+    const hw = buildHardwareIndex(
+      [official({}), zotacOfficial],
+      [validSub, unknownSub, aliasedUnknownSub],
+      [validAgg, unknownAgg, aliasedUnknownAgg, emptyAgg],
+    );
+    const officialRows = [officialToRow(official({}), hw), officialToRow(zotacOfficial, hw)];
+    const subRows = [submissionToRow(unknownSub, undefined, hw)];
+
+    // Defense-in-depth filtering strips direct and aliased unknown hardware from aggregate rows
+    const aggRows = filterAggregateRows(
+      [validAgg, unknownAgg, aliasedUnknownAgg, emptyAgg],
+      {},
+      hw,
+    );
+    expect(aggRows).toHaveLength(1);
+    expect(aggRows[0].hardwareKey).toBe(officialRows[0].hardwareKey);
+
+    // summarize excludes unknown hardware from hardwareCount while keeping totalRuns
+    const summary = summarize(officialRows, subRows);
+    expect(summary.totalRuns).toBe(3);
+    expect(summary.hardwareCount).toBe(2);
+    expect(summary.bestSpeed).toMatchObject({
+      tps: 180,
+      hardware: "Unknown Hardware",
+      hardwareKey: "unknown-hardware",
+    });
+
+    // hardwareOptions keeps unknown hardware for historical filtering, sorted strictly last (after Zotac)
+    const options = hardwareOptions([...officialRows, ...subRows], hw, aggRows);
+    expect(options.map((opt) => opt.key)).toEqual([
+      "apple-m4-max-64gb",
+      "zotac-rtx-5090-32gb",
+      "unknown-hardware",
+    ]);
+
+    // Summary bar, toolbar, hardware group heading, and admin card localize/warn cleanly
+    const $summaryZh = load(
+      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "zh" })),
+    );
+    expect($summaryZh.root().text()).toContain("未识别硬件");
+    expect($summaryZh.root().text()).not.toContain("Unknown Hardware");
+    expect($summaryZh.root().text()).toContain("2 种硬件");
+
+    const $summaryEn = load(
+      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "en" })),
+    );
+    expect($summaryEn.root().text()).toContain("Unidentified hardware");
+    expect($summaryEn.root().text()).not.toContain("Unknown Hardware");
+
+    const $toolbarZh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksToolbar, {
+          state: DEFAULT_VIEW_STATE,
+          onChange: () => {},
+          onSort: () => {},
+          hardwareOptions: options,
+          engineOptions: [],
+          quantOptions: [],
+          suiteOptions: [],
+          hasFilters: false,
+          onResetFilters: () => {},
+          locale: "zh",
+        }),
+      ),
+    );
+    const hwOptionTextsZh = $toolbarZh('select[aria-label="按硬件筛选"] option')
+      .map((_, el) => $toolbarZh(el).text().trim())
+      .get();
+    expect(hwOptionTextsZh.at(-1)).toBe("未识别硬件 (1)");
+    expect(hwOptionTextsZh.join(" ")).not.toContain("Unknown Hardware");
+
+    const $toolbarEn = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksToolbar, {
+          state: DEFAULT_VIEW_STATE,
+          onChange: () => {},
+          onSort: () => {},
+          hardwareOptions: options,
+          engineOptions: [],
+          quantOptions: [],
+          suiteOptions: [],
+          hasFilters: false,
+          onResetFilters: () => {},
+          locale: "en",
+        }),
+      ),
+    );
+    const hwOptionTextsEn = $toolbarEn('select[aria-label="Filter by hardware"] option')
+      .map((_, el) => $toolbarEn(el).text().trim())
+      .get();
+    expect(hwOptionTextsEn.at(-1)).toBe("Unidentified hardware (1)");
+
+    const hwGroups = groupRows(subRows, "hardware");
+    const $headingZh = load(
+      renderToStaticMarkup(
+        createElement(GroupHeading, { group: hwGroups[0], groupBy: "hardware", locale: "zh" }),
+      ),
+    );
+    expect($headingZh.root().text()).toContain("未识别硬件");
+    expect($headingZh.root().text()).not.toContain("Unknown Hardware");
+
+    const $headingEn = load(
+      renderToStaticMarkup(
+        createElement(GroupHeading, { group: hwGroups[0], groupBy: "hardware", locale: "en" }),
+      ),
+    );
+    expect($headingEn.root().text()).toContain("Unidentified hardware");
+    expect($headingEn.root().text()).not.toContain("Unknown Hardware");
+
+    const adminItem: AdminBenchmarkRow = {
+      id: 77,
+      user_id: "11111111-1111-1111-1111-111111111111",
+      github_login: "alice",
+      trust_level: "standard",
+      artifact_id: "model-unknown-hw",
+      binding_confidence: "catalog_matched",
+      engine: "llama-cpp",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      speed_tps: 45,
+      passed: 80,
+      total: 100,
+      pass_rate: 0.8,
+      hardware_label: "Unknown Hardware",
+      hardware_class: "unknown-hardware",
+      visibility: "public",
+      note: "",
+      status: "pending",
+      reject_reason: null,
+      reviewed_at: null,
+      created_at: "2026-12-17T08:00:00Z",
+    };
+    const $adminUnknown = load(
+      renderToStaticMarkup(
+        createElement(AdminBenchmarkCard, { item: adminItem, onMutated: async () => {} }),
+      ),
+    );
+    expect($adminUnknown.root().text()).toContain("未识别硬件 · 不参与聚合");
+    expect($adminUnknown.root().text()).toContain("不计入社区同硬件聚合；建议确认是否来自旧版 InferYard");
+
+    const $adminKnown = load(
+      renderToStaticMarkup(
+        createElement(AdminBenchmarkCard, {
+          item: {
+            ...adminItem,
+            hardware_label: "Apple M4 Max 64GB",
+            hardware_class: "apple-m4-max-64g",
+          },
+          onMutated: async () => {},
+        }),
+      ),
+    );
+    expect($adminKnown.root().text()).not.toContain("未识别硬件 · 不参与聚合");
   });
 });
 

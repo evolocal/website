@@ -19,6 +19,18 @@ export function AuthNavControl() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(false);
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!mounted) return;
     const client = getSupabaseBrowserClient();
     if (!client) return;

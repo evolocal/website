@@ -1,5 +1,6 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
@@ -285,6 +286,14 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
           </nav>
 
           <div className="v-nav__end">
+            <Link
+              href={asRoute(localizePath("/search", locale))}
+              className="v-nav__search"
+              aria-label={t.footer.siteSearch}
+              title={t.footer.siteSearch}
+            >
+              <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Link>
             <LanguageToggle />
             <AuthNavControl />
             <ThemeToggle />

@@ -56,6 +56,9 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
                 {t.downloadProduct}
               </span>
             </a>
+            <Link href={asRoute(localizePath("/tools/inferyard", locale))} className="v-text-link">
+              {t.projectDetails} <ArrowRight aria-hidden />
+            </Link>
             <Link href={asRoute(localizePath("/benchmarks", locale))} className="v-text-link">
               {t.viewBenchmarks} <ArrowRight aria-hidden />
             </Link>

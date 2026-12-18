@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
-import { ToolRow } from "@/components/site/tool-row";
+import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchForm } from "@/components/ui/search-form";
@@ -154,11 +154,22 @@ export function StaticDirectoryView({
   };
 
   const sep = locale === "zh" ? "：" : ": ";
-  const chips = FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
-    key,
-    label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
-    href: clearHrefFor(key),
-  }));
+  const chips = [
+    ...(filters.q
+      ? [
+          {
+            key: "q",
+            label: `${t.directory.queryChipTitle}${sep}${filters.q}`,
+            href: clearHrefFor("q"),
+          },
+        ]
+      : []),
+    ...FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
+      key,
+      label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
+      href: clearHrefFor(key),
+    })),
+  ];
 
   const pages = totalPages(total, STATIC_PAGE_SIZE.tools);
   const hasAnyFilter = filters.q !== "" || chips.length > 0;
@@ -174,6 +185,10 @@ export function StaticDirectoryView({
     router.push(asRoute(href), { scroll: false });
   };
 
+  const replaceNavigate = (href: string) => {
+    router.replace(asRoute(href), { scroll: false });
+  };
+
   return (
     <div onClick={(event) => interceptSamePathClick(event, directoryPath, navigate)}>
       <SearchParamsSync onChange={handleQueryChange} />
@@ -182,8 +197,12 @@ export function StaticDirectoryView({
           action={directoryPath}
           defaultValue={filters.q}
           placeholder={t.directory.searchPlaceholder}
-          className="w-full sm:w-96"
+          className="w-full sm:max-w-md"
           locale={locale}
+          debounceMs={200}
+          onDebouncedQuery={(query) =>
+            replaceNavigate(buildHref(directoryPath, { ...base, q: query || undefined, page: undefined }))
+          }
           onSubmitQuery={(query) =>
             navigate(buildHref(directoryPath, { ...base, q: query || undefined, page: undefined }))
           }
@@ -215,11 +234,18 @@ export function StaticDirectoryView({
         locale={locale}
         summary={
           <>
-            <p className="font-mono text-[13px] leading-6 text-ink-2">
-              {isLoadingFiltered
-                ? t.directory.loadingIndex
-                : t.directory.totalTools(total, filters.q || undefined)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-rel-tight">
+              <p className="font-mono text-[13px] leading-6 text-ink-2">
+                {isLoadingFiltered
+                  ? t.directory.loadingIndex
+                  : t.directory.totalTools(total, filters.q || undefined)}
+              </p>
+              {!isLoadingFiltered && filters.q && total > 0 && (
+                <span className="font-mono text-xs leading-6 text-ink-3">
+                  · {t.directory.searchMatchScope}
+                </span>
+              )}
+            </div>
             <ActiveFilters chips={chips} locale={locale} />
           </>
         }
@@ -266,7 +292,16 @@ export function StaticDirectoryView({
               ) : (
                 <ul className="border-t border-rule">
                   {items.map((tool) => (
-                    <ToolRow key={tool.slug} tool={tool} locale={locale} />
+                    <ToolRow
+                      key={tool.slug}
+                      tool={tool}
+                      locale={locale}
+                      matchHint={
+                        filters.q && !hasVisibleToolMatch(tool, filters.q, locale)
+                          ? t.directory.matchedInDetails
+                          : undefined
+                      }
+                    />
                   ))}
                 </ul>
               )}

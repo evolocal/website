@@ -22,12 +22,12 @@ import {
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
-import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   ASCENDING_FIRST,
-  aggregateToRow,
   buildHardwareIndex,
+  filterAggregateRows,
   filterRows,
   hardwareOptions,
   modelLabel,
@@ -67,10 +67,11 @@ function buildBenchmarkMatchMeta(
       : { model: "Model", quant: "Quant", author: "Author", hardware: "Hardware", engine: "Engine", suite: "Suite", repo: "Repo" };
 
   const title = modelLabel(row);
+  const hardwareDisplay = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
   const candidates: Array<{ tag: string; text: string }> = [
-    { tag: tags.model, text: `${title} · ${row.hardwareLabel} · ${row.engine}/${row.backend}` },
-    { tag: tags.model, text: `${row.artifactId} · ${row.hardwareLabel}` },
-    ...(row.meta?.quantization ? [{ tag: tags.quant, text: `${title} (${row.meta.quantization}) · ${row.hardwareLabel}` }] : []),
+    { tag: tags.model, text: `${title} · ${hardwareDisplay} · ${row.engine}/${row.backend}` },
+    { tag: tags.model, text: `${row.artifactId} · ${hardwareDisplay}` },
+    ...(row.meta?.quantization ? [{ tag: tags.quant, text: `${title} (${row.meta.quantization}) · ${hardwareDisplay}` }] : []),
     ...(row.meta?.model_publisher || row.meta?.artifact_publisher || row.submitter
       ? [
           {
@@ -79,8 +80,8 @@ function buildBenchmarkMatchMeta(
           },
         ]
       : []),
-    { tag: tags.hardware, text: `${row.hardwareLabel} · ${title} · ${row.engine}` },
-    { tag: tags.engine, text: `${row.engine} / ${row.backend} · ${title} · ${row.hardwareLabel}` },
+    { tag: tags.hardware, text: `${hardwareDisplay} · ${title} · ${row.engine}` },
+    { tag: tags.engine, text: `${row.engine} / ${row.backend} · ${title} · ${hardwareDisplay}` },
     { tag: tags.suite, text: `${row.suite}@${row.bundleVersion} · ${title}` },
     ...(row.meta?.sources?.map((src) => ({
       tag: tags.repo,
@@ -96,8 +97,11 @@ function buildBenchmarkMatchMeta(
   }
 
   // Row already passed filterRows() (e.g., matched via platform alias hf/ms/魔搭 or normalized hardwareKey).
-  if (row.hardwareKey.toLowerCase().includes(queryLower)) {
-    return { tag: tags.hardware, text: `${row.hardwareLabel} · ${title}`, start: 0, length: row.hardwareLabel.length };
+  if (
+    row.hardwareKey.toLowerCase().includes(queryLower) ||
+    row.hardwareLabel.toLowerCase().includes(queryLower)
+  ) {
+    return { tag: tags.hardware, text: `${hardwareDisplay} · ${title}`, start: 0, length: hardwareDisplay.length };
   }
   const source =
     row.meta?.sources?.find((src) => matchesModelHostSource(queryLower, src)) ??
@@ -106,7 +110,7 @@ function buildBenchmarkMatchMeta(
     const label = `${source.platform} · ${source.repo} · ${title}`;
     return { tag: tags.repo, text: label, start: 0, length: source.platform.length };
   }
-  return { tag: tags.model, text: `${title} · ${row.hardwareLabel}`, start: 0, length: title.length };
+  return { tag: tags.model, text: `${title} · ${hardwareDisplay}`, start: 0, length: title.length };
 }
 
 function CommunityNotice({
@@ -162,7 +166,7 @@ export function BenchmarksView({
   const rows = useMemo(
     () => ({
       official: official.map((row) => officialToRow(row, hw)),
-      aggregates: community.aggregates.map((row) => aggregateToRow(row, meta[row.artifact_id], hw)),
+      aggregates: filterAggregateRows(community.aggregates, meta, hw),
       submissions: community.submissions.map((row) => submissionToRow(row, meta[row.artifact_id], hw)),
     }),
     [official, community, meta, hw],

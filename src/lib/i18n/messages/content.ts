@@ -42,6 +42,9 @@ export interface ContentMessages {
     filteringItems: string;
     loadFailedFallback: string;
     totalTools: (total: number, q?: string) => string;
+    searchMatchScope: string;
+    matchedInDetails: string;
+    queryChipTitle: string;
     emptyTitle: string;
     emptyWithQuery: string;
     emptyWithoutQuery: string;
@@ -182,6 +185,9 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       loadFailedFallback: "Failed to load directory data",
       totalTools: (total, q) =>
         `${total} ${total === 1 ? "tool" : "tools"}${q ? ` for "${q}"` : ""}`,
+      searchMatchScope: "Matching names, summaries, and details",
+      matchedInDetails: "Matched in details",
+      queryChipTitle: "Query",
       emptyTitle: "No tools match these filters",
       emptyWithQuery: "Try a shorter keyword, tool name, or technical term.",
       emptyWithoutQuery: "Relax one or two filters, or browse all tools by category.",
@@ -315,6 +321,9 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       filteringItems: "正在筛选目录条目…",
       loadFailedFallback: "加载目录数据失败",
       totalTools: (total, q) => `共 ${total} 个工具${q ? `，“${q}”` : ""}`,
+      searchMatchScope: "按名称、简介与详情说明匹配",
+      matchedInDetails: "详情说明匹配",
+      queryChipTitle: "关键词",
       emptyTitle: "没有符合这些条件的工具",
       emptyWithQuery: "换个更短的关键词试试，比如工具名或者一个英文术语。",
       emptyWithoutQuery: "把一两个条件放宽，或者回到全部工具里按分类浏览。",

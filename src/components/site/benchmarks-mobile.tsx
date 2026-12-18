@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+
 import {
   HardwareBlock,
   LatencyBlock,
@@ -6,10 +8,12 @@ import {
   SpeedBlock,
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
+import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import {
   ExpandToggle,
   GroupHeading,
   RowIdentity,
+  formatGroupHeadingLabel,
   formatRank,
   getColumnLabels,
   hiddenCount,
@@ -22,7 +26,6 @@ import {
 import { OsMobileGrid } from "@/components/site/os-ops-scores";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
 import {
   modelLabel,
   type BenchmarkGroup,
@@ -77,6 +80,9 @@ export function MobileCards({
   activeMatchKey,
   expanded,
   onToggle,
+  openDetails,
+  onToggleDetail,
+  tableId,
   locale = DEFAULT_LOCALE,
 }: {
   kind: BenchmarkTab;
@@ -87,9 +93,13 @@ export function MobileCards({
   activeMatchKey?: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
+  openDetails?: Set<string>;
+  onToggleDetail?: (key: string) => void;
+  tableId?: string;
   locale?: Locale;
 }) {
   const messages = getBenchmarksMessages(locale);
+  const t = messages.table;
   const dimension = isDimensionGroup(groupBy);
   return (
     <ul className="border-y border-ink @min-[64rem]:hidden">
@@ -97,10 +107,7 @@ export function MobileCards({
         const open = expanded.has(group.key);
         const hidden = hiddenCount(group, groupBy);
         const rows = visibleRows(group, open, groupBy);
-        const groupLabel =
-          groupBy === "quant" && group.key === UNLABELED_QUANT
-            ? messages.toolbar.unlabeledQuant
-            : (group.label ?? modelLabel(group.lead));
+        const groupLabel = formatGroupHeadingLabel(group, groupBy, locale);
         return (
           <li key={group.key} className="border-b border-rule py-4 last:border-b-0">
             {dimension && (
@@ -115,6 +122,8 @@ export function MobileCards({
               {rows.map((row, rowIdx) => {
                 const rank = rankFor(groupBy, showRank, groupIdx, rowIdx);
                 const sameModel = groupBy === "model" && rowIdx > 0;
+                const detailOpen = openDetails?.has(row.key) ?? false;
+                const detailId = `${tableId ?? "mobile"}-m-${groupIdx}-${rowIdx}`;
                 return (
                   <li
                     key={row.key}
@@ -138,6 +147,33 @@ export function MobileCards({
                         scores={row.categoryScores}
                         showEmpty={row.suite === OS_OPS_SUITE}
                       />
+                      <div className="mt-3">
+                        <button
+                          type="button"
+                          aria-expanded={detailOpen}
+                          aria-controls={detailId}
+                          aria-label={t.mobileDetailsToggleAria(detailOpen, modelLabel(row))}
+                          onClick={() => onToggleDetail?.(row.key)}
+                          className={`inline-flex cursor-pointer items-center gap-rel-atomic border px-inset-control-compact-x py-inset-control-y font-mono text-[11px] leading-none transition-colors duration-150 ${
+                            detailOpen
+                              ? "border-seal bg-seal-tint/60 text-seal"
+                              : "border-rule text-ink-3 hover:border-seal hover:text-seal"
+                          }`}
+                        >
+                          <span>{detailOpen ? t.mobileHideDetails : t.mobileShowDetails}</span>
+                          <ChevronDown
+                            aria-hidden="true"
+                            size={14}
+                            strokeWidth={1.5}
+                            className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                        {detailOpen && (
+                          <div id={detailId} className="mt-3 border-t border-rule bg-seal-tint/10 px-3 py-3">
+                            <BenchmarkRowDetail row={row} kind={kind} locale={locale} />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
