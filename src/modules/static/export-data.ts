@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { asc, desc, eq } from "drizzle-orm";
 
-import { feedItems, sources, tools, topics, type Database } from "@/db";
+import { feedItems, sources, tools, type Database } from "@/db";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/routing";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
@@ -189,7 +189,7 @@ export async function exportStaticArtifacts(
   options: { noindex?: boolean } = {},
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
-  const [toolRows, topicRows, blogPostsEn, blogPostsZh, feedRows, fingerprint] = await Promise.all([
+  const [toolRows, blogPostsEn, blogPostsZh, feedRows, fingerprint] = await Promise.all([
     db
       .select({
         slug: tools.slug,
@@ -205,18 +205,12 @@ export async function exportStaticArtifacts(
         featured: tools.featured,
         verifiedAt: tools.verifiedAt,
         updatedAt: tools.updatedAt,
-        topicSlugs: tools.topicSlugs,
         searchTitle: tools.searchTitle,
         searchBody: tools.searchBody,
       })
       .from(tools)
       .where(publishedTool)
       .orderBy(desc(tools.featured), starsFirst, verifiedFirst, asc(tools.slug)),
-    db
-      .select({ slug: topics.slug, name: topics.name })
-      .from(topics)
-      .where(eq(topics.published, true))
-      .orderBy(asc(topics.sortOrder), asc(topics.id)),
     readAllBlogPosts("en"),
     readAllBlogPosts("zh"),
     db
@@ -233,7 +227,6 @@ export async function exportStaticArtifacts(
         itemType: feedItems.itemType,
         score: feedItems.score,
         isFeatured: feedItems.isFeatured,
-        topicSlugs: feedItems.topicSlugs,
         sourceName: sources.name,
         sourceTrust: sources.trust,
         searchTitle: feedItems.searchTitle,
@@ -277,7 +270,6 @@ export async function exportStaticArtifacts(
       stars: row.stars,
       featured: row.featured,
       verifiedAt: row.verifiedAt?.toISOString() ?? null,
-      topicSlugs: row.topicSlugs,
       searchTitle: [row.searchTitle, enSearch.searchTitle].filter(Boolean).join(" "),
       searchBody: [row.searchBody, enSearch.searchBody].filter(Boolean).join(" "),
     };
@@ -296,19 +288,15 @@ export async function exportStaticArtifacts(
     itemType: row.itemType,
     score: row.score,
     isFeatured: row.isFeatured,
-    topicSlugs: row.topicSlugs,
     sourceName: row.sourceName,
     sourceTrust: row.sourceTrust,
     searchTitle: row.searchTitle,
     searchBody: row.searchBody,
   }));
 
-  const feedFacets: FeedFacets = { topics: {}, types: {}, sources: [] };
+  const feedFacets: FeedFacets = { types: {}, sources: [] };
   const sourceNames = new Map<number, string>();
   for (const row of staticFeed) {
-    for (const topicSlug of row.topicSlugs) {
-      feedFacets.topics[topicSlug] = (feedFacets.topics[topicSlug] ?? 0) + 1;
-    }
     feedFacets.types[row.itemType] = (feedFacets.types[row.itemType] ?? 0) + 1;
     if (!sourceNames.has(row.sourceId)) sourceNames.set(row.sourceId, row.sourceName);
   }
@@ -316,22 +304,18 @@ export async function exportStaticArtifacts(
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const topicNames = Object.fromEntries(topicRows.map((topic) => [topic.slug, topic.name]));
-
   const staticBlogEn = toStaticBlogRecords(blogPostsEn);
   const staticBlogZh = toStaticBlogRecords(blogPostsZh);
 
   const toolsPayload: StaticToolsPayload = {
     tools: staticTools,
     facets: toolFacets,
-    topics: topicRows,
   };
   const blogPayloadEn: StaticBlogPayload = { posts: staticBlogEn };
   const blogPayloadZh: StaticBlogPayload = { posts: staticBlogZh };
   const feedPayload: StaticFeedPayload = {
     items: staticFeed,
     facets: feedFacets,
-    topicNames,
   };
   const meta: StaticSiteMeta = {
     contentHash: fingerprint.hash,

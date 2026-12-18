@@ -16,7 +16,7 @@ import {
   setQueueStatus,
   updateQueueItem,
 } from "@/modules/admin/client-api";
-import type { AdminQueueItemRow, TopicRef } from "@/modules/admin/client-types";
+import type { AdminQueueItemRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
   FEED_ITEM_STATUS_LABELS,
@@ -37,7 +37,6 @@ import {
 export function QueueEditView({ id }: { id: number }) {
   const router = useRouter();
   const [item, setItem] = useState<AdminQueueItemRow | null>(null);
-  const [topics, setTopics] = useState<TopicRef[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<ActionState | null>(null);
@@ -47,7 +46,6 @@ export function QueueEditView({ id }: { id: number }) {
   const [summaryZh, setSummaryZh] = useState("");
   const [url, setUrl] = useState("");
   const [itemType, setItemType] = useState<FeedItemType>("news");
-  const [topicSlugs, setTopicSlugs] = useState<string[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
 
   const [reloadTick, setReloadTick] = useState(0);
@@ -58,12 +56,10 @@ export function QueueEditView({ id }: { id: number }) {
       .then((res) => {
         if (cancelled) return;
         setItem(res.item);
-        setTopics(res.topics);
         setTitleZh(res.item.title_zh ?? "");
         setSummaryZh(res.item.summary_zh ?? "");
         setUrl(res.item.url);
         setItemType(res.item.item_type);
-        setTopicSlugs(res.item.topic_slugs ?? []);
         setIsFeatured(res.item.is_featured);
         setLoadError(null);
       })
@@ -88,7 +84,6 @@ export function QueueEditView({ id }: { id: number }) {
         summaryZh,
         url,
         itemType,
-        topicSlugs,
         isFeatured,
       });
       setStatus(okActionState(res.message));
@@ -197,30 +192,6 @@ export function QueueEditView({ id }: { id: number }) {
                 ))}
               </Select>
             </Field>
-
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-ink">关联专题</legend>
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {topics.map((topic) => {
-                  const checked = topicSlugs.includes(topic.slug);
-                  return (
-                    <CheckboxField
-                      key={topic.slug}
-                      checked={checked}
-                      onChange={(e) => {
-                        setTopicSlugs((prev) =>
-                          e.target.checked
-                            ? [...new Set([...prev, topic.slug])]
-                            : prev.filter((s) => s !== topic.slug),
-                        );
-                      }}
-                    >
-                      {topic.name}
-                    </CheckboxField>
-                  );
-                })}
-              </div>
-            </fieldset>
 
             <CheckboxField checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)}>
               标记为精选动态

@@ -85,19 +85,6 @@ export function toolCategory(
   };
 }
 
-export const TOPIC_SLUGS = [
-  "getting-started",
-  "inference-engines",
-  "quantization-formats",
-  "hardware-guide",
-  "local-rag",
-  "local-coding-agents",
-  "local-image-generation",
-  "local-speech",
-] as const;
-
-export type TopicSlug = (typeof TOPIC_SLUGS)[number];
-
 export const PLATFORMS = ["macos", "windows", "linux", "docker", "ios", "android", "web"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_LABELS: Record<Platform, string> = {

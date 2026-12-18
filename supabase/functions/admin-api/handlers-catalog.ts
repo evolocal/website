@@ -6,7 +6,6 @@ import {
   toSearchField,
   validateSourceInput,
   validateToolInput,
-  validateTopicInput,
 } from "./helpers.ts";
 
 export interface HandlerResponse {
@@ -23,16 +22,6 @@ const fail = (error: string, status = 400, extra?: Record<string, unknown>): Han
 function parsePosInt(value: unknown): number | null {
   const n = Number(value);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
-}
-
-async function listTopicRefs(db: SupabaseClient) {
-  const { data, error } = await db
-    .from("topics")
-    .select("slug, name")
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) throw new Error(error.message);
-  return data ?? [];
 }
 
 export async function handleCatalogAction(
@@ -72,21 +61,13 @@ export async function handleCatalogAction(
       return ok({ items: data ?? [], total: count ?? 0, page, pageSize });
     }
 
-    case "tools.meta": {
-      const topics = await listTopicRefs(db);
-      return ok({ topics });
-    }
-
     case "tools.get": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的工具 ID", 400);
-      const [toolRes, topics] = await Promise.all([
-        db.from("tools").select("*").eq("id", id).maybeSingle(),
-        listTopicRefs(db),
-      ]);
-      if (toolRes.error) return fail(toolRes.error.message, 500);
-      if (!toolRes.data) return fail("工具不存在", 404);
-      return ok({ tool: toolRes.data, topics });
+      const { data, error } = await db.from("tools").select("*").eq("id", id).maybeSingle();
+      if (error) return fail(error.message, 500);
+      if (!data) return fail("工具不存在", 404);
+      return ok({ tool: data });
     }
 
     case "tools.create": {
@@ -121,7 +102,6 @@ export async function handleCatalogAction(
           repo_url: input.repoUrl,
           repo_full_name: repoFullNameOf(input.repoUrl),
           docs_url: input.docsUrl,
-          topic_slugs: input.topicSlugs,
           featured: input.featured,
           published: input.published,
           verified_at: now,
@@ -175,7 +155,6 @@ export async function handleCatalogAction(
           repo_url: input.repoUrl,
           repo_full_name: repoFullNameOf(input.repoUrl),
           docs_url: input.docsUrl,
-          topic_slugs: input.topicSlugs,
           featured: input.featured,
           published: input.published,
           verified_at: now,
@@ -214,138 +193,17 @@ export async function handleCatalogAction(
       return ok({ deleted: true });
     }
 
-    case "topics.list": {
-      const { data, error } = await db
-        .from("topics")
-        .select("id, slug, name, kicker, published, sort_order, updated_at")
-        .order("sort_order", { ascending: true })
-        .order("id", { ascending: true });
-      if (error) return fail(error.message, 500);
-      return ok({ items: data ?? [] });
-    }
-
-    case "topics.get": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的专题 ID", 400);
-      const { data, error } = await db.from("topics").select("*").eq("id", id).maybeSingle();
-      if (error) return fail(error.message, 500);
-      if (!data) return fail("专题不存在", 404);
-      return ok({ topic: data });
-    }
-
-    case "topics.create": {
-      const parsed = validateTopicInput(payload.data);
-      if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
-      const input = parsed.data;
-
-      const { data: taken } = await db.from("topics").select("id").eq("slug", input.slug).limit(1);
-      if (taken && taken.length > 0) {
-        return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一篇专题占用了"] } });
-      }
-
-      const { data: nextOrder } = await db.rpc("admin_next_topic_sort_order");
-      const sortOrder = typeof nextOrder === "number" ? nextOrder : 1;
-      const now = new Date().toISOString();
-
-      const { data: created, error } = await db
-        .from("topics")
-        .insert({
-          slug: input.slug,
-          name: input.name,
-          kicker: input.kicker,
-          summary: input.summary,
-          body: input.body,
-          sort_order: sortOrder,
-          published: input.published,
-          updated_at: now,
-          search_title: toSearchField(input.name, input.slug),
-          search_body: toSearchField(input.summary),
-        })
-        .select("id")
-        .single();
-
-      if (error) {
-        if (error.code === "23505") {
-          return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一篇专题占用了"] } });
-        }
-        return fail(error.message, 500);
-      }
-      return ok({ id: created.id, message: "已创建专题。" }, 201);
-    }
-
-    case "topics.update": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的专题 ID", 400);
-      const parsed = validateTopicInput(payload.data);
-      if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
-      const input = parsed.data;
-
-      const { data: clash } = await db.from("topics").select("id").eq("slug", input.slug).limit(2);
-      if (clash?.some((row) => row.id !== id)) {
-        return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一篇专题占用了"] } });
-      }
-
-      const { error } = await db
-        .from("topics")
-        .update({
-          slug: input.slug,
-          name: input.name,
-          kicker: input.kicker,
-          summary: input.summary,
-          body: input.body,
-          published: input.published,
-          updated_at: new Date().toISOString(),
-          search_title: toSearchField(input.name, input.slug),
-          search_body: toSearchField(input.summary),
-        })
-        .eq("id", id);
-
-      if (error) {
-        if (error.code === "23505") {
-          return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一篇专题占用了"] } });
-        }
-        return fail(error.message, 500);
-      }
-      return ok({ message: "已保存。" });
-    }
-
-    case "topics.setPublished": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的专题 ID", 400);
-      const published = Boolean(payload.published);
-      const { error } = await db
-        .from("topics")
-        .update({ published, updated_at: new Date().toISOString() })
-        .eq("id", id);
-      if (error) return fail(error.message, 500);
-      return ok({ published });
-    }
-
-    case "topics.delete": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的专题 ID", 400);
-      const { error } = await db.from("topics").delete().eq("id", id);
-      if (error) return fail(error.message, 500);
-      return ok({ deleted: true });
-    }
-
     case "sources.list": {
       const { data, error } = await db.from("sources").select("*").order("id", { ascending: true });
       if (error) return fail(error.message, 500);
       return ok({ items: data ?? [] });
     }
 
-    case "sources.meta": {
-      const topics = await listTopicRefs(db);
-      return ok({ topics });
-    }
-
     case "sources.get": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的来源 ID", 400);
-      const [sourceRes, topics, countsRes] = await Promise.all([
+      const [sourceRes, countsRes] = await Promise.all([
         db.from("sources").select("*").eq("id", id).maybeSingle(),
-        listTopicRefs(db),
         db.rpc("admin_source_feed_counts", { p_source_id: id }),
       ]);
       if (sourceRes.error) return fail(sourceRes.error.message, 500);
@@ -356,7 +214,6 @@ export async function handleCatalogAction(
       const feedCounts = countsRes.data as { total?: number; approved?: number };
       return ok({
         source: sourceRes.data,
-        topics,
         feedCounts: { total: Number(feedCounts.total ?? 0), approved: Number(feedCounts.approved ?? 0) },
       });
     }
@@ -376,7 +233,6 @@ export async function handleCatalogAction(
           trust: input.trust,
           auto_approve: input.autoApprove,
           enabled: input.enabled,
-          topic_hints: input.topicHints,
           min_score: input.minScore,
           note: input.note,
         })
@@ -403,7 +259,6 @@ export async function handleCatalogAction(
           trust: input.trust,
           auto_approve: input.autoApprove,
           enabled: input.enabled,
-          topic_hints: input.topicHints,
           min_score: input.minScore,
           note: input.note,
           updated_at: new Date().toISOString(),

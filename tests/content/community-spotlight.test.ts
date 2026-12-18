@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
@@ -11,15 +10,17 @@ import {
   COMMUNITY_SPOTLIGHT_SLUG,
   CommunityToolSpotlight,
 } from "@/components/site/community-tool-spotlight";
-import { seedToolsFileSchema } from "@/modules/content/seed-schema";
+import { loadSeedBundle } from "@/modules/content/seed-runner";
 import { getToolLogo } from "@/modules/content/tool-logos";
 
-const RESOURCES_FILE = path.join(process.cwd(), "content/seed/tools/resources.json");
+const SEED_DIR = path.join(process.cwd(), "content/seed");
 
 describe("CommunityToolSpotlight (InferYard)", () => {
   it("InferYard 已按 schema 收录于种子目录并具备官方 Logo", () => {
-    const parsed = seedToolsFileSchema.parse(JSON.parse(readFileSync(RESOURCES_FILE, "utf8")));
-    const inferyard = parsed.tools.find((item) => item.slug === COMMUNITY_SPOTLIGHT_SLUG);
+    const bundle = loadSeedBundle(SEED_DIR);
+    const inferyard = bundle.tools.find(
+      (item) => item.category === "resources" && item.slug === COMMUNITY_SPOTLIGHT_SLUG,
+    );
 
     expect(inferyard).toBeDefined();
     expect(inferyard?.featured).toBe(true);

@@ -1,11 +1,15 @@
 "use client";
 
 import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { FeedbackAttachmentGallery } from "@/components/site/feedback-attachment-gallery";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/forms";
-import { updateAdminFeedback } from "@/modules/admin/feedback-client-api";
+import {
+  fetchAdminFeedbackAttachmentUrls,
+  updateAdminFeedback,
+} from "@/modules/admin/feedback-client-api";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
   FEEDBACK_ADMIN_REPLY_MAX_LEN,
@@ -22,6 +26,24 @@ import { errorToActionState, formatDateTime, okActionState } from "./admin-view-
 import { FEEDBACK_STATUS_STYLE, formatCompactHardware } from "./feedback-diagnostics";
 import { FeedbackDiagnosticsBox } from "./feedback-diagnostics-box";
 import { FeedbackIssueBar } from "./feedback-issue-bar";
+
+interface CachedAttachmentUrls {
+  urls: Record<string, string>;
+  expiresAt: number;
+}
+
+const ADMIN_ATTACHMENT_URL_CACHE = new Map<number, CachedAttachmentUrls>();
+const CACHE_SAFETY_MARGIN_MS = 5 * 60 * 1000;
+
+function readCachedAttachmentUrls(ticketId: number): Record<string, string> | null {
+  const entry = ADMIN_ATTACHMENT_URL_CACHE.get(ticketId);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    ADMIN_ATTACHMENT_URL_CACHE.delete(ticketId);
+    return null;
+  }
+  return entry.urls;
+}
 
 export function FeedbackDetailPanel({
   item,
@@ -46,6 +68,51 @@ export function FeedbackDetailPanel({
 }) {
   const [statusSaving, setStatusSaving] = useState<FeedbackStatus | null>(null);
   const [replySaving, setReplySaving] = useState(false);
+  const [attachmentFetch, setAttachmentFetch] = useState<{
+    ticketId: number;
+    urls: Record<string, string>;
+    error: string | null;
+  } | null>(null);
+
+  const attachments = item.attachments ?? [];
+  const hasAttachments = attachments.length > 0;
+  const cachedAttachmentUrls = hasAttachments ? readCachedAttachmentUrls(item.id) : null;
+
+  useEffect(() => {
+    if (!hasAttachments || cachedAttachmentUrls) return;
+    let cancelled = false;
+    void fetchAdminFeedbackAttachmentUrls(item.id)
+      .then((res) => {
+        const ttlMs = Math.max((res.expires_in || 3600) * 1000 - CACHE_SAFETY_MARGIN_MS, 30_000);
+        ADMIN_ATTACHMENT_URL_CACHE.set(item.id, {
+          urls: res.urls,
+          expiresAt: Date.now() + ttlMs,
+        });
+        if (!cancelled) {
+          setAttachmentFetch({ ticketId: item.id, urls: res.urls, error: null });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAttachmentFetch({
+            ticketId: item.id,
+            urls: {},
+            error: err instanceof Error ? err.message : "加载截图附件失败",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cachedAttachmentUrls, hasAttachments, item.id]);
+
+  const attachmentUrls =
+    cachedAttachmentUrls ??
+    (attachmentFetch?.ticketId === item.id ? attachmentFetch.urls : {});
+  const attachmentsLoading =
+    hasAttachments && !cachedAttachmentUrls && attachmentFetch?.ticketId !== item.id;
+  const attachmentsError =
+    attachmentFetch?.ticketId === item.id ? attachmentFetch.error : null;
 
   const adminReply = replyDraft ?? item.admin_reply;
   const replyLen = codePointLength(adminReply);
@@ -226,10 +293,21 @@ export function FeedbackDetailPanel({
             </div>
           ) : (
             <p className="mt-rel-tight text-sm text-ink-3">
-              用户未填写文字说明{hasDiagnostics ? "，请结合下方诊断信息排查。" : "。"}
+              用户未填写文字说明
+              {hasAttachments || hasDiagnostics ? "，请结合下方附件与诊断信息排查。" : "。"}
             </p>
           )}
         </section>
+
+        {hasAttachments && (
+          <FeedbackAttachmentGallery
+            attachments={attachments}
+            urls={attachmentUrls}
+            loading={attachmentsLoading}
+            error={attachmentsError}
+            locale="zh"
+          />
+        )}
 
         {hasDiagnostics && item.diagnostics && (
           <FeedbackDiagnosticsBox

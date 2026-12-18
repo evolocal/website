@@ -1,10 +1,9 @@
-import { TOPIC_ASSIGN_THRESHOLD, type LexiconRule, LEXICON, sourceBonus } from "./lexicon";
+import { type LexiconRule, LEXICON, sourceBonus } from "./lexicon";
 import type { SourceRow } from "./types";
 
 export interface ScoredEntry {
   relevant: boolean;
   score: number;
-  topics: string[];
   matchedTerms: string[];
 }
 
@@ -41,7 +40,6 @@ export function scoreEntry(
   source: SourceRow,
 ): ScoredEntry {
   const text = `${entry.title}\n${entry.excerpt}`;
-  const topicWeight = new Map<string, number>();
   const matchedTerms: string[] = [];
   let lexiconScore = 0;
 
@@ -50,33 +48,20 @@ export function scoreEntry(
     if (hits.length === 0) continue;
     lexiconScore += rule.weight;
     matchedTerms.push(...hits);
-    if (rule.topic) topicWeight.set(rule.topic, (topicWeight.get(rule.topic) ?? 0) + rule.weight);
   }
 
-  const hints = source.topicHints ?? [];
-  const isRelease = source.type === "github_releases";
-  const officialRelease = isRelease && source.trust === "official";
-  const matchedByTerms = lexiconScore > 0;
-  const relevant = matchedByTerms || officialRelease;
-
-  let topics: string[];
-  if (isRelease) {
-    topics = [...hints];
-  } else {
-    topics = [...topicWeight].filter(([, weight]) => weight >= TOPIC_ASSIGN_THRESHOLD).map(([topic]) => topic);
-    if (topics.length === 0) topics = [...hints];
-  }
+  const officialRelease = source.type === "github_releases" && source.trust === "official";
+  const relevant = lexiconScore > 0 || officialRelease;
 
   let score = 0;
   if (relevant) {
     const popularity = Math.min(HN_POINT_BONUS_CAP, Math.floor((entry.extraPoints ?? 0) / 25));
-    score = lexiconScore + sourceBonus(source) + popularity + hints.length;
+    score = lexiconScore + sourceBonus(source) + popularity;
   }
 
   return {
     relevant,
     score,
-    topics,
     matchedTerms: [...new Set(matchedTerms)],
   };
 }

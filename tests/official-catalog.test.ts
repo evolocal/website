@@ -399,7 +399,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
   });
 
   it("changes public content fingerprint when officialCatalogSha256 changes", () => {
-    const base = { tools: [], topics: [], posts: [], feedItems: [] };
+    const base = { tools: [], posts: [], feedItems: [] };
     const hashA = hashPublicContentPayload({ ...base, officialCatalogSha256: "a".repeat(64) });
     const hashB = hashPublicContentPayload({ ...base, officialCatalogSha256: "b".repeat(64) });
     const hashNull = hashPublicContentPayload({ ...base, officialCatalogSha256: null });

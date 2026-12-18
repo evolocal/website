@@ -1,0 +1,203 @@
+{
+  "tools": [
+    {
+      "slug": "cosyvoice",
+      "name": "CosyVoice",
+      "tagline": "阿里通义实验室的多语言语音合成模型，支持中文方言",
+      "summary": "CosyVoice 是阿里通义实验室的语音合成模型，主力版本 Fun-CosyVoice3-0.5B，训练和推理脚本都在仓库里，支持零样本音色克隆、指令控制和双向流式输出。最有辨识度的是中文覆盖，官方称支持 9 种语言和 18 种以上中文方言与口音。2026 年仓库迁到 QwenAudio 名下，更新放缓，实质代码维护自 2026 年 5 月起放缓，安装说明只覆盖 Linux 和 Docker。",
+      "bestFor": "需要中文多方言配音、又要自己训练或加速部署的团队",
+      "highlights": [
+        "官方称覆盖 9 种语言和 18 种以上中文方言与口音",
+        "支持零样本音色克隆、指令控制，流式延迟低至 150ms",
+        "提供训练脚本，CosyVoice2/3 可用 vLLM 加速"
+      ],
+      "category": "av",
+      "platforms": [
+        "linux",
+        "docker"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "README 未给出显存门槛；安装与 Docker 部署以 NVIDIA GPU 为前提",
+      "websiteUrl": "https://github.com/QwenAudio/CosyVoice",
+      "repoUrl": "https://github.com/QwenAudio/CosyVoice",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/QwenAudio/CosyVoice",
+        "https://github.com/QwenAudio/CosyVoice/commits/main",
+        "https://qwenaudio.github.io/cosyvoice3/"
+      ]
+    },
+    {
+      "slug": "gpt-sovits",
+      "name": "GPT-SoVITS",
+      "tagline": "用一分钟录音微调的声音克隆工具，带完整训练界面",
+      "summary": "GPT-SoVITS 是 bilibili 开源的少样本声音克隆项目：5 秒参考音频可直接合成，约 1 分钟数据微调后相似度更高。区别在配套：自带 WebUI，把人声分离、音频切片、ASR 标注这条数据流程和训练、推理放在同一个界面里，有 Windows 整合包和中文文档。推理支持中文、粤语、英语、日语和韩语。主仓库已转到 bilibili 组织，2026 年仍在更新，V5 在单独分支上。",
+      "bestFor": "只有几分钟录音、想克隆自己或角色声音的个人创作者",
+      "highlights": [
+        "5 秒参考音频可零样本合成，约 1 分钟数据可微调",
+        "推理支持中文、粤语、英语、日语、韩语",
+        "有 Windows 整合包（Win10 及以上）和 Docker 镜像"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "README 未写明显存门槛；测试环境以 CUDA 为主，也列出 Apple Silicon 与 CPU",
+      "websiteUrl": "https://github.com/bilibili/GPT-SoVITS",
+      "repoUrl": "https://github.com/bilibili/GPT-SoVITS",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/bilibili/GPT-SoVITS",
+        "https://github.com/bilibili/GPT-SoVITS/commits/main",
+        "https://github.com/RVC-Boss/GPT-SoVITS"
+      ]
+    },
+    {
+      "slug": "rvc",
+      "name": "RVC",
+      "tagline": "用十分钟人声训练的音色转换与实时变声框架",
+      "summary": "RVC（Retrieval-based Voice Conversion）是人声音色转换框架：采集十分钟左右低底噪人声，训练出能把输入人声换成目标音色的模型，也带实时变声界面。它处理已有音频的音色替换，不从文本生成语音。2026 年 7 月仓库重建并导入新版代码，适配 RTX 50 系显卡。只提供 Windows 和 Ubuntu 环境，最近一次提交在 2026 年 8 月。",
+      "bestFor": "手里已有录音或歌声、想替换音色或做实时变声的人",
+      "highlights": [
+        "官方建议至少收集 10 分钟低底噪语音做训练数据",
+        "实时变声端到端延迟 170ms，配 ASIO 设备可到 90ms",
+        "适配 Python 3.12 与 RTX 50 系显卡，仅 Windows 和 Ubuntu"
+      ],
+      "category": "av",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "README 未给出显存数字；AMD/Intel 显卡在 Windows 走 DirectML、在 Linux 走 CPU",
+      "websiteUrl": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+      "repoUrl": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+        "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/commits/main"
+      ]
+    },
+    {
+      "slug": "index-tts",
+      "name": "IndexTTS",
+      "tagline": "bilibili 的零样本 TTS，可分别控制音色、情绪和语速",
+      "summary": "IndexTTS 是 bilibili 开源的零样本语音合成系统，参考一段音频即可克隆音色，无需训练。音色之外，情绪可由参考音频、8 维向量或文字描述指定，语速也可调。IndexTTS-2.5 支持中、英、日、西班牙语和阿拉伯语，不含中文方言。许可证为自定义的 bilibili Model Use License，月活过亿或年收入超 10 亿元的主体需单独授权。2026 年 9 月仍有提交。",
+      "bestFor": "需要用参考音频和情绪参数控制配音的中文内容创作者",
+      "highlights": [
+        "IndexTTS-2.5 支持中文、英语、日语、西班牙语、阿拉伯语",
+        "情绪可用参考音频、8 维向量或文字描述指定，语速 0.5–2 倍可调",
+        "许可证对月活过亿或年收入超 10 亿元的主体要求单独授权"
+      ],
+      "category": "av",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "license": "bilibili Model Use License（自定义）",
+      "isOpenSource": false,
+      "pricing": "free",
+      "hardware": "gpu",
+      "hardwareNote": "README 未给出显存数字；可用 FP16/BF16 推理降低显存占用，CUDA 报错时需 CUDA 12.8 及以上",
+      "websiteUrl": "https://github.com/index-tts/index-tts",
+      "repoUrl": "https://github.com/index-tts/index-tts",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/index-tts/index-tts",
+        "https://github.com/index-tts/index-tts/blob/main/LICENSE",
+        "https://github.com/index-tts/index-tts/commits/main"
+      ]
+    },
+    {
+      "slug": "funasr",
+      "name": "FunASR",
+      "tagline": "阿里 ModelScope 名下的中文语音识别工具箱",
+      "summary": "FunASR 是阿里 ModelScope 的语音识别工具箱，内置 Paraformer、SenseVoice、Fun-ASR-Nano 等以中文为主的模型，也支持 Whisper、Qwen3-ASR，并配好 VAD、标点和说话人分离。代码 MIT，模型权重按模型卡授权，自带兼容 OpenAI 接口的转写服务，另有 GGUF 运行时。2026 年 11 月发布 1.4.29。",
+      "bestFor": "做中文转写、字幕或会议记录，想要现成识别流水线的开发者",
+      "highlights": [
+        "内置 Fun-ASR-Nano 等 800M 参数模型，官方称支持中文方言口音",
+        "自带 funasr-server，提供兼容 OpenAI 的转写接口",
+        "提供 llama.cpp/GGUF 形式的 CPU 运行时，无需 Python"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT（代码；模型权重按模型卡单独授权）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "README 说明纯 CPU 可直接用默认 PyPI 轮子，GPU 需另装匹配驱动的 PyTorch；未给出显存数字",
+      "websiteUrl": "https://github.com/modelscope/FunASR",
+      "repoUrl": "https://github.com/modelscope/FunASR",
+      "docsUrl": "https://modelscope.github.io/FunASR/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/modelscope/FunASR",
+        "https://github.com/modelscope/FunASR/releases",
+        "https://modelscope.github.io/FunASR/"
+      ]
+    },
+    {
+      "slug": "wangp",
+      "name": "WanGP",
+      "tagline": "DeepBeepMeep 的本地视频生成启动器，低显存可跑",
+      "summary": "WanGP（原名 Wan2GP）是 DeepBeepMeep 的生成式模型启动器，主打低显存。它把 Wan 2.1/2.2、HunyuanVideo 1.5、LTX-2 等视频模型，连同图像、语音和 3D 模型装进同一个浏览器界面。许可证为自定义的 WanGP Community License 2.0，本地免费，对外销售或托管需单独授权，不算标准开源。2026 年 11 月仍在频繁提交。",
+      "bestFor": "显存只有 4 到 8 GB、想在本地跑视频生成的爱好者",
+      "highlights": [
+        "官方称部分模型 4 GB 显存即可运行",
+        "支持 GTX 10XX、RTX 20XX 起的 NVIDIA 显卡与 AMD RDNA 显卡",
+        "视频侧可跑 Wan 2.1/2.2、HunyuanVideo 1.5、LTX-2 等"
+      ],
+      "category": "av",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "WanGP Community License 2.0（自定义）",
+      "isOpenSource": false,
+      "pricing": "free",
+      "hardware": "gpu",
+      "hardwareNote": "官方称部分模型 4 GB 显存即可运行；支持 GTX 10XX、RTX 20XX 起的 NVIDIA 显卡和 AMD RDNA 2/3/3.5/4",
+      "websiteUrl": "https://wangp.ai/",
+      "repoUrl": "https://github.com/deepbeepmeep/WanGP",
+      "docsUrl": "https://github.com/deepbeepmeep/WanGP/blob/main/docs/INSTALLATION.md",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/deepbeepmeep/WanGP",
+        "https://github.com/deepbeepmeep/WanGP/blob/main/LICENSE.txt",
+        "https://wangp.ai/"
+      ]
+    }
+  ]
+}

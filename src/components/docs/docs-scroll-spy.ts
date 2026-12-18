@@ -2,10 +2,6 @@ import type { DocsHeading } from "./docs-types";
 
 const VIEWPORT_LINE_RATIO = 0.2;
 
-export function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 export function findActiveHeadingId(headings: readonly DocsHeading[]): string | null {
   if (headings.length === 0) return null;
   const lineY = window.innerHeight * VIEWPORT_LINE_RATIO;

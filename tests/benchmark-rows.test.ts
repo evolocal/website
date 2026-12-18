@@ -4,11 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
   filterRows,
-  hardwareOptions,
   officialToRow,
   resolveSubmissionMeta,
   sortRows,
@@ -18,110 +18,15 @@ import {
   type BenchmarkRow,
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
-import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   DEFAULT_VIEW_STATE,
   hasActiveFilters,
   parseViewState,
   serializeViewState,
 } from "@/modules/community/benchmark-url-state";
-import type {
-  PublicBenchmarkSubmission,
-  PublicCommunityAggregate,
-} from "@/modules/community/contracts";
-import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 
-function official(overrides: Partial<OfficialBenchmarkEntry>): OfficialBenchmarkEntry {
-  return {
-    id: "o1",
-    artifact_id: "model-a",
-    model_title: "Model A",
-    quantization: "Q4_K_M",
-    model_publisher: "acme",
-    artifact_publisher: "",
-    sources: [{ platform: "huggingface", repo: "acme/model-a", url: "https://huggingface.co/acme/model-a" }],
-    hardware_label: "Apple M4 Max 64GB",
-    engine: "llama.cpp",
-    backend: "metal",
-    suite: "zh-core",
-    bundle_version: "3.1.0",
-    scorer_version: "v3",
-    reasoning_mode: "off",
-    speed_metric: "decode_tps",
-    speed_tps: 50,
-    passed: 90,
-    total: 100,
-    pass_rate: 0.9,
-    peak_mem_bytes: null,
-    peak_gpu_mem_bytes: null,
-    decode_tps: 50,
-    output_tps: null,
-    latency_p50_ms: null,
-    latency_p95_ms: null,
-    context_size: null,
-    measured_at: "2026-11-01T00:00:00Z",
-    ...overrides,
-  };
-}
-
-function submission(overrides: Partial<PublicBenchmarkSubmission>): PublicBenchmarkSubmission {
-  return {
-    id: 1,
-    artifact_id: "model-b",
-    engine: "mlx",
-    backend: "metal",
-    suite: "zh-core",
-    bundle_version: "3.1.0",
-    scorer_version: "v3",
-    reasoning_mode: "off",
-    speed_metric: "decode_tps",
-    speed_tps: 30,
-    passed: 80,
-    total: 100,
-    pass_rate: 0.8,
-    peak_mem_bytes: null,
-    peak_gpu_mem_bytes: null,
-    decode_tps: null,
-    output_tps: null,
-    latency_p50_ms: null,
-    latency_p95_ms: null,
-    context_size: null,
-    hardware_label: "Apple M4 Max 64GB",
-    hardware_class: "apple-m4-max-64g",
-    visibility: "public",
-    submitter_login: "alice",
-    submitter_avatar_url: null,
-    verified_at: "2026-11-05T00:00:00Z",
-    created_at: "2026-11-04T00:00:00Z",
-    ...overrides,
-  };
-}
-
-function aggregate(overrides: Partial<PublicCommunityAggregate>): PublicCommunityAggregate {
-  return {
-    artifact_id: "model-b",
-    hardware_class: "apple-m4-max-64g",
-    engine: "mlx",
-    backend: "metal",
-    suite: "zh-core",
-    bundle_version: "3.1.0",
-    scorer_version: "v3",
-    reasoning_mode: "off",
-    speed_metric: "decode_tps",
-    median_tps: 31,
-    p25_tps: 28,
-    p75_tps: 34,
-    median_pass_rate: 0.8,
-    sample_count: 3,
-    contributor_count: 2,
-    updated_at: "2026-11-06T00:00:00Z",
-    median_peak_mem_bytes: null,
-    median_peak_gpu_mem_bytes: null,
-    median_latency_p50_ms: null,
-    ...overrides,
-  };
-}
+import { aggregate, official, submission } from "./benchmark-test-fixtures";
 
 const NO_FILTERS: BenchmarkFilters = {
   query: "",
@@ -322,6 +227,64 @@ describe("dimension grouping, facets and resource metrics", () => {
     expect(row.decodeTps).toBeNull();
   });
 
+  it("maps scorerVersion and preserves zh-core categoryScores across official, submission, and aggregate rows", () => {
+    const zhCoreScores = {
+      instruction: { passed: 9, total: 10, pass_rate: 0.9 },
+      extraction: { passed: 8, total: 10, pass_rate: 0.8 },
+      qa: { passed: 7, total: 10, pass_rate: 0.7 },
+      math: { passed: 6, total: 10, pass_rate: 0.6 },
+      classification: { passed: 10, total: 10, pass_rate: 1 },
+      structured: { passed: 5, total: 10, pass_rate: 0.5 },
+      custom_eval: { passed: 4, total: 5, pass_rate: 0.8 },
+    };
+
+    const offRow = officialToRow(
+      official({ scorer_version: "phase2.v3", category_scores: zhCoreScores }),
+      hw,
+    );
+    expect(offRow.scorerVersion).toBe("phase2.v3");
+    expect(Object.keys(offRow.categoryScores ?? {})).toEqual(Object.keys(zhCoreScores));
+    expect(offRow.categoryScores?.instruction).toEqual({ passed: 9, total: 10, passRate: 0.9 });
+    expect(offRow.categoryScores?.structured).toEqual({ passed: 5, total: 10, passRate: 0.5 });
+
+    const offEmptyScorer = officialToRow(official({ scorer_version: "" }), hw);
+    expect(offEmptyScorer.scorerVersion).toBeNull();
+
+    const subRow = submissionToRow(
+      submission({ scorer_version: "phase2.v2", category_scores: zhCoreScores }),
+      undefined,
+      hw,
+    );
+    expect(subRow.scorerVersion).toBe("phase2.v2");
+    expect(Object.keys(subRow.categoryScores ?? {})).toEqual(Object.keys(zhCoreScores));
+    expect(subRow.categoryScores?.math).toEqual({ passed: 6, total: 10, passRate: 0.6 });
+
+    const aggRow = aggregateToRow(
+      aggregate({
+        scorer_version: "phase2.v3",
+        median_category_pass_rates: {
+          instruction: 0.9,
+          extraction: 0.85,
+          qa: 0.75,
+          math: 0.65,
+          classification: 0.95,
+          structured: 0.55,
+        },
+      }),
+      undefined,
+      hw,
+    );
+    expect(aggRow.scorerVersion).toBe("phase2.v3");
+    expect(aggRow.categoryScores).toEqual({
+      instruction: { passed: null, total: null, passRate: 0.9 },
+      extraction: { passed: null, total: null, passRate: 0.85 },
+      qa: { passed: null, total: null, passRate: 0.75 },
+      math: { passed: null, total: null, passRate: 0.65 },
+      classification: { passed: null, total: null, passRate: 0.95 },
+      structured: { passed: null, total: null, passRate: 0.55 },
+    });
+  });
+
   it("falls back to submitted model identity when the artifact is not in the catalog", () => {
     const unmatched = submission({
       artifact_id: "Balanced",
@@ -360,23 +323,6 @@ describe("dimension grouping, facets and resource metrics", () => {
       artifact_publisher: "",
       sources: [],
     });
-  });
-});
-
-describe("summarize & hardwareOptions", () => {
-  it("reports best results with their hardware and counts aggregate-only hardware", () => {
-    const hw = buildHardwareIndex([official({})], [submission({})], [aggregate({ hardware_class: "rtx-3060-12g" })]);
-    const officialRows = [officialToRow(official({}), hw)];
-    const subRows = [submissionToRow(submission({ speed_tps: 120 }), undefined, hw)];
-    const summary = summarize(officialRows, subRows);
-    expect(summary.totalRuns).toBe(2);
-    expect(summary.bestSpeed).toMatchObject({ tps: 120, hardware: "Apple M4 Max 64GB" });
-    const aggRows = [aggregateToRow(aggregate({ hardware_class: "rtx-3060-12g" }), undefined, hw)];
-    const options = hardwareOptions([...officialRows, ...subRows], hw, aggRows);
-    expect(options).toEqual([
-      { key: officialRows[0].hardwareKey, label: "Apple M4 Max 64GB", count: 2 },
-      { key: "rtx-3060-12g", label: "RTX 3060 12G", count: 1 },
-    ]);
   });
 });
 

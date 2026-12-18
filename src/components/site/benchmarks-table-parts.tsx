@@ -8,12 +8,14 @@ import {
   type ResolvedGroupBy,
 } from "@/lib/i18n/messages/benchmarks";
 import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
-import type {
-  BenchmarkGroup,
-  BenchmarkRow,
-  BenchmarkSort,
-  BenchmarkTab,
-  SortKey,
+import {
+  isUnknownHardware,
+  modelLabel,
+  type BenchmarkGroup,
+  type BenchmarkRow,
+  type BenchmarkSort,
+  type BenchmarkTab,
+  type SortKey,
 } from "@/modules/community/benchmark-rows";
 
 export type { ResolvedGroupBy };
@@ -113,6 +115,21 @@ export function ExpandToggle({
   );
 }
 
+export function formatGroupHeadingLabel(
+  group: BenchmarkGroup,
+  groupBy: ResolvedGroupBy,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const t = getBenchmarksMessages(locale);
+  if (groupBy === "quant" && group.key === UNLABELED_QUANT) {
+    return t.toolbar.unlabeledQuant;
+  }
+  if (groupBy === "hardware" && isUnknownHardware(group.key, group.label)) {
+    return t.hardware.unknownLabel;
+  }
+  return group.label ?? modelLabel(group.lead);
+}
+
 export function GroupHeading({
   group,
   groupBy,
@@ -129,15 +146,21 @@ export function GroupHeading({
       : groupBy === "engine"
         ? t.table.groupHeadingPrefix.engine
         : t.table.groupHeadingPrefix.quant;
-  const label =
-    groupBy === "quant" && group.key === UNLABELED_QUANT ? t.toolbar.unlabeledQuant : group.label;
+  const unknownHardwareGroup =
+    groupBy === "hardware" && isUnknownHardware(group.key, group.label);
+  const label = formatGroupHeadingLabel(group, groupBy, locale);
   return (
     <div className="flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic">
       <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{prefix}</span>
-      <span className="text-[15px] text-ink">{label}</span>
+      <span className={`text-[15px] ${unknownHardwareGroup ? "text-ink-2" : "text-ink"}`}>
+        {label}
+      </span>
       <span className="font-mono text-[11px] text-ink-3">
         {t.table.groupHeadingCount(group.rest.length + 1)}
       </span>
+      {unknownHardwareGroup && (
+        <span className="font-mono text-[11px] text-ink-3">{t.hardware.unknownNote}</span>
+      )}
     </div>
   );
 }

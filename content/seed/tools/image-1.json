@@ -1,0 +1,177 @@
+{
+  "tools": [
+    {
+      "slug": "comfyui",
+      "name": "ComfyUI",
+      "tagline": "用节点图编排生成流程的本地工作台，图像、视频都能跑",
+      "summary": "ComfyUI 把出图过程画成节点图：加载模型、写提示词、采样、放大各是一个节点，连线即成流程。与填表单的界面不同，它把每个中间步骤都摆了出来，上手更花时间，但流程完全可控；同一套节点也能接视频、音频和 3D 模型，并可当 API 调用。GPL-3.0 开源，v0.46.3 于 2026 年 11 月 24 日发布，官方提供 Windows、macOS、Linux 桌面版。",
+      "bestFor": "愿意花时间学节点图、想长期搭各种生成流程的人",
+      "highlights": [
+        "桌面版支持 Windows、macOS（Apple Silicon）与 Linux",
+        "支持 NVIDIA、Intel Arc、Apple Silicon 等硬件，也有纯 CPU 后端",
+        "同一套节点支持图像、视频、音频与 3D 模型，并提供 API 供程序调用"
+      ],
+      "category": "image",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "GPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "官方 README 写明大模型可低至 4GB 显存加 8GB 内存运行；只用 CPU 也能跑，但速度慢。官方不提供 Docker 镜像。",
+      "websiteUrl": "https://www.comfy.org",
+      "repoUrl": "https://github.com/Comfy-Org/ComfyUI",
+      "docsUrl": "https://docs.comfy.org",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/Comfy-Org/ComfyUI",
+        "https://docs.comfy.org/installation/system_requirements",
+        "https://github.com/Comfy-Org/ComfyUI/releases"
+      ]
+    },
+    {
+      "slug": "invoke",
+      "name": "Invoke",
+      "tagline": "以画布为中心的本地生成应用，重绘和扩图直接在画布上完成",
+      "summary": "Invoke 是在自己电脑上运行、用浏览器访问的生成应用，核心是 Unified Canvas（统一画布）：文生图、图生图、选区内重绘、向画面外补全都可在同一张画布上完成，另带节点式工作流。与 ComfyUI 相比，它把常用操作收进画布工具，不必先理解节点。官网写明托管平台已关闭、创始团队加入 Adobe，项目改由社区维护，只余免费开源版；v7.0.0 正式版已于 2026 年 12 月发布。",
+      "bestFor": "习惯在画布上反复调整构图的插画师和设计师",
+      "highlights": [
+        "支持 SD 1.5、SDXL、SD 3.5、Qwen Image 与 FLUX 系列",
+        "AMD 显卡仅支持 Linux；有 Docker 镜像，可选 CUDA、ROCm 或纯 CPU",
+        "需 Windows 10 或 macOS 14 以上，Mac 仅限 Apple Silicon"
+      ],
+      "category": "image",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "Apache-2.0（仓库另含 3 份第三方组件许可证）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "官方参考：SD 1.5 需 4GB 显存，SDXL 8GB，FLUX.1 10GB，FLUX.2 Klein 9B 24GB；Apple Silicon 机型都可用，建议 16GB 以上内存。",
+      "websiteUrl": "https://invoke.ai",
+      "repoUrl": "https://github.com/invoke-ai/InvokeAI",
+      "docsUrl": "https://invoke.ai/start-here/installation/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://invoke.ai/",
+        "https://invoke.ai/start-here/system-requirements/",
+        "https://github.com/invoke-ai/InvokeAI/releases"
+      ]
+    },
+    {
+      "slug": "swarmui",
+      "name": "SwarmUI",
+      "tagline": "表单式出图界面，后端调用 ComfyUI，随时可切到原始节点图",
+      "summary": "在 SwarmUI 里出图更像填表：提示词、模型、参数各占一格，填完点生成就行，不必先学节点图。它的推理后端是 ComfyUI，可自动安装，要细调时再切到 Comfy Workflow 标签页；除图像外也能调用视频和音频模型。MIT 许可，Windows 可一键安装，Mac 只支持 Apple Silicon。最新发行版是 2026 年 2 月的 0.9.8-Beta，之后主分支仍在提交。",
+      "bestFor": "想要传统表单界面、又不想放弃 ComfyUI 扩展能力的用户",
+      "highlights": [
+        "Windows 可一键安装，Linux 与 Apple Silicon Mac 另有启动脚本",
+        "依赖 .NET 8 与 Python，推荐 3.11 或 3.12，不要用 3.14 及以上",
+        "原名 StableSwarmUI，名字里的 Swarm 指多张显卡可同时为同一用户出图"
+      ],
+      "category": "image",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "README 没有给出最低显存要求，实际占用取决于所选模型。",
+      "websiteUrl": "https://swarmui.net/",
+      "repoUrl": "https://github.com/mcmonkeyprojects/SwarmUI",
+      "docsUrl": "https://github.com/mcmonkeyprojects/SwarmUI/blob/master/docs/README.md",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/mcmonkeyprojects/SwarmUI",
+        "https://github.com/mcmonkeyprojects/SwarmUI/releases",
+        "https://swarmui.net/"
+      ]
+    },
+    {
+      "slug": "sd-webui-forge",
+      "name": "Stable Diffusion WebUI Forge（Forge Neo）",
+      "tagline": "A1111 WebUI 的改进版，现由社区分支 Forge Neo 继续维护",
+      "summary": "在 AUTOMATIC1111 WebUI 的代码上改造而来，Forge 沿用了 A1111 的界面和操作习惯。原作者的仓库从 2025 年 6 月起就没再提交，现在维护它的是 Haoming02 分支里的 Forge Neo，已跟进 Qwen-Image 等较新的图像与视频模型，2.34 版发布于 2026 年 12 月。AGPL-3.0 许可，以 Windows 为主，但移除了部分旧特性。",
+      "bestFor": "用过 A1111、想沿用旧界面和已有使用习惯的人",
+      "highlights": [
+        "Forge Neo 移除了 SD2、SD3、DirectML 和 bitsandbytes",
+        "README 写明不受理 AMD 显卡和第三方扩展相关的问题",
+        "Linux、macOS 有单独的 Unix 安装指南，仓库里带 Docker 文件"
+      ],
+      "category": "image",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos",
+        "docker"
+      ],
+      "license": "AGPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "当前推荐环境为 PyTorch 2.14（CUDA 13.0）和 Python 3.13；README 提醒，跑不了新版 PyTorch 的显卡需自行改装旧版。",
+      "websiteUrl": "https://github.com/Haoming02/sd-webui-forge-classic",
+      "repoUrl": "https://github.com/Haoming02/sd-webui-forge-classic",
+      "docsUrl": "https://github.com/Haoming02/sd-webui-forge-classic/wiki",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/Haoming02/sd-webui-forge-classic",
+        "https://github.com/Haoming02/sd-webui-forge-classic/releases",
+        "https://github.com/lllyasviel/stable-diffusion-webui-forge/commits/main"
+      ]
+    },
+    {
+      "slug": "krita-ai-diffusion",
+      "name": "Krita AI Diffusion",
+      "tagline": "开源绘画软件 Krita 的 AI 插件，在选区里直接生成和修改图像",
+      "summary": "在 Krita 里圈出选区、写一句提示词，就能借这个插件生成或修改图像，也可用线稿、深度图、姿势等 ControlNet 条件引导结果。Krita AI Diffusion 不做推理，后端是 ComfyUI，可代为安装或指向已有实例。GPL-3.0 许可，要求 Krita 5.2.0 以上；稳定版 1.53.0 发布于 2026 年 8 月，适配 Krita 6 的 1.54.0 还是预发布版。",
+      "bestFor": "已经在用 Krita、想在绘画过程中就地生成和修图的画师",
+      "highlights": [
+        "支持 Flux 2、Z-Image、SD 1.5、SDXL、Illustrious 等模型",
+        "ControlNet 条件包括涂鸦、线稿、Canny 边缘、姿势、深度、法线和语义分割",
+        "建议至少 6GB 显存的 NVIDIA 显卡；也支持 ROCm、Intel XPU 与 MPS"
+      ],
+      "category": "image",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "GPL-3.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "README 建议本地使用至少 6GB 显存的 NVIDIA 显卡；只用 CPU 也能跑，但非常慢。没有本地显卡时可连接远程服务器或官方云服务。",
+      "websiteUrl": "https://www.interstice.cloud",
+      "repoUrl": "https://github.com/Acly/krita-ai-diffusion",
+      "docsUrl": "https://docs.interstice.cloud/installation",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/Acly/krita-ai-diffusion",
+        "https://github.com/Acly/krita-ai-diffusion/releases",
+        "https://www.interstice.cloud"
+      ]
+    }
+  ]
+}

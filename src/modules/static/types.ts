@@ -21,7 +21,6 @@ export interface StaticToolRecord {
   stars: number | null;
   featured: boolean;
   verifiedAt: string | null;
-  topicSlugs: string[];
   searchTitle: string;
   searchBody: string;
 }
@@ -54,7 +53,6 @@ export interface StaticFeedRecord {
   itemType: FeedItemType;
   score: number;
   isFeatured: boolean;
-  topicSlugs: string[];
   sourceName: string;
   sourceTrust: SourceTrust;
   searchTitle: string;
@@ -64,13 +62,11 @@ export interface StaticFeedRecord {
 export interface StaticToolsPayload {
   tools: StaticToolRecord[];
   facets: ToolFacets;
-  topics: Array<{ slug: string; name: string }>;
 }
 
 export interface StaticFeedPayload {
   items: StaticFeedRecord[];
   facets: FeedFacets;
-  topicNames: Record<string, string>;
 }
 
 export interface StaticBlogPayload {
@@ -83,7 +79,6 @@ export interface StaticSiteMeta {
   generatedAt: string;
   counts: {
     tools: number;
-    topics: number;
     posts: number;
     feedItems: number;
   };
@@ -103,7 +98,6 @@ export function toToolListItem(record: StaticToolRecord): ToolListItem {
     stars: record.stars,
     featured: record.featured,
     verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
-    topicSlugs: record.topicSlugs,
   };
 }
 
@@ -138,7 +132,6 @@ export function toFeedListItem(record: StaticFeedRecord): FeedItemListItem {
     itemType: record.itemType,
     score: record.score,
     isFeatured: record.isFeatured,
-    topicSlugs: record.topicSlugs,
     sourceName: record.sourceName,
     sourceTrust: record.sourceTrust,
   };

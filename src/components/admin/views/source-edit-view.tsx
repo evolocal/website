@@ -14,10 +14,9 @@ import {
   createSourceApi,
   deleteSourceApi,
   fetchSource,
-  fetchSourceMeta,
   updateSourceApi,
 } from "@/modules/admin/client-api";
-import type { AdminSourceRow, TopicRef } from "@/modules/admin/client-types";
+import type { AdminSourceRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
   SOURCE_TRUST_LABELS,
@@ -35,12 +34,11 @@ export function SourceEditView({ id }: { id?: number }) {
   const isNew = id === undefined;
 
   const [source, setSource] = useState<AdminSourceRow | null>(null);
-  const [topics, setTopics] = useState<TopicRef[]>([]);
   const [feedCounts, setFeedCounts] = useState<{ total: number; approved: number }>({
     total: 0,
     approved: 0,
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isNew);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<ActionState | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,38 +51,30 @@ export function SourceEditView({ id }: { id?: number }) {
   const [trust, setTrust] = useState<SourceTrust>("official");
   const [autoApprove, setAutoApprove] = useState(false);
   const [enabled, setEnabled] = useState(true);
-  const [topicHints, setTopicHints] = useState<string[]>([]);
   const [minScore, setMinScore] = useState("");
   const [note, setNote] = useState("");
 
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
+    if (isNew) return;
     let cancelled = false;
     const run = async () => {
-      if (isNew) {
-        const res = await fetchSourceMeta();
-        if (cancelled) return;
-        setTopics(res.topics);
-      } else {
-        const res = await fetchSource(id);
-        if (cancelled) return;
-        const s = res.source;
-        setSource(s);
-        setTopics(res.topics);
-        setFeedCounts(res.feedCounts);
-        setName(s.name);
-        setType(s.type);
-        setUrl(s.url ?? "");
-        setQuery(s.query ?? "");
-        setHomeUrl(s.home_url ?? "");
-        setTrust(s.trust);
-        setAutoApprove(s.auto_approve);
-        setEnabled(s.enabled);
-        setTopicHints(s.topic_hints ?? []);
-        setMinScore(s.min_score !== null ? String(s.min_score) : "");
-        setNote(s.note ?? "");
-      }
+      const res = await fetchSource(id);
+      if (cancelled) return;
+      const s = res.source;
+      setSource(s);
+      setFeedCounts(res.feedCounts);
+      setName(s.name);
+      setType(s.type);
+      setUrl(s.url ?? "");
+      setQuery(s.query ?? "");
+      setHomeUrl(s.home_url ?? "");
+      setTrust(s.trust);
+      setAutoApprove(s.auto_approve);
+      setEnabled(s.enabled);
+      setMinScore(s.min_score !== null ? String(s.min_score) : "");
+      setNote(s.note ?? "");
       setLoadError(null);
     };
     void run()
@@ -114,7 +104,6 @@ export function SourceEditView({ id }: { id?: number }) {
       trust,
       autoApprove,
       enabled,
-      topicHints,
       minScore: minScore.trim() === "" ? null : Number(minScore),
       note,
     };
@@ -258,27 +247,6 @@ export function SourceEditView({ id }: { id?: number }) {
                   自动通过发布
                 </CheckboxField>
               </div>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-ink">默认专题提示</legend>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {topics.map((t) => (
-                    <CheckboxField
-                      key={t.slug}
-                      checked={topicHints.includes(t.slug)}
-                      onChange={(e) =>
-                        setTopicHints((prev) =>
-                          e.target.checked
-                            ? [...new Set([...prev, t.slug])]
-                            : prev.filter((item) => item !== t.slug),
-                        )
-                      }
-                    >
-                      {t.name}
-                    </CheckboxField>
-                  ))}
-                </div>
-              </fieldset>
 
               <Field label="维护备注（可选，≤ 200 字）" htmlFor="source-note" error={errorFor(status, "note")}>
                 <Textarea id="source-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />

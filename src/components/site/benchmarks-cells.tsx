@@ -5,7 +5,11 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import type { BenchmarkRow, BenchmarkTab } from "@/modules/community/benchmark-rows";
+import {
+  isUnknownHardware,
+  type BenchmarkRow,
+  type BenchmarkTab,
+} from "@/modules/community/benchmark-rows";
 import { formatBytes, formatContext, formatLatency } from "@/modules/community/metric-format";
 import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
@@ -127,11 +131,26 @@ export function HardwareBlock({
   locale?: Locale;
 }) {
   const context = formatContext(row.contextSize);
-  const t = getBenchmarksMessages(locale).cells;
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.cells;
+  const unknownHardware = isUnknownHardware(row.hardwareKey, row.hardwareLabel);
   const showNonCoreSuite = showSuiteTag && Boolean(row.suite) && row.suite !== "zh-core";
   return (
     <div className="min-w-0">
-      <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
+      {unknownHardware ? (
+        <div title={messages.hardware.unknownNote}>
+          <div className="flex flex-wrap items-center gap-rel-atomic">
+            <span className="border border-amber/60 px-inset-micro-tight-x font-mono text-xs text-ink-2">
+              {messages.hardware.unknownLabel}
+            </span>
+          </div>
+          <p className="mt-rel-atomic text-[11px] leading-snug text-ink-3">
+            {messages.hardware.unknownNote}
+          </p>
+        </div>
+      ) : (
+        <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
+      )}
       <div className="mt-rel-atomic flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>

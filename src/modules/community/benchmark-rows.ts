@@ -54,6 +54,7 @@ export interface BenchmarkRow {
   backend: string;
   suite: string;
   bundleVersion: string;
+  scorerVersion: string | null;
   reasoningMode: "off" | "on";
   passRate: number | null;
   passed: number | null;
@@ -88,14 +89,38 @@ export interface HardwareIndex {
   label: (key: string) => string;
 }
 
+const UNKNOWN_HARDWARE_KEYS: ReadonlySet<string> = new Set([
+  "",
+  "unknown",
+  "unknown-hardware",
+]);
+
+function normalizeHardwareToken(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export function normalizeHardwareKey(label: string): string {
-  return (
-    label
-      .trim()
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .replace(/^-+|-+$/g, "") || "unknown"
-  );
+  return normalizeHardwareToken(label) || "unknown";
+}
+
+export function isUnknownHardware(
+  hardwareKey: string,
+  hardwareLabel?: string | null,
+): boolean {
+  if (UNKNOWN_HARDWARE_KEYS.has(normalizeHardwareToken(hardwareKey))) {
+    return true;
+  }
+  if (hardwareLabel != null) {
+    const trimmedLabel = hardwareLabel.trim();
+    if (trimmedLabel !== "" && UNKNOWN_HARDWARE_KEYS.has(normalizeHardwareToken(trimmedLabel))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function formatHardwareFallback(hardwareClass: string): string {
@@ -116,6 +141,7 @@ export function buildHardwareIndex(
   aggregates: readonly PublicCommunityAggregate[],
 ): HardwareIndex {
   const aliasToCanonical = new Map<string, string>();
+  const unknownAlias = new Map<string, string>();
   const labels = new Map<string, string>();
 
   for (const row of official) {
@@ -124,6 +150,13 @@ export function buildHardwareIndex(
     if (!labels.has(key)) labels.set(key, row.hardware_label);
   }
   for (const row of submissions) {
+    if (isUnknownHardware(row.hardware_class, row.hardware_label)) {
+      if (row.hardware_class) {
+        unknownAlias.set(row.hardware_class, "unknown-hardware");
+        unknownAlias.set(normalizeHardwareKey(row.hardware_class), "unknown-hardware");
+      }
+      continue;
+    }
     const source = row.hardware_label || row.hardware_class;
     if (!source) continue;
     const canonical = normalizeHardwareKey(source);
@@ -136,10 +169,16 @@ export function buildHardwareIndex(
     }
   }
 
-  const resolve = (raw: string): string =>
-    aliasToCanonical.get(raw) ??
-    aliasToCanonical.get(normalizeHardwareKey(raw)) ??
-    normalizeHardwareKey(raw);
+  const resolve = (raw: string): string => {
+    const normalized = normalizeHardwareKey(raw);
+    return (
+      aliasToCanonical.get(raw) ??
+      aliasToCanonical.get(normalized) ??
+      unknownAlias.get(raw) ??
+      unknownAlias.get(normalized) ??
+      normalized
+    );
+  };
 
   for (const row of aggregates) {
     if (!row.hardware_class) continue;
@@ -168,6 +207,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     backend: row.backend,
     suite: row.suite,
     bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
     reasoningMode: row.reasoning_mode,
     passRate: row.pass_rate,
     passed: row.passed,
@@ -222,6 +262,7 @@ export function aggregateToRow(
     backend: row.backend,
     suite: row.suite,
     bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
     reasoningMode: row.reasoning_mode,
     passRate: row.median_pass_rate,
     passed: null,
@@ -243,6 +284,17 @@ export function aggregateToRow(
     sampleCount: row.sample_count,
     contributorCount: row.contributor_count,
   };
+}
+
+export function filterAggregateRows(
+  aggregates: readonly PublicCommunityAggregate[],
+  meta: Readonly<Record<string, CatalogArtifactMeta | undefined>>,
+  hw: HardwareIndex,
+): BenchmarkRow[] {
+  return aggregates
+    .filter((row) => !isUnknownHardware(row.hardware_class))
+    .map((row) => aggregateToRow(row, meta[row.artifact_id], hw))
+    .filter((row) => !isUnknownHardware(row.hardwareKey, row.hardwareLabel));
 }
 
 export interface SubmittedModelIdentity {
@@ -275,17 +327,24 @@ export function submissionToRow(
   meta: CatalogArtifactMeta | undefined,
   hw: HardwareIndex,
 ): BenchmarkRow {
-  const hardwareKey = hw.resolve(row.hardware_label || row.hardware_class);
+  const unknown = isUnknownHardware(row.hardware_class, row.hardware_label);
+  const hardwareKey = unknown
+    ? "unknown-hardware"
+    : hw.resolve(row.hardware_label || row.hardware_class);
+  const hardwareLabel = unknown
+    ? "Unknown Hardware"
+    : row.hardware_label || hw.label(hardwareKey);
   return {
     key: `submission:${row.id}`,
     artifactId: row.artifact_id,
     meta: resolveSubmissionMeta(row, meta),
     hardwareKey,
-    hardwareLabel: row.hardware_label || hw.label(hardwareKey),
+    hardwareLabel,
     engine: row.engine,
     backend: row.backend,
     suite: row.suite,
     bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
     reasoningMode: row.reasoning_mode,
     passRate: row.pass_rate,
     passed: row.passed,
@@ -374,7 +433,10 @@ export function modelLabel(row: BenchmarkRow): string {
   return row.meta?.title || row.artifactId;
 }
 
-export type OsBestPass = Record<OsOpsKey, { rate: number; label: string; hardware: string } | null>;
+export type OsBestPass = Record<
+  OsOpsKey,
+  { rate: number; label: string; hardware: string; hardwareKey?: string } | null
+>;
 
 export interface BenchmarkSummary {
   officialCount: number;
@@ -382,13 +444,20 @@ export interface BenchmarkSummary {
   totalRuns: number;
   modelCount: number;
   hardwareCount: number;
-  bestPass: { rate: number; label: string; hardware: string } | null;
+  bestPass: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
   bestOsPass: OsBestPass;
-  bestSpeed: { tps: number; label: string; hardware: string } | null;
+  bestSpeed: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
   engineCount: number;
   quantCount: number;
-  lowestMemory: { bytes: number; ram: number | null; vram: number | null; label: string; hardware: string } | null;
-  bestLatency: { ms: number; label: string; hardware: string } | null;
+  lowestMemory: {
+    bytes: number;
+    ram: number | null;
+    vram: number | null;
+    label: string;
+    hardware: string;
+    hardwareKey?: string;
+  } | null;
+  bestLatency: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
 }
 
 export function summarize(
@@ -407,7 +476,9 @@ export function summarize(
   for (const row of [...official, ...community]) {
     const label = modelLabel(row);
     models.add(label);
-    hardware.add(row.hardwareKey);
+    if (!isUnknownHardware(row.hardwareKey, row.hardwareLabel)) {
+      hardware.add(row.hardwareKey);
+    }
     engines.add(dimensionKey(row, "engine"));
     if (row.meta?.quantization) quants.add(dimensionKey(row, "quant"));
     const footprint = memoryFootprint(row);
@@ -418,22 +489,43 @@ export function summarize(
         vram: row.peakGpuMemBytes,
         label,
         hardware: row.hardwareLabel,
+        hardwareKey: row.hardwareKey,
       };
     }
     if (row.latencyP50Ms !== null && (!bestLatency || row.latencyP50Ms < bestLatency.ms)) {
-      bestLatency = { ms: row.latencyP50Ms, label, hardware: row.hardwareLabel };
+      bestLatency = {
+        ms: row.latencyP50Ms,
+        label,
+        hardware: row.hardwareLabel,
+        hardwareKey: row.hardwareKey,
+      };
     }
     if (row.passRate !== null && (!bestPass || row.passRate > bestPass.rate)) {
-      bestPass = { rate: row.passRate, label, hardware: row.hardwareLabel };
+      bestPass = {
+        rate: row.passRate,
+        label,
+        hardware: row.hardwareLabel,
+        hardwareKey: row.hardwareKey,
+      };
     }
     for (const osKey of OS_OPS_KEYS) {
       const rate = osOpsPassRate(row.categoryScores, osKey);
       if (rate !== null && (!bestOsPass[osKey] || rate > bestOsPass[osKey].rate)) {
-        bestOsPass[osKey] = { rate, label, hardware: row.hardwareLabel };
+        bestOsPass[osKey] = {
+          rate,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
       }
     }
     if (row.speed !== null && (!bestSpeed || row.speed > bestSpeed.tps)) {
-      bestSpeed = { tps: row.speed, label, hardware: row.hardwareLabel };
+      bestSpeed = {
+        tps: row.speed,
+        label,
+        hardware: row.hardwareLabel,
+        hardwareKey: row.hardwareKey,
+      };
     }
   }
   return {
@@ -472,5 +564,10 @@ export function hardwareOptions(
   }
   return [...counts.entries(), ...fallbackCounts.entries()]
     .map(([key, count]) => ({ key, label: hw.label(key), count }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => {
+      const aUnknown = isUnknownHardware(a.key, a.label);
+      const bUnknown = isUnknownHardware(b.key, b.label);
+      if (aUnknown !== bUnknown) return aUnknown ? 1 : -1;
+      return a.label.localeCompare(b.label);
+    });
 }
