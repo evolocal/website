@@ -101,7 +101,7 @@ const REPORT_METRIC_COLUMNS =
 const LEGACY_AGGREGATE_COLUMNS =
   "artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, median_tps, p25_tps, p75_tps, median_pass_rate, sample_count, contributor_count, updated_at";
 const AGGREGATE_COLUMNS = `${LEGACY_AGGREGATE_COLUMNS}, median_peak_mem_bytes, median_peak_gpu_mem_bytes, median_latency_p50_ms`;
-const AGGREGATE_PROJECTIONS = [
+export const AGGREGATE_PROJECTIONS = [
   `${AGGREGATE_COLUMNS}, median_category_pass_rates`,
   AGGREGATE_COLUMNS,
   LEGACY_AGGREGATE_COLUMNS,
@@ -109,7 +109,7 @@ const AGGREGATE_PROJECTIONS = [
 const LEGACY_SUBMISSION_COLUMNS =
   "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, visibility, submitter_login, submitter_avatar_url, verified_at, created_at";
 const SUBMISSION_COLUMNS = `${LEGACY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
-const PUBLIC_SUBMISSION_PROJECTIONS = [
+export const PUBLIC_SUBMISSION_PROJECTIONS = [
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher`,
   SUBMISSION_COLUMNS,
@@ -236,39 +236,135 @@ export interface PublicBenchmarksResult {
   submissionTotal: number;
 }
 
+interface CachedPublicBenchmarks {
+  url: string;
+  etag: string;
+  data: PublicBenchmarksResult;
+}
+
+let cachedBenchmarks: CachedPublicBenchmarks | null = null;
+
+export function resetPublicBenchmarksCacheForTests(): void {
+  cachedBenchmarks = null;
+}
+
+function isNonNegativeFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function parsePublicBenchmarksPayload(raw: unknown): PublicBenchmarksResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  if (!Array.isArray(record.aggregates) || !Array.isArray(record.submissions)) return null;
+  if (
+    !isNonNegativeFiniteNumber(record.aggregateTotal) ||
+    !isNonNegativeFiniteNumber(record.submissionTotal)
+  ) {
+    return null;
+  }
+  return {
+    aggregates: record.aggregates as PublicCommunityAggregate[],
+    submissions: record.submissions as PublicBenchmarkSubmission[],
+    aggregateTotal: record.aggregateTotal,
+    submissionTotal: record.submissionTotal,
+  };
+}
+
+async function fetchPublicBenchmarksFromEdge(
+  endpoint: string,
+): Promise<PublicBenchmarksResult | null> {
+  const cached = cachedBenchmarks && cachedBenchmarks.url === endpoint ? cachedBenchmarks : null;
+  const init: RequestInit = {
+    mode: "cors",
+    credentials: "omit",
+  };
+  if (cached) {
+    init.headers = { "If-None-Match": cached.etag };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, init);
+  } catch {
+    return null;
+  }
+
+  if (response.status === 304) {
+    if (!cached) return null;
+    const updatedEtag = response.headers.get("etag")?.trim();
+    if (updatedEtag) {
+      cachedBenchmarks = { url: endpoint, etag: updatedEtag, data: cached.data };
+    }
+    return cached.data;
+  }
+
+  if (response.status !== 200) {
+    return null;
+  }
+
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    return null;
+  }
+
+  const parsed = parsePublicBenchmarksPayload(raw);
+  if (!parsed) {
+    return null;
+  }
+
+  const etag = response.headers.get("etag")?.trim() ?? "";
+  if (etag) {
+    cachedBenchmarks = { url: endpoint, etag, data: parsed };
+  } else if (cachedBenchmarks?.url === endpoint) {
+    cachedBenchmarks = null;
+  }
+  return parsed;
+}
+
 export async function fetchPublicBenchmarks(): Promise<PublicBenchmarksResult> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  if (supabaseUrl) {
+    const endpoint = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/public-benchmarks`;
+    const edgeResult = await fetchPublicBenchmarksFromEdge(endpoint);
+    if (edgeResult) {
+      return edgeResult;
+    }
+  }
+
   const client = getSupabaseBrowserClient();
   if (!client) return { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 0 };
   const [aggregates, submissions] = await Promise.all([
     withColumnFallbacks(AGGREGATE_PROJECTIONS, (columns) =>
       fetchAllPages<PublicCommunityAggregate>(async (from, to, withCount) => {
-      const res = await client
-        .from("public_community_aggregates")
-        .select(columns, withCount ? { count: "exact" } : undefined)
-        .neq("suite", SVG_SUITE)
-        .order("sample_count", { ascending: false })
-        .order("artifact_id")
-        .order("hardware_class")
-        .order("engine")
-        .order("backend")
-        .order("suite")
-        .order("bundle_version")
-        .order("reasoning_mode")
-        .order("speed_metric")
-        .range(from, to);
-      return { data: res.data as PublicCommunityAggregate[] | null, error: res.error, count: res.count };
+        const res = await client
+          .from("public_community_aggregates")
+          .select(columns, withCount ? { count: "exact" } : undefined)
+          .neq("suite", SVG_SUITE)
+          .order("sample_count", { ascending: false })
+          .order("artifact_id")
+          .order("hardware_class")
+          .order("engine")
+          .order("backend")
+          .order("suite")
+          .order("bundle_version")
+          .order("reasoning_mode")
+          .order("speed_metric")
+          .range(from, to);
+        return { data: res.data as PublicCommunityAggregate[] | null, error: res.error, count: res.count };
       }),
     ),
     withColumnFallbacks(PUBLIC_SUBMISSION_PROJECTIONS, (columns) =>
       fetchAllPages<PublicBenchmarkSubmission>(async (from, to, withCount) => {
-      const res = await client
-        .from("public_benchmark_submissions")
-        .select(columns, withCount ? { count: "exact" } : undefined)
-        .neq("suite", SVG_SUITE)
-        .order("verified_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, to);
-      return { data: res.data as PublicBenchmarkSubmission[] | null, error: res.error, count: res.count };
+        const res = await client
+          .from("public_benchmark_submissions")
+          .select(columns, withCount ? { count: "exact" } : undefined)
+          .neq("suite", SVG_SUITE)
+          .order("verified_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to);
+        return { data: res.data as PublicBenchmarkSubmission[] | null, error: res.error, count: res.count };
       }),
     ),
   ]);
