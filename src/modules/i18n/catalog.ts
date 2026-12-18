@@ -8,7 +8,6 @@ import inferenceEn from "../../../content/i18n/tools/inference.en.json";
 import modelsEn from "../../../content/i18n/tools/models.en.json";
 import ragEn from "../../../content/i18n/tools/rag.en.json";
 import resourcesEn from "../../../content/i18n/tools/resources.en.json";
-import topicsEn from "../../../content/i18n/topics.en.json";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { ToolDetail, ToolListItem } from "@/modules/content/queries";
@@ -23,17 +22,9 @@ const toolOverlaySchema = z.object({
   license: z.string().trim().min(1).optional(),
 });
 
-const topicOverlaySchema = z.object({
-  name: z.string().trim().min(1),
-  kicker: z.string().trim().min(1),
-  summary: z.string().trim().min(1),
-});
-
 export type ToolEnOverlay = z.infer<typeof toolOverlaySchema>;
-export type TopicEnOverlay = z.infer<typeof topicOverlaySchema>;
 
 const toolOverlayMapSchema = z.record(z.string(), toolOverlaySchema);
-const topicOverlayMapSchema = z.record(z.string(), topicOverlaySchema);
 
 const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = toolOverlayMapSchema.parse({
   ...agentEn,
@@ -46,23 +37,12 @@ const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = toolOverlayMap
   ...resourcesEn,
 });
 
-const TOPIC_EN_OVERLAYS: Readonly<Record<string, TopicEnOverlay>> =
-  topicOverlayMapSchema.parse(topicsEn);
-
 export function getToolEnOverlay(slug: string): ToolEnOverlay | null {
   return TOOL_EN_OVERLAYS[slug] ?? null;
 }
 
-export function getTopicEnOverlay(slug: string): TopicEnOverlay | null {
-  return TOPIC_EN_OVERLAYS[slug] ?? null;
-}
-
 export function listToolEnOverlaySlugs(): string[] {
   return Object.keys(TOOL_EN_OVERLAYS);
-}
-
-export function listTopicEnOverlaySlugs(): string[] {
-  return Object.keys(TOPIC_EN_OVERLAYS);
 }
 
 export function localizeToolListItem<T extends Pick<ToolListItem, "slug" | "tagline" | "license">>(
@@ -97,27 +77,6 @@ export function localizeToolDetail<
     hardwareNote: overlay.hardwareNote ?? detail.hardwareNote,
     license: overlay.license ?? detail.license,
   };
-}
-
-export function localizeTopicName(
-  slug: string,
-  fallbackName: string,
-  locale: Locale = DEFAULT_LOCALE,
-): string {
-  if (locale === "zh") return fallbackName;
-  return TOPIC_EN_OVERLAYS[slug]?.name ?? fallbackName;
-}
-
-export function localizeTopicMap(
-  topicNames: Record<string, string>,
-  locale: Locale = DEFAULT_LOCALE,
-): Record<string, string> {
-  if (locale === "zh") return topicNames;
-  const localized: Record<string, string> = {};
-  for (const [slug, fallback] of Object.entries(topicNames)) {
-    localized[slug] = localizeTopicName(slug, fallback, "en");
-  }
-  return localized;
 }
 
 export function getToolEnglishSearchFields(

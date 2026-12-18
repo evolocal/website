@@ -1,17 +1,17 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { TOOL_CATEGORY_IDS } from "../src/modules/content/contracts";
 import { seedToolSchema } from "../src/modules/content/seed-schema";
-import { parseTopicFile } from "../src/modules/content/topic-file";
 
-const DRAFTS = "content/seed/drafts";
-const TOOLS_OUT = "content/seed/tools";
-const TOPICS_OUT = "content/seed/topics";
+const DEFAULT_DRAFTS_DIR = "content/seed/drafts";
+const DEFAULT_TOOLS_OUT_DIR = "content/seed/tools";
 
 const TOOL_FILE = /^tools\.([a-z-]+)\.json$/;
-const TOPIC_FILE = /^topic\.([a-z0-9-]+)\.md$/;
 const MAX_ISSUES_SHOWN = 4;
+const MAX_SINGLE_FILE_BYTES = 11_000;
+const MAX_SHARD_BYTES = 9_500;
 
 interface Rejected {
   index: number;
@@ -23,15 +23,57 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function importTools() {
+export function writeCategoryToolFiles(
+  toolsOutDir: string,
+  category: string,
+  tools: readonly unknown[],
+): string[] {
+  const existingPattern = new RegExp(`^${category}(?:-\\d+)?\\.json$`);
+  for (const name of readdirSync(toolsOutDir)) {
+    if (existingPattern.test(name)) unlinkSync(join(toolsOutDir, name));
+  }
+
+  const single = `${JSON.stringify({ tools }, null, 2)}\n`;
+  if (Buffer.byteLength(single, "utf8") <= MAX_SINGLE_FILE_BYTES) {
+    const fileName = `${category}.json`;
+    writeFileSync(join(toolsOutDir, fileName), single, "utf8");
+    return [fileName];
+  }
+
+  const shards: unknown[][] = [];
+  let current: unknown[] = [];
+  for (const tool of tools) {
+    const next = [...current, tool];
+    const nextBytes = Buffer.byteLength(`${JSON.stringify({ tools: next }, null, 2)}\n`, "utf8");
+    if (current.length > 0 && nextBytes > MAX_SHARD_BYTES) {
+      shards.push(current);
+      current = [tool];
+    } else {
+      current = next;
+    }
+  }
+  if (current.length > 0) shards.push(current);
+
+  return shards.map((shard, index) => {
+    const fileName = `${category}-${index + 1}.json`;
+    writeFileSync(join(toolsOutDir, fileName), `${JSON.stringify({ tools: shard }, null, 2)}\n`, "utf8");
+    return fileName;
+  });
+}
+
+export function importTools(
+  draftsDir = DEFAULT_DRAFTS_DIR,
+  toolsOutDir = DEFAULT_TOOLS_OUT_DIR,
+): { accepted: number; rejected: number; writtenFiles: string[] } {
   let accepted = 0;
   let rejected = 0;
+  const writtenFiles: string[] = [];
 
-  for (const file of readdirSync(DRAFTS).filter((name) => TOOL_FILE.test(name)).sort()) {
+  for (const file of readdirSync(draftsDir).filter((name) => TOOL_FILE.test(name)).sort()) {
     const categoryFromFile = TOOL_FILE.exec(file)?.[1] ?? "";
     let data: unknown;
     try {
-      data = JSON.parse(readFileSync(join(DRAFTS, file), "utf8"));
+      data = JSON.parse(readFileSync(join(draftsDir, file), "utf8"));
     } catch (error) {
       console.error(`${file}: 不是合法的 JSON（${error instanceof Error ? error.message : String(error)}）`);
       continue;
@@ -63,42 +105,27 @@ function importTools() {
       passed.push(parsed.data);
     });
 
-    if (passed.length > 0) {
-      writeFileSync(join(TOOLS_OUT, `${fileCategory}.json`), `${JSON.stringify({ tools: passed }, null, 2)}\n`);
-    }
+    const files = passed.length > 0 ? writeCategoryToolFiles(toolsOutDir, fileCategory, passed) : [];
+    writtenFiles.push(...files);
     accepted += passed.length;
     rejected += failed.length;
-    console.log(`${file} → tools/${fileCategory}.json：通过 ${passed.length} 条，退回 ${failed.length} 条`);
+    const targetLabel = files.length > 0 ? files.map((name) => `tools/${name}`).join(", ") : `tools/${fileCategory}.json`;
+    console.log(`${file} → ${targetLabel}：通过 ${passed.length} 条，退回 ${failed.length} 条`);
     for (const item of failed) {
       console.log(`  - 第 ${item.index + 1} 条 ${item.slug || "(没有 slug)"}：${item.issues.slice(0, MAX_ISSUES_SHOWN).join("；")}`);
     }
   }
 
   console.log(`目录条目草稿：通过 ${accepted} 条，退回 ${rejected} 条。`);
+  return { accepted, rejected, writtenFiles };
 }
 
-function importTopics() {
-  let copied = 0;
-
-  for (const file of readdirSync(DRAFTS).filter((name) => TOPIC_FILE.test(name)).sort()) {
-    try {
-      const { meta, missingSections } = parseTopicFile(readFileSync(join(DRAFTS, file), "utf8"));
-      writeFileSync(join(TOPICS_OUT, `${meta.slug}.md`), readFileSync(join(DRAFTS, file), "utf8"));
-      copied += 1;
-      console.log(`${file} → topics/${meta.slug}.md${missingSections.length > 0 ? `（缺少小节：${missingSections.join("、")}）` : ""}`);
-    } catch (error) {
-      console.error(`${file}: 不采用，${error instanceof Error ? error.message : String(error)}`);
-    }
+const isEntrypoint = Boolean(process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url));
+if (isEntrypoint) {
+  if (!existsSync(DEFAULT_DRAFTS_DIR)) {
+    console.log(`没有 ${DEFAULT_DRAFTS_DIR} 目录，没有可导入的草稿。`);
+  } else {
+    mkdirSync(DEFAULT_TOOLS_OUT_DIR, { recursive: true });
+    importTools();
   }
-
-  console.log(`专题草稿：采用 ${copied} 篇。`);
-}
-
-if (!existsSync(DRAFTS)) {
-  console.log(`没有 ${DRAFTS} 目录，没有可导入的草稿。`);
-} else {
-  mkdirSync(TOOLS_OUT, { recursive: true });
-  mkdirSync(TOPICS_OUT, { recursive: true });
-  importTools();
-  importTopics();
 }

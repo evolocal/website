@@ -6,11 +6,7 @@
       "url": "https://ollama.com/blog/rss.xml",
       "homeUrl": "https://ollama.com/blog",
       "trust": "official",
-      "autoApprove": true,
-      "topicHints": [
-        "inference-engines",
-        "getting-started"
-      ]
+      "autoApprove": true
     },
     {
       "name": "Ollama",
@@ -18,10 +14,7 @@
       "url": "https://github.com/ollama/ollama/releases.atom",
       "homeUrl": "https://github.com/ollama/ollama/releases",
       "trust": "official",
-      "autoApprove": true,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": true
     },
     {
       "name": "vLLM",
@@ -29,10 +22,7 @@
       "url": "https://github.com/vllm-project/vllm/releases.atom",
       "homeUrl": "https://github.com/vllm-project/vllm/releases",
       "trust": "official",
-      "autoApprove": true,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": true
     },
     {
       "name": "Qwen 官方博客",
@@ -48,11 +38,7 @@
       "url": "https://lmstudio.ai/rss.xml",
       "homeUrl": "https://lmstudio.ai/blog",
       "trust": "official",
-      "autoApprove": true,
-      "topicHints": [
-        "inference-engines",
-        "getting-started"
-      ]
+      "autoApprove": true
     },
     {
       "name": "Apple 机器学习研究",
@@ -60,10 +46,7 @@
       "url": "https://machinelearning.apple.com/rss.xml",
       "homeUrl": "https://machinelearning.apple.com/",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "hardware-guide"
-      ]
+      "autoApprove": false
     },
     {
       "name": "ComfyUI 博客",
@@ -71,10 +54,7 @@
       "url": "https://blog.comfy.org/feed/",
       "homeUrl": "https://blog.comfy.org/",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-image-generation"
-      ]
+      "autoApprove": false
     },
     {
       "name": "Open WebUI",
@@ -82,10 +62,7 @@
       "url": "https://github.com/open-webui/open-webui/releases.atom",
       "homeUrl": "https://github.com/open-webui/open-webui/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-rag"
-      ]
+      "autoApprove": false
     },
     {
       "name": "ComfyUI",
@@ -93,10 +70,7 @@
       "url": "https://github.com/Comfy-Org/ComfyUI/releases.atom",
       "homeUrl": "https://github.com/Comfy-Org/ComfyUI/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-image-generation"
-      ]
+      "autoApprove": false
     },
     {
       "name": "MLX",
@@ -104,11 +78,7 @@
       "url": "https://github.com/ml-explore/mlx/releases.atom",
       "homeUrl": "https://github.com/ml-explore/mlx/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines",
-        "hardware-guide"
-      ]
+      "autoApprove": false
     },
     {
       "name": "SGLang",
@@ -116,10 +86,7 @@
       "url": "https://github.com/sgl-project/sglang/releases.atom",
       "homeUrl": "https://github.com/sgl-project/sglang/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "KoboldCpp",
@@ -127,10 +94,7 @@
       "url": "https://github.com/LostRuins/koboldcpp/releases.atom",
       "homeUrl": "https://github.com/LostRuins/koboldcpp/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "LocalAI",
@@ -138,10 +102,7 @@
       "url": "https://github.com/mudler/LocalAI/releases.atom",
       "homeUrl": "https://github.com/mudler/LocalAI/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "whisper.cpp",
@@ -149,10 +110,7 @@
       "url": "https://github.com/ggml-org/whisper.cpp/releases.atom",
       "homeUrl": "https://github.com/ggml-org/whisper.cpp/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-speech"
-      ]
+      "autoApprove": false
     },
     {
       "name": "Aider",
@@ -160,10 +118,7 @@
       "url": "https://github.com/Aider-AI/aider/releases.atom",
       "homeUrl": "https://github.com/Aider-AI/aider/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-coding-agents"
-      ]
+      "autoApprove": false
     },
     {
       "name": "AnythingLLM",
@@ -171,10 +126,7 @@
       "url": "https://github.com/Mintplex-Labs/anything-llm/releases.atom",
       "homeUrl": "https://github.com/Mintplex-Labs/anything-llm/releases",
       "trust": "official",
-      "autoApprove": false,
-      "topicHints": [
-        "local-rag"
-      ]
+      "autoApprove": false
     },
     {
       "name": "Hugging Face 博客",
@@ -250,10 +202,7 @@
       "query": "ollama",
       "homeUrl": "https://news.ycombinator.com/",
       "trust": "community",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "Hacker News：llama.cpp",
@@ -261,10 +210,7 @@
       "query": "llama.cpp",
       "homeUrl": "https://news.ycombinator.com/",
       "trust": "community",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "Hacker News：local AI",
@@ -280,10 +226,7 @@
       "query": "self-hosted LLM",
       "homeUrl": "https://news.ycombinator.com/",
       "trust": "community",
-      "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ]
+      "autoApprove": false
     },
     {
       "name": "arXiv：本地大模型",
@@ -292,10 +235,7 @@
       "homeUrl": "https://arxiv.org/list/cs.CL/recent",
       "trust": "community",
       "autoApprove": false,
-      "topicHints": [
-        "inference-engines"
-      ],
-      "minScore": 7
+      "minScore": 6
     },
     {
       "name": "arXiv：端侧语言模型",
@@ -304,10 +244,7 @@
       "homeUrl": "https://arxiv.org/list/cs.CL/recent",
       "trust": "community",
       "autoApprove": false,
-      "topicHints": [
-        "hardware-guide"
-      ],
-      "minScore": 7
+      "minScore": 6
     },
     {
       "name": "arXiv：大模型量化",
@@ -316,10 +253,7 @@
       "homeUrl": "https://arxiv.org/list/cs.CL/recent",
       "trust": "community",
       "autoApprove": false,
-      "topicHints": [
-        "quantization-formats"
-      ],
-      "minScore": 7
+      "minScore": 6
     }
   ]
 }

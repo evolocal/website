@@ -17,6 +17,7 @@ import {
 } from "@/modules/admin/client-api";
 import type { AdminBenchmarkRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
+import { isUnknownHardware } from "@/modules/community/benchmark-rows";
 import {
   SUBMISSION_STATUSES,
   SUBMISSION_STATUS_LABEL,
@@ -35,7 +36,7 @@ const TRUST_LABELS: Record<UserTrustLevel, string> = {
   blocked: "blocked（禁止提交）",
 };
 
-function BenchmarkCard({
+export function BenchmarkCard({
   item,
   onMutated,
 }: {
@@ -45,6 +46,7 @@ function BenchmarkCard({
   const [reason, setReason] = useState(item.reject_reason ?? "");
   const [trust, setTrust] = useState<UserTrustLevel>(item.trust_level);
   const [busy, setBusy] = useState(false);
+  const unknownHardware = isUnknownHardware(item.hardware_class, item.hardware_label);
 
   const run = async (fn: () => Promise<{ message: string }>) => {
     setBusy(true);
@@ -75,6 +77,11 @@ function BenchmarkCard({
               unmatched_local
             </span>
           )}
+          {unknownHardware && (
+            <span className="border border-amber px-inset-micro-x py-inset-micro-y font-mono text-xs text-amber">
+              未识别硬件 · 不参与聚合
+            </span>
+          )}
         </div>
         <span className="font-mono text-xs text-ink-3">
           @{item.github_login} · {SUBMISSION_VISIBILITY_LABEL[item.visibility]} · {formatDateTime(item.created_at)}
@@ -84,9 +91,14 @@ function BenchmarkCard({
       <dl className="mt-3 grid grid-cols-2 gap-3 border border-rule p-3 font-mono text-xs sm:grid-cols-4">
         <div>
           <dt className="text-ink-3">硬件</dt>
-          <dd className="mt-1 text-ink">
+          <dd className={`mt-1 ${unknownHardware ? "text-amber" : "text-ink"}`}>
             {item.hardware_label} ({item.hardware_class})
           </dd>
+          {unknownHardware && (
+            <dd className="mt-1 text-[11px] leading-snug text-amber">
+              不计入社区同硬件聚合；建议确认是否来自旧版 InferYard
+            </dd>
+          )}
         </div>
         <div>
           <dt className="text-ink-3">速度 ({item.speed_metric})</dt>

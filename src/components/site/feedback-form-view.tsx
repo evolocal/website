@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { FeedbackScreenshotPicker } from "@/components/site/feedback-screenshot-picker";
 import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/forms";
 import type { Locale } from "@/lib/i18n/config";
@@ -51,6 +52,8 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
   const [osPlatform, setOsPlatform] = useState("");
   const [hardwareLabel, setHardwareLabel] = useState("");
   const [showEnv, setShowEnv] = useState(false);
+  const [screenshots, setScreenshots] = useState<File[]>([]);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +147,14 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             <dt className="text-ink-3">{t.receiptStatusLabel}</dt>
             <dd className="mt-1 text-amber">{getFeedbackStatusLabel(receipt.result.status, locale)}</dd>
           </div>
+          {(receipt.result.attachments_count ?? 0) > 0 && (
+            <div>
+              <dt className="text-ink-3">{t.receiptAttachmentsLabel}</dt>
+              <dd className="mt-1 text-ink">
+                {t.receiptAttachmentsValue(receipt.result.attachments_count ?? 0)}
+              </dd>
+            </div>
+          )}
         </dl>
         <p className="mt-4 text-sm text-ink-2">{t.receiptDesc}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -158,6 +169,8 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
               setTitle("");
               setDescription("");
               setErrorCode("");
+              setScreenshots([]);
+              setScreenshotError(null);
               setError(null);
             }}
           >
@@ -204,6 +217,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
     }
     setSubmitting(true);
     setError(null);
+    setScreenshotError(null);
     try {
       const result = await submitFeedbackTicket(
         {
@@ -220,6 +234,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
           diagnostics: null,
         },
         locale,
+        { screenshots },
       );
       setReceipt({ result, title: trimmedTitle, category });
     } catch (err) {
@@ -315,6 +330,15 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
             className="mt-rel-tight"
           />
         </Field>
+
+        <FeedbackScreenshotPicker
+          files={screenshots}
+          onChange={setScreenshots}
+          error={screenshotError}
+          onError={setScreenshotError}
+          disabled={submitting}
+          locale={locale}
+        />
 
         <div className="border-t border-rule pt-4">
           <button

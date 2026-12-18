@@ -9,7 +9,7 @@ import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
 import { DocsOutline } from "@/components/docs/docs-outline";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
-import { TopicMarkdown } from "@/components/ui/markdown";
+import { ArticleMarkdown } from "@/components/ui/markdown";
 import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
@@ -220,7 +220,7 @@ export async function BlogPostPageView({
 
         <div className="blog-grid mt-8">
           <article className="blog-article-main">
-            <TopicMarkdown markdown={post.body} assetBasePath={`/blog/${post.slug}`} locale={locale} />
+            <ArticleMarkdown markdown={post.body} assetBasePath={`/blog/${post.slug}`} locale={locale} />
 
             <footer className="blog-footer">
               <div className="blog-footer__bar">

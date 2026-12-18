@@ -1,6 +1,6 @@
 import { and, count, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
 
-import { feedItems, getDatabase, ingestRuns, sources, tools, topics } from "@/db";
+import { feedItems, getDatabase, ingestRuns, sources, tools } from "@/db";
 import type { FeedItemStatus, FeedItemType } from "@/modules/content/contracts";
 
 export const ADMIN_PAGE_SIZE = 20;
@@ -88,26 +88,6 @@ export async function listAdminTools(params: { page: number; category?: string; 
     getDatabase().select({ total: count() }).from(tools).where(where),
   ]);
   return { items, total: totals[0]?.total ?? 0 };
-}
-
-export async function getAdminTopic(id: number) {
-  const rows = await getDatabase().select().from(topics).where(eq(topics.id, id)).limit(1);
-  return rows[0] ?? null;
-}
-
-export async function listAdminTopics() {
-  return getDatabase()
-    .select({
-      id: topics.id,
-      slug: topics.slug,
-      name: topics.name,
-      kicker: topics.kicker,
-      published: topics.published,
-      sortOrder: topics.sortOrder,
-      updatedAt: topics.updatedAt,
-    })
-    .from(topics)
-    .orderBy(topics.sortOrder, topics.id);
 }
 
 export const listAdminSources = () => getDatabase().select().from(sources).orderBy(sources.id);

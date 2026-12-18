@@ -25,7 +25,7 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
     {
       heading: t.inferyardHeading,
       links: [
-        { href: localizePath("/#inferyard", locale), label: t.inferyardIntro },
+        { href: localizePath("/tools/inferyard", locale), label: t.inferyardIntro },
         { href: INFERYARD_DOWNLOAD_URL, label: t.downloadStudio, external: true },
         { href: INFERYARD_REPO_URL, label: t.github, external: true },
       ],

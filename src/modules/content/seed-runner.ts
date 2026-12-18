@@ -2,14 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { count, inArray, notInArray, sql } from "drizzle-orm";
 
-import { sources, tools, topics, type Database } from "@/db";
+import { sources, tools, type Database } from "@/db";
 
-import { toolContentValues, topicContentValues } from "./content-values";
-import { TOPIC_SLUGS, type TopicSlug } from "./contracts";
-import { extractRefs } from "./markdown";
+import { toolContentValues } from "./content-values";
 import { seedSourcesFileSchema, seedToolsFileSchema, type SeedSource } from "./seed-schema";
-import { parseTopicFile } from "./topic-file";
-import { UNLISTED_TOOL_NAMES } from "./unlisted-names";
 
 export interface SeedOptions {
   update: boolean;
@@ -23,8 +19,6 @@ export interface SeedOptions {
 export interface LoadedSeedBundle {
   sources: SeedSource[];
   tools: Array<typeof tools.$inferInsert>;
-  topics: Array<typeof topics.$inferInsert>;
-  warnings: string[];
 }
 
 export interface SeedExecutionReport {
@@ -36,10 +30,8 @@ export interface SeedExecutionReport {
     unchanged: string[];
     pruned: string[];
   };
-  topics: { added: number; updated: number; unchanged: number };
   verified: {
     toolCount: number;
-    topicCount: number;
     sourceCount: number;
   } | null;
 }
@@ -95,7 +87,7 @@ export const SEED_USAGE = [
   "用法：npm run db:seed -- [选项]",
   "",
   "选项：",
-  "  --update      覆盖更新数据库中已存在的种子工具与专题（默认仅插入新条目）",
+  "  --update      覆盖更新数据库中已存在的种子工具（默认仅插入新条目）",
   "  --prune       在同一事务中删除数据库中不在当前种子目录里的旧工具条目",
   "  --dry-run     只读预演：列出待新增、更新、删除的条目，不写入数据库",
   "  --out=<file>  离线生成标准 SQL 文件（搭配 --dry-run 生成只读预演 SQL），供 npx supabase db query 执行",
@@ -123,41 +115,10 @@ function failValidation(label: string, issues: Array<{ path: PropertyKey[]; mess
   throw new Error(`${label} 不合法：\n  ${detail}`);
 }
 
-// 在开启数据库事务之前完成全部磁盘读取、Zod 校验与内链检查，确保事务短小不占连接。
+// 在开启数据库事务之前完成全部磁盘读取与 Zod 校验，确保事务短小不占连接。
 export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
-  const warnings: string[] = [];
-
   const parsedSources = seedSourcesFileSchema.safeParse(readJson<unknown>(join(seedDir, "sources.json")));
   if (!parsedSources.success) failValidation("sources.json", parsedSources.error.issues);
-
-  const topicsDir = join(seedDir, "topics");
-  const topicFiles = readdirSync(topicsDir)
-    .filter((name) => name.endsWith(".md"))
-    .sort();
-  const topicLinks = new Map<string, TopicSlug[]>();
-  const topicRefs = new Array<{ file: string; toolSlug: string }>();
-  const topicRows: Array<typeof topics.$inferInsert> = [];
-
-  for (const file of topicFiles) {
-    const { meta, body, missingSections } = parseTopicFile(readFileSync(join(topicsDir, file), "utf8"));
-    const topicSlug = TOPIC_SLUGS.find((slug) => slug === meta.slug);
-    if (!topicSlug) throw new Error(`${file} 的专题 slug 不在 TOPIC_SLUGS 里：${meta.slug}`);
-    if (missingSections.length > 0) {
-      warnings.push(`专题 ${meta.slug} 缺少小节：${missingSections.join("、")}`);
-    }
-    for (const toolSlug of extractRefs(body).tools) {
-      topicLinks.set(toolSlug, [...(topicLinks.get(toolSlug) ?? []), topicSlug]);
-      topicRefs.push({ file, toolSlug });
-    }
-    topicRows.push(
-      topicContentValues({
-        ...meta,
-        body,
-        sortOrder: Math.max(0, TOPIC_SLUGS.indexOf(topicSlug)),
-        updatedAt: new Date(`${meta.updatedAt}T00:00:00Z`),
-      }),
-    );
-  }
 
   const toolsDir = join(seedDir, "tools");
   const toolFiles = readdirSync(toolsDir)
@@ -175,30 +136,18 @@ export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
       }
       seenSlugs.set(tool.slug, file);
 
-      const mergedTopics = [...new Set([...tool.topicSlugs, ...(topicLinks.get(tool.slug) ?? [])])].sort(
-        (a, b) => TOPIC_SLUGS.indexOf(a as TopicSlug) - TOPIC_SLUGS.indexOf(b as TopicSlug),
-      );
       toolRows.push(
         toolContentValues({
           ...tool,
-          topicSlugs: mergedTopics,
           verifiedAt: new Date(`${tool.verifiedAt}T00:00:00Z`),
         }),
       );
     }
   }
 
-  for (const { file, toolSlug } of topicRefs) {
-    if (!seenSlugs.has(toolSlug) && !(toolSlug in UNLISTED_TOOL_NAMES)) {
-      throw new Error(`${file} 包含无效工具引用 [[tool:${toolSlug}]]`);
-    }
-  }
-
   return {
     sources: parsedSources.data.sources,
     tools: toolRows,
-    topics: topicRows,
-    warnings,
   };
 }
 
@@ -213,7 +162,6 @@ async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: 
   // 在事务内 db 对应单个 pg.Client，顺序执行避免单连接并发查询触发 pg 弃用告警。
   const existingSources = await db.select({ type: sources.type, url: sources.url, query: sources.query }).from(sources);
   const existingTools = await db.select({ slug: tools.slug }).from(tools);
-  const existingTopics = await db.select({ slug: topics.slug }).from(topics);
 
   const knownSourceKeys = new Set(existingSources.map((s) => `${s.type}|${s.url ?? ""}|${s.query ?? ""}`));
   const sourcesToInsert: Array<typeof sources.$inferInsert> = [];
@@ -229,7 +177,6 @@ async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: 
       homeUrl: source.homeUrl ?? null,
       trust: source.trust,
       autoApprove: source.autoApprove,
-      topicHints: source.topicHints,
       minScore: source.minScore ?? null,
       note: source.note ?? null,
     });
@@ -243,10 +190,6 @@ async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: 
     ? [...existingToolSlugs].filter((slug) => !seedToolSlugs.has(slug)).sort()
     : [];
 
-  const existingTopicSlugs = new Set(existingTopics.map((row) => row.slug));
-  const topicsAdded = bundle.topics.filter((row) => !existingTopicSlugs.has(row.slug)).length;
-  const topicsMatched = bundle.topics.length - topicsAdded;
-
   return {
     existingSourceCount: existingSources.length,
     sourcesToInsert,
@@ -254,9 +197,6 @@ async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: 
     toolsUpdated: options.update ? toolsMatched : [],
     toolsUnchanged: options.update ? [] : toolsMatched,
     toolsToPrune,
-    topicsAdded,
-    topicsUpdated: options.update ? topicsMatched : 0,
-    topicsUnchanged: options.update ? 0 : topicsMatched,
   };
 }
 
@@ -295,7 +235,6 @@ async function applyInTransaction(
             repoUrl: sql`excluded.repo_url`,
             repoFullName: sql`excluded.repo_full_name`,
             docsUrl: sql`excluded.docs_url`,
-            topicSlugs: sql`excluded.topic_slugs`,
             featured: sql`excluded.featured`,
             published: sql`excluded.published`,
             verifiedAt: sql`excluded.verified_at`,
@@ -322,30 +261,6 @@ async function applyInTransaction(
     prunedSlugs = deleted.map((row) => row.slug).sort();
   }
 
-  if (bundle.topics.length > 0) {
-    if (options.update) {
-      await tx
-        .insert(topics)
-        .values(bundle.topics)
-        .onConflictDoUpdate({
-          target: topics.slug,
-          set: {
-            name: sql`excluded.name`,
-            kicker: sql`excluded.kicker`,
-            summary: sql`excluded.summary`,
-            body: sql`excluded.body`,
-            sortOrder: sql`excluded.sort_order`,
-            published: sql`excluded.published`,
-            searchTitle: sql`excluded.search_title`,
-            searchBody: sql`excluded.search_body`,
-            updatedAt: sql`excluded.updated_at`,
-          },
-        });
-    } else {
-      await tx.insert(topics).values(bundle.topics).onConflictDoNothing({ target: topics.slug });
-    }
-  }
-
   return {
     sources: { added: plan.sourcesToInsert.length, existing: plan.existingSourceCount },
     tools: {
@@ -353,11 +268,6 @@ async function applyInTransaction(
       updated: plan.toolsUpdated,
       unchanged: plan.toolsUnchanged,
       pruned: prunedSlugs,
-    },
-    topics: {
-      added: plan.topicsAdded,
-      updated: plan.topicsUpdated,
-      unchanged: plan.topicsUnchanged,
     },
   };
 }
@@ -368,9 +278,8 @@ async function verifySeededDatabase(
   options: Pick<SeedOptions, "prune">,
 ) {
   const seedToolSlugs = bundle.tools.map((row) => row.slug);
-  const [[toolTotal], [topicTotal], [sourceTotal], matchedTools] = await Promise.all([
+  const [[toolTotal], [sourceTotal], matchedTools] = await Promise.all([
     db.select({ n: count() }).from(tools),
-    db.select({ n: count() }).from(topics),
     db.select({ n: count() }).from(sources),
     seedToolSlugs.length > 0
       ? db.select({ slug: tools.slug }).from(tools).where(inArray(tools.slug, seedToolSlugs))
@@ -390,7 +299,6 @@ async function verifySeededDatabase(
 
   return {
     toolCount,
-    topicCount: topicTotal?.n ?? 0,
     sourceCount: sourceTotal?.n ?? 0,
   };
 }
@@ -410,11 +318,6 @@ export async function runSeed(
         updated: plan.toolsUpdated,
         unchanged: plan.toolsUnchanged,
         pruned: plan.toolsToPrune,
-      },
-      topics: {
-        added: plan.topicsAdded,
-        updated: plan.topicsUpdated,
-        unchanged: plan.topicsUnchanged,
       },
       verified: null,
     };

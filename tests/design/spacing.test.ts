@@ -119,7 +119,6 @@ describe("Gestalt 4px spacing token system", () => {
 
     for (const layoutKey of [
       "--layout-container",
-      "--layout-container-reading",
       "--layout-nav-height",
       "--layout-sticky-top",
       "--layout-bottom-bar-height",
@@ -130,7 +129,6 @@ describe("Gestalt 4px spacing token system", () => {
     }
 
     expect(resolvePx(base["--layout-container"]!, base)).toBe(1440);
-    expect(resolvePx(base["--layout-container-reading"]!, base)).toBe(1152);
     expect(resolvePx(base["--space-inset-page-x"]!, base)).toBe(16);
 
     const mediaByCondition = new Map(mediaBlocks.map((b) => [b.condition, b.tokens]));
@@ -290,9 +288,15 @@ describe("Gestalt 4px spacing token system", () => {
     expect(violations).toEqual([]);
   });
 
-  it("keeps globals.css under 500 lines and supports tailwind-merge for semantic spacing utilities", () => {
-    const globalsLines = readFileSync(GLOBALS_CSS_PATH, "utf8").split("\n").length;
+  it("keeps globals.css under 500 lines, aligns blog-shell & spec-table, and supports tailwind-merge for semantic spacing utilities", () => {
+    const globalsCss = readFileSync(GLOBALS_CSS_PATH, "utf8");
+    const globalsLines = globalsCss.split("\n").length;
     expect(globalsLines).toBeLessThanOrEqual(500);
+    expect(globalsCss).toMatch(/\.spec-table th,\s*\.spec-table td\s*\{[\s\S]*?vertical-align:\s*baseline;/);
+    expect(globalsCss).toMatch(/\.spec-table th\[scope="row"\]\s*\{[\s\S]*?padding-left:\s*0;/);
+    const blogLayoutCss = readFileSync(path.join(SRC_DIR, "components", "blog", "blog-layout.css"), "utf8");
+    expect(blogLayoutCss).toMatch(/\.blog-shell\s*\{[\s\S]*?max-width:\s*var\(--layout-container\);/);
+    expect(blogLayoutCss).toMatch(/\.blog-shell\s*\{[\s\S]*?padding:\s*var\(--space-inset-page-y\)\s+var\(--space-inset-page-x\)\s+0;/);
     expect(cn("px-inset-control-x", "px-4")).toBe("px-4");
     expect(cn("gap-rel-tight", "gap-rel-block")).toBe("gap-rel-block");
     expect(cn("py-inset-row-y", "py-2")).toBe("py-2");

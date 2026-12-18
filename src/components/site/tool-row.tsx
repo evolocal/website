@@ -8,9 +8,29 @@ import { localizePath } from "@/lib/i18n/routing";
 import { getHardwareLabel, PLATFORM_LABELS, type Platform } from "@/modules/content/contracts";
 import type { ToolListItem } from "@/modules/content/queries";
 import { localizeToolListItem } from "@/modules/i18n/catalog";
+import { MAX_QUERY_TOKENS, tokenize } from "@/modules/search/tokenize";
+
+export function hasVisibleToolMatch(
+  tool: Pick<ToolListItem, "slug" | "name" | "tagline" | "license">,
+  query: string,
+  locale: Locale = DEFAULT_LOCALE,
+): boolean {
+  const queryTokens = [...new Set(tokenize(query))].slice(0, MAX_QUERY_TOKENS);
+  if (queryTokens.length === 0) return true;
+
+  const localized = localizeToolListItem(tool, locale);
+  const visibleText = `${tool.name} ${localized.tagline}`.normalize("NFKC").toLowerCase();
+  const visibleTokens = tokenize(visibleText);
+
+  return queryTokens.some(
+    (token) =>
+      (token.length === 1 && visibleText.includes(token)) ||
+      visibleTokens.some((word) => word.startsWith(token)),
+  );
+}
 
 export function shortLicense(license: string): string {
-  return license.split(/[（(]/)[0]?.trim() || license;
+  return license.split(/[（(;；]/)[0]?.trim() || license;
 }
 
 export function platformSummary(
@@ -40,9 +60,13 @@ export function ToolFolio({
 
   if (mode === "short") {
     return (
-      <span className="block">
-        {license} · {hardware}
-      </span>
+      <>
+        <span className="block @md:hidden">
+          {license} · {hardware}
+        </span>
+        <span className="hidden text-pretty @md:block @md:leading-6">{license}</span>
+        <span className="hidden @md:mt-rel-atomic @md:block @md:leading-5">{hardware}</span>
+      </>
     );
   }
   return (
@@ -61,10 +85,12 @@ export function ToolRow({
   tool,
   compact = false,
   locale = DEFAULT_LOCALE,
+  matchHint,
 }: {
   tool: ToolListItem;
   compact?: boolean;
   locale?: Locale;
+  matchHint?: string;
 }) {
   const localized = localizeToolListItem(tool, locale);
   return (
@@ -76,6 +102,11 @@ export function ToolRow({
       folio={<ToolFolio tool={localized} mode={compact ? "short" : "full"} locale={locale} />}
     >
       {localized.tagline}
+      {matchHint && (
+        <span className="mt-rel-atomic block font-mono text-xs leading-5 text-ink-3">
+          {matchHint}
+        </span>
+      )}
     </ListRow>
   );
 }

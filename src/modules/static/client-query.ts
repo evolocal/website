@@ -95,7 +95,6 @@ export function queryStaticTools(
     if (filters.pricing && tool.pricing !== filters.pricing) continue;
     if (filters.hardware && tool.hardware !== filters.hardware) continue;
     if (filters.open && tool.isOpenSource !== (filters.open === "true")) continue;
-    if (filters.topic && !tool.topicSlugs.includes(filters.topic)) continue;
 
     let score = 0;
     if (groups.length > 0) {
@@ -141,7 +140,6 @@ export function queryStaticFeed(
   pageSize: number = STATIC_PAGE_SIZE.feed,
 ): { items: FeedItemListItem[]; total: number } {
   const matched = allItems.filter((item) => {
-    if (filters.topic && !item.topicSlugs.includes(filters.topic)) return false;
     if (filters.source && item.sourceId !== filters.source) return false;
     if (filters.type && item.itemType !== filters.type) return false;
     return true;

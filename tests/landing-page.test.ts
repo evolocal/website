@@ -32,12 +32,12 @@ describe("官网首页（默认英文 + /zh 中文）", () => {
     }
     expect(hero.find('a[href="/zh/directory"]')).toHaveLength(1);
     expect(hero.find('a[href="/zh/benchmarks"]')).toHaveLength(1);
-    expect($zh('footer a[href="/zh#inferyard"]')).toHaveLength(1);
+    expect($zh('footer a[href="/zh/tools/inferyard"]')).toHaveLength(1);
   });
 
-  it("从首页和页脚进入社区项目，提供 GitHub Star、Studio 下载和实测榜单入口", () => {
+  it("从首页和页脚进入社区项目，提供 GitHub Star、Studio 下载、项目详情和实测榜单入口", () => {
     expect($('main a[href="#inferyard"]').text()).toContain("InferYard");
-    expect($('footer a[href="/#inferyard"]')).toHaveLength(1);
+    expect($('footer a[href="/tools/inferyard"]')).toHaveLength(1);
     const section = $("main section#inferyard");
     expect(section.find("h2").text()).toContain("InferYard");
     expect(section.find("p").text()).toContain("EvoLocal Lab community");
@@ -45,6 +45,8 @@ describe("官网首页（默认英文 + /zh 中文）", () => {
     expect($zh("main section#inferyard p").text()).toContain("inferyard CLI");
     expect(section.find(`a[href="${INFERYARD_REPO_URL}"]`).text()).toContain("Star on GitHub");
     expect(section.find(`a[href="${INFERYARD_DOWNLOAD_URL}"]`)).toHaveLength(1);
+    expect(section.find('a[href="/tools/inferyard"]')).toHaveLength(1);
+    expect($zh('main section#inferyard a[href="/zh/tools/inferyard"]')).toHaveLength(1);
     expect(section.find('a[href="/benchmarks"]')).toHaveLength(1);
   });
 

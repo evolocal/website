@@ -1,3 +1,2 @@
 drizzle/meta/*_snapshot.json linguist-generated=true
 content/blog/**/*.md token-limit-ignore
-content/seed/topics/*.md token-limit-ignore

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { FeedbackAttachmentGallery } from "@/components/site/feedback-attachment-gallery";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
@@ -15,6 +16,7 @@ import { asRoute } from "@/lib/routes";
 import {
   closeMyFeedbackTicket,
   deleteMyFeedbackTicket,
+  fetchMyFeedbackAttachmentUrls,
 } from "@/modules/community/feedback-client-api";
 import {
   getFeedbackCategoryLabel,
@@ -58,12 +60,20 @@ function FeedbackTicketRow({
   item,
   highlighted,
   locale,
+  attachmentUrls,
+  attachmentsLoading,
+  attachmentsError,
+  onRetryAttachments,
   onUpdated,
   onDeleted,
 }: {
   item: MyFeedbackTicket;
   highlighted: boolean;
   locale: Locale;
+  attachmentUrls: Record<string, string>;
+  attachmentsLoading: boolean;
+  attachmentsError: string | null;
+  onRetryAttachments: () => void;
   onUpdated: (next: MyFeedbackTicket) => void;
   onDeleted: () => void;
 }) {
@@ -153,6 +163,19 @@ function FeedbackTicketRow({
         <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-ink-2">
           {item.description}
         </p>
+      )}
+
+      {item.attachments.length > 0 && (
+        <div className="mt-4">
+          <FeedbackAttachmentGallery
+            attachments={item.attachments}
+            urls={attachmentUrls}
+            loading={attachmentsLoading}
+            error={attachmentsError}
+            locale={locale}
+            onRetry={onRetryAttachments}
+          />
+        </div>
       )}
 
       {hasDiagnostics && (
@@ -299,6 +322,55 @@ export function MyFeedbackSection({
   const feedbackHref = localizePath("/feedback", locale);
 
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [attachmentReloadSeq, setAttachmentReloadSeq] = useState(0);
+  const [attachmentState, setAttachmentState] = useState<{
+    key: string;
+    urls: Record<string, string>;
+    error: string | null;
+  }>({ key: "", urls: {}, error: null });
+
+  const attachmentPathsKey = tickets
+    .flatMap((ticket) => ticket.attachments.map((att) => att.path))
+    .join("\n");
+  const attachmentRequestKey = attachmentPathsKey
+    ? `${attachmentPathsKey}\0${attachmentReloadSeq}`
+    : "";
+
+  useEffect(() => {
+    if (!attachmentPathsKey) return;
+    const paths = attachmentPathsKey.split("\n").filter(Boolean);
+    if (paths.length === 0) return;
+
+    let cancelled = false;
+    void fetchMyFeedbackAttachmentUrls(paths, locale)
+      .then((urls) => {
+        if (!cancelled) {
+          setAttachmentState({ key: attachmentRequestKey, urls, error: null });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAttachmentState({
+            key: attachmentRequestKey,
+            urls: {},
+            error:
+              err instanceof Error
+                ? err.message
+                : getCommunityFeedbackMessages(locale).api.attachmentUrlsFailed,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attachmentPathsKey, attachmentRequestKey, locale]);
+
+  const attachmentsLoading =
+    Boolean(attachmentRequestKey) && attachmentState.key !== attachmentRequestKey;
+  const attachmentUrls =
+    attachmentState.key === attachmentRequestKey ? attachmentState.urls : {};
+  const attachmentsError =
+    attachmentState.key === attachmentRequestKey ? attachmentState.error : null;
 
   useEffect(() => {
     const syncHash = () => {
@@ -351,6 +423,10 @@ export function MyFeedbackSection({
               item={item}
               highlighted={highlightedId === item.id}
               locale={locale}
+              attachmentUrls={attachmentUrls}
+              attachmentsLoading={attachmentsLoading}
+              attachmentsError={attachmentsError}
+              onRetryAttachments={() => setAttachmentReloadSeq((seq) => seq + 1)}
               onUpdated={onUpdated}
               onDeleted={() => onDeleted(item.id)}
             />

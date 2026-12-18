@@ -4,6 +4,7 @@ import { LandingEntries } from "@/components/landing/landing-entries";
 import { LandingHero } from "@/components/landing/landing-hero";
 import { LandingInferYard } from "@/components/landing/landing-inferyard";
 import { HardwareComparison } from "@/components/landing/landing-sections";
+import { LandingPartners } from "@/components/site/partner-communities";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { JsonLd } from "@/components/ui/json-ld";
@@ -68,6 +69,7 @@ export function HomePageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = 
         <LandingEntries locale={locale} />
         <LandingInferYard locale={locale} />
         <HardwareComparison locale={locale} />
+        <LandingPartners locale={locale} />
       </main>
 
       <SiteFooter locale={locale} />

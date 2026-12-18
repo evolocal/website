@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/forms";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
-import { intlLocale, type Locale } from "@/lib/i18n/config";
+import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { localizePath } from "@/lib/i18n/routing";
@@ -25,7 +25,6 @@ import {
   type Params,
 } from "@/modules/content/filters";
 import type { FeedFacets, FeedItemListItem } from "@/modules/content/queries";
-import { localizeTopicMap } from "@/modules/i18n/catalog";
 import {
   interceptSamePathClick,
   loadStaticFeed,
@@ -38,7 +37,6 @@ interface StaticFeedViewProps {
   initialItems: StaticFeedRecord[];
   initialTotal: number;
   initialFacets: FeedFacets;
-  initialTopicNames: Record<string, string>;
   locale?: Locale;
 }
 
@@ -46,7 +44,6 @@ export function StaticFeedView({
   initialItems,
   initialTotal,
   initialFacets,
-  initialTopicNames,
   locale: explicitLocale,
 }: StaticFeedViewProps) {
   const contextLocale = useLocale();
@@ -69,7 +66,7 @@ export function StaticFeedView({
   );
 
   const isDefaultView =
-    !filters.topic && !filters.source && !filters.type && filters.sort === "latest" && filters.page === 1;
+    !filters.source && !filters.type && filters.sort === "latest" && filters.page === 1;
 
   useEffect(() => {
     if (payload) return;
@@ -90,10 +87,6 @@ export function StaticFeedView({
   }, [payload, retryTick, queryString, t.feed.loadFailedFallback]);
 
   const facets = payload?.facets ?? initialFacets;
-  const topicNames = useMemo(
-    () => localizeTopicMap(payload?.topicNames ?? initialTopicNames, locale),
-    [payload?.topicNames, initialTopicNames, locale],
-  );
 
   const { items, total }: { items: FeedItemListItem[]; total: number } = useMemo(() => {
     if (isDefaultView) {
@@ -127,9 +120,6 @@ export function StaticFeedView({
     : undefined;
 
   const chips = [
-    ...(filters.topic
-      ? [{ key: "topic", label: t.feed.chipTopic(topicNames[filters.topic] ?? filters.topic), href: clearHrefFor("topic") }]
-      : []),
     ...(filters.type
       ? [{ key: "type", label: t.feed.chipType(getFeedItemTypeLabel(filters.type, locale)), href: clearHrefFor("type") }]
       : []),
@@ -144,13 +134,6 @@ export function StaticFeedView({
       : []),
   ];
 
-  const topicOptions = Object.entries(facets.topics)
-    .map(([slug, count]) => ({
-      value: slug,
-      label: locale === "zh" ? `${topicNames[slug] ?? slug}（${count}）` : `${topicNames[slug] ?? slug} (${count})`,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label, intlLocale(locale)));
-
   const activeLoadError = !isDefaultView && !payload ? loadError : null;
   const isLoadingFiltered = !payload && !isDefaultView && !activeLoadError;
 
@@ -164,23 +147,6 @@ export function StaticFeedView({
       <SearchParamsSync onChange={handleQueryChange} />
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            {t.feed.topicLabel}
-            <span className="w-48">
-              <Select
-                name="topic"
-                value={filters.topic ?? ""}
-                onChange={(event) => updateFilter({ topic: event.target.value || undefined })}
-              >
-                <option value="">{t.common.all}</option>
-                {topicOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </span>
-          </label>
           <label className="flex items-center gap-2 text-sm text-ink-2">
             {t.feed.typeLabel}
             <span className="w-36">

@@ -16,7 +16,6 @@ const ITEMS = [
   { href: "/admin/benchmarks", label: "测评审核" },
   { href: "/admin/feedback", label: "反馈" },
   { href: "/admin/tools", label: "工具" },
-  { href: "/admin/topics", label: "专题" },
   { href: "/admin/sources", label: "来源" },
   { href: "/admin/runs", label: "抓取记录" },
 ] as const;

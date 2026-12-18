@@ -1,14 +1,13 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
-import { feedItems, getDatabase, sources, tools, topics } from "@/db";
+import { feedItems, getDatabase, sources, tools } from "@/db";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { BlogPostSummary } from "@/modules/blog/parse";
 import { searchBlogPosts } from "@/modules/blog/posts";
 import { tokenize } from "@/modules/search/tokenize";
 import {
   approvedItem,
-  contains,
   countSearchFeedItems,
   feedListColumns,
   listToolsPage,
@@ -18,7 +17,6 @@ import {
   searchTools,
   starsFirst,
   toolListColumns,
-  topicListColumns,
   verifiedFirst,
 } from "@/modules/search/search-queries";
 import { parseQuery } from "@/modules/search/relevance";
@@ -27,11 +25,10 @@ import { PAGE_SIZE, SEARCH_LIMITS, type HardwareTier, type Platform, type Pricin
 import type { FeedFilters, SearchFilters, ToolFilters } from "./filters";
 import { RSS_LIMIT } from "./rss";
 
-export type { FeedItemListItem, TopicListItem, ToolListItem } from "@/modules/search/search-queries";
-import type { FeedItemListItem, TopicListItem, ToolListItem } from "@/modules/search/search-queries";
+export type { FeedItemListItem, ToolListItem } from "@/modules/search/search-queries";
+import type { FeedItemListItem, ToolListItem } from "@/modules/search/search-queries";
 
 export type ToolRow = typeof tools.$inferSelect;
-export type TopicRow = typeof topics.$inferSelect;
 export type FeedItemRow = typeof feedItems.$inferSelect;
 
 const toolDetailColumns = {
@@ -55,7 +52,6 @@ const toolDetailColumns = {
   docsUrl: tools.docsUrl,
   stars: tools.stars,
   starsFetchedAt: tools.starsFetchedAt,
-  topicSlugs: tools.topicSlugs,
   featured: tools.featured,
   published: tools.published,
   verifiedAt: tools.verifiedAt,
@@ -63,21 +59,7 @@ const toolDetailColumns = {
   updatedAt: tools.updatedAt,
 };
 
-const topicDetailColumns = {
-  id: topics.id,
-  slug: topics.slug,
-  name: topics.name,
-  kicker: topics.kicker,
-  summary: topics.summary,
-  body: topics.body,
-  sortOrder: topics.sortOrder,
-  published: topics.published,
-  createdAt: topics.createdAt,
-  updatedAt: topics.updatedAt,
-};
-
 export type ToolDetail = Omit<ToolRow, "searchTitle" | "searchBody" | "searchVector" | "searchTitleVector">;
-export type TopicDetail = Omit<TopicRow, "searchTitle" | "searchBody" | "searchVector" | "searchTitleVector">;
 
 export const CONTENT_TAG = "content";
 export const FEED_TAG = "feed";
@@ -94,7 +76,6 @@ export interface ToolFacets {
 }
 
 export interface FeedFacets {
-  topics: Record<string, number>;
   types: Record<string, number>;
   sources: Array<{ id: number; name: string }>;
 }
@@ -183,60 +164,11 @@ export async function getToolFeed(tool: Pick<ToolRow, "name">, limit = 5): Promi
   return searchFeedItems(getDatabase(), query, limit, 0);
 }
 
-export async function listTopics(): Promise<TopicListItem[]> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  return getDatabase()
-    .select(topicListColumns)
-    .from(topics)
-    .where(eq(topics.published, true))
-    .orderBy(asc(topics.sortOrder), asc(topics.id));
-}
-
-export async function getTopic(slug: string): Promise<TopicDetail | null> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  const rows = await getDatabase()
-    .select(topicDetailColumns)
-    .from(topics)
-    .where(and(eq(topics.published, true), eq(topics.slug, slug)))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-export async function getTopicTools(topicSlug: string, limit = 12): Promise<ToolListItem[]> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  return getDatabase()
-    .select(toolListColumns)
-    .from(tools)
-    .where(and(publishedTool, contains(tools.topicSlugs, topicSlug)))
-    .orderBy(desc(tools.featured), starsFirst, asc(tools.name))
-    .limit(limit);
-}
-
-export async function getTopicFeed(topicSlug: string, limit = 6): Promise<FeedItemListItem[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
-  return getDatabase()
-    .select(feedListColumns)
-    .from(feedItems)
-    .innerJoin(sources, eq(sources.id, feedItems.sourceId))
-    .where(and(approvedItem, contains(feedItems.topicSlugs, topicSlug)))
-    .orderBy(...newestFirst)
-    .limit(limit);
-}
-
 export async function listFeedItems(filters: FeedFilters): Promise<{ items: FeedItemListItem[]; total: number }> {
   "use cache";
   cacheLife("minutes");
   cacheTag(FEED_TAG);
   const conditions = [approvedItem];
-  if (filters.topic) conditions.push(contains(feedItems.topicSlugs, filters.topic));
   if (filters.source) conditions.push(eq(feedItems.sourceId, filters.source));
   if (filters.type) conditions.push(eq(feedItems.itemType, filters.type));
   const where = and(...conditions);
@@ -260,15 +192,14 @@ export async function getFeedFacets(): Promise<FeedFacets> {
   cacheLife("minutes");
   cacheTag(FEED_TAG);
   const rows = await getDatabase()
-    .select({ topicSlugs: feedItems.topicSlugs, itemType: feedItems.itemType, sourceId: sources.id, sourceName: sources.name })
+    .select({ itemType: feedItems.itemType, sourceId: sources.id, sourceName: sources.name })
     .from(feedItems)
     .innerJoin(sources, eq(sources.id, feedItems.sourceId))
     .where(approvedItem);
 
-  const facets: FeedFacets = { topics: {}, types: {}, sources: [] };
+  const facets: FeedFacets = { types: {}, sources: [] };
   const sourceNames = new Map<number, string>();
   for (const row of rows) {
-    for (const topic of row.topicSlugs) facets.topics[topic] = (facets.topics[topic] ?? 0) + 1;
     facets.types[row.itemType] = (facets.types[row.itemType] ?? 0) + 1;
     if (!sourceNames.has(row.sourceId)) sourceNames.set(row.sourceId, row.sourceName);
   }
@@ -321,20 +252,18 @@ export async function listLatestItems(limit = 6): Promise<FeedItemListItem[]> {
     .limit(limit);
 }
 
-export async function getSiteCounts(): Promise<{ tools: number; topics: number; items: number }> {
+export async function getSiteCounts(): Promise<{ tools: number; items: number }> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CONTENT_TAG, FEED_TAG);
   const db = getDatabase();
-  const [toolCounts, itemCounts, topicCounts] = await Promise.all([
+  const [toolCounts, itemCounts] = await Promise.all([
     db.select({ total: count() }).from(tools).where(publishedTool),
     db.select({ total: count() }).from(feedItems).where(approvedItem),
-    db.select({ total: count() }).from(topics).where(eq(topics.published, true)),
   ]);
   return {
     tools: toolCounts[0]?.total ?? 0,
     items: itemCounts[0]?.total ?? 0,
-    topics: topicCounts[0]?.total ?? 0,
   };
 }
 
@@ -360,43 +289,4 @@ export async function getRssItems(limit = RSS_LIMIT): Promise<FeedItemListItem[]
     .where(approvedItem)
     .orderBy(...newestFirst)
     .limit(limit);
-}
-
-export async function getToolNames(slugs: string[]): Promise<Record<string, string>> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  if (slugs.length === 0) return {};
-  const rows = await getDatabase()
-    .select({ slug: tools.slug, name: tools.name })
-    .from(tools)
-    .where(and(publishedTool, inArray(tools.slug, slugs)));
-  return Object.fromEntries(rows.map((row) => [row.slug, row.name]));
-}
-
-export async function getTopicNames(slugs: string[]): Promise<Record<string, string>> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  if (slugs.length === 0) return {};
-  const rows = await getDatabase()
-    .select({ slug: topics.slug, name: topics.name })
-    .from(topics)
-    .where(and(eq(topics.published, true), inArray(topics.slug, slugs)));
-  return Object.fromEntries(rows.map((row) => [row.slug, row.name]));
-}
-
-export async function getTopicToolCounts(): Promise<Record<string, number>> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
-  const rows = await getDatabase()
-    .select({ topicSlugs: tools.topicSlugs })
-    .from(tools)
-    .where(and(publishedTool, sql`${tools.topicSlugs} <> '[]'::jsonb`));
-  const counts: Record<string, number> = {};
-  for (const row of rows) {
-    for (const slug of row.topicSlugs) counts[slug] = (counts[slug] ?? 0) + 1;
-  }
-  return counts;
 }

@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { TOPIC_SLUGS, type TopicSlug } from "@/modules/content/contracts";
-
 export const TRIAGE_VERDICTS = ["approve", "maybe", "reject"] as const;
 export type TriageVerdict = (typeof TRIAGE_VERDICTS)[number];
 
@@ -14,26 +12,11 @@ export const TRIAGE_VERDICT_LABELS: Record<TriageVerdict, string> = {
   reject: "AI 建议拒绝",
 };
 
-const VALID_TOPIC_SET = new Set<string>(TOPIC_SLUGS);
-
-function normalizeTopicSlugs(values: readonly string[]): TopicSlug[] {
-  const unique: TopicSlug[] = [];
-  for (const raw of values) {
-    const slug = raw.trim();
-    if (VALID_TOPIC_SET.has(slug) && !unique.includes(slug as TopicSlug)) {
-      unique.push(slug as TopicSlug);
-      if (unique.length >= 3) break;
-    }
-  }
-  return unique;
-}
-
 export const triageSuggestionSchema = z.object({
   verdict: z.enum(TRIAGE_VERDICTS),
   reason: z.string().trim().min(1).max(160),
   titleZh: z.string().trim().min(1).max(200),
   summaryZh: z.string().trim().min(1).max(500),
-  topicSlugs: z.array(z.enum(TOPIC_SLUGS)).max(3),
   model: z.string().trim().min(1).max(100),
   triagedAt: z.iso.datetime(),
 });
@@ -44,7 +27,6 @@ export const llmTriagePayloadSchema = z.object({
   reason: z.string().trim().min(1).max(160),
   titleZh: z.string().trim().min(1).max(200),
   summaryZh: z.string().trim().min(1).max(500),
-  topicSlugs: z.array(z.string()).default([]).transform(normalizeTopicSlugs),
 });
 export type LlmTriagePayload = z.infer<typeof llmTriagePayloadSchema>;
 

@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/forms";
 import { Pagination } from "@/components/ui/pagination";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { DEFAULT_LOCALE, intlLocale, ogLocale, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
@@ -19,8 +19,7 @@ import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
 import { FEED_ITEM_TYPES, getFeedItemTypeLabel, localizeSourceName } from "@/modules/content/contracts";
 import { buildHref, feedFiltersToParams, parseFeedFilters, totalPages, type Params } from "@/modules/content/filters";
-import { PAGE_SIZE, getFeedFacets, getTopicNames, listFeedItems } from "@/modules/content/queries";
-import { localizeTopicMap } from "@/modules/i18n/catalog";
+import { PAGE_SIZE, getFeedFacets, listFeedItems } from "@/modules/content/queries";
 import type { StaticFeedRecord } from "@/modules/static/types";
 
 export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -53,7 +52,6 @@ export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
 async function StaticFeedBody({ locale }: { locale: Locale }) {
   const defaultFilters = parseFeedFilters({});
   const [{ items, total }, facets] = await Promise.all([listFeedItems(defaultFilters), getFeedFacets()]);
-  const topicNames = await getTopicNames(Object.keys(facets.topics));
   const initialItems: StaticFeedRecord[] = items.map((item) => ({
     ...item,
     publishedAt: item.publishedAt?.toISOString() ?? null,
@@ -66,7 +64,6 @@ async function StaticFeedBody({ locale }: { locale: Locale }) {
       initialItems={initialItems}
       initialTotal={total}
       initialFacets={facets}
-      initialTopicNames={topicNames}
       locale={locale}
     />
   );
@@ -83,8 +80,6 @@ async function FeedBody({
   const feedPath = localizePath("/feed", locale);
   const filters = parseFeedFilters(await searchParams);
   const [{ items, total }, facets] = await Promise.all([listFeedItems(filters), getFeedFacets()]);
-  const rawTopicNames = await getTopicNames(Object.keys(facets.topics));
-  const topicNames = localizeTopicMap(rawTopicNames, locale);
 
   const base = feedFiltersToParams(filters);
   const pages = totalPages(total, PAGE_SIZE.feed);
@@ -99,9 +94,6 @@ async function FeedBody({
     : undefined;
 
   const chips = [
-    ...(filters.topic
-      ? [{ key: "topic", label: t.feed.chipTopic(topicNames[filters.topic] ?? filters.topic), href: clearHrefFor("topic") }]
-      : []),
     ...(filters.type
       ? [{ key: "type", label: t.feed.chipType(getFeedItemTypeLabel(filters.type, locale)), href: clearHrefFor("type") }]
       : []),
@@ -116,31 +108,11 @@ async function FeedBody({
       : []),
   ];
 
-  const topicOptions = Object.entries(facets.topics)
-    .map(([slug, count]) => ({
-      value: slug,
-      label: locale === "zh" ? `${topicNames[slug] ?? slug}（${count}）` : `${topicNames[slug] ?? slug} (${count})`,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label, intlLocale(locale)));
-
   return (
     <>
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <AutoSubmitForm action={feedPath} className="flex flex-wrap items-center gap-3">
           {filters.sort !== "latest" && <input type="hidden" name="sort" value={filters.sort} />}
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            {t.feed.topicLabel}
-            <span className="w-48">
-              <Select name="topic" defaultValue={filters.topic ?? ""}>
-                <option value="">{t.common.all}</option>
-                {topicOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </span>
-          </label>
           <label className="flex items-center gap-2 text-sm text-ink-2">
             {t.feed.typeLabel}
             <span className="w-36">

@@ -74,7 +74,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <tr>
       <th scope="row">{label}</th>
-      <td className="text-sm leading-6 text-ink">{children}</td>
+      <td className="text-sm leading-6 text-pretty text-ink">{children}</td>
     </tr>
   );
 }
@@ -191,7 +191,7 @@ async function ToolBody({
         <Credit label={d.creditHardware}>{getHardwareLabel(tool.hardware, locale)}</Credit>
       </dl>
 
-      <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
+      <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
         <div className="min-w-0 space-y-12">
           <section>
             <SectionHeading title={d.whatItIs} />
@@ -229,7 +229,7 @@ async function ToolBody({
         <aside>
           <section>
             <SectionHeading title={d.keyFacts} />
-            <table className="spec-table mt-3">
+            <table className="spec-table">
               <tbody>
                 <Fact label={d.creditLicense}>{tool.license}</Fact>
                 <Fact label={d.creditPlatforms}>
@@ -238,8 +238,8 @@ async function ToolBody({
                 <Fact label={d.creditOpenSource}>{tool.isOpenSource ? t.common.yes : t.common.no}</Fact>
                 <Fact label={d.factPricing}>{getPricingLabel(tool.pricing, locale)}</Fact>
                 <Fact label={d.creditHardware}>
-                  {getHardwareLabel(tool.hardware, locale)}
-                  <span className="ml-2 text-[13px] text-ink-3">
+                  <span className="block">{getHardwareLabel(tool.hardware, locale)}</span>
+                  <span className="mt-rel-atomic block text-xs leading-5 text-pretty text-ink-3">
                     {getHardwareHint(tool.hardware, locale)}
                   </span>
                 </Fact>
@@ -268,7 +268,7 @@ async function ToolBody({
       {related.length > 0 && (
         <section className="mt-16">
           <SectionHeading title={d.relatedTools} note={category.label} />
-          <ul className="grid grid-cols-1 gap-x-10 border-t border-rule sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
             {related.map((item) => (
               <ToolRow key={item.slug} tool={item} compact locale={locale} />
             ))}
@@ -281,7 +281,7 @@ async function ToolBody({
         {feed.length === 0 ? (
           <p className="mt-4 text-sm leading-relaxed text-ink-3">{d.noRelatedFeed}</p>
         ) : (
-          <ul className="border-t border-rule">
+          <ul>
             {feed.map((item) => (
               <FeedRow key={item.id} item={item} showSummary locale={locale} />
             ))}

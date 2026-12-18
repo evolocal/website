@@ -23,7 +23,6 @@ const SAMPLE_FEED: StaticFeedRecord[] = [
     itemType: "release",
     score: 8,
     isFeatured: false,
-    topicSlugs: ["inference-engines", "quantization-formats"],
     sourceName: "Ollama",
     sourceTrust: "official",
     searchTitle: "",

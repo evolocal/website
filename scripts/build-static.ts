@@ -220,7 +220,7 @@ async function main() {
     console.log(
       [
         `静态导出完成，用时 ${seconds}s → out/`,
-        `公开内容：${meta.counts.tools} 个工具、${meta.counts.topics} 个专题分类、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
+        `公开内容：${meta.counts.tools} 个工具、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
         `公开指纹：${meta.contentHash}`,
       ].join("\n"),
     );

@@ -69,7 +69,6 @@ describe("triage-schema", () => {
         reason: "本地部署高价值发布",
         titleZh: "SGLang v1.0.0 正式发布",
         summaryZh: "整合 0.5 系列能力进入 1.x 稳定路线，移除旧参数并收紧配置校验。",
-        topicSlugs: ["inference-engines"],
         model: "gpt-4o-mini",
         triagedAt: "2026-12-07T08:00:00.000Z",
       },
@@ -81,7 +80,7 @@ describe("triage-schema", () => {
 });
 
 describe("callLlmTriage", () => {
-  it("过滤模型编造的非法专题 slug 并返回强类型建议", async () => {
+  it("校验模型返回并返回强类型预审建议", async () => {
     const config = readLlmTriageConfig({ LLM_API_KEY: "sk-test" })!;
     const mockFetch: typeof fetch = async () =>
       new Response(
@@ -94,7 +93,6 @@ describe("callLlmTriage", () => {
                   reason: "AMD 本地推理基准面板，实用度高",
                   titleZh: "ggml-org 发布 AMD 的 llama.cpp 基准面板",
                   summaryZh: "支持按硬件与构建版本对比 AMD 平台本地量化推理速度。",
-                  topicSlugs: ["inference-engines", "made-up-slug", "hardware-guide", "inference-engines"],
                 }),
               },
             },
@@ -113,15 +111,18 @@ describe("callLlmTriage", () => {
         sourceTrust: "editorial",
         itemType: "blog",
         score: 6,
-        topicSlugs: ["inference-engines"],
       },
       ["AMD-specific fork of llama.cpp"],
       config,
       mockFetch,
     );
 
-    expect(result.verdict).toBe("approve");
-    expect(result.topicSlugs).toEqual(["inference-engines", "hardware-guide"]);
+    expect(result).toEqual({
+      verdict: "approve",
+      reason: "AMD 本地推理基准面板，实用度高",
+      titleZh: "ggml-org 发布 AMD 的 llama.cpp 基准面板",
+      summaryZh: "支持按硬件与构建版本对比 AMD 平台本地量化推理速度。",
+    });
   });
 });
 

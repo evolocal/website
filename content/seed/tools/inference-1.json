@@ -1,0 +1,206 @@
+{
+  "tools": [
+    {
+      "slug": "llama-cpp",
+      "name": "llama.cpp",
+      "tagline": "加载 GGUF 模型的 C/C++ 推理引擎，多数本地运行工具的底座",
+      "summary": "llama.cpp 是 C/C++ 推理引擎，基于 ggml，用来加载 GGUF 量化模型，核心是一组命令行工具：llama cli 直接运行模型，llama serve 启动 OpenAI 兼容服务。Ollama、KoboldCpp 等都以它为内核，比起这些封装，它的参数全靠命令行配置。最新稳定版 v1.1.0 发布于 2026-11-26，适合愿意手动调参的人。",
+      "bestFor": "想直接控制量化、上下文、GPU 分层等参数的命令行用户",
+      "highlights": [
+        "后端覆盖 CPU、CUDA、Metal、Vulkan、HIP、SYCL、MUSA",
+        "自带 llama serve（OpenAI 兼容服务）、llama cli 和语法约束输出",
+        "稳定版 v1.1.0 发布于 2026-11-26，另有逐提交的 nightly 构建"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "没有显卡也能在 CPU 上跑小模型；CUDA、Metal、Vulkan、HIP、SYCL 等后端按需编译启用",
+      "websiteUrl": "https://github.com/ggml-org/llama.cpp",
+      "repoUrl": "https://github.com/ggml-org/llama.cpp",
+      "docsUrl": "https://github.com/ggml-org/llama.cpp/wiki",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/ggml-org/llama.cpp",
+        "https://github.com/ggml-org/llama.cpp/releases",
+        "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md"
+      ]
+    },
+    {
+      "slug": "ollama",
+      "name": "Ollama",
+      "tagline": "把模型下载、运行和 API 打包成一条命令的本地运行时",
+      "summary": "Ollama 是在 llama.cpp 外面包了一层的运行时：ollama pull 拉模型，ollama run 直接对话，并在本地提供一部分 OpenAI 兼容接口。模型库预先整理好 GGUF 和量化配置，省去找文件、写参数，这是它比直接用 llama.cpp 省事的地方；代价是兼容层只实现子集。MIT 许可，2026 年 11 月已更新到 v0.40.18。",
+      "bestFor": "想尽快把模型跑起来，并给本地应用接一个 OpenAI 风格接口的人",
+      "highlights": [
+        "后端是 llama.cpp，文档另提到 Apple Silicon 上的 MLX 后端",
+        "GPU 加速支持 CUDA、ROCm、Metal 和 Vulkan",
+        "OpenAI 兼容层是子集，chat/completions 不支持 n、logprobs"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "没有 GPU 也能运行（可用参数强制走 CPU）；NVIDIA 显卡需算力 5.0 以上、驱动 550 以上",
+      "websiteUrl": "https://ollama.com",
+      "repoUrl": "https://github.com/ollama/ollama",
+      "docsUrl": "https://docs.ollama.com",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/ollama/ollama",
+        "https://github.com/ollama/ollama/releases",
+        "https://docs.ollama.com/api/openai-compatibility"
+      ]
+    },
+    {
+      "slug": "lm-studio",
+      "name": "LM Studio",
+      "tagline": "闭源免费的桌面运行环境，内置 llama.cpp 与 MLX，可开本地 API",
+      "summary": "LM Studio 是闭源桌面应用，这里只说运行时：三个平台都用 llama.cpp 加载 GGUF，Apple Silicon Mac 上还可选苹果的 MLX，并带一个 OpenAI 兼容的本地 API，无界面版 llmster 可用于服务器。本地推理免费，付费订阅买的是云端额度。支持 macOS、Windows、Linux，Mac 必须是 Apple Silicon。",
+      "bestFor": "想在图形界面里管理模型，同时给其他应用开放本地 API 的桌面用户",
+      "highlights": [
+        "本地推理免费；Bionic+ 每月 20 美元、Pro 每月 100 美元，买的是云端额度",
+        "Mac 需 Apple Silicon 和 macOS 14 以上，Intel Mac 不受支持",
+        "无界面版 llmster 面向服务器和 CI，提供 OpenAI 兼容与 REST API"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "专有软件",
+      "isOpenSource": false,
+      "pricing": "freemium",
+      "hardware": "gpu",
+      "hardwareNote": "官方建议 16GB 以上内存、Windows 上至少 4GB 独立显存；Intel Mac 不受支持",
+      "websiteUrl": "https://lmstudio.ai",
+      "docsUrl": "https://lmstudio.ai/docs/app",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://lmstudio.ai/docs/app",
+        "https://lmstudio.ai/pricing",
+        "https://lmstudio.ai/docs/app/system-requirements"
+      ]
+    },
+    {
+      "slug": "vllm",
+      "name": "vLLM",
+      "tagline": "面向 GPU 的高吞吐推理与服务引擎，常用于自托管模型 API",
+      "summary": "vLLM 是一个 Python 推理库加服务端。核心是 PagedAttention（像操作系统管内存页那样管 KV 缓存）和连续批处理，目标是多请求并发时的吞吐。与以 CPU 为起点的 llama.cpp 相比，它把重心放在 GPU 服务上，支持 200 多种模型架构、多种量化和分布式并行。Apache-2.0 许可，2026 年 11 月发布 v0.34.0。",
+      "bestFor": "有 NVIDIA 或 AMD GPU 服务器、要给多人提供模型 API 的团队",
+      "highlights": [
+        "OpenAI 兼容服务端之外，还支持 Anthropic Messages API 和 gRPC",
+        "支持 NVIDIA、AMD、Intel GPU 与 x86/ARM CPU，TPU 等走插件",
+        "量化覆盖 FP8、NVFP4、INT8、INT4、GPTQ/AWQ、GGUF 等，并支持投机解码"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "docker"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "官方要求 Linux；NVIDIA 显卡需算力 7.5 以上（如 T4、RTX 20 系、A100），不支持原生 Windows",
+      "websiteUrl": "https://vllm.ai",
+      "repoUrl": "https://github.com/vllm-project/vllm",
+      "docsUrl": "https://docs.vllm.ai/en/latest/",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/vllm-project/vllm",
+        "https://github.com/vllm-project/vllm/releases",
+        "https://docs.vllm.ai/en/latest/getting_started/installation/gpu/index.html"
+      ]
+    },
+    {
+      "slug": "sglang",
+      "name": "SGLang",
+      "tagline": "LMSYS 维护的推理框架，服务 LLM、多模态与扩散模型",
+      "summary": "SGLang 由非营利组织 LMSYS 托管，是面向 agent 负载和大规模服务的推理框架。标志性设计是 RadixAttention：把 KV 缓存按前缀存进基数树跨请求复用，多轮对话时能少算很多 token。和 vLLM 相比，仓库还内置了生成图像、视频的 SGLang Diffusion。Apache-2.0 许可，2026 年 12 月发布 v1.0.0 正式版。",
+      "bestFor": "有大量重复前缀请求、想提高 GPU 吞吐的自托管服务",
+      "highlights": [
+        "RadixAttention 把 KV 缓存按前缀存成基数树，跨请求复用",
+        "硬件表列出 NVIDIA、AMD、Google TPU、Intel 与 Apple Silicon",
+        "内置 SGLang Diffusion，同一仓库可跑图像、视频、音频生成"
+      ],
+      "category": "inference",
+      "platforms": [
+        "linux",
+        "docker",
+        "macos"
+      ],
+      "license": "Apache-2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "官方快速上手以 Linux 加 NVIDIA GPU 为准；CPU 和 Apple Silicon 有支持路径，但不是主要场景",
+      "websiteUrl": "https://sglang.io",
+      "repoUrl": "https://github.com/sgl-project/sglang",
+      "docsUrl": "https://docs.sglang.io",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://github.com/sgl-project/sglang",
+        "https://github.com/sgl-project/sglang/releases",
+        "https://lmsys.org/blog/2024-01-17-sglang/"
+      ]
+    },
+    {
+      "slug": "mlx",
+      "name": "MLX",
+      "tagline": "苹果机器学习团队开源的数组框架，Apple Silicon 上跑模型的底层",
+      "summary": "MLX 是 Apple 机器学习研究团队开源的数组框架，Python API 接近 NumPy，支持惰性计算和统一内存，这是它在 Apple Silicon 上跑大模型的基础。它不是开箱即用的推理服务：加载模型、量化、LoRA 微调或对话，通常用配套的 mlx-lm 包。相比 llama.cpp，它更像研究框架而非现成工具。MIT 许可，2026 年 11 月发布 v0.32.5。",
+      "bestFor": "用 Apple Silicon Mac 做模型实验、微调或二次开发的开发者",
+      "highlights": [
+        "统一内存加惰性计算，模型权重无需在内存和显存之间复制",
+        "提供 Python、C++、C、Swift 接口，并支持多设备计算",
+        "跑大模型要配合 mlx-lm 包，它负责加载、量化、LoRA 微调和对话"
+      ],
+      "category": "inference",
+      "platforms": [
+        "macos"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "gpu",
+      "hardwareNote": "依赖 Apple Silicon 的统一内存，能跑多大模型基本取决于内存容量；Linux 目前只有 CPU 包和 CUDA 后端",
+      "websiteUrl": "https://github.com/ml-explore/mlx",
+      "repoUrl": "https://github.com/ml-explore/mlx",
+      "docsUrl": "https://ml-explore.github.io/mlx/",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://github.com/ml-explore/mlx",
+        "https://github.com/ml-explore/mlx/releases",
+        "https://github.com/ml-explore/mlx-lm"
+      ]
+    }
+  ]
+}

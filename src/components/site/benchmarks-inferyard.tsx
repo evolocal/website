@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, Star } from "lucide-react";
 import Link from "next/link";
 
 import { ToolLogo } from "@/components/site/tool-logo";
@@ -53,7 +53,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
         {t.descriptionMain}
         <span className="hidden sm:inline">{t.descriptionExtra}</span>
       </p>
-      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 sm:mt-3">
+      <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1 sm:mt-3 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-5 lg:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_auto_minmax(0,1fr)]">
         <ButtonAnchor
           href={INFERYARD_DOWNLOAD_URL}
           size="sm"
@@ -67,7 +67,14 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
             {t.downloadProduct}
           </span>
         </ButtonAnchor>
-        <details className="group">
+        <Link
+          href={asRoute(localizePath("/tools/inferyard", locale))}
+          className="flex min-h-11 w-fit items-center gap-rel-atomic whitespace-nowrap text-[13px] text-seal no-underline underline-offset-4 hover:underline lg:min-h-9"
+        >
+          <span>{t.projectDetails}</span>
+          <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+        </Link>
+        <details className="group col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
           <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-rel-atomic text-[13px] text-seal underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
             {t.howToSummary}
             <ChevronDown

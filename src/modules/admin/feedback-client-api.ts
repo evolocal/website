@@ -37,6 +37,12 @@ export type AdminCreateGitHubIssueResponse =
   | { ok: true; created: false; alreadyLinked: true; ticket: AdminFeedbackTicket; message: string }
   | { ok: true; created: false; fallbackUrl: string; message: string };
 
+export interface AdminFeedbackAttachmentUrlsResponse {
+  ticket_id: number;
+  urls: Record<string, string>;
+  expires_in: number;
+}
+
 export function fetchAdminFeedback(params: AdminFeedbackListParams = {}) {
   const payload: Record<string, unknown> = {};
   if (params.status && params.status !== "all") payload.status = params.status;
@@ -58,4 +64,8 @@ export function updateAdminFeedback(input: AdminFeedbackUpdateInput) {
 
 export function createAdminFeedbackGitHubIssue(id: number, repo: FeedbackGitHubRepo) {
   return callAdminApi<AdminCreateGitHubIssueResponse>("feedback.create_github_issue", { id, repo });
+}
+
+export function fetchAdminFeedbackAttachmentUrls(id: number) {
+  return callAdminApi<AdminFeedbackAttachmentUrlsResponse>("feedback.attachment_urls", { id });
 }

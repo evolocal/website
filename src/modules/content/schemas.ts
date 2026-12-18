@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { HARDWARE_TIERS, PLATFORMS, PRICING_MODELS, TOOL_CATEGORY_IDS, TOPIC_SLUGS } from "./contracts";
+import { HARDWARE_TIERS, PLATFORMS, PRICING_MODELS, TOOL_CATEGORY_IDS } from "./contracts";
 
 export const slugField = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "只允许小写字母、数字和连字符");
 
@@ -23,18 +23,7 @@ export const toolInputSchema = z.object({
   websiteUrl: httpUrlField,
   repoUrl: httpUrlField.optional(),
   docsUrl: httpUrlField.optional(),
-  topicSlugs: z.array(z.enum(TOPIC_SLUGS)).default([]),
   featured: z.boolean().default(false),
   published: z.boolean().default(true),
 });
 export type ToolInput = z.infer<typeof toolInputSchema>;
-
-export const topicInputSchema = z.object({
-  slug: slugField,
-  name: z.string().trim().min(1, "请填写标题").max(40),
-  kicker: z.string().trim().min(1, "请填写分类标签").max(12),
-  summary: z.string().trim().min(20, "摘要太短").max(160),
-  body: z.string().trim().min(500, "正文太短"),
-  published: z.boolean().default(true),
-});
-export type TopicInput = z.infer<typeof topicInputSchema>;

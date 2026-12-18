@@ -1,0 +1,208 @@
+{
+  "tools": [
+    {
+      "slug": "qwen",
+      "name": "Qwen",
+      "tagline": "阿里巴巴的开放权重多模态模型家族，从 0.8B 到千亿级都有对应尺寸",
+      "summary": "阿里巴巴通义团队的开放权重模型家族。截至 2026 年 12 月，最新一代为 Qwen4（首批开源 Qwen4-35B-A3B，Apache 2.0）；上一代 Qwen3.8（2026 年 8 月）含 27B 稠密版和更大 MoE 版，Qwen3.5 从 0.8B 到 397B-A17B 共八档。可用 vLLM、SGLang 或 Ollama 部署；多数型号为 Apache 2.0，Qwen3.8 两个大型号采用自有许可。",
+      "bestFor": "想要面向中文场景、尺寸选择多，从笔记本到多卡服务器都用同一家族的人",
+      "highlights": [
+        "Qwen3.5 从 0.8B 到 397B-A17B 共八档，原生支持图文输入",
+        "原生上下文 262,144 token，官方称可外推到约 100 万",
+        "Qwen4-35B-A3B 与 Qwen3.5、Qwen3.8-27B 为 Apache 2.0"
+      ],
+      "category": "models",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "Apache 2.0（Qwen3.8 的两个大型号为 Qwen 自有许可）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "397B-A17B 这类写法表示总参数 397B、每个 token 激活 17B。0.8B 到 4B 适合内存较小的机器，27B 及以上建议用独立显卡或大统一内存。",
+      "websiteUrl": "https://huggingface.co/Qwen",
+      "docsUrl": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "https://huggingface.co/Qwen/Qwen3.8-27B",
+        "https://huggingface.co/Qwen/Qwen3.5-397B-A17B",
+        "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B"
+      ]
+    },
+    {
+      "slug": "gemma",
+      "name": "Gemma",
+      "tagline": "Google 的轻量开放模型家族，手机、树莓派到单卡工作站都有对应尺寸",
+      "summary": "Google DeepMind 的端侧与本地模型家族。截至 2026 年 11 月，最新一代是 2026 年 4 月的 Gemma 4，首发 E2B、E4B、26B-A4B、31B，之后加入 12B，全部支持图像输入，部分支持音频。许可证从前三代的 Gemma Terms of Use 改为 Apache 2.0。本地可用 Ollama、llama.cpp、LM Studio、MLX 等。",
+      "bestFor": "想在笔记本、手机或树莓派上离线运行模型，又希望许可证足够宽松的开发者",
+      "highlights": [
+        "Gemma 4 起改为 Apache 2.0，官方称允许商业使用",
+        "E2B、E4B 上下文 128K，12B、26B-A4B、31B 为 256K",
+        "预训练覆盖 140 多种语言，E2B 与 E4B 支持音频输入"
+      ],
+      "category": "models",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker",
+        "ios",
+        "android"
+      ],
+      "license": "Apache 2.0（Gemma 4 起；此前为 Gemma 使用条款）",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "官方称 E2B、E4B 面向手机和嵌入式设备，有 LiteRT-LM 版本；26B-A4B 是 MoE，推理时激活 3.8B 参数；26B 和 31B 的未量化权重可在单张 80GB GPU 上运行。",
+      "websiteUrl": "https://gemma.ai/models/gemma-4/",
+      "docsUrl": "https://huggingface.co/google/gemma-4-31B-it",
+      "featured": true,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/",
+        "https://huggingface.co/google/gemma-4-31B-it",
+        "https://gemma.ai/models/gemma-4/"
+      ]
+    },
+    {
+      "slug": "mistral",
+      "name": "Mistral",
+      "tagline": "法国 Mistral AI 的开放权重模型家族，从 3B 边缘型号到 1T 旗舰",
+      "summary": "法国 Mistral AI 的开放权重模型家族。截至 2026 年 11 月，最新的是 2026 年 10 月放出权重的 Mistral Large 4，用的是改版 MIT，做模型即服务需另获授权；本地常用的 Ministral 3（3B 到 14B）和 Mistral Small 4 仍是 Apache 2.0。可用 vLLM、SGLang 部署，也有官方 GGUF。",
+      "bestFor": "需要多语言（含中文）、小尺寸且带视觉能力的本地模型的开发者",
+      "highlights": [
+        "Ministral 3 有 3B、8B、14B 三档，支持图像输入和 256K 上下文",
+        "Mistral Small 4 总参数 119B、激活 6.5B，Apache 2.0",
+        "Mistral Large 4 总参数 1T、上下文 1M，许可限制模型即服务业务"
+      ],
+      "category": "models",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "docker"
+      ],
+      "license": "Apache 2.0；Large 4 为改版 MIT，限 MaaS 业务",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "官方称 Ministral 3 8B 以 FP8 精度可装进 12GB 显存；Mistral Small 4 总参数 119B，适合大显存或大统一内存设备；官方 GGUF 可在 llama.cpp、LM Studio 中运行。",
+      "websiteUrl": "https://huggingface.co/mistralai",
+      "docsUrl": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+        "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512",
+        "https://mistral.ai/news/mistral-large-4-oss"
+      ]
+    },
+    {
+      "slug": "deepseek",
+      "name": "DeepSeek",
+      "tagline": "深度求索的开放权重模型家族，MIT 许可，侧重推理、代码与 Agent 任务",
+      "summary": "杭州深度求索的模型家族，权重一律采用 MIT 许可。截至 2026 年 11 月，最新的是 10 月更新的 V4.1-Flash-1017，属于 2026 年 4 月首发的 V4 系列，上下文 100 万 token，官方部署路径是 vLLM 和 SGLang。它没有官方小尺寸版本，本地运行依赖大显存多卡或大统一内存机器；想在普通电脑上体验，只能选社区量化版或 2025 年的 R1 蒸馏小模型。",
+      "bestFor": "有多卡或大内存设备，想在本地跑长上下文推理和 Agent 任务的团队",
+      "highlights": [
+        "权重全部采用 MIT 许可，没有附加使用限制",
+        "V4-Pro 总参数 1.6T、激活 49B，V4-Flash 为 284B、激活 13B",
+        "V4 系列上下文 100 万 token，V4.1-Flash 支持图像输入"
+      ],
+      "category": "models",
+      "platforms": [
+        "linux",
+        "docker"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "high-end",
+      "hardwareNote": "官方最小推理示例按 8 路张量并行编写；R1-0528-Qwen3-8B 是 2025 年基于 Qwen3 的 8B 蒸馏模型，适合普通显卡。",
+      "websiteUrl": "https://huggingface.co/deepseek-ai",
+      "docsUrl": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-11-27",
+      "evidence": [
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017"
+      ]
+    },
+    {
+      "slug": "phi",
+      "name": "Phi",
+      "tagline": "微软的小参数语言模型系列，用筛选过的数据训练更小的模型",
+      "summary": "微软研究院的小参数系列，思路是用筛选过的数据训练更小的模型。截至 2026 年 12 月，主线仍是 2024 年 12 月开始的 Phi-4 这一代，最新成员是 2026 年 3 月的 Phi-4-reasoning-vision-15B，没有 Phi-5。全部型号采用 MIT 许可，但以英文训练为主，其他语言表现会下降。微软发布了官方 ONNX 版本和 phi-4 的 GGUF。",
+      "bestFor": "显存或内存有限、以英文为主，想在 CPU 或入门显卡上做推理和视觉理解的开发者",
+      "highlights": [
+        "Phi-4 全系 MIT 许可，3.8B 的 Phi-4-mini 支持 128K 上下文",
+        "Phi-4-mini 官方列出 23 种支持语言，包含中文",
+        "Phi-4-reasoning-vision-15B 的上下文只有 16,384 token"
+      ],
+      "category": "models",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux"
+      ],
+      "license": "MIT",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "微软为 phi-4、Phi-4-mini 和 Phi-4-multimodal 都发布了官方 ONNX 版本和 phi-4-gguf；15B 的视觉推理模型建议用独立显卡。",
+      "websiteUrl": "https://huggingface.co/microsoft/phi-4",
+      "docsUrl": "https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B",
+        "https://huggingface.co/microsoft/Phi-4-mini-instruct"
+      ]
+    },
+    {
+      "slug": "minicpm",
+      "name": "MiniCPM",
+      "tagline": "面壁智能的端侧小模型家族，专注手机和笔记本上的离线推理",
+      "summary": "面壁智能（OpenBMB）专做端侧的小模型家族。截至 2026 年 12 月，文本线为 MiniCPM5（1B、2B 及 15B-A2.5B MoE 版），视觉线为 MiniCPM-V 4.7（1B、35B-A3B），均采用 Apache 2.0。官方提供 GGUF、MLX、LiteRT-LM 版本，并附 llama.cpp、Ollama、LM Studio 部署说明。",
+      "bestFor": "想在手机、平板或没有独显的笔记本上离线运行小模型，或需要国产芯片适配方案的人",
+      "highlights": [
+        "MiniCPM5 覆盖 1B、2B 与 15B-A2.5B，提供官方 GGUF",
+        "MiniCPM-V 4.7 有 1B 和 35B-A3B 两档，可理解图像和视频",
+        "官方发布 GGUF、MLX 和 LiteRT-LM 版本，覆盖桌面与手机"
+      ],
+      "category": "models",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android"
+      ],
+      "license": "Apache 2.0",
+      "isOpenSource": true,
+      "pricing": "open",
+      "hardware": "cpu",
+      "hardwareNote": "1B 和 2B 面向 CPU 与端侧设备；MiniCPM5-15B-A2.5B 与 MiniCPM-V 4.7 的 35B-A3B 为 MoE，建议独显或大统一内存。",
+      "websiteUrl": "https://huggingface.co/openbmb",
+      "repoUrl": "https://github.com/OpenBMB/MiniCPM",
+      "docsUrl": "https://huggingface.co/openbmb/MiniCPM5-2B",
+      "featured": false,
+      "published": true,
+      "verifiedAt": "2026-12-13",
+      "evidence": [
+        "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B",
+        "https://huggingface.co/openbmb/MiniCPM5-2B",
+        "https://huggingface.co/openbmb/MiniCPM-V-4.7-1B"
+      ]
+    }
+  ]
+}
