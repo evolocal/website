@@ -4,11 +4,11 @@
 
 ## Layout
 
-**版心。** 全站主版心统一收口至 `src/app/spacing.css` 定义的 `--layout-container: 1440px`（对齐顶栏、页脚、Landing、关于、文档与 `.page-container`），博客详情阅读壳（`.blog-shell`）使用 `--layout-container-reading: 72rem`（1152px）并共享同一页边。页边（`--space-inset-page-x`）为 16px（`< 40rem / 640px`）、24px（`40rem` 起）、64px（`60rem / 960px` 起）；顶栏高 `--layout-nav-height: 72px`，吸顶偏移 `--layout-sticky-top: 96px`（`72px + 24px`），窄屏文档底栏 `--layout-bottom-bar-height: 56px`。没有固定的十二栏网格，栏是按需分的：
+**版心。** 全站主版心统一收口至 `src/app/spacing.css` 定义的 `--layout-container: 1440px`（对齐顶栏、页脚、Landing、关于、博客列表与详情 `.blog-shell`、文档与 `.page-container`）并共享同一页边。页边（`--space-inset-page-x`）为 16px（`< 40rem / 640px`）、24px（`40rem` 起）、64px（`60rem / 960px` 起）；顶栏高 `--layout-nav-height: 72px`，吸顶偏移 `--layout-sticky-top: 96px`（`72px + 24px`），窄屏文档底栏 `--layout-bottom-bar-height: 56px`。没有固定的十二栏网格，栏是按需分的：
 
 - 两栏对分：首页的"技术方案 | 最新动态"、专题页正文之后的"涉及的工具 | 相关动态"。窄屏上下叠放、间距 48px；1024px 起并排、间距 40px，中间一条 1px 的竖向重发丝线。
 - 17rem 的侧栏加弹性主栏：目录页的筛选面板。栏距 40px，竖线在 17rem 之外 20px 处；窄屏时面板排在结果的上方。
-- 弹性主栏加 20rem 的侧栏：条目详情的"关键事实"和"相关专题"。栏距 40px，中间没有竖线。
+- 弹性主栏加 22rem 的侧栏：条目详情的"关键事实"。栏距 48px，中间没有竖线。
 - 等分网格：分类索引窄屏两列、640px 起四列；精选图版 640px 起两列、1280px 起四列；条目详情的图注窄屏两列成三行、640px 起一行五格；同类工具 640px 起两列；页脚 640px 起按 2fr、1fr、1fr 分三栏。
 
 **节奏与格式塔间距体系（`src/app/spacing.css`）。** 全站间距严格采用 **4px 倍数标尺**（`--space-0` 0px 至 `--space-40` 160px），并拆成两套语义 Token 同时在 CSS 变量与 Tailwind v4 `@theme inline`（`gap-rel-*`、`p-inset-*` 等）暴露，由 `tests/design/spacing.test.ts` 自动化守卫：
@@ -66,7 +66,7 @@
 
 **容器断点。** 两处看的是容器自己的宽度，不看视口：
 
-- 列表行：行本身就是容器。容器到 28rem（448px）时数据栏在右侧（默认 `size="md"` 固定 256px 宽，`size="sm"` 单行自适应宽），左侧一条竖向发丝线；不到 28rem 时数据栏落到标题下方，单独一行，不加竖线。
+- 列表行：行本身就是容器。容器到 28rem（448px）时数据栏在右侧（默认 `size="md"` 固定 256px 宽，`size="sm"` 固定 176px 宽），左侧一条竖向发丝线；不到 28rem 时数据栏落到正文下方并与标题左对齐，单独一行，不加竖线。
 - 对比表：表格的外层容器（`.table-wrap`）不到 52rem（832px）时，三列以上的表按行拆成"列名 | 取值"的条目。
 
 **层叠顺序。** 纸面的色偏在最底下（z-index −1），往上依次是专题小目录（30）、吸顶栏（40）、阅读进度线（50）。

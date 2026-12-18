@@ -7,7 +7,7 @@
 
 .blog-shell {
   width: 100%;
-  max-width: var(--layout-container-reading);
+  max-width: var(--layout-container);
   margin-inline: auto;
   padding: var(--space-inset-page-y) var(--space-inset-page-x) 0;
 }
@@ -15,13 +15,14 @@
 /* Two-column editorial reading layout for /blog/[slug] body + sticky outline */
 .blog-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 224px;
-  gap: var(--space-14);
+  grid-template-columns: minmax(0, 1fr) 256px;
+  gap: var(--space-16);
   align-items: start;
 }
 
 @media (max-width: 72rem) {
   .blog-grid {
+    grid-template-columns: minmax(0, 1fr) 224px;
     gap: var(--space-rel-split);
   }
 }
@@ -269,7 +270,7 @@
   min-width: 0;
 }
 
-/* Fill the 760px editorial column cleanly so text aligns flush with figures, tables, and the outline gap */
+/* Fill the editorial column cleanly so text aligns flush with figures, tables, and the outline gap */
 .blog-article-main .article-body > * {
   max-width: none;
 }

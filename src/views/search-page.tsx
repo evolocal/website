@@ -100,7 +100,7 @@ async function SearchBody({
                   </Link>
                 }
               />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.tools.map((tool) => (
                   <ToolRow key={tool.slug} tool={tool} locale={locale} />
                 ))}
@@ -111,7 +111,7 @@ async function SearchBody({
           {result.posts.length > 0 && (
             <section>
               <SectionHeading title={t.blogSection} note={t.blogCount(result.posts.length)} />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.posts.map((post) => (
                   <ListRow
                     key={post.slug}
@@ -135,7 +135,7 @@ async function SearchBody({
           {result.items.length > 0 && (
             <section>
               <SectionHeading title={t.feedSection} note={t.feedCountNote(result.itemTotal)} />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.items.map((item) => (
                   <FeedRow key={item.id} item={item} showSummary locale={locale} />
                 ))}

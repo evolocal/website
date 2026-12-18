@@ -174,7 +174,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
                   </Link>
                 }
               />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.tools.map((tool) => (
                   <ToolRow key={tool.slug} tool={tool} locale={locale} />
                 ))}
@@ -185,7 +185,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
           {result.posts.length > 0 && (
             <section>
               <SectionHeading title={t.search.blogSection} note={t.search.blogCount(result.posts.length)} />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.posts.map((post) => (
                   <ListRow
                     key={post.slug}
@@ -209,7 +209,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
           {result.items.length > 0 && (
             <section>
               <SectionHeading title={t.search.feedSection} note={t.search.feedCountNote(result.itemTotal)} />
-              <ul className="border-t border-rule">
+              <ul>
                 {result.items.map((item) => (
                   <FeedRow key={item.id} item={item} showSummary locale={locale} />
                 ))}

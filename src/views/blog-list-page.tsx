@@ -147,7 +147,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
           {rest.length > 0 && (
             <section className="mt-14">
               <SectionHeading title={t.morePosts} note={t.morePostsCount(rest.length)} />
-              <ul className="border-t border-rule">
+              <ul>
                 {rest.map((post) => (
                   <ListRow
                     key={post.slug}

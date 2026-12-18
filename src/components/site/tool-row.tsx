@@ -30,7 +30,7 @@ export function hasVisibleToolMatch(
 }
 
 export function shortLicense(license: string): string {
-  return license.split(/[（(]/)[0]?.trim() || license;
+  return license.split(/[（(;；]/)[0]?.trim() || license;
 }
 
 export function platformSummary(
@@ -60,9 +60,13 @@ export function ToolFolio({
 
   if (mode === "short") {
     return (
-      <span className="block">
-        {license} · {hardware}
-      </span>
+      <>
+        <span className="block @md:hidden">
+          {license} · {hardware}
+        </span>
+        <span className="hidden text-pretty @md:block @md:leading-6">{license}</span>
+        <span className="hidden @md:mt-rel-atomic @md:block @md:leading-5">{hardware}</span>
+      </>
     );
   }
   return (
