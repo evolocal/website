@@ -1,0 +1,96 @@
+import type {
+  PublicBenchmarkSubmission,
+  PublicCommunityAggregate,
+} from "@/modules/community/contracts";
+import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
+
+export function official(overrides: Partial<OfficialBenchmarkEntry>): OfficialBenchmarkEntry {
+  return {
+    id: "o1",
+    artifact_id: "model-a",
+    model_title: "Model A",
+    quantization: "Q4_K_M",
+    model_publisher: "acme",
+    artifact_publisher: "",
+    sources: [{ platform: "huggingface", repo: "acme/model-a", url: "https://huggingface.co/acme/model-a" }],
+    hardware_label: "Apple M4 Max 64GB",
+    engine: "llama.cpp",
+    backend: "metal",
+    suite: "zh-core",
+    bundle_version: "3.1.0",
+    scorer_version: "v3",
+    reasoning_mode: "off",
+    speed_metric: "decode_tps",
+    speed_tps: 50,
+    passed: 90,
+    total: 100,
+    pass_rate: 0.9,
+    peak_mem_bytes: null,
+    peak_gpu_mem_bytes: null,
+    decode_tps: 50,
+    output_tps: null,
+    latency_p50_ms: null,
+    latency_p95_ms: null,
+    context_size: null,
+    measured_at: "2026-11-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+export function submission(overrides: Partial<PublicBenchmarkSubmission>): PublicBenchmarkSubmission {
+  return {
+    id: 1,
+    artifact_id: "model-b",
+    engine: "mlx",
+    backend: "metal",
+    suite: "zh-core",
+    bundle_version: "3.1.0",
+    scorer_version: "v3",
+    reasoning_mode: "off",
+    speed_metric: "decode_tps",
+    speed_tps: 30,
+    passed: 80,
+    total: 100,
+    pass_rate: 0.8,
+    peak_mem_bytes: null,
+    peak_gpu_mem_bytes: null,
+    decode_tps: null,
+    output_tps: null,
+    latency_p50_ms: null,
+    latency_p95_ms: null,
+    context_size: null,
+    hardware_label: "Apple M4 Max 64GB",
+    hardware_class: "apple-m4-max-64g",
+    visibility: "public",
+    submitter_login: "alice",
+    submitter_avatar_url: null,
+    verified_at: "2026-11-05T00:00:00Z",
+    created_at: "2026-11-04T00:00:00Z",
+    ...overrides,
+  };
+}
+
+export function aggregate(overrides: Partial<PublicCommunityAggregate>): PublicCommunityAggregate {
+  return {
+    artifact_id: "model-b",
+    hardware_class: "apple-m4-max-64g",
+    engine: "mlx",
+    backend: "metal",
+    suite: "zh-core",
+    bundle_version: "3.1.0",
+    scorer_version: "v3",
+    reasoning_mode: "off",
+    speed_metric: "decode_tps",
+    median_tps: 31,
+    p25_tps: 28,
+    p75_tps: 34,
+    median_pass_rate: 0.8,
+    sample_count: 3,
+    contributor_count: 2,
+    updated_at: "2026-11-06T00:00:00Z",
+    median_peak_mem_bytes: null,
+    median_peak_gpu_mem_bytes: null,
+    median_latency_p50_ms: null,
+    ...overrides,
+  };
+}

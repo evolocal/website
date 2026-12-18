@@ -2,8 +2,10 @@
 
 import { ArrowDown, ArrowUp, ArrowUpRight, Search } from "lucide-react";
 import Link from "next/link";
+import { useId } from "react";
 
 import { PlatformLogo } from "@/components/site/benchmarks-model-cells";
+import { DropdownSelect, type DropdownSelectOption } from "@/components/ui/dropdown-select";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -41,13 +43,60 @@ const OS_OPS_SORT_KEYS: readonly SortKey[] = [
   "date",
 ];
 
-const SELECT_CLASS =
-  "h-9 max-w-[240px] cursor-pointer border border-rule-strong bg-paper px-3 font-mono text-xs text-ink focus:outline-2 focus:outline-seal";
+export function buildFacetDropdownOptions({
+  allLabel,
+  formatAllLabel,
+  formatTriggerMeta,
+  formatMissingValue,
+  value,
+  options,
+}: {
+  allLabel: string;
+  formatAllLabel: (allLabel: string, kinds: number, total: number) => string;
+  formatTriggerMeta: (kinds: number) => string;
+  formatMissingValue?: (value: string) => string;
+  value: string;
+  options: readonly FacetOption[];
+}): DropdownSelectOption[] {
+  const total = options.reduce((sum, option) => sum + option.count, 0);
+  const known = value === "all" || options.some((option) => option.key === value);
+  const items: DropdownSelectOption[] = [
+    {
+      value: "all",
+      label: allLabel,
+      triggerMeta: formatTriggerMeta(options.length),
+      count: total,
+      title: formatAllLabel(allLabel, options.length, total),
+      dividerAfter: true,
+    },
+  ];
+  if (!known) {
+    const missingLabel = formatMissingValue ? formatMissingValue(value) : value;
+    items.push({
+      value,
+      label: missingLabel,
+      triggerMeta: "0",
+      count: 0,
+      title: `${missingLabel} (0)`,
+    });
+  }
+  for (const option of options) {
+    items.push({
+      value: option.key,
+      label: option.label,
+      triggerMeta: String(option.count),
+      count: option.count,
+      title: `${option.label} (${option.count})`,
+    });
+  }
+  return items;
+}
 
 function FacetSelect({
   label,
   allLabel,
   formatAllLabel,
+  formatTriggerMeta,
   formatMissingValue,
   value,
   options,
@@ -56,24 +105,30 @@ function FacetSelect({
   label: string;
   allLabel: string;
   formatAllLabel: (allLabel: string, kinds: number, total: number) => string;
+  formatTriggerMeta: (kinds: number) => string;
   formatMissingValue?: (value: string) => string;
   value: string;
   options: FacetOption[];
   onChange: (value: string) => void;
 }) {
   if (options.length === 0) return null;
-  const total = options.reduce((sum, option) => sum + option.count, 0);
-  const known = value === "all" || options.some((option) => option.key === value);
+  const dropdownOptions = buildFacetDropdownOptions({
+    allLabel,
+    formatAllLabel,
+    formatTriggerMeta,
+    formatMissingValue,
+    value,
+    options,
+  });
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={SELECT_CLASS}>
-      <option value="all">{formatAllLabel(allLabel, options.length, total)}</option>
-      {!known && <option value={value}>{formatMissingValue ? formatMissingValue(value) : value} (0)</option>}
-      {options.map((option) => (
-        <option key={option.key} value={option.key}>
-          {option.label} ({option.count})
-        </option>
-      ))}
-    </select>
+    <DropdownSelect
+      ariaLabel={label}
+      value={value}
+      active={value !== "all"}
+      options={dropdownOptions}
+      onChange={onChange}
+      menuClassName="min-w-[208px]"
+    />
   );
 }
 
@@ -110,6 +165,7 @@ export function BenchmarksToolbar({
   const locale = explicitLocale ?? contextLocale;
   const messages = getBenchmarksMessages(locale);
   const t = messages.toolbar;
+  const groupTriggerId = useId();
   const DirIcon = state.dir === "asc" ? ArrowUp : ArrowDown;
 
   const platformChips: readonly (readonly [PlatformFilter, string])[] = [
@@ -168,6 +224,7 @@ export function BenchmarksToolbar({
           label={t.hardwareFilterAria}
           allLabel={t.allHardware}
           formatAllLabel={t.allOptionLabel}
+          formatTriggerMeta={t.allTriggerMeta}
           formatMissingValue={(val) => formatHardwareDisplay(val, undefined, locale)}
           value={state.hardware}
           options={localizedHardwareOptions}
@@ -177,6 +234,7 @@ export function BenchmarksToolbar({
           label={t.engineFilterAria}
           allLabel={t.allEngines}
           formatAllLabel={t.allOptionLabel}
+          formatTriggerMeta={t.allTriggerMeta}
           value={state.engine}
           options={engineOptions}
           onChange={(engine) => onChange({ engine })}
@@ -185,6 +243,7 @@ export function BenchmarksToolbar({
           label={t.quantFilterAria}
           allLabel={t.allQuants}
           formatAllLabel={t.allOptionLabel}
+          formatTriggerMeta={t.allTriggerMeta}
           value={state.quant}
           options={localizedQuantOptions}
           onChange={(quant) => onChange({ quant })}
@@ -193,25 +252,33 @@ export function BenchmarksToolbar({
           label={t.suiteFilterAria}
           allLabel={t.allSuites}
           formatAllLabel={t.allOptionLabel}
+          formatTriggerMeta={t.allTriggerMeta}
           value={state.suite}
           options={localizedSuiteOptions}
           onChange={(suite) => onChange({ suite })}
         />
-        <label className="ml-auto inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.08em] text-ink-3">
-          {t.groupLabel}
-          <select
-            aria-label={t.groupAria}
-            value={state.group}
-            onChange={(e) => onChange({ group: e.target.value as GroupBy })}
-            className={SELECT_CLASS}
+        <div className="inline-flex items-center gap-rel-tight sm:ml-auto">
+          <label
+            htmlFor={groupTriggerId}
+            className="cursor-pointer font-mono text-[11px] tracking-[0.08em] text-ink-3"
           >
-            {GROUP_OPTIONS.map((group) => (
-              <option key={group} value={group}>
-                {t.groupByLabels[group]}
-              </option>
-            ))}
-          </select>
-        </label>
+            {t.groupLabel}
+          </label>
+          <DropdownSelect
+            id={groupTriggerId}
+            ariaLabel={t.groupAria}
+            value={state.group}
+            active={state.group !== "auto"}
+            align="end"
+            options={GROUP_OPTIONS.map((group) => ({
+              value: group,
+              label: t.groupByLabels[group],
+            }))}
+            onChange={(group) => onChange({ group: group as GroupBy })}
+            triggerClassName="min-w-[104px]"
+            menuClassName="min-w-[144px]"
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-xs">

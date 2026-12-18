@@ -143,6 +143,7 @@ const EN_MESSAGES = {
     suiteFilterAria: "Filter by benchmark suite",
     allSuites: "All suites",
     allOptionLabel: (allLabel: string, kinds: number, total: number) => `${allLabel} · ${kinds} (${total})`,
+    allTriggerMeta: (kinds: number) => String(kinds),
     unlabeledQuant: "Unlabeled",
     groupLabel: "Group",
     groupAria: "Group by",
