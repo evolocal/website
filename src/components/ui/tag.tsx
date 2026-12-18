@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
@@ -19,6 +19,93 @@ const tagVariants = cva(
   },
 );
 
+export type TagTone = NonNullable<VariantProps<typeof tagVariants>["tone"]>;
+
 export function Tag({ className, tone, ...props }: ComponentProps<"span"> & VariantProps<typeof tagVariants>) {
   return <span className={cn(tagVariants({ tone }), className)} {...props} />;
+}
+
+export interface TagListItem {
+  key?: string;
+  label: string;
+  tone?: TagTone;
+}
+
+export interface TagListProps {
+  items: readonly (string | TagListItem)[];
+  max?: number;
+  tone?: TagTone;
+  variant?: "subtle" | "plain";
+  separator?: ReactNode;
+  className?: string;
+  tagClassName?: string;
+}
+
+export function TagList({
+  items,
+  max = 3,
+  tone = "neutral",
+  variant = "subtle",
+  separator,
+  className,
+  tagClassName,
+}: TagListProps) {
+  if (items.length === 0) return null;
+
+  const normalized: TagListItem[] = items.map((item) =>
+    typeof item === "string" ? { label: item } : item,
+  );
+  const safeMax = Math.max(0, Math.floor(max));
+  const visible = normalized.slice(0, safeMax);
+  const hidden = normalized.slice(safeMax);
+  const hiddenSummary = hidden.map((item) => item.label).join(", ");
+  const subtleSurface = variant === "subtle";
+
+  return (
+    <span className={cn("inline-flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic", className)}>
+      {visible.map((item, idx) => {
+        const resolvedTone = item.tone ?? tone;
+        return (
+          <Fragment key={item.key ?? `${item.label}-${idx}`}>
+            {separator && idx > 0 && (
+              <span aria-hidden="true" className="font-mono text-xs text-ink-3">
+                {separator}
+              </span>
+            )}
+            <Tag
+              tone={resolvedTone}
+              className={cn(
+                subtleSurface && resolvedTone !== "solid" && "bg-surface-subtle px-inset-micro-x",
+                tagClassName,
+              )}
+            >
+              {item.label}
+            </Tag>
+          </Fragment>
+        );
+      })}
+      {hidden.length > 0 && (
+        <>
+          {separator && visible.length > 0 && (
+            <span aria-hidden="true" className="font-mono text-xs text-ink-3">
+              {separator}
+            </span>
+          )}
+          <Tag
+            tone="neutral"
+            tabIndex={0}
+            title={hiddenSummary}
+            aria-label={`+${hidden.length}: ${hiddenSummary}`}
+            className={cn(
+              "cursor-default tabular-nums",
+              subtleSurface && "bg-surface-subtle px-inset-micro-x",
+              tagClassName,
+            )}
+          >
+            +{hidden.length}
+          </Tag>
+        </>
+      )}
+    </span>
+  );
 }

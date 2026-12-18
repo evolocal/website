@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { FactGrid } from "@/components/ui/fact-grid";
+import { Tag } from "@/components/ui/tag";
 import { asRoute } from "@/lib/routes";
 import { fetchDashboard, triggerDeployApi, triggerIngestApi } from "@/modules/admin/client-api";
 import type { DashboardResponse } from "@/modules/admin/client-types";
@@ -124,7 +126,7 @@ export function DashboardView() {
       {loadError && (
         <div className="border border-red/40 bg-red-tint p-5 text-sm text-red">
           {loadError}
-          <Button variant="outline" size="sm" className="ml-4" onClick={reload}>
+          <Button variant="outline" size="sm" className="ms-4" onClick={reload}>
             重试
           </Button>
         </div>
@@ -137,27 +139,33 @@ export function DashboardView() {
               <Link
                 key={status}
                 href={asRoute(`/admin/queue?status=${status}`)}
-                className="block bg-paper p-5 no-underline transition-colors hover:bg-seal-tint"
+                className="block bg-paper p-5 no-underline transition-colors hover:bg-surface-hover"
               >
                 <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">
                   动态 · {FEED_ITEM_STATUS_LABELS[status]}
                 </p>
-                <p className="mt-2 font-mono text-3xl text-ink">{data.queueCounts[status] ?? 0}</p>
+                <p className="mt-2 font-mono text-3xl text-ink tabular-nums">
+                  {data.queueCounts[status] ?? 0}
+                </p>
               </Link>
             ))}
             <Link
               href={asRoute("/admin/benchmarks?status=pending")}
-              className="block bg-paper p-5 no-underline transition-colors hover:bg-seal-tint"
+              className="block bg-paper p-5 no-underline transition-colors hover:bg-surface-hover"
             >
               <p className="font-mono text-xs tracking-[0.08em] text-seal uppercase">测评 · 待核实</p>
-              <p className="mt-2 font-mono text-3xl text-ink">{data.benchmarkCounts.pending ?? 0}</p>
+              <p className="mt-2 font-mono text-3xl text-ink tabular-nums">
+                {data.benchmarkCounts.pending ?? 0}
+              </p>
             </Link>
             <Link
               href={asRoute("/admin/feedback?status=open")}
-              className="block bg-paper p-5 no-underline transition-colors hover:bg-seal-tint"
+              className="block bg-paper p-5 no-underline transition-colors hover:bg-surface-hover"
             >
               <p className="font-mono text-xs tracking-[0.08em] text-amber uppercase">反馈 · 待排查</p>
-              <p className="mt-2 font-mono text-3xl text-ink">{data.feedbackCounts?.open ?? 0}</p>
+              <p className="mt-2 font-mono text-3xl text-ink tabular-nums">
+                {data.feedbackCounts?.open ?? 0}
+              </p>
             </Link>
           </section>
 
@@ -169,36 +177,44 @@ export function DashboardView() {
               </Link>
             </div>
             {data.latestRun ? (
-              <dl className="mt-4 grid grid-cols-2 gap-4 border border-rule p-4 font-mono text-xs sm:grid-cols-4">
-                <div>
-                  <dt className="text-ink-3">开始时间</dt>
-                  <dd className="mt-1 text-ink">{formatDateTime(data.latestRun.started_at)}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-3">触发方式</dt>
-                  <dd className="mt-1 text-ink">{data.latestRun.trigger}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-3">结果状态</dt>
-                  <dd
-                    className={`mt-1 ${
+              <FactGrid
+                columns={3}
+                surface="subtle"
+                className="mt-rel-cluster"
+                listClassName="@min-[40rem]:grid-cols-4"
+                items={[
+                  {
+                    key: "started",
+                    label: "开始时间",
+                    value: formatDateTime(data.latestRun.started_at),
+                    mono: true,
+                  },
+                  {
+                    key: "trigger",
+                    label: "触发方式",
+                    value: data.latestRun.trigger,
+                    mono: true,
+                  },
+                  {
+                    key: "status",
+                    label: "结果状态",
+                    value: data.latestRun.status,
+                    mono: true,
+                    tone:
                       data.latestRun.status === "ok"
-                        ? "text-seal"
+                        ? "seal"
                         : data.latestRun.status === "error"
-                          ? "text-red"
-                          : "text-amber"
-                    }`}
-                  >
-                    {data.latestRun.status}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-ink-3">新写入 / 待审</dt>
-                  <dd className="mt-1 text-ink">
-                    {String(data.latestRun.stats?.inserted ?? 0)} / {String(data.latestRun.stats?.pending ?? 0)}
-                  </dd>
-                </div>
-              </dl>
+                          ? "red"
+                          : "amber",
+                  },
+                  {
+                    key: "counts",
+                    label: "新写入 / 待审",
+                    value: `${String(data.latestRun.stats?.inserted ?? 0)} / ${String(data.latestRun.stats?.pending ?? 0)}`,
+                    mono: true,
+                  },
+                ]}
+              />
             ) : (
               <p className="mt-3 text-sm text-ink-3">暂无抓取记录。</p>
             )}
@@ -226,22 +242,23 @@ export function DashboardView() {
                         >
                           {item.title_zh || item.title}
                         </Link>
-                        <p className="mt-1 font-mono text-xs text-ink-3">
-                          {item.source_name} · 分数 {item.score} · {formatShortDate(item.published_at)}
+                        <p className="mt-1 font-mono text-xs text-ink-3 tabular-nums">
+                          {item.source_name} · {item.score} · {formatShortDate(item.published_at)}
                         </p>
                       </div>
                       {triage?.verdict && (
-                        <span
-                          className={`border px-inset-micro-x py-inset-micro-y font-mono text-[11px] uppercase ${
+                        <Tag
+                          tone={
                             triage.verdict === "approve"
-                              ? "border-seal text-seal"
+                              ? "seal"
                               : triage.verdict === "reject"
-                                ? "border-red text-red"
-                                : "border-amber text-amber"
-                          }`}
+                                ? "red"
+                                : "amber"
+                          }
+                          className="bg-surface-subtle px-inset-micro-x uppercase"
                         >
-                          AI: {triage.verdict}
-                        </span>
+                          {triage.verdict}
+                        </Tag>
                       )}
                     </li>
                   );

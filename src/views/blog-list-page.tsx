@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Rss } from "lucide-react";
+import { Rss } from "lucide-react";
 import type { Metadata } from "next";
 
 import "@/components/blog/blog-layout.css";
@@ -7,7 +7,7 @@ import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { Tag } from "@/components/ui/tag";
+import { Tag, TagList } from "@/components/ui/tag";
 import { formatFullDate, formatShortDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -89,14 +89,14 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
         </div>
       ) : (
         <>
-          <article className="relative mt-8 border border-rule-strong p-inset-plate">
+          <article className="group relative mt-8 border border-rule-strong p-inset-plate transition-colors duration-150 hover:bg-surface-hover">
             <CropMarks />
 
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-rel-cluster gap-y-rel-tight">
               <h2 className="font-display text-[24px] leading-[1.22] font-semibold tracking-[-0.02em] text-balance sm:text-[30px]">
                 <Link
                   href={asRoute(localizePath(`/blog/${lead.slug}`, locale))}
-                  className="text-ink transition-colors hover:text-seal hover:underline"
+                  className="rounded-none text-ink transition-colors group-hover:text-seal group-hover:underline focus-visible:outline-offset-4 after:absolute after:inset-0 after:content-['']"
                 >
                   {lead.title}
                 </Link>
@@ -104,10 +104,10 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
               <Tag tone="seal">{formatIssueNumber(lead.issueNumber)}</Tag>
             </div>
 
-            <p className="mt-3 text-pretty text-base leading-relaxed text-ink-2">{lead.summary}</p>
+            <p className="mt-rel-group text-pretty text-base leading-relaxed text-ink-2">{lead.summary}</p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs leading-5 tracking-[0.06em] text-ink-3">
-              <span>
+            <div className="mt-5 flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic font-mono text-xs leading-5 tracking-[0.06em] text-ink-3">
+              <span className="relative z-10">
                 {leadAuthor ? <BlogAuthorPopover author={leadAuthor} locale={locale} /> : lead.author}
               </span>
               <span aria-hidden="true">·</span>
@@ -118,30 +118,13 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
               <span>{t.readingTime(lead.readingMinutes)}</span>
             </div>
 
-            <div className="mt-6 flex flex-col gap-4 border-t border-rule pt-4 sm:flex-row sm:items-center sm:justify-between">
-              {lead.tags.length > 0 ? (
-                <ul className="flex flex-wrap gap-2" aria-label={t.tagsAria}>
-                  {lead.tags.map((tag) => (
-                    <li
-                      key={tag}
-                      className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-5 tracking-[0.06em] text-ink-3"
-                    >
-                      {tag}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span />
-              )}
-
-              <Link
-                href={asRoute(localizePath(`/blog/${lead.slug}`, locale))}
-                className="inline-flex items-center gap-rel-atomic font-mono text-xs leading-5 tracking-[0.08em] text-seal transition-colors hover:text-ink hover:underline sm:shrink-0"
-              >
-                <span>{t.readArticle}</span>
-                <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-              </Link>
-            </div>
+            {lead.tags.length > 0 && (
+              <div className="mt-rel-block border-t border-rule pt-rel-cluster">
+                <div className="relative z-10 w-fit" aria-label={t.tagsAria}>
+                  <TagList items={lead.tags} max={3} tone="neutral" />
+                </div>
+              </div>
+            )}
           </article>
 
           {rest.length > 0 && (

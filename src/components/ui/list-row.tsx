@@ -35,7 +35,7 @@ export function ListRow({
     <div
       className={cn(
         "min-w-0 flex-1",
-        media && hasFolio && "@md:pr-rel-cluster",
+        media && hasFolio && "@md:pe-rel-cluster",
         media && !children && "self-center",
       )}
     >
@@ -79,7 +79,7 @@ export function ListRow({
             aria-hidden="true"
             className={cn(
               "shrink-0",
-              children ? "mt-rel-atomic mr-rel-cluster self-start" : "mr-rel-group self-center",
+              children ? "mt-rel-atomic me-rel-cluster self-start" : "me-rel-group self-center",
             )}
           >
             {media}
@@ -89,7 +89,7 @@ export function ListRow({
         {hasFolio && (
           <span
             className={cn(
-              "min-w-0 font-mono text-ink-3 @md:border-l @md:border-rule @md:pl-inset-nested",
+              "min-w-0 font-mono text-ink-3 @md:border-s @md:border-rule @md:ps-inset-nested",
               media && "col-start-2 @md:col-start-3 @md:row-start-1",
               compact
                 ? "text-xs leading-5 @md:w-44 @md:whitespace-normal"

@@ -1,11 +1,13 @@
 "use client";
 
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
-import { ImageLightbox } from "@/components/ui/article-image";
+import { Button } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
+import { LightboxDialog } from "@/components/ui/lightbox-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -16,11 +18,11 @@ import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";
+import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
 import {
   fetchOfficialCatalogBrowser,
   type CatalogArtifactMeta,
 } from "@/modules/community/official-catalog";
-import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
 import { svgDataUri } from "@/modules/community/svg-thumb";
 
 const PAGE_SIZE = 24;
@@ -59,8 +61,9 @@ function GalleryCard({
   const t = getBenchmarksMessages(locale).pelicanGallery;
   const src = svgDataUri(row.svg);
   const caption = artworkCaption(row, meta);
+  const verifiedDate = row.verified_at.slice(0, 10);
   return (
-    <li className="flex flex-col border-b border-r border-rule">
+    <li className="row-span-4 grid grid-rows-[subgrid] border-b border-e border-rule">
       <button
         type="button"
         onClick={(event) => onOpen(row, event.currentTarget)}
@@ -77,7 +80,7 @@ function GalleryCard({
           className="h-full w-full object-contain"
         />
       </button>
-      <div className="flex flex-1 flex-col gap-rel-tight border-t border-rule p-inset-nested-sm">
+      <div className="border-t border-rule px-inset-nested-sm pt-inset-nested-sm pb-rel-tight">
         <ModelIdentity
           artifactId={row.artifact_id}
           title={meta?.title}
@@ -86,40 +89,47 @@ function GalleryCard({
           artifactPublisher={meta?.artifact_publisher}
           sources={meta?.sources}
           compact
+          showLinks={false}
           locale={locale}
         />
-        <p className="font-mono text-[11px] leading-relaxed text-ink-3">
-          {row.hardware_label}
-          <br />
-          {row.engine} · {row.backend}
-          {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
-          {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
-        </p>
-        <p className="mt-auto flex items-baseline justify-between gap-2 pt-1 font-mono text-[11px] text-ink-3">
-          {row.submitter_login ? (
-            <Link
-              href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
-              className="truncate hover:text-seal"
-            >
-              @{row.submitter_login}
-            </Link>
-          ) : (
-            <span>{t.anonymous}</span>
-          )}
-          <span className="shrink-0 tabular-nums">{t.verifiedDate(row.verified_at.slice(0, 10))}</span>
-        </p>
       </div>
+      <p className="px-inset-nested-sm pb-rel-tight font-mono text-[11px] leading-relaxed text-ink-3">
+        {row.hardware_label}
+        <br />
+        {row.engine} · {row.backend}
+        {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
+        {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
+      </p>
+      <p className="flex items-baseline justify-between gap-rel-tight self-end px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] text-ink-3">
+        {row.submitter_login ? (
+          <Link
+            href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
+            className="truncate hover:text-seal"
+          >
+            @{row.submitter_login}
+          </Link>
+        ) : (
+          <span>{t.anonymous}</span>
+        )}
+        <span
+          className="inline-flex shrink-0 items-center gap-rel-atomic tabular-nums"
+          title={t.verifiedDate(verifiedDate)}
+        >
+          <Check aria-hidden="true" size={12} strokeWidth={1.5} className="text-seal" />
+          <time dateTime={verifiedDate}>{verifiedDate}</time>
+        </span>
+      </p>
     </li>
   );
 }
 
 function GallerySkeleton() {
   return (
-    <ul aria-hidden className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
+    <ul aria-hidden className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
       {Array.from({ length: 8 }, (_, index) => (
-        <li key={index} className="border-b border-r border-rule">
+        <li key={index} className="border-b border-e border-rule">
           <Skeleton className="aspect-square w-full" />
-          <div className="space-y-2 border-t border-rule px-3 py-3">
+          <div className="space-y-2 border-t border-rule px-inset-nested-sm py-inset-nested-sm">
             <Skeleton className="h-4 w-4/5" />
             <Skeleton className="h-3 w-3/5" />
           </div>
@@ -132,7 +142,8 @@ function GallerySkeleton() {
 export function PelicanGallery({ artifactMeta, locale: explicitLocale }: PelicanGalleryProps) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
-  const t = getBenchmarksMessages(locale).pelicanGallery;
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.pelicanGallery;
   const configured = isSupabaseBrowserConfigured();
   const [refreshedMeta, setRefreshedMeta] = useState<Record<string, CatalogArtifactMeta> | null>(null);
   const [gallery, setGallery] = useState<GalleryState<PublicBenchmarkSvg>>(EMPTY_GALLERY);
@@ -223,6 +234,25 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
     );
   }
 
+  const activeMeta = active ? metaOf(active) : undefined;
+  const activeCaption = active ? artworkCaption(active, activeMeta) : "";
+  const activeSources = activeMeta?.sources ?? [];
+  const activePrimarySource = activeSources[0];
+  const activeSourceLinks = activeSources.map((src) => {
+    const platformName = src.platform === "huggingface" ? "Hugging Face" : "ModelScope";
+    return {
+      label: `${platformName} · ${src.repo}`,
+      href: src.url,
+      title: messages.modelCells.platformTitle(platformName, src.repo),
+    };
+  });
+  const activeOpenExternalLabel = activePrimarySource
+    ? messages.modelCells.platformTitle(
+        activePrimarySource.platform === "huggingface" ? "Hugging Face" : "ModelScope",
+        activePrimarySource.repo,
+      )
+    : undefined;
+
   return (
     <div>
       <p className="mb-3 font-mono text-xs text-ink-3">
@@ -230,7 +260,7 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
       </p>
       <div className="relative">
         <CropMarks />
-        <ul className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
           {rows.map((row) => (
             <GalleryCard
               key={artworkKey(row)}
@@ -245,22 +275,35 @@ export function PelicanGallery({ artifactMeta, locale: explicitLocale }: Pelican
       {displayError && <p className="mt-4 text-sm text-red">{displayError}</p>}
       {!done && (
         <div className="mt-6 flex justify-center">
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={loadMore}
             disabled={loadingMore}
-            className="border border-rule-strong px-4 py-2 font-mono text-xs text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink disabled:opacity-60"
+            className="h-9 border-rule-strong text-xs tracking-normal text-ink-2 normal-case hover:border-ink"
           >
             {loadingMore ? t.loadingMore : t.loadMore(rows.length, total)}
-          </button>
+          </Button>
         </div>
       )}
       {active && (
-        <ImageLightbox
-          src={svgDataUri(active.svg)}
-          alt={artworkCaption(active, metaOf(active))}
+        <LightboxDialog
+          items={[
+            {
+              id: artworkKey(active),
+              src: svgDataUri(active.svg),
+              alt: activeCaption,
+              caption: activeCaption,
+              externalHref: activeSources.length === 1 ? activePrimarySource?.url : undefined,
+              links: activeSourceLinks.length > 0 ? activeSourceLinks : undefined,
+            },
+          ]}
           canvas
+          zoomable
+          showOpenExternal={activeSources.length === 1 && Boolean(activePrimarySource?.url)}
+          cropMarks
           locale={locale}
+          labels={activeOpenExternalLabel ? { openExternal: activeOpenExternalLabel } : undefined}
           onClose={closeArtwork}
         />
       )}

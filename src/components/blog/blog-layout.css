@@ -96,9 +96,9 @@
 }
 
 .blog-meta-strip__item + .blog-meta-strip__item {
-  margin-left: var(--space-rel-group);
-  padding-left: var(--space-rel-group);
-  border-left: 1px solid var(--rule);
+  margin-inline-start: var(--space-rel-group);
+  padding-inline-start: var(--space-rel-group);
+  border-inline-start: 1px solid var(--rule);
 }
 
 .blog-meta-strip__item dt {
@@ -148,7 +148,7 @@
 .blog-author-pop__layer {
   position: absolute;
   top: 100%;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 40;
   width: min(360px, calc(100vw - 2.5rem));
   padding-top: var(--space-rel-tight);
@@ -174,7 +174,7 @@
   border: 1px solid var(--ink);
   background: var(--paper);
   padding: var(--space-inset-nested);
-  text-align: left;
+  text-align: start;
   font-family: var(--font-display);
   letter-spacing: normal;
   color: var(--ink);
@@ -326,12 +326,12 @@
 }
 
 .blog-article-main .article-body tr > :first-child {
-  padding-left: var(--space-rel-atomic);
+  padding-inline-start: var(--space-rel-atomic);
   white-space: nowrap;
 }
 
 .blog-article-main .article-body tr > :last-child {
-  padding-right: var(--space-rel-atomic);
+  padding-inline-end: var(--space-rel-atomic);
 }
 
 /* Keep compact numeric blog tables fitting on one screen without sticky wide-table scroll */
@@ -343,7 +343,7 @@
   position: static;
   max-width: none;
   background: transparent;
-  border-right: 0;
+  border-inline-end: 0;
 }
 
 .blog-article-main .article-body td code {
@@ -422,7 +422,7 @@
 }
 
 .blog-pager__card--next {
-  text-align: right;
+  text-align: end;
 }
 
 /* Tighten global SiteFooter top gap on blog pages so there is no dead gap below the article footer */
@@ -451,9 +451,9 @@ main:has(.blog-route) + .v-footer {
   }
 
   .blog-meta-strip__item + .blog-meta-strip__item {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: 0;
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .blog-pager {
@@ -461,6 +461,6 @@ main:has(.blog-route) + .v-footer {
   }
 
   .blog-pager__card--next {
-    text-align: left;
+    text-align: start;
   }
 }

@@ -1,12 +1,14 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { EditHeader, EditLayout } from "@/components/admin/form-layout";
+import { EditHeader, EditLayout, EditStickyFooter } from "@/components/admin/form-layout";
 import { FormStatus, errorFor } from "@/components/admin/form-status";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { FactGrid } from "@/components/ui/fact-grid";
 import { CheckboxField, Field, Input, Select, Textarea } from "@/components/ui/forms";
 import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
 import { asRoute } from "@/lib/routes";
@@ -186,29 +188,37 @@ export function ToolEditView({ id }: { id?: number }) {
   return (
     <div>
       <EditHeader
+        breadcrumb={
+          <div className="flex flex-wrap items-center gap-rel-tight">
+            <Link
+              href="/admin/tools"
+              className="inline-flex items-center gap-rel-atomic text-ink-2 no-underline hover:text-seal hover:underline"
+            >
+              <ArrowLeft size={13} strokeWidth={1.5} aria-hidden="true" />
+              返回列表
+            </Link>
+            {tool && (
+              <>
+                <span aria-hidden="true">/</span>
+                <span className="tabular-nums">
+                  #{tool.id} · {tool.slug}
+                </span>
+              </>
+            )}
+          </div>
+        }
         title={isNew ? "新建工具" : tool?.name ?? "编辑工具"}
         meta={
           tool
-            ? `#${tool.id} · ${tool.slug} · ${tool.published ? "已发布" : "已下架"} · 核实于 ${formatDateTime(tool.verified_at)}`
+            ? `${tool.published ? "已发布" : "已下架"} · 核实于 ${formatDateTime(tool.verified_at)}`
             : "新增工具目录条目"
         }
         links={
-          <>
-            <Link
-              href="/admin/tools"
-              className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
-            >
-              返回工具列表
-            </Link>
-            {tool?.published && (
-              <Link
-                href={asRoute(`/tools/${tool.slug}`)}
-                className="inline-flex h-8 items-center border border-rule px-3 font-mono text-xs text-ink no-underline hover:border-ink"
-              >
-                查看公开页
-              </Link>
-            )}
-          </>
+          tool?.published ? (
+            <ButtonLink href={asRoute(`/tools/${tool.slug}`)} variant="outline" size="sm">
+              查看公开页
+            </ButtonLink>
+          ) : undefined
         }
       />
 
@@ -375,30 +385,51 @@ export function ToolEditView({ id }: { id?: number }) {
               </Field>
             </section>
 
-            <div className="border-t border-rule pt-5">
+            <EditStickyFooter>
               <Button type="submit" variant="solid" disabled={saving}>
                 {saving ? "保存中..." : isNew ? "创建工具" : "保存并更新核实时间"}
               </Button>
-            </div>
+            </EditStickyFooter>
           </form>
         }
         side={
           tool ? (
             <>
-              <section className="space-y-3 border border-rule-strong p-4">
-                <h2 className="font-mono text-xs text-ink-3 uppercase">发布状态</h2>
+              <section className="space-y-rel-group">
+                <h2 className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">发布状态</h2>
                 <Button variant="outline" size="sm" disabled={saving} onClick={() => void handleTogglePublished()}>
                   {tool.published ? "下架隐藏" : "重新上架"}
                 </Button>
               </section>
-              <section className="space-y-2 border border-rule p-4 font-mono text-xs">
-                <h2 className="text-ink-3 uppercase">GitHub 指标</h2>
-                <p className="text-ink-2">仓库：{tool.repo_full_name ?? "—"}</p>
-                <p className="text-ink-2">Stars：{tool.stars !== null ? tool.stars.toLocaleString() : "—"}</p>
-                <p className="text-ink-3">同步时间：{formatDateTime(tool.stars_fetched_at)}</p>
+              <section className="border-t border-rule pt-rel-block">
+                <FactGrid
+                  columns={2}
+                  density="compact"
+                  items={[
+                    {
+                      key: "repo",
+                      label: "GitHub 仓库",
+                      value: tool.repo_full_name ?? "—",
+                      fullWidth: true,
+                      mono: true,
+                    },
+                    {
+                      key: "stars",
+                      label: "Stars",
+                      value: tool.stars !== null ? tool.stars.toLocaleString() : "—",
+                      mono: true,
+                    },
+                    {
+                      key: "starsFetchedAt",
+                      label: "同步时间",
+                      value: formatDateTime(tool.stars_fetched_at),
+                      mono: true,
+                      tone: "muted",
+                    },
+                  ]}
+                />
               </section>
-              <section className="space-y-3 border border-rule p-4">
-                <h2 className="font-mono text-xs text-ink-3 uppercase">危险操作</h2>
+              <section className="border-t border-rule pt-rel-block">
                 <InlineConfirmButton
                   label="删除这个工具"
                   confirmLabel="确认删除工具"
@@ -409,9 +440,9 @@ export function ToolEditView({ id }: { id?: number }) {
               </section>
             </>
           ) : (
-            <section className="border border-rule p-4 text-xs leading-relaxed text-ink-3">
+            <p className="text-xs leading-relaxed text-ink-3">
               保存工具后会自动刷新核实日期与站内检索字段；如需同步到线上静态站，请前往概览页点击“发布到线上”。
-            </section>
+            </p>
           )
         }
       />
