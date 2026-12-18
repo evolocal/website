@@ -82,8 +82,12 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
   },
   summary: {
     noRecords: "暂无记录",
+    loading: "加载中...",
     totalRunsLabel: "收录实测",
     totalRunsNote: (official, community) => `官方 ${official} · 社区 ${community}`,
+    officialScopeNote: "官方基线",
+    submissionsScopeNote: "社区明细",
+    aggregatesScopeNote: (groups) => `社区聚合 · ${groups} 组`,
     modelsLabel: "覆盖模型",
     modelsNote: (hardware, engines, quants) =>
       `${hardware} 种硬件 · ${engines} 种引擎 · ${quants} 种量化`,

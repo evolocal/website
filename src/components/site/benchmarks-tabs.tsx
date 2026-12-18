@@ -9,7 +9,7 @@ import type { BenchmarkTab } from "@/modules/community/benchmark-rows";
 export interface BenchmarkTabItem {
   id: BenchmarkTab;
   label: string;
-  count: number | null;
+  count?: number | null;
 }
 
 export function benchmarkTabId(tab: BenchmarkTab): string {

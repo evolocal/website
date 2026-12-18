@@ -37,7 +37,11 @@ export function buildBenchmarksMetadata(locale: Locale = DEFAULT_LOCALE): Metada
 export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.page;
-  const { benchmarks: officialBenchmarks, artifactMeta } = await fetchOfficialCatalogData();
+  const {
+    benchmarks: officialBenchmarks,
+    artifactMeta,
+    sha256: officialCatalogSha256,
+  } = await fetchOfficialCatalogData();
 
   return (
     <section className="page-container pt-4 pb-10 sm:pt-8 lg:pt-10 lg:pb-14">
@@ -72,6 +76,7 @@ export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?:
       <BenchmarksView
         officialBenchmarks={officialBenchmarks}
         artifactMeta={artifactMeta}
+        officialCatalogSha256={officialCatalogSha256}
         locale={locale}
       />
     </section>

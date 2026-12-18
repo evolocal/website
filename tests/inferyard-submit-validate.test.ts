@@ -1,0 +1,303 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  communitySubmissionInputSchema,
+  isAcceptableSvg as isAcceptableSvgZod,
+} from "@/modules/community/contracts";
+import {
+  isAcceptableSvg as isAcceptableSvgEdge,
+  parseCommunitySubmission,
+} from "../supabase/functions/inferyard-submit/validate";
+
+const basePayload = {
+  schema_version: "community-submission.v1" as const,
+  source_manifest_sha256: "a".repeat(64),
+  artifact_id: "model-qwen3-8b-q4",
+  engine: "llama-cpp",
+  backend: "metal",
+  suite: "zh-core",
+  bundle_version: "3.1.0",
+  scorer_version: "phase2.v3",
+  reasoning_mode: "off" as const,
+  speed_metric: "decode_tps" as const,
+  speed_tps: 62.5,
+  passed: 110,
+  total: 120,
+  pass_rate: 0.9167,
+  peak_mem_bytes: 6_200_000_000,
+  hardware_label: "Apple M4 Max 64GB",
+  hardware_class: "apple-m4-max-64g",
+};
+
+function expectBothAccept(payload: Record<string, unknown>) {
+  const edgeOut = parseCommunitySubmission(payload);
+  const zodOut = communitySubmissionInputSchema.parse(payload);
+  expect(edgeOut).toEqual(zodOut);
+  return edgeOut;
+}
+
+function expectBothReject(payload: Record<string, unknown>, edgeError?: string) {
+  expect(communitySubmissionInputSchema.safeParse(payload).success).toBe(false);
+  if (edgeError) {
+    expect(() => parseCommunitySubmission(payload)).toThrow(edgeError);
+  } else {
+    expect(() => parseCommunitySubmission(payload)).toThrow();
+  }
+}
+
+describe("inferyard-submit cross-field & normalization validation parity", () => {
+  it("enforces all-or-nothing passed/total/pass_rate, bounds, tolerance, and category_scores gate", () => {
+    expectBothAccept({
+      ...basePayload,
+      passed: 0,
+      total: 10,
+      pass_rate: 0,
+    });
+    expectBothAccept({
+      ...basePayload,
+      passed: 10,
+      total: 10,
+      pass_rate: 1,
+    });
+    // Exact 1e-4 boundary where 0.3001 - 0.3 has IEEE-754 rounding noise.
+    expectBothAccept({
+      ...basePayload,
+      passed: 3,
+      total: 10,
+      pass_rate: 0.3001,
+    });
+    expectBothAccept({
+      ...basePayload,
+      passed: null,
+      total: null,
+      pass_rate: null,
+      category_scores: {},
+    });
+
+    const partialNulls = [
+      { passed: 10, total: null, pass_rate: null },
+      { passed: null, total: 10, pass_rate: null },
+      { passed: null, total: null, pass_rate: 0.5 },
+      { passed: 10, total: 20, pass_rate: null },
+      { passed: 10, total: null, pass_rate: 0.5 },
+      { passed: null, total: 20, pass_rate: 0.5 },
+    ];
+    for (const patch of partialNulls) {
+      expectBothReject({ ...basePayload, ...patch }, "inconsistent_quality_metrics");
+    }
+
+    expectBothReject({ ...basePayload, passed: 121, total: 120, pass_rate: 1 }, "invalid_passed");
+    expectBothReject({ ...basePayload, passed: 110, total: 120, pass_rate: 0.916 }, "invalid_pass_rate");
+    expectBothReject({ ...basePayload, passed: 1, total: 2, pass_rate: 0.5002 }, "invalid_pass_rate");
+    expectBothReject(
+      {
+        ...basePayload,
+        passed: null,
+        total: null,
+        pass_rate: null,
+        category_scores: { os_windows: { passed: 6, total: 10, pass_rate: 0.6 } },
+      },
+      "category_scores_require_quality",
+    );
+  });
+
+  it("enforces category_scores per-entry pass_rate tolerance", () => {
+    expectBothAccept({
+      ...basePayload,
+      suite: "zh-os-ops",
+      bundle_version: "1.0.0",
+      passed: 2,
+      total: 3,
+      pass_rate: 0.6667,
+      category_scores: {
+        os_windows: { passed: 2, total: 3, pass_rate: 0.6667 },
+      },
+    });
+
+    expectBothReject(
+      {
+        ...basePayload,
+        suite: "zh-os-ops",
+        bundle_version: "1.0.0",
+        category_scores: {
+          os_windows: { passed: 6, total: 10, pass_rate: 0.65 },
+        },
+      },
+      "invalid_category_scores",
+    );
+    expectBothReject(
+      {
+        ...basePayload,
+        suite: "zh-os-ops",
+        bundle_version: "1.0.0",
+        category_scores: {
+          os_linux: { passed: 1, total: 10, pass_rate: 0.1005 },
+        },
+      },
+      "invalid_category_scores",
+    );
+  });
+
+  it("enforces latency_p95_ms >= latency_p50_ms when both are present", () => {
+    expectBothAccept({ ...basePayload, latency_p50_ms: 1000, latency_p95_ms: 1000 });
+    expectBothAccept({ ...basePayload, latency_p50_ms: 1000, latency_p95_ms: 2500.5 });
+    expectBothAccept({ ...basePayload, latency_p50_ms: 1000, latency_p95_ms: null });
+    expectBothAccept({ ...basePayload, latency_p50_ms: null, latency_p95_ms: 2500.5 });
+
+    expectBothReject(
+      { ...basePayload, latency_p50_ms: 1000, latency_p95_ms: 999.9 },
+      "invalid_latency_p95_ms",
+    );
+  });
+
+  it("enforces speed_tps consistency with the selected speed_metric field", () => {
+    expectBothAccept({
+      ...basePayload,
+      speed_metric: "decode_tps",
+      speed_tps: 62.5,
+      decode_tps: 62.505,
+      output_tps: 40.0,
+    });
+    expectBothAccept({
+      ...basePayload,
+      speed_metric: "output_tps",
+      speed_tps: 40.0,
+      decode_tps: 62.5,
+      output_tps: 40.003,
+    });
+    expectBothAccept({
+      ...basePayload,
+      speed_metric: "decode_tps",
+      speed_tps: 0.5,
+      decode_tps: 0.5009,
+    });
+    expectBothAccept({
+      ...basePayload,
+      speed_metric: "decode_tps",
+      speed_tps: 62.5,
+      decode_tps: null,
+      output_tps: 40.0,
+    });
+
+    expectBothReject(
+      {
+        ...basePayload,
+        speed_metric: "decode_tps",
+        speed_tps: 62.5,
+        decode_tps: 62.6,
+        output_tps: 62.5,
+      },
+      "inconsistent_speed_tps",
+    );
+    expectBothReject(
+      {
+        ...basePayload,
+        speed_metric: "output_tps",
+        speed_tps: 40.0,
+        decode_tps: 40.0,
+        output_tps: 41.0,
+      },
+      "inconsistent_speed_tps",
+    );
+  });
+
+  it("normalizes valid engine, backend, and hardware_class values without rejecting real clients", () => {
+    const normalized = expectBothAccept({
+      ...basePayload,
+      engine: " Llama-CPP ",
+      backend: " Metal,  CPU ",
+      hardware_class: " Apple-M4-Max-64G ",
+    });
+    expect(normalized).toMatchObject({
+      engine: "llama-cpp",
+      backend: "metal, cpu",
+      hardware_class: "apple-m4-max-64g",
+    });
+
+    const validCombos = [
+      { engine: "llama.cpp", backend: "cuda", hardware_class: "nvidia-rtx-4090-24gb" },
+      { engine: "llama_cpp_b11146_v1", backend: "hip", hardware_class: "amd-rx-7900-xtx" },
+      { engine: "prism_llama_server_v1", backend: "rocm", hardware_class: "unknown" },
+      { engine: "mlx-lm", backend: "metal", hardware_class: "apple-m5-pro-64gb" },
+      { engine: "omlx", backend: "metal", hardware_class: "m4-max" },
+      { engine: "vllm-metal", backend: "cuda + cpu", hardware_class: "linux-x86-64" },
+      { engine: "strata-poly", backend: "cuda / cpu", hardware_class: "华为-昇腾-910B" },
+      { engine: "unknown", backend: "vulkan|cpu", hardware_class: "intel-arc-a770" },
+    ];
+    for (const combo of validCombos) {
+      expectBothAccept({ ...basePayload, ...combo });
+    }
+
+    for (const badEngine of ["llama cpp", "-llama", "llama<script>", "llama;drop", "a".repeat(65)]) {
+      expectBothReject({ ...basePayload, engine: badEngine }, "invalid_engine");
+    }
+    for (const badBackend of [
+      "metal,",
+      ",metal",
+      "cuda++cpu",
+      "metal cpu",
+      "metal;drop",
+      "<svg>",
+      "a,b,c,d,e,f,g",
+    ]) {
+      expectBothReject({ ...basePayload, backend: badBackend }, "invalid_backend");
+    }
+    for (const badHw of [
+      "apple m4 max",
+      "apple--m4",
+      "-apple-m4",
+      "apple-m4-",
+      "apple/m4",
+      "<script>",
+      "a".repeat(121),
+    ]) {
+      expectBothReject({ ...basePayload, hardware_class: badHw }, "invalid_hardware_class");
+    }
+  });
+});
+
+describe("isAcceptableSvg hardening parity", () => {
+  function expectSvg(svg: string, expected: boolean) {
+    expect(isAcceptableSvgEdge(svg), `edge: ${svg}`).toBe(expected);
+    expect(isAcceptableSvgZod(svg), `zod: ${svg}`).toBe(expected);
+  }
+
+  it("accepts normal animated SVGs and benign text/attributes without false positives", () => {
+    const validSvgs = [
+      '<?xml version="1.0" encoding="UTF-8"?>\n<svg version="1.1" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><!-- pelican --><defs><circle id="wheel" r="20"/></defs><style>.spin { animation: spin 2s linear infinite; }</style><g class="spin" direction="ltr" stroke-linejoin="round"><use xlink:href="#wheel"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="2s" repeatCount="indefinite"/></g><text font-size="12">Pelican on bike: one=2, onclick=3, script note, javascript: text, 1 < 2 && 3 > 2</text></svg>',
+      '<svg:svg viewBox="0 0 10 10"><svg:style/><svg:path d="M0 0 L10 10" orientation="auto"/></svg:svg>',
+      '<svg viewBox="0 0 10 10"><title>Action=ride on=wheel</title><rect width="10" height="10"/></svg>',
+    ];
+    for (const svg of validSvgs) {
+      expectSvg(svg, true);
+    }
+  });
+
+  it("rejects DOCTYPE/ENTITY, script/foreignObject tags, event handlers, and javascript: payloads", () => {
+    const unsafeSvgs = [
+      '<!DOCTYPE svg [<!ENTITY x "y">]><svg>&x;</svg>',
+      "<svg><script>alert(1)</script></svg>",
+      '<svg><SCRIPT type="text/javascript">alert(1)</SCRIPT></svg>',
+      "<svg><svg:script>alert(1)</svg:script></svg>",
+      '<svg><foreignObject width="10" height="10"><div>x</div></foreignObject></svg>',
+      "<svg><foreignobject><body/></foreignobject></svg>",
+      "<svg><svg:foreignObject><body/></svg:foreignObject></svg>",
+      '<svg onload="alert(1)"></svg>',
+      "<svg/onload=alert(1)></svg>",
+      '<svg><rect onclick = "alert(1)"/></svg>',
+      '<svg><rect x=">" onerror="alert(1)"/></svg>',
+      '<svg><animate onbegin="alert(1)"/></svg>',
+      '<svg><a href="javascript:alert(1)"><rect width="10" height="10"/></a></svg>',
+      '<svg><a xlink:href="  JaVaScRiPt:alert(1)">x</a></svg>',
+      '<svg><a href="&#106;avascript:alert(1)">x</a></svg>',
+      '<svg><a href="&#x6a;avascript:alert(1)">x</a></svg>',
+      '<svg><a href="java&#x09;script:alert(1)">x</a></svg>',
+      '<svg><a href="javascript&colon;alert(1)">x</a></svg>',
+      '<svg><animate attributeName="href" values="#a;javascript:alert(1)"/></svg>',
+      "<svg><style>a { background: url(javascript:alert(1)); }</style></svg>",
+    ];
+    for (const svg of unsafeSvgs) {
+      expectSvg(svg, false);
+    }
+  });
+});

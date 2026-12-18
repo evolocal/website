@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicBenchmarks, type PublicBenchmarksResult } from "@/modules/community/client-api";
 import {
-  fetchOfficialCatalogBrowser,
+  fetchOfficialCatalogIfChanged,
   type CatalogArtifactMeta,
   type OfficialBenchmarkEntry,
   type OfficialCatalogData,
 } from "@/modules/community/official-catalog";
 
-export type CommunityStatus = "unconfigured" | "loading" | "error" | "ready";
+export type CommunityStatus = "unconfigured" | "idle" | "loading" | "error" | "ready";
+export type CommunityFetchState = "idle" | "ready" | "error";
+
+export interface UseBenchmarkDataOptions {
+  initialCatalogSha256?: string | null;
+  loadCommunity?: boolean;
+}
 
 const EMPTY_COMMUNITY: PublicBenchmarksResult = {
   aggregates: [],
@@ -20,45 +26,70 @@ const EMPTY_COMMUNITY: PublicBenchmarksResult = {
   submissionTotal: 0,
 };
 
+export function resolveCommunityStatus(
+  configured: boolean,
+  fetchState: CommunityFetchState,
+  loadCommunity: boolean,
+): CommunityStatus {
+  if (!configured) return "unconfigured";
+  if (fetchState !== "idle") return fetchState;
+  return loadCommunity ? "loading" : "idle";
+}
+
 export function useBenchmarkData(
   initialOfficial: OfficialBenchmarkEntry[],
   initialMeta: Record<string, CatalogArtifactMeta>,
+  options?: UseBenchmarkDataOptions,
 ) {
   const configured = isSupabaseBrowserConfigured();
+  const initialCatalogSha256 = options?.initialCatalogSha256 ?? null;
+  const loadCommunity = options?.loadCommunity ?? false;
+  const hasInitialOfficial = initialOfficial.length > 0;
+
   const [refreshedCatalog, setRefreshedCatalog] = useState<OfficialCatalogData | null>(null);
   const [community, setCommunity] = useState<PublicBenchmarksResult>(EMPTY_COMMUNITY);
-  const [status, setStatus] = useState<CommunityStatus>(configured ? "loading" : "unconfigured");
+  const [fetchState, setFetchState] = useState<CommunityFetchState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const communityStartedRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
-    void fetchOfficialCatalogBrowser().then((fresh) => {
+    void fetchOfficialCatalogIfChanged({
+      knownSha256: initialCatalogSha256,
+      hasInitialData: hasInitialOfficial,
+    }).then((fresh) => {
       if (active && fresh) setRefreshedCatalog(fresh);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialCatalogSha256, hasInitialOfficial]);
 
   useEffect(() => {
-    if (!configured) return;
-    let active = true;
+    if (!configured || !loadCommunity || communityStartedRef.current) return;
+    communityStartedRef.current = true;
     void fetchPublicBenchmarks()
       .then((res) => {
-        if (!active) return;
+        if (!mountedRef.current) return;
         setCommunity(res);
-        setStatus("ready");
+        setFetchState("ready");
       })
       .catch((err) => {
-        if (!active) return;
+        if (!mountedRef.current) return;
         setError(err instanceof Error ? err.message : "加载社区实测数据失败");
-        setStatus("error");
+        setFetchState("error");
       });
-    return () => {
-      active = false;
-    };
-  }, [configured]);
+  }, [configured, loadCommunity]);
 
+  const status = resolveCommunityStatus(configured, fetchState, loadCommunity);
   const official = refreshedCatalog?.benchmarks ?? initialOfficial;
   const baseMeta = refreshedCatalog?.artifactMeta ?? initialMeta;
 

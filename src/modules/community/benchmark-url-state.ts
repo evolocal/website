@@ -41,14 +41,27 @@ function pick<T extends string>(value: string | null, allowed: readonly T[], fal
   return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
-export function parseViewState(queryString: string): BenchmarkViewState {
+export function parseHashTab(hash?: string): BenchmarkTab | null {
+  if (!hash) return null;
+  const cleaned = hash.replace(/^#/, "").trim().toLowerCase();
+  if (!cleaned) return null;
+  const stripped = cleaned.replace(/^benchmarks-(?:tab|panel)-/, "");
+  return (TABS as readonly string[]).includes(stripped) ? (stripped as BenchmarkTab) : null;
+}
+
+export function parseViewState(queryString: string, hash?: string): BenchmarkViewState {
   const params = new URLSearchParams(queryString);
   const d = DEFAULT_VIEW_STATE;
+  const rawTab = params.get("tab");
+  const tab =
+    rawTab !== null && (TABS as readonly string[]).includes(rawTab)
+      ? (rawTab as BenchmarkTab)
+      : (parseHashTab(hash) ?? d.tab);
   const suite = params.get("suite")?.trim() || d.suite;
   const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
   const sort = suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort) ? d.sort : rawSort;
   return {
-    tab: pick(params.get("tab"), TABS, d.tab),
+    tab,
     query: params.get("q") ?? d.query,
     hardware: params.get("hw")?.trim() || d.hardware,
     platform: pick(params.get("platform"), PLATFORMS, d.platform),
@@ -77,6 +90,23 @@ export function serializeViewState(state: BenchmarkViewState): string {
   if (state.sort !== d.sort) params.set("sort", state.sort);
   if (state.dir !== d.dir) params.set("dir", state.dir);
   return params.toString();
+}
+
+export function resolveSerializedHash(state: BenchmarkViewState, currentHash?: string): string {
+  if (!currentHash) return "";
+  const hashTab = parseHashTab(currentHash);
+  if (hashTab !== null && hashTab !== state.tab) return "";
+  return currentHash;
+}
+
+export function buildViewStateUrl(
+  pathname: string,
+  state: BenchmarkViewState,
+  currentHash?: string,
+): string {
+  const qs = serializeViewState(state);
+  const hash = resolveSerializedHash(state, currentHash);
+  return `${pathname}${qs ? `?${qs}` : ""}${hash}`;
 }
 
 export function hasActiveFilters(state: BenchmarkViewState): boolean {
