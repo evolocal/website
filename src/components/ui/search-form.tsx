@@ -203,12 +203,19 @@ export function SearchForm({
   }
 
   const large = size === "lg";
+  const isDirectorySearch = action.includes("/directory");
+  const webMcpToolName = isDirectorySearch ? "filter_directory_form" : "search_site_form";
+  const webMcpToolDescription = isDirectorySearch
+    ? "Filter verified local AI tools in the EvoLocal Lab directory by keyword."
+    : "Search verified local AI tools, blog articles, and curated open-source updates across EvoLocal Lab.";
 
   return (
     <form
       ref={formRef}
       action={action}
       role="search"
+      toolname={webMcpToolName}
+      tooldescription={webMcpToolDescription}
       onSubmit={handleSubmit}
       className={cn("flex items-stretch", className)}
     >
@@ -233,6 +240,7 @@ export function SearchForm({
           id={id}
           name="q"
           type="search"
+          toolparamdescription="Keywords or tool/model name to search for on EvoLocal Lab."
           value={value}
           onChange={handleChange}
           onCompositionStart={handleCompositionStart}

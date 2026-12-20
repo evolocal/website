@@ -8,6 +8,8 @@ import { closeDatabase, getDatabase } from "../src/db";
 import { SITE_URL } from "../src/lib/site";
 import { exportStaticArtifacts } from "../src/modules/static/export-data";
 
+import { buildCloudflareOutput } from "./build-cf-worker";
+
 const ROOT = process.cwd();
 const STAGE_DIR = path.join(ROOT, ".static-stage");
 const OUT_DIR = path.join(ROOT, "out");
@@ -19,7 +21,13 @@ const EXCLUDED_STAGE_PATHS = [
   "src/app/zh/feed.xml",
   "src/app/zh/blog/feed.xml",
   "src/app/sitemap.ts",
-  "src/app/robots.ts",
+  "src/app/robots.txt",
+  "src/app/llms.txt",
+  "src/app/llms-full.txt",
+  "src/app/openapi.json",
+  "src/app/.well-known",
+  "src/app/mcp",
+  "src/modules/agent-ready/dynamic-provider.ts",
   "src/proxy.ts",
   "src/instrumentation.ts",
   "src/instrumentation-node.ts",
@@ -215,11 +223,12 @@ async function main() {
 
     await rm(OUT_DIR, { recursive: true, force: true });
     await cp(stageOut, OUT_DIR, { recursive: true });
+    await buildCloudflareOutput({ root: ROOT, assetsDir: OUT_DIR });
 
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(
       [
-        `静态导出完成，用时 ${seconds}s → out/`,
+        `静态导出与 Cloudflare Worker 构建完成，用时 ${seconds}s → out/ & .cloudflare/output/v1/`,
         `公开内容：${meta.counts.tools} 个工具、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
         `公开指纹：${meta.contentHash}`,
       ].join("\n"),

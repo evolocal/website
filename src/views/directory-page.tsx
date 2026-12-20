@@ -11,6 +11,7 @@ import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
 import { ButtonLink } from "@/components/ui/button";
+import { JsonLd } from "@/components/ui/json-ld";
 import { Pagination } from "@/components/ui/pagination";
 import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -281,9 +282,24 @@ export function DirectoryPageView({
   locale?: Locale;
 }) {
   const t = getContentMessages(locale).directory;
+  const site = getSiteMeta(locale);
+  const collectionLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `${t.metaTitle} · ${site.name}`,
+    description: t.metaDescription,
+    url: `${SITE_URL}${localizePath("/directory", locale)}`,
+    inLanguage: locale === "zh" ? "zh-CN" : "en",
+    isPartOf: {
+      "@type": "WebSite",
+      name: site.name,
+      url: SITE_URL,
+    },
+  };
 
   return (
     <div className="page-container py-10 lg:py-14">
+      <JsonLd data={collectionLd} />
       <SectionHeading as="h1" title={t.headingTitle} note={t.headingNote} />
       <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
         {IS_STATIC_EXPORT ? (

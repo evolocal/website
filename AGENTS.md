@@ -21,7 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 The repository runs in **two modes** from the same codebase:
 
 1. **Dynamic mode (`npm run dev`, `npm run build` / `standalone`)**: Next.js 16 Cache Components (`cacheComponents: true`), PostgreSQL full-text search, and `/admin` management console.
-2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` for Cloudflare Workers Static Assets (`cloudflare.config.ts`), without `/admin` or `/api`.
+2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` + AgentReady discovery artifacts (`llms.txt`, `llms-full.txt`, `openapi.json`, `.well-known/*`, `mcp/server-card`, `md/**`) and bundles the lightweight Edge Worker (`worker/index.ts`) into `.cloudflare/output/v1/` for `cf deploy --prebuilt` (`cloudflare.config.ts`), without `/admin` server routes or `/api`.
 
 ## Architecture Invariants
 
@@ -66,7 +66,8 @@ The repository runs in **two modes** from the same codebase:
 | Seed content | `content/seed/tools/*.json`, `sources.json` | Generate preview/sync SQL via `npm run db:seed -- --update --prune [--dry-run] --out=...` and execute with `npx supabase db query --remote` (or direct `npm run db:seed` for local embedded DB) |
 | Ingest relevance lexicon | `src/modules/ingest/lexicon.ts` | Run `npm run test` |
 | Design tokens & rules | `src/app/globals.css`, `DESIGN.md` | Keep tokens and component styles aligned |
-| Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+| Deployment & toolchain | `cloudflare.config.ts`, `worker/index.ts`, `scripts/build-cf-worker.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+| AgentReady protocols & Edge Worker | `src/modules/agent-ready/`, `worker/index.ts`, `src/components/site/webmcp-registrar.tsx` | Keep dynamic routes, static export, and Edge Worker in sync; run `npm run test` |
 
 ## UI & Code Conventions
 
