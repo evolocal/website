@@ -111,6 +111,8 @@ describe("static SEO & headers renderers", () => {
     expect(headers).toContain("X-Content-Type-Options: nosniff");
     expect(headers).toContain('rel="api-catalog"');
     expect(headers).toContain("/.well-known/ai-catalog.json");
+    expect(headers).toContain("/.well-known/agent-skills/*/SKILL.md");
+    expect(headers).not.toContain("/.well-known/agent-skills/*\n");
     expect(headers).toContain("/mcp/server-card");
     expect(headers).toContain("/llms.txt");
     expect(headers).toContain("/blog/feed.xml");

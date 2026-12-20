@@ -78,7 +78,7 @@ export function renderCloudflareHeadersFile(noindex = false): string {
     "  Access-Control-Allow-Origin: *",
     "  Cache-Control: public, max-age=3600",
     "",
-    "/.well-known/agent-skills/*",
+    "/.well-known/agent-skills/*/SKILL.md",
     "  Content-Type: text/markdown; charset=utf-8",
     "  Access-Control-Allow-Origin: *",
     "  Cache-Control: public, max-age=3600",
