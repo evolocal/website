@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { SECURITY_HEADERS } from "./src/lib/security-headers";
+import { DISCOVERY_LINK_HEADER } from "./src/modules/agent-ready/constants";
 
 const isStaticExport = process.env.STATIC_EXPORT === "1";
 const hasEmptyDynamicRoutes = process.env.STATIC_EMPTY_DYNAMIC_ROUTES === "1";
@@ -48,6 +49,20 @@ const nextConfig: NextConfig = {
             {
               source: "/:path*",
               headers: [...SECURITY_HEADERS],
+            },
+            {
+              source: "/",
+              headers: [
+                { key: "Link", value: DISCOVERY_LINK_HEADER },
+                { key: "Vary", value: "Accept" },
+              ],
+            },
+            {
+              source: "/zh",
+              headers: [
+                { key: "Link", value: DISCOVERY_LINK_HEADER },
+                { key: "Vary", value: "Accept" },
+              ],
             },
           ];
         },

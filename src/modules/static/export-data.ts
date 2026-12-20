@@ -5,10 +5,22 @@ import { asc, desc, eq } from "drizzle-orm";
 import { feedItems, sources, tools, type Database } from "@/db";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/routing";
-import { SECURITY_HEADERS } from "@/lib/security-headers";
 import { SITE_URL } from "@/lib/site";
+import { renderRobotsTxt } from "@/modules/agent-ready/discovery";
+import {
+  renderCloudflareHeadersFile,
+  writeAgentReadyStaticFiles,
+} from "@/modules/agent-ready/export-static";
+import { toAgentBenchmarkRecord } from "@/modules/agent-ready/markdown";
+import type {
+  AgentBenchmarkRecord,
+  AgentBlogPostRecord,
+  AgentSiteSnapshot,
+  AgentToolDetailRecord,
+} from "@/modules/agent-ready/types";
 import { renderBlogRssXml } from "@/modules/blog/rss";
 import { readAllBlogPosts } from "@/modules/blog/store";
+import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
 import type { FeedFacets, ToolFacets } from "@/modules/content/queries";
 import { escapeXml, renderRssXml } from "@/modules/content/rss";
 import { getToolEnglishSearchFields } from "@/modules/i18n/catalog";
@@ -55,6 +67,7 @@ export function renderStaticSitemapXml(
     { path: "/", changefreq: "daily", priority: "1.0" },
     { path: "/directory", changefreq: "daily", priority: "0.9" },
     { path: "/benchmarks", changefreq: "daily", priority: "0.9" },
+    { path: "/benchmarks/pelican", changefreq: "weekly", priority: "0.7" },
     { path: "/blog", changefreq: "weekly", priority: "0.9" },
     { path: "/feed", changefreq: "daily", priority: "0.8" },
     { path: "/about", changefreq: "monthly", priority: "0.4" },
@@ -101,62 +114,11 @@ ${rows.join("\n")}
 }
 
 export function renderStaticRobotsTxt(siteUrl: string, noindex = false): string {
-  if (noindex) {
-    return ["User-Agent: *", "Disallow: /", ""].join("\n");
-  }
-  return [
-    "User-Agent: *",
-    "Allow: /",
-    "Disallow: /admin",
-    "Disallow: /api",
-    "Disallow: /search",
-    "Disallow: /zh/search",
-    "",
-    `Sitemap: ${siteUrl}/sitemap.xml`,
-    "",
-  ].join("\n");
+  return renderRobotsTxt(siteUrl, noindex);
 }
 
 export function renderCloudflareHeaders(noindex = false): string {
-  const securityLines = [
-    ...SECURITY_HEADERS.map((header) => `  ${header.key}: ${header.value}`),
-    ...(noindex ? ["  X-Robots-Tag: noindex, nofollow"] : []),
-  ];
-  return [
-    "/*",
-    ...securityLines,
-    "",
-    "/_next/static/*",
-    "  Cache-Control: public, max-age=31536000, immutable",
-    "",
-    "/data/*",
-    "  Cache-Control: public, max-age=300, must-revalidate",
-    "",
-    "/feed.xml",
-    "  Content-Type: application/rss+xml; charset=utf-8",
-    "  Cache-Control: public, max-age=300",
-    "",
-    "/blog/feed.xml",
-    "  Content-Type: application/rss+xml; charset=utf-8",
-    "  Cache-Control: public, max-age=300",
-    "",
-    "/zh/feed.xml",
-    "  Content-Type: application/rss+xml; charset=utf-8",
-    "  Cache-Control: public, max-age=300",
-    "",
-    "/zh/blog/feed.xml",
-    "  Content-Type: application/rss+xml; charset=utf-8",
-    "  Cache-Control: public, max-age=300",
-    "",
-    "/admin",
-    "  Cache-Control: no-store, max-age=0",
-    "  X-Robots-Tag: noindex, nofollow",
-    "",
-    "/admin/*",
-    "  Cache-Control: no-store, max-age=0",
-    "  X-Robots-Tag: noindex, nofollow",
-    "",
-  ].join("\n");
+  return renderCloudflareHeadersFile(noindex);
 }
 
 export interface ExportStaticResult {
@@ -182,25 +144,50 @@ function toStaticBlogRecords(posts: Awaited<ReturnType<typeof readAllBlogPosts>>
   }));
 }
 
+function toAgentBlogPostRecords(posts: Awaited<ReturnType<typeof readAllBlogPosts>>): AgentBlogPostRecord[] {
+  return posts.map((post) => ({
+    slug: post.slug,
+    issueNumber: post.issueNumber,
+    title: post.title,
+    description: post.description,
+    summary: post.summary,
+    author: post.author,
+    tags: post.tags,
+    publishedAt: post.publishedAt.toISOString(),
+    updatedAt: post.updatedAt.toISOString(),
+    readingMinutes: post.readingMinutes,
+    searchTitle: post.searchTitle,
+    searchBody: post.searchBody,
+    body: post.body,
+  }));
+}
+
 export async function exportStaticArtifacts(
   db: Database,
   publicDir: string,
   siteUrl = SITE_URL,
-  options: { noindex?: boolean } = {},
+  options: { noindex?: boolean; benchmarks?: AgentBenchmarkRecord[] } = {},
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
-  const [toolRows, blogPostsEn, blogPostsZh, feedRows, fingerprint] = await Promise.all([
+  const [toolRows, blogPostsEn, blogPostsZh, feedRows, fingerprint, officialCatalog] = await Promise.all([
     db
       .select({
         slug: tools.slug,
         name: tools.name,
         tagline: tools.tagline,
+        summary: tools.summary,
+        bestFor: tools.bestFor,
+        highlights: tools.highlights,
         category: tools.category,
         platforms: tools.platforms,
         license: tools.license,
         isOpenSource: tools.isOpenSource,
         pricing: tools.pricing,
         hardware: tools.hardware,
+        hardwareNote: tools.hardwareNote,
+        websiteUrl: tools.websiteUrl,
+        repoUrl: tools.repoUrl,
+        docsUrl: tools.docsUrl,
         stars: tools.stars,
         featured: tools.featured,
         verifiedAt: tools.verifiedAt,
@@ -237,6 +224,7 @@ export async function exportStaticArtifacts(
       .where(approvedItem)
       .orderBy(...newestFirst),
     computePublicContentHash(db),
+    options.benchmarks ? Promise.resolve(null) : fetchOfficialCatalogData(),
   ]);
 
   const toolFacets: ToolFacets = {
@@ -335,6 +323,42 @@ export async function exportStaticArtifacts(
     mkdir(zhBlogPublicDir, { recursive: true }),
   ]);
 
+  const toolDetails: AgentToolDetailRecord[] = toolRows.map((row) => ({
+    slug: row.slug,
+    name: row.name,
+    tagline: row.tagline,
+    summary: row.summary,
+    bestFor: row.bestFor,
+    highlights: row.highlights,
+    category: row.category,
+    platforms: row.platforms,
+    license: row.license,
+    isOpenSource: row.isOpenSource,
+    pricing: row.pricing,
+    hardware: row.hardware,
+    hardwareNote: row.hardwareNote,
+    websiteUrl: row.websiteUrl,
+    repoUrl: row.repoUrl,
+    docsUrl: row.docsUrl,
+    stars: row.stars,
+    featured: row.featured,
+    verifiedAt: row.verifiedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+
+  const agentBenchmarks: AgentBenchmarkRecord[] =
+    options.benchmarks ?? (officialCatalog?.benchmarks.map(toAgentBenchmarkRecord) ?? []);
+
+  const agentSnapshot: AgentSiteSnapshot = {
+    tools: staticTools,
+    toolDetails,
+    blogEn: toAgentBlogPostRecords(blogPostsEn),
+    blogZh: toAgentBlogPostRecords(blogPostsZh),
+    feed: staticFeed,
+    benchmarks: agentBenchmarks,
+    generatedAt: meta.generatedAt,
+  };
+
   await Promise.all([
     writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
     writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
@@ -366,6 +390,12 @@ export async function exportStaticArtifacts(
     ),
     writeFile(path.join(publicDir, "robots.txt"), renderStaticRobotsTxt(siteUrl, noindex), "utf8"),
     writeFile(path.join(publicDir, "_headers"), renderCloudflareHeaders(noindex), "utf8"),
+    writeAgentReadyStaticFiles({
+      publicDir,
+      siteUrl,
+      snapshot: agentSnapshot,
+      officialCatalogSha256: officialCatalog?.sha256 ?? fingerprint.officialCatalogSha256 ?? null,
+    }),
   ]);
 
   return {
