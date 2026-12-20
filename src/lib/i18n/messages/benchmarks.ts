@@ -92,7 +92,7 @@ const EN_MESSAGES = {
     projectDetails: "Project details",
     howToSummary: "How to benchmark & upload",
     step1Title: "Install Studio",
-    step1BeforeCode: "Under Assets on the release page, download the installer starting with ",
+    step1BeforeCode: "Download the installer starting with ",
     step1AfterCode: ". Pick ",
     step1Mac: ".dmg for macOS",
     step1Win: ".exe for Windows",

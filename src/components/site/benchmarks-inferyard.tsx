@@ -1,13 +1,17 @@
 import { ArrowRight, ChevronDown, Download, Star } from "lucide-react";
 import Link from "next/link";
 
+import {
+  InferYardDownloadButton,
+  InferYardPlatformLinks,
+} from "@/components/site/inferyard-download";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ButtonAnchor } from "@/components/ui/button";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
+import { INFERYARD_REPO_URL } from "@/lib/site";
 
 export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const t = getBenchmarksMessages(locale).inferyardGuide;
@@ -54,8 +58,8 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
         <span className="hidden sm:inline">{t.descriptionExtra}</span>
       </p>
       <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1 sm:mt-3 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-5 lg:grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_auto_minmax(0,1fr)]">
-        <ButtonAnchor
-          href={INFERYARD_DOWNLOAD_URL}
+        <InferYardDownloadButton
+          locale={locale}
           size="sm"
           variant="solid"
           className="h-11 gap-rel-tight tracking-normal normal-case lg:h-9"
@@ -66,7 +70,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
             <span className="max-sm:sr-only">{t.downloadProductSr}</span>
             {t.downloadProduct}
           </span>
-        </ButtonAnchor>
+        </InferYardDownloadButton>
         <Link
           href={asRoute(localizePath("/tools/inferyard", locale))}
           className="flex min-h-11 w-fit items-center gap-rel-atomic whitespace-nowrap text-[13px] text-seal no-underline underline-offset-4 hover:underline lg:min-h-9"
@@ -137,6 +141,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           </div>
         </details>
       </div>
+      <InferYardPlatformLinks locale={locale} className="mt-2 font-mono text-xs leading-5 text-ink-3" />
     </aside>
   );
 }

@@ -5,6 +5,9 @@ const rawUrl = process.env.SITE_URL ?? "http://localhost:3000";
 export const SITE_URL = rawUrl.replace(/\/+$/, "");
 export const INFERYARD_REPO_URL = "https://github.com/evolocal/inferyard";
 export const INFERYARD_DOWNLOAD_URL = `${INFERYARD_REPO_URL}/releases/latest`;
+export const INFERYARD_RELEASE_MANIFEST_URL = "https://updates.evolocal.ai/latest.json";
+export const INFERYARD_GITHUB_RELEASE_API_URL =
+  "https://api.github.com/repos/evolocal/inferyard/releases/latest";
 
 export interface SiteMetaCopy {
   name: string;

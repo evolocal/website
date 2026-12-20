@@ -3,6 +3,7 @@ import { Rss, Search } from "lucide-react";
 
 import "./site-chrome.css";
 import { FooterWordmark } from "@/components/site/footer-wordmark";
+import { InferYardDownloadLink } from "@/components/site/inferyard-download";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -26,7 +27,7 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
       heading: t.inferyardHeading,
       links: [
         { href: localizePath("/tools/inferyard", locale), label: t.inferyardIntro },
-        { href: INFERYARD_DOWNLOAD_URL, label: t.downloadStudio, external: true },
+        { href: INFERYARD_DOWNLOAD_URL, label: t.downloadStudio, external: true, studioDownload: true },
         { href: INFERYARD_REPO_URL, label: t.github, external: true },
       ],
     },
@@ -64,7 +65,11 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
                 <ul className="v-footer__col-list">
                   {col.links.map((item) => (
                     <li key={item.href}>
-                      {"external" in item && item.external ? (
+                      {"studioDownload" in item && item.studioDownload ? (
+                        <InferYardDownloadLink locale={locale} className="v-footer__col-link">
+                          {item.label}
+                        </InferYardDownloadLink>
+                      ) : "external" in item && item.external ? (
                         <a href={item.href} className="v-footer__col-link">
                           {item.label}
                         </a>
