@@ -5,6 +5,7 @@ import { CONTENT_SIGNAL_DIRECTIVE, DISCOVERY_LINK_HEADER } from "@/modules/agent
 import { renderAllPageMarkdownMirrors } from "@/modules/agent-ready/markdown";
 import type { AgentSiteSnapshot } from "@/modules/agent-ready/types";
 import { handleWorkerFetch, type AssetsFetcher } from "../../worker/index";
+import { resolveIsPreviewBuild } from "../../scripts/build-cf-worker";
 
 const ORIGIN = "https://evolocal.ai";
 
@@ -317,5 +318,13 @@ describe("Cloudflare Edge Worker AgentReady endpoints", () => {
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
       Object.defineProperty(globalThis, "document", { value: prevDocument, configurable: true });
     }
+  });
+
+  it("detects Workers Builds preview vs production build context accurately", () => {
+    expect(resolveIsPreviewBuild(undefined, {})).toBe(false);
+    expect(resolveIsPreviewBuild(undefined, { CLOUDFLARE_PREVIEW_BUILD: "true" })).toBe(true);
+    expect(resolveIsPreviewBuild(undefined, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feat/agent-ready" })).toBe(true);
+    expect(resolveIsPreviewBuild(undefined, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" })).toBe(false);
+    expect(resolveIsPreviewBuild(false, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feat/agent-ready" })).toBe(false);
   });
 });

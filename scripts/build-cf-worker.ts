@@ -23,6 +23,27 @@ async function assertDirExists(dirPath: string): Promise<void> {
   }
 }
 
+export function resolveIsPreviewBuild(
+  explicit?: boolean,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (explicit !== undefined) return explicit;
+  if (env.CLOUDFLARE_PREVIEW_BUILD === "true" || env.CLOUDFLARE_PREVIEW_BUILD === "1") {
+    return true;
+  }
+  if (env.CLOUDFLARE_PREVIEW_BUILD === "false" || env.CLOUDFLARE_PREVIEW_BUILD === "0") {
+    return false;
+  }
+  if (env.WORKERS_CI === "1" || env.WORKERS_CI === "true") {
+    const branch = env.WORKERS_CI_BRANCH?.trim();
+    const prodBranch = (env.PRODUCTION_BRANCH ?? "main").trim();
+    if (branch && branch !== prodBranch) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export async function buildCloudflareOutput(options?: {
   root?: string;
   assetsDir?: string;
@@ -30,7 +51,7 @@ export async function buildCloudflareOutput(options?: {
 }): Promise<void> {
   const root = options?.root ?? ROOT;
   const assetsDir = options?.assetsDir ?? path.join(root, "out");
-  const isPreview = options?.isPreview ?? process.env.CLOUDFLARE_PREVIEW_BUILD === "true";
+  const isPreview = resolveIsPreviewBuild(options?.isPreview);
 
   await assertDirExists(assetsDir);
 
