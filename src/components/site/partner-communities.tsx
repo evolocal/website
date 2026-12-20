@@ -48,6 +48,7 @@ export function PartnerCommunitiesStrip({
                     height={partner.logoHeight}
                     loading="lazy"
                     decoding="async"
+                    data-tone={partner.logoTone}
                     className="partner-strip__icon"
                   />
                   <span className="partner-strip__wordmark">{partner.wordmarkText ?? partner.name}</span>
