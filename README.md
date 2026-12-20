@@ -1,43 +1,81 @@
-# EvoLocal Lab
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/images/brand/evolocal-mark-dark.svg" />
+    <img src="public/images/brand/evolocal-mark-light.svg" alt="EvoLocal Lab" width="112" height="112" />
+  </picture>
+  <h1>EvoLocal Lab</h1>
+  <p>
+    <strong>Run AI on your own hardware.</strong><br/>
+    A bilingual Local AI community for verified tools, real-world model benchmarks, and open-source updates.
+  </p>
+  <p>
+    <a href="https://evolocal.ai"><strong>Visit evolocal.ai</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://evolocal.ai/directory">Directory</a>
+    &nbsp;·&nbsp;
+    <a href="https://evolocal.ai/benchmarks">Benchmarks</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/evolocal/inferyard">InferYard</a>
+    &nbsp;·&nbsp;
+    <a href="README.zh-CN.md">简体中文</a>
+  </p>
+</div>
 
-面向中文读者的 Local AI（在本地设备上运行 AI 模型）垂直网站，在线访问：[evolocal.ai](https://evolocal.ai)。
+Bilingual Local AI site at [evolocal.ai](https://evolocal.ai) (English default at `/`; Simplified Chinese at [`/zh`](https://evolocal.ai/zh)). Guides, comparisons, and benchmark summaries stay concise here while linking back to official sites, repositories, and source articles.
 
-站内提供中文导览、工具对比和本地模型实测，原文与项目信息始终保留在官方出处。
+## What's on the site
 
-## 网站内容
+- **Tool directory (`/directory`, `/zh/directory`):** 88 curated local AI tools across 8 categories—Inference runtimes, Chat clients, RAG & knowledge bases, Agents & coding tools, Image generation, Audio & video, Open models, and Resources. Filter by category, platform, hardware tier, pricing, and open-source status; every entry is verified against official sites, repositories, and docs with a verification date.
+- **Benchmarks & Pelican Gallery (`/benchmarks`, `/benchmarks/pelican`):** Aggregates [InferYard](https://github.com/evolocal/inferyard) official baselines (served from the R2 catalog) and community benchmark runs (cached via the `public-benchmarks` Supabase Edge Function), alongside the `zh-svg-pelican` visual reasoning gallery. The homepage [InferYard section](https://evolocal.ai/#inferyard) (Chinese: [evolocal.ai/zh#inferyard](https://evolocal.ai/zh#inferyard)) covers hardware-aware recommendations, multi-engine inference, and Magpie plugin integration, with OS-aware downloads for Studio (bundled with the matching `inferyard` CLI) via the R2 manifest and automatic GitHub Releases fallback.
+- **Technical blog (`/blog`, `/zh/blog`):** 5 original bilingual articles on local AI hardware math, formats, engines, and tuning, with table-of-contents navigation and RSS feeds (`/blog/feed.xml`, `/zh/blog/feed.xml`).
+- **Latest feed (`/feed`, `/zh/feed`):** Curated updates from 31 whitelisted sources (official blogs, GitHub releases, papers, and community discussions), published via whitelist rules or review, filterable by source and type, with bilingual RSS feeds (`/feed.xml`, `/zh/feed.xml`).
+- **Search & about (`/search`, `/about`):** Live search across tools, blog posts, and feed items. `/about` documents inclusion criteria, verification boundaries, and partner communities.
+- **Community accounts & feedback (`/me`, `/u`, `/feedback`):** Sign in with GitHub via Supabase Auth to manage InferYard benchmark submissions and feedback status under `/me`, share public contributor profiles at `/u`, and submit bug reports or feature requests with screenshots at `/feedback`.
+- **Admin console (`/admin`):** Authenticated via Supabase GitHub OAuth and the `admin_github_accounts` allowlist through the `admin-api` Edge Function to review pending feed items and community benchmarks, triage feedback tickets (`/admin/feedback`), inspect ingest runs (`/admin/runs`), and maintain tools and sources.
 
-- **工具目录（`/directory`）**：内置 88 个本地 AI 工具条目，覆盖推理引擎、聊天客户端、本地知识库（RAG）、编程助手、图像生成、语音与音视频、模型及学习资源 8 个分类。支持按分类、运行平台、算力门槛、收费模式与是否开源筛选，每个条目均对照官网、仓库和文档核实并标注核实日期。
-- **实测榜单（`/benchmarks`）** 汇总 InferYard 官方与社区的本地模型测评结果。首页的 [InferYard 介绍](https://evolocal.ai/#inferyard) 展示模型推荐、多引擎推理和 Magpie 插件接入，并提供 Studio 下载入口。
-- **最新动态（`/feed`）**：来自 31 个白名单来源（官方博客、版本发布、论文与社区讨论）的精选动态，经白名单规则或审核后发布，支持按来源、类型筛选，并提供 `/feed.xml` RSS 订阅。
-- **全站搜索与站点说明（`/search`、`/about`）** 支持跨工具、博客与动态检索。`/about` 说明收录标准与核实口径。
-- **内容后台（`/admin`）**：用于审核待审动态与社区测评、维护工具目录、管理抓取来源，以及同步发布更新。
+## Agent & machine-readable interfaces
 
-## 收录与呈现原则
+Both dynamic mode and Cloudflare static deployment (`worker/index.ts`) implement AgentReady standards:
 
-- **只聚焦本地 AI**：只收录在本地或自托管环境运行的工具与内容，不收纯云端服务。
-- **质量优先于数量**：只收仍在维护、事实可核实的项目，不为了数量凑条目。
-- **导览而非搬运**：站内只提供中文说明与对比，始终链接回官网、仓库和原文。
-- **明确核实边界**：“已核实”仅表示对照官方渠道核对过事实并标明日期，不代表逐条人工签审。
-- 用户可在 **InferYard** 中选择分享测评摘要，完整报告留在本机。
-- **动态** 来自白名单来源，AI 初审并补全中文导读，维护者可以在后台复核或下架。
-- 网站支持浅色与深色模式，兼顾桌面端与移动端。
+- **Markdown content negotiation:** Public routes return compact Markdown when requested with `Accept: text/markdown` or a `.md` path suffix.
+- **Streamable HTTP MCP (`POST /mcp`) & WebMCP:** Exposes read-only MCP tools (site search, directory filtering, tool details, benchmarks, and feed queries) plus in-browser WebMCP tool registration; server metadata is served at `/mcp/server-card`.
+- **Discovery & public snapshots:** Serves `/llms.txt`, `/llms-full.txt`, `/openapi.json`, `/.well-known/*` (agent search, catalogs, and agent skills), and public JSON snapshots under `/data/*.json`.
 
-## 本地运行
+## Editorial principles
 
-需要 Node.js 24（无需 Docker，内置本地 Postgres）：
+- **Local AI only:** Covers tools and content that run locally or self-hosted; excludes cloud-only services.
+- **Quality over volume:** Lists actively maintained projects with verifiable facts rather than padding counts.
+- **Curated guides, not mirrors:** Provides bilingual summaries and comparisons while always linking back to official sites, repos, and originals.
+- **Explicit verification boundary:** "Verified" means facts were checked against official sources on the recorded date, not manual editorial sign-off.
+- Users can opt in from **InferYard** to share benchmark summaries while keeping full reports local.
+- **Feed items** come from whitelisted sources, receive AI triage and bilingual summaries, and can be reviewed or removed in `/admin`.
+- Supports English and Simplified Chinese, light and dark themes, and desktop and mobile layouts.
+
+## Local development & builds
+
+Requires Node.js 24 (no Docker needed; ships with embedded local Postgres):
 
 ```bash
 npm install
 cp .env.example .env.local
-npm run db:start        # 终端 1：启动本地数据库
-npm run db:migrate      # 终端 2：建表
-npm run db:seed         # 导入内置的工具与来源
-npm run dev             # 访问 http://localhost:3000
+npm run db:start        # Terminal 1: start embedded local Postgres
+npm run db:migrate      # Terminal 2: apply database schema
+npm run db:seed         # Import built-in tools and feed sources
+npm run dev             # Open http://localhost:3000
 ```
 
-如需登录本地后台、触发抓取、执行静态导出或查看环境变量，请参考 [.env.example](.env.example) 与 [package.json](package.json)。
+Common build and verification commands:
 
-## 相关文档
+```bash
+npm run build:static    # Static export + Cloudflare Edge Worker bundle (.cloudflare/output/v1/)
+npm run typecheck && npm run lint && npm run lint:arch && npm run test
+```
 
-- [DESIGN.md](DESIGN.md)：视觉系统、色彩、排版与组件规范
-- [AGENTS.md](AGENTS.md)：面向 AI 编码代理的架构约束与校验说明
+Signing in to `/admin` or enabling community accounts and feedback requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (GitHub OAuth) in `.env.local`. See [.env.example](.env.example) and [package.json](package.json) for ingestion, deployment, and remaining environment variables.
+
+## Documentation
+
+| Topic | Link |
+| --- | --- |
+| Design system & component rules | [DESIGN.md](DESIGN.md) |
+| Architecture invariants & coding-agent guide | [AGENTS.md](AGENTS.md) |
