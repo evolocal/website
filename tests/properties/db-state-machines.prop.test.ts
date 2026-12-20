@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
@@ -94,9 +95,26 @@ function expectFloatCloseOrNull(actual: number | null, expected: number | null):
   else { expect(actual).not.toBeNull(); expect(Math.abs((actual ?? 0) - expected)).toBeLessThanOrEqual(1e-9); }
 }
 
+function allocateFreeLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        server.close(() => reject(new Error("failed to allocate loopback port")));
+        return;
+      }
+      const { port } = addr;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
 beforeAll(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-prop-db-sm-"));
-  const port = 54547;
+  const port = await allocateFreeLoopbackPort();
   pgServer = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false });
   await pgServer.initialise();
   await pgServer.start();
