@@ -10,10 +10,13 @@ import {
   type CategoryScoresRecord,
 } from "@/modules/community/os-ops";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
+import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
   CATEGORY_SCORE_KEY_RE,
+  isAcceptableSvg,
   MAX_CATEGORY_SCORES,
+  MAX_SVG_BYTES,
   OS_OPS_SUITE,
   SUPPORTED_SUITE_MAJORS,
   SVG_SUITE,
@@ -44,18 +47,25 @@ export type SpeedMetric = (typeof SPEED_METRICS)[number];
 export const SUPPORTED_SCORER_VERSIONS = ["phase2.v3", "phase2.v2", "phase2.v1"] as const;
 
 export const MAX_SVG_OUTPUTS = 4;
-export const MAX_SVG_BYTES = 64 * 1024;
 
-const SVG_OPEN_TAG_RE = /<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]/i;
-const SVG_FORBIDDEN_DECL_RE = /<!\s*(?:DOCTYPE|ENTITY)\b/i;
+const ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const BACKEND_RE = /^[a-z0-9][a-z0-9._-]{0,31}(?:(?:, |[/+|])[a-z0-9][a-z0-9._-]{0,31}){0,5}$/;
+const HARDWARE_CLASS_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+const PASS_RATE_TOLERANCE = 1e-4 + 1e-12;
+const SPEED_ABS_TOLERANCE = 1e-3;
+const SPEED_REL_TOLERANCE = 1e-4;
 
-export function isAcceptableSvg(svg: string): boolean {
-  return (
-    svg.trim().length > 0 &&
-    new TextEncoder().encode(svg).byteLength <= MAX_SVG_BYTES &&
-    SVG_OPEN_TAG_RE.test(svg) &&
-    !SVG_FORBIDDEN_DECL_RE.test(svg)
-  );
+function normalizeBackendInput(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/\s*([/+|])\s*/g, "$1");
+}
+
+function isConsistentSpeed(speedTps: number, metricTps: number): boolean {
+  const tolerance = Math.max(SPEED_ABS_TOLERANCE, Math.abs(speedTps) * SPEED_REL_TOLERANCE);
+  return Math.abs(speedTps - metricTps) <= tolerance;
 }
 
 const svgOutputSchema = z.object({
@@ -69,9 +79,14 @@ const categoryScoreSchema = z
     total: z.number().int().min(1).max(MAX_CATEGORY_TOTAL),
     pass_rate: z.number().finite().min(0).max(1),
   })
-  .refine((entry) => entry.passed <= entry.total, {
-    path: ["passed"],
-    message: "passed_exceeds_total",
+  .superRefine((entry, ctx) => {
+    if (entry.passed > entry.total) {
+      ctx.addIssue({ code: "custom", path: ["passed"], message: "passed_exceeds_total" });
+      return;
+    }
+    if (Math.abs(entry.pass_rate - entry.passed / entry.total) > PASS_RATE_TOLERANCE) {
+      ctx.addIssue({ code: "custom", path: ["pass_rate"], message: "invalid_category_pass_rate" });
+    }
   });
 
 const categoryScoresSchema = z
@@ -117,8 +132,15 @@ export const communitySubmissionInputSchema = z
     model_quantization: z.string().trim().max(64).optional().default(""),
     model_publisher: z.string().trim().max(120).optional().default(""),
     binding_confidence: z.enum(BINDING_CONFIDENCES).optional().default("catalog_matched"),
-    engine: z.string().trim().min(1).max(64),
-    backend: z.string().trim().min(1).max(64),
+    engine: z
+      .string()
+      .trim()
+      .transform((v) => v.toLowerCase())
+      .pipe(z.string().min(1).max(64).regex(ENGINE_RE)),
+    backend: z
+      .string()
+      .transform(normalizeBackendInput)
+      .pipe(z.string().min(1).max(64).regex(BACKEND_RE)),
     suite: z.string().trim().min(1).max(64),
     bundle_version: z.string().trim().min(1).max(32),
     scorer_version: z.string().trim().pipe(z.enum(SUPPORTED_SCORER_VERSIONS)),
@@ -136,7 +158,11 @@ export const communitySubmissionInputSchema = z
     latency_p95_ms: z.number().finite().min(0).max(86_400_000).nullable().optional().default(null),
     context_size: z.number().int().min(1).max(10_000_000).nullable().optional().default(null),
     hardware_label: z.string().trim().min(1).max(160),
-    hardware_class: z.string().trim().min(1).max(120),
+    hardware_class: z
+      .string()
+      .trim()
+      .transform((v) => v.toLowerCase())
+      .pipe(z.string().min(1).max(120).regex(HARDWARE_CLASS_RE)),
     visibility: z.enum(SUBMISSION_VISIBILITIES).optional().default("public"),
     note: z.string().trim().max(280).optional().default(""),
     svg_outputs: z.array(svgOutputSchema).max(MAX_SVG_OUTPUTS).optional().default([]),
@@ -150,6 +176,35 @@ export const communitySubmissionInputSchema = z
         path: ["bundle_version"],
         message: "unsupported_suite_or_bundle_version",
       });
+    }
+    const hasPassed = val.passed !== null;
+    const hasTotal = val.total !== null;
+    const hasPassRate = val.pass_rate !== null;
+    if (hasPassed !== hasTotal || hasTotal !== hasPassRate) {
+      ctx.addIssue({ code: "custom", path: ["pass_rate"], message: "inconsistent_quality_metrics" });
+    } else if (val.passed !== null && val.total !== null && val.pass_rate !== null) {
+      if (val.passed > val.total) {
+        ctx.addIssue({ code: "custom", path: ["passed"], message: "invalid_passed" });
+      } else if (Math.abs(val.pass_rate - val.passed / val.total) > PASS_RATE_TOLERANCE) {
+        ctx.addIssue({ code: "custom", path: ["pass_rate"], message: "invalid_pass_rate" });
+      }
+    } else if (val.category_scores !== null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["category_scores"],
+        message: "category_scores_require_quality",
+      });
+    }
+    if (
+      val.latency_p50_ms !== null &&
+      val.latency_p95_ms !== null &&
+      val.latency_p95_ms < val.latency_p50_ms
+    ) {
+      ctx.addIssue({ code: "custom", path: ["latency_p95_ms"], message: "invalid_latency_p95_ms" });
+    }
+    const metricTps = val.speed_metric === "decode_tps" ? val.decode_tps : val.output_tps;
+    if (val.speed_tps !== null && metricTps !== null && !isConsistentSpeed(val.speed_tps, metricTps)) {
+      ctx.addIssue({ code: "custom", path: ["speed_tps"], message: "inconsistent_speed_tps" });
     }
     if (val.svg_outputs.length > 0 && val.suite !== SVG_SUITE) {
       ctx.addIssue({ code: "custom", path: ["svg_outputs"], message: "svg_outputs_not_allowed" });

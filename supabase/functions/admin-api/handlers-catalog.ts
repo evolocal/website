@@ -107,7 +107,15 @@ export async function handleCatalogAction(
           verified_at: now,
           updated_at: now,
           search_title: toSearchField(input.name, input.tagline),
-          search_body: toSearchField(input.summary, input.bestFor, input.license, cat?.label, cat?.en),
+          search_body: toSearchField(
+            input.summary,
+            input.bestFor,
+            ...input.highlights,
+            input.hardwareNote,
+            input.license,
+            cat?.label,
+            cat?.en,
+          ),
         })
         .select("id")
         .single();
@@ -160,7 +168,15 @@ export async function handleCatalogAction(
           verified_at: now,
           updated_at: now,
           search_title: toSearchField(input.name, input.tagline),
-          search_body: toSearchField(input.summary, input.bestFor, input.license, cat?.label, cat?.en),
+          search_body: toSearchField(
+            input.summary,
+            input.bestFor,
+            ...input.highlights,
+            input.hardwareNote,
+            input.license,
+            cat?.label,
+            cat?.en,
+          ),
         })
         .eq("id", id);
 

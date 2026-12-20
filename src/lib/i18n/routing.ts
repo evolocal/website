@@ -2,7 +2,18 @@ import type { Metadata } from "next";
 
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
-const NON_LOCALIZED_PREFIXES = ["/admin", "/api", "/auth/callback", "/sitemap.xml", "/robots.txt"];
+const NON_LOCALIZED_PREFIXES = [
+  "/admin",
+  "/api",
+  "/auth/callback",
+  "/sitemap.xml",
+  "/robots.txt",
+  "/.well-known",
+  "/llms.txt",
+  "/llms-full.txt",
+  "/openapi.json",
+  "/mcp",
+];
 
 function splitHref(href: string): { pathname: string; search: string; hash: string } {
   const hashIndex = href.indexOf("#");

@@ -3,11 +3,16 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 
 import { LocaleEntryRedirect } from "@/components/site/locale-entry-redirect";
+import { WebMcpRegistrar } from "@/components/site/webmcp-registrar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PageScrollbar, PageScrollbarProvider } from "@/components/ui/scroll-area";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { LOCALE_ENTRY_SCRIPT } from "@/lib/i18n/entry-script";
 import { getSiteMeta } from "@/lib/site";
+import {
+  SEARCH_FOR_AGENTS_DOCS_URL,
+  SEARCH_FOR_AGENTS_INSTRUCTIONS,
+} from "@/modules/agent-ready/constants";
 
 import "./globals.css";
 
@@ -47,8 +52,12 @@ const chakraPetch = localFont({
 });
 
 const DEFAULT_SITE = getSiteMeta("en");
+const CONFIGURED_SITE_URL = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+const AGENT_SEARCH_ENDPOINT = CONFIGURED_SITE_URL
+  ? `${CONFIGURED_SITE_URL}/.well-known/search?q={query}`
+  : "/.well-known/search?q={query}";
 
-// 根布局会预渲染为静态外壳，此处不写入依赖部署环境的 SITE_URL。
+// 根布局会预渲染为静态外壳，此处在未设置 SITE_URL 时回退相对路径。
 export const metadata: Metadata = {
   title: {
     default: `${DEFAULT_SITE.name} · ${DEFAULT_SITE.title}`,
@@ -57,6 +66,14 @@ export const metadata: Metadata = {
   description: DEFAULT_SITE.description,
   applicationName: DEFAULT_SITE.name,
   robots: { index: true, follow: true },
+  // 分享图是 1:1 标志，用小卡片避免被裁成 2:1。
+  twitter: { card: "summary" },
+  other: {
+    "agent:instructions": SEARCH_FOR_AGENTS_INSTRUCTIONS,
+    "agent:endpoint": AGENT_SEARCH_ENDPOINT,
+    "agent:method": "GET",
+    "agent:documentation": SEARCH_FOR_AGENTS_DOCS_URL,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -67,6 +84,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${grotesk.variable} ${geologica.variable} ${jetbrainsMono.variable} ${chakraPetch.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="ai-catalog" href="/.well-known/ai-catalog.json" type="application/ai-catalog+json" />
+        <link rel="api-catalog" href="/.well-known/api-catalog" type="application/linkset+json" />
+        <link rel="describedby" href="/llms.txt" type="text/plain" />
+      </head>
       <body className="flex min-h-full flex-col">
         <script dangerouslySetInnerHTML={{ __html: LOCALE_ENTRY_SCRIPT }} />
         <ThemeProvider>
@@ -75,6 +97,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <LocaleEntryRedirect />
             </Suspense>
             <PageScrollbarProvider>
+              <WebMcpRegistrar />
               {children}
               <PageScrollbar />
             </PageScrollbarProvider>

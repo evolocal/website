@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
+import { ButtonAnchor } from "@/components/ui/button";
+import { FactGrid } from "@/components/ui/fact-grid";
+import { MetricBar } from "@/components/ui/metric-bar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
@@ -144,15 +147,15 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
           </div>
         </div>
 
-        <a
+        <ButtonAnchor
           href={`https://github.com/${encodeURIComponent(profile.github_login)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-9 items-center border border-rule px-3 font-mono text-xs text-ink no-underline transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+          variant="outline"
+          size="sm"
+          locale={locale}
+          className="h-9 border-rule-strong text-xs tracking-normal normal-case hover:border-ink"
         >
           {t.githubProfile}
-          <span className="sr-only">{t.opensInNewTabSr}</span>
-        </a>
+        </ButtonAnchor>
       </header>
 
       <section>
@@ -171,57 +174,158 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
         {submissions.length === 0 ? (
           <p className="py-8 text-sm text-ink-2">{t.noPublicSubmissions}</p>
         ) : (
-          <ScrollArea axis="x" stickyHorizontal>
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
-                  <th className="py-3 pr-4 font-normal">{t.columns.artifact}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.hardware}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.engineBackend}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.suiteReasoning}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.speed}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.passRate}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.resources}</th>
-                  <th className="py-3 pr-4 font-normal">{t.columns.latencyP50}</th>
-                  <th className="py-3 font-normal">{t.columns.verifiedDate}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {submissions.map((row) => (
-                  <tr key={row.id} className="border-b border-rule">
-                    <td className="py-3 pr-4 font-mono text-xs text-ink">{row.artifact_id}</td>
-                    <td className="py-3 pr-4 text-ink-2">{row.hardware_label}</td>
-                    <td className="py-3 pr-4 font-mono text-xs text-ink-2">
-                      {row.engine} / {row.backend}
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-ink-3">
-                      {row.suite}@{row.bundle_version} ({row.reasoning_mode})
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-ink">
-                      {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-ink">
-                      <div>{row.pass_rate !== null ? `${(row.pass_rate * 100).toFixed(1)}%` : "—"}</div>
-                      <OsInlineBreakdown
-                        scores={row.category_scores}
-                        showEmpty={row.suite === OS_OPS_SUITE}
-                        className="mt-rel-atomic"
-                      />
-                    </td>
-                    <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
-                      {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}
-                    </td>
-                    <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-ink-2">
-                      {formatLatency(row.latency_p50_ms)}
-                    </td>
-                    <td className="py-3 font-mono text-xs text-ink-3">
-                      {t.verifiedAt(formatLocalizedDate(row.verified_at || row.created_at, locale))}
-                    </td>
+          <>
+            <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
+              <table className="w-full border-collapse text-start text-sm">
+                <thead>
+                  <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
+                    <th className="py-inset-row-y pe-4 text-start font-normal">
+                      {t.columns.artifact}
+                    </th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">
+                      {t.columns.hardware}
+                    </th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">
+                      {t.columns.engineBackend}
+                    </th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">
+                      {t.columns.suiteReasoning}
+                    </th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
+                      {t.columns.speed}
+                    </th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
+                      {t.columns.passRate}
+                    </th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
+                      {t.columns.resources}
+                    </th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
+                      {t.columns.latencyP50}
+                    </th>
+                    <th className="whitespace-nowrap py-inset-row-y text-end font-normal">
+                      {t.columns.verifiedDate}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollArea>
+                </thead>
+                <tbody>
+                  {submissions.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="border-b border-rule transition-colors duration-150 hover:bg-surface-hover"
+                    >
+                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink">
+                        {row.artifact_id}
+                      </td>
+                      <td className="py-inset-row-y pe-4 align-top text-ink-2">
+                        {row.hardware_label}
+                      </td>
+                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-2">
+                        {row.engine} / {row.backend}
+                      </td>
+                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-3">
+                        {row.suite}@{row.bundle_version} ({row.reasoning_mode})
+                      </td>
+                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink">
+                        {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
+                      </td>
+                      <td className="py-inset-row-y pe-4 text-end align-top">
+                        <MetricBar
+                          rate={row.pass_rate}
+                          passed={row.passed}
+                          total={row.total}
+                          align="end"
+                          size="sm"
+                        />
+                        <OsInlineBreakdown
+                          scores={row.category_scores}
+                          layout="stacked"
+                          showEmpty={row.suite === OS_OPS_SUITE}
+                          className="ms-auto mt-rel-atomic w-24"
+                        />
+                      </td>
+                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink-2">
+                        {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}
+                      </td>
+                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink-2">
+                        {formatLatency(row.latency_p50_ms)}
+                      </td>
+                      <td className="whitespace-nowrap py-inset-row-y text-end align-top font-mono text-xs tabular-nums text-ink-3">
+                        {formatLocalizedDate(row.verified_at || row.created_at, locale)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollArea>
+
+            <ul className="divide-y divide-rule border-b border-rule md:hidden">
+              {submissions.map((row) => (
+                <li key={row.id} className="py-inset-nested">
+                  <div className="flex items-start justify-between gap-rel-group">
+                    <div className="min-w-0 flex-1">
+                      <div className="break-all font-mono text-sm leading-5 text-ink">
+                        {row.artifact_id}
+                      </div>
+                      <p className="mt-rel-atomic text-xs text-ink-2">{row.hardware_label}</p>
+                      <p className="mt-rel-atomic font-mono text-[11px] text-ink-3">
+                        {row.engine} / {row.backend} · {row.suite}@{row.bundle_version} (
+                        {row.reasoning_mode})
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-end">
+                      <MetricBar
+                        rate={row.pass_rate}
+                        passed={row.passed}
+                        total={row.total}
+                        align="end"
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+
+                  <FactGrid
+                    columns={2}
+                    density="compact"
+                    className="mt-rel-group"
+                    items={[
+                      {
+                        key: "speed",
+                        label: t.columns.speed,
+                        value: row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—",
+                        mono: true,
+                      },
+                      {
+                        key: "resources",
+                        label: t.columns.resources,
+                        value: formatLocalizedResources(row, t.ramLabel, t.vramLabel),
+                        mono: true,
+                      },
+                      {
+                        key: "latency",
+                        label: t.columns.latencyP50,
+                        value: formatLatency(row.latency_p50_ms),
+                        mono: true,
+                      },
+                      {
+                        key: "verified",
+                        label: t.columns.verifiedDate,
+                        value: formatLocalizedDate(row.verified_at || row.created_at, locale),
+                        mono: true,
+                        tone: "muted",
+                      },
+                    ]}
+                  />
+
+                  <OsInlineBreakdown
+                    scores={row.category_scores}
+                    showEmpty={row.suite === OS_OPS_SUITE}
+                    className="mt-rel-tight"
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

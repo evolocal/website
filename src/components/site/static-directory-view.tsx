@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchForm } from "@/components/ui/search-form";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
@@ -270,13 +269,15 @@ export function StaticDirectoryView({
                     {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
                   </p>
                   {hasAnyFilter && (
-                    <Link
+                    <ButtonLink
                       href={asRoute(directoryPath)}
-                      className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                      variant="outline"
+                      size="sm"
+                      className="mt-rel-cluster no-underline"
                     >
                       <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
                       {t.common.clearFilters}
-                    </Link>
+                    </ButtonLink>
                   )}
                 </div>
               ) : (

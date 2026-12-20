@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowUpRight, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Star } from "lucide-react";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { COMMUNITY_SPOTLIGHT_SLUG } from "@/components/site/community-tool-spotlight";
@@ -10,17 +10,19 @@ import { ToolLogo } from "@/components/site/tool-logo";
 import { ToolRow } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
 import { CropMarks } from "@/components/ui/crop-marks";
+import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ArticleSkeleton } from "@/components/ui/skeleton";
 import { VerifyStamp } from "@/components/ui/stamp";
+import { Tag } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { atRequestTime } from "@/lib/request-time";
 import { asRoute } from "@/lib/routes";
-import { SITE_URL } from "@/lib/site";
+import { shareCardImages, SITE_URL } from "@/lib/site";
 import {
   getHardwareHint,
   getHardwareLabel,
@@ -51,6 +53,7 @@ export async function buildToolDetailMetadata(
     description: tool.summary.slice(0, 150),
     alternates: buildLocaleAlternates(`/tools/${slug}`, locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       url: canonical,
@@ -60,22 +63,17 @@ export async function buildToolDetailMetadata(
   };
 }
 
-function Credit({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="border-l border-rule px-inset-nested-sm py-inset-row-compact-y first:border-l-0">
-      <dt className="text-xs leading-[15px] tracking-[0.08em] text-ink-3">{label}</dt>
-      <dd className="mt-rel-atomic text-xs leading-[15px] text-ink">{children}</dd>
-    </div>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <tr>
-      <th scope="row">{label}</th>
-      <td className="text-sm leading-6 text-pretty text-ink">{children}</td>
-    </tr>
-  );
+function formatResourceHost(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, "");
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    if (!cleanPath || cleanPath === "/") return host;
+    const compactPath = cleanPath.length > 28 ? `${cleanPath.slice(0, 27)}…` : cleanPath;
+    return `${host}${compactPath}`;
+  } catch {
+    return url;
+  }
 }
 
 async function ToolBody({
@@ -97,7 +95,73 @@ async function ToolBody({
   const d = t.toolDetail;
   const directoryPath = localizePath("/directory", locale);
   const canonical = localizePath(`/tools/${slug}`, locale);
+  const benchmarksPath = localizePath("/benchmarks", locale);
   const platformJoiner = locale === "zh" ? "、" : ", ";
+  const resourcesTitle = locale === "zh" ? "相关入口" : "Resources";
+
+  const factItems: FactItemData[] = [
+    {
+      key: "license",
+      label: d.creditLicense,
+      value: tool.license,
+      mono: true,
+    },
+    {
+      key: "platforms",
+      label: d.creditPlatforms,
+      value: tool.platforms.map((platform) => PLATFORM_LABELS[platform]).join(platformJoiner),
+      mono: true,
+    },
+    {
+      key: "open-source",
+      label: d.creditOpenSource,
+      value: tool.isOpenSource ? t.common.yes : t.common.no,
+      mono: true,
+    },
+    {
+      key: "pricing",
+      label: d.factPricing,
+      value: getPricingLabel(tool.pricing, locale),
+      mono: true,
+    },
+    {
+      key: "hardware",
+      label: d.creditHardware,
+      value: getHardwareLabel(tool.hardware, locale),
+      hint: getHardwareHint(tool.hardware, locale),
+      mono: true,
+    },
+    ...(tool.stars !== null
+      ? [
+          {
+            key: "stars",
+            label: d.factStars,
+            value: (
+              <span className="inline-flex items-center gap-rel-atomic">
+                <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
+                {tool.stars.toLocaleString("en-US")}
+              </span>
+            ),
+            hint: tool.starsFetchedAt
+              ? d.starsFetchedAt(formatFullDate(tool.starsFetchedAt, locale))
+              : undefined,
+            mono: true,
+          },
+        ]
+      : []),
+    {
+      key: "verified",
+      label: d.factVerifiedAt,
+      value: tool.verifiedAt ? formatFullDate(tool.verifiedAt, locale) : t.common.unlabeled,
+      mono: true,
+    },
+  ];
+
+  const externalResources = [
+    { key: "website", label: d.visitWebsite, href: tool.websiteUrl },
+    ...(tool.repoUrl ? [{ key: "repo", label: d.sourceRepo, href: tool.repoUrl }] : []),
+    ...(tool.docsUrl ? [{ key: "docs", label: d.docs, href: tool.docsUrl }] : []),
+  ];
 
   return (
     <>
@@ -138,24 +202,22 @@ async function ToolBody({
         </ol>
       </nav>
 
-      <header className="relative mt-9 border border-rule-strong px-inset-plate py-8 sm:py-10 lg:px-10 lg:py-12 lg:pr-40">
+      <header className="relative mt-9 border border-rule-strong px-inset-plate py-8 sm:py-10 lg:px-10 lg:py-12 lg:pe-40">
         <CropMarks />
         <VerifyStamp
           date={tool.verifiedAt}
           locale={locale}
-          className="pointer-events-none absolute -top-9 -right-2 h-24 w-24 sm:-top-11 sm:-right-11 sm:h-[132px] sm:w-[132px]"
+          className="pointer-events-none absolute -top-9 -end-2 h-24 w-24 sm:-top-11 sm:-end-11 sm:h-[132px] sm:w-[132px]"
         />
         {getToolLogo(tool.slug) ? (
-          <div className="tool-logo-trigger flex flex-wrap items-center gap-4">
+          <div className="tool-logo-trigger flex flex-wrap items-center gap-rel-cluster">
             <ToolLogo slug={tool.slug} name={tool.name} size="lg" eager />
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-baseline gap-rel-group">
               <h1 className="font-display text-[36px] leading-[1.1] tracking-[-0.02em] text-balance sm:text-[44px]">
                 {tool.name}
               </h1>
               {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
-                <span className="bg-ink px-inset-micro-x py-inset-micro-y font-mono text-xs leading-5 tracking-[0.08em] text-paper">
-                  {d.communityBadge}
-                </span>
+                <Tag tone="solid">{d.communityBadge}</Tag>
               )}
             </div>
           </div>
@@ -164,102 +226,108 @@ async function ToolBody({
             {tool.name}
           </h1>
         )}
-        <p className="mt-3 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">{tool.tagline}</p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <ButtonAnchor href={tool.websiteUrl} variant="solid">
+        <p className="mt-rel-group max-w-[46ch] text-[17px] leading-relaxed text-ink-2">{tool.tagline}</p>
+        <div className="mt-7 flex flex-wrap items-center gap-rel-group">
+          <ButtonAnchor href={tool.websiteUrl} variant="solid" locale={locale}>
             {d.visitWebsite}
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} aria-hidden />
           </ButtonAnchor>
           {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
-            <ButtonLink href={asRoute(localizePath("/benchmarks", locale))}>
+            <ButtonLink href={asRoute(benchmarksPath)} variant="outline">
               {d.benchmarksCta}
             </ButtonLink>
           )}
-          {tool.repoUrl && <ButtonAnchor href={tool.repoUrl}>{d.sourceRepo}</ButtonAnchor>}
-          {tool.docsUrl && <ButtonAnchor href={tool.docsUrl}>{d.docs}</ButtonAnchor>}
+          {tool.repoUrl && (
+            <ButtonAnchor href={tool.repoUrl} variant="ghost" locale={locale}>
+              {d.sourceRepo}
+            </ButtonAnchor>
+          )}
+          {tool.docsUrl && (
+            <ButtonAnchor href={tool.docsUrl} variant="ghost" locale={locale}>
+              {d.docs}
+            </ButtonAnchor>
+          )}
         </div>
       </header>
 
-      <dl className="grid grid-cols-2 border-y border-rule-strong sm:grid-cols-5">
-        <Credit label={d.creditLicense}>{tool.license}</Credit>
-        <Credit label={d.creditPlatforms}>
-          {tool.platforms.map((platform) => PLATFORM_LABELS[platform]).join(" / ")}
-        </Credit>
-        <Credit label={d.creditOpenSource}>{tool.isOpenSource ? t.common.yes : t.common.no}</Credit>
-        <Credit label={d.creditPricing}>{getPricingLabel(tool.pricing, locale)}</Credit>
-        <Credit label={d.creditHardware}>{getHardwareLabel(tool.hardware, locale)}</Credit>
-      </dl>
+      <section aria-label={d.keyFacts} className="border-b border-rule-strong py-inset-nested">
+        <FactGrid columns={3} items={factItems} />
+      </section>
 
-      <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-        <div className="min-w-0 space-y-12">
+      <div className="mt-rel-chapter grid items-start gap-rel-chapter lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-rel-chapter">
           <section>
             <SectionHeading title={d.whatItIs} />
-            <p className="mt-5 max-w-[64ch] text-[16px] leading-[1.85]">{tool.summary}</p>
+            <p className="mt-5 max-w-[64ch] text-[16px] leading-[1.85] text-pretty">{tool.summary}</p>
           </section>
 
           <section>
             <SectionHeading title={d.highlights} />
-            <ul className="mt-5 space-y-3">
+            <ul className="mt-5 space-y-rel-group">
               {tool.highlights.map((highlight) => (
-                <li key={highlight} className="flex gap-3">
+                <li key={highlight} className="flex gap-rel-group">
                   <span className="mt-rel-tight h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
-                  <p className="max-w-[62ch] text-[15px] leading-[1.8]">{highlight}</p>
+                  <p className="max-w-[62ch] text-[15px] leading-[1.8] text-pretty">{highlight}</p>
                 </li>
               ))}
             </ul>
           </section>
 
-          {tool.hardwareNote && (
-            <section>
-              <SectionHeading
-                title={d.hardwareRequirements}
-                note={getHardwareHint(tool.hardware, locale)}
-              />
-              <p className="mt-5 max-w-[64ch] text-[15px] leading-[1.85]">{tool.hardwareNote}</p>
-            </section>
-          )}
-
-          <section className="border border-rule-strong px-6 py-6">
+          <section className="border-s-2 border-seal bg-surface-subtle px-inset-nested py-inset-nested">
             <h2 className="font-display text-[22px] leading-7 tracking-[-0.02em]">{d.bestFor}</h2>
-            <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{tool.bestFor}</p>
+            <p className="mt-rel-tight max-w-[60ch] text-[15px] leading-relaxed text-pretty text-ink-2">
+              {tool.bestFor}
+            </p>
           </section>
         </div>
 
-        <aside>
+        <aside className="space-y-rel-section">
+          {tool.hardwareNote && (
+            <section>
+              <SectionHeading title={d.hardwareRequirements} />
+              <p className="mt-rel-cluster text-sm leading-relaxed text-pretty text-ink-2">
+                {tool.hardwareNote}
+              </p>
+            </section>
+          )}
+
           <section>
-            <SectionHeading title={d.keyFacts} />
-            <table className="spec-table">
-              <tbody>
-                <Fact label={d.creditLicense}>{tool.license}</Fact>
-                <Fact label={d.creditPlatforms}>
-                  {tool.platforms.map((platform) => PLATFORM_LABELS[platform]).join(platformJoiner)}
-                </Fact>
-                <Fact label={d.creditOpenSource}>{tool.isOpenSource ? t.common.yes : t.common.no}</Fact>
-                <Fact label={d.factPricing}>{getPricingLabel(tool.pricing, locale)}</Fact>
-                <Fact label={d.creditHardware}>
-                  <span className="block">{getHardwareLabel(tool.hardware, locale)}</span>
-                  <span className="mt-rel-atomic block text-xs leading-5 text-pretty text-ink-3">
-                    {getHardwareHint(tool.hardware, locale)}
-                  </span>
-                </Fact>
-                {tool.stars !== null && (
-                  <Fact label={d.factStars}>
-                    <span className="inline-flex items-center gap-rel-atomic">
-                      <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
-                      {tool.stars.toLocaleString("en-US")}
+            <SectionHeading title={resourcesTitle} />
+            <ul className="divide-y divide-rule border-b border-rule">
+              {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
+                <li>
+                  <Link
+                    href={asRoute(benchmarksPath)}
+                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-y text-sm text-ink no-underline transition-colors hover:text-seal"
+                  >
+                    <span className="font-medium group-hover:underline">{d.benchmarksCta}</span>
+                    <span className="inline-flex min-w-0 items-center gap-rel-atomic font-mono text-xs text-ink-3 group-hover:text-seal">
+                      <span className="truncate">{benchmarksPath}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
                     </span>
-                    {tool.starsFetchedAt && (
-                      <span className="mt-rel-atomic block text-xs leading-5 text-ink-3">
-                        {d.starsFetchedAt(formatFullDate(tool.starsFetchedAt, locale))}
-                      </span>
-                    )}
-                  </Fact>
-                )}
-                <Fact label={d.factVerifiedAt}>
-                  {tool.verifiedAt ? formatFullDate(tool.verifiedAt, locale) : t.common.unlabeled}
-                </Fact>
-              </tbody>
-            </table>
+                  </Link>
+                </li>
+              )}
+              {externalResources.map((resource) => (
+                <li key={resource.key}>
+                  <a
+                    href={resource.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-y text-sm text-ink no-underline transition-colors hover:text-seal"
+                  >
+                    <span className="shrink-0 font-medium group-hover:underline">
+                      {resource.label}
+                    </span>
+                    <span className="inline-flex min-w-0 items-center gap-rel-atomic font-mono text-xs text-ink-3 group-hover:text-seal">
+                      <span className="truncate">{formatResourceHost(resource.href)}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+                    </span>
+                    <span className="sr-only">{t.common.opensInNewTabSr}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         </aside>
       </div>

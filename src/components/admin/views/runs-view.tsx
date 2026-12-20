@@ -129,16 +129,19 @@ export function RunsView() {
           <p className="border border-rule p-6 text-sm text-ink-3">暂无抓取记录。</p>
         ) : (
           <ScrollArea axis="x" stickyHorizontal>
-            <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
+            <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
               <thead>
                 <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
-                  <th className="py-3 pr-4">ID / 时间</th>
-                  <th className="py-3 pr-4">触发</th>
-                  <th className="py-3 pr-4">状态 / 耗时</th>
-                  <th className="py-3 pr-4">来源</th>
-                  <th className="py-3 pr-4">抓回 / 新增</th>
-                  <th className="py-3 pr-4">待审 / 自动通过 / 拒绝</th>
-                  <th className="py-3">异常</th>
+                  <th className="py-3 pe-4">ID / 时间</th>
+                  <th className="py-3 pe-4">触发</th>
+                  <th className="py-3 pe-4">状态</th>
+                  <th className="py-3 pe-4 text-end">耗时</th>
+                  <th className="py-3 pe-4 text-end">来源</th>
+                  <th className="py-3 pe-4 text-end">抓回 / 新增</th>
+                  <th className="py-3 pe-4 text-end">待审</th>
+                  <th className="py-3 pe-4 text-end">自动通过</th>
+                  <th className="py-3 pe-4 text-end">拒绝</th>
+                  <th className="py-3 ps-4">异常</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-rule font-mono text-xs">
@@ -146,11 +149,11 @@ export function RunsView() {
                   const s = run.stats ?? {};
                   return (
                     <tr key={run.id}>
-                      <td className="py-3 pr-4 whitespace-nowrap text-ink">
+                      <td className="py-3 pe-4 whitespace-nowrap text-ink tabular-nums">
                         #{run.id} · {formatDateTime(run.started_at)}
                       </td>
-                      <td className="py-3 pr-4 text-ink-2">{run.trigger}</td>
-                      <td className="py-3 pr-4 whitespace-nowrap">
+                      <td className="py-3 pe-4 text-ink-2">{run.trigger}</td>
+                      <td className="py-3 pe-4 whitespace-nowrap">
                         <span
                           className={
                             run.status === "ok"
@@ -162,20 +165,26 @@ export function RunsView() {
                         >
                           {run.status}
                         </span>
-                        <span className="ml-2 text-ink-3">
-                          {formatDurationSeconds(run.started_at, run.finished_at)}
-                        </span>
                       </td>
-                      <td className="py-3 pr-4 text-ink-2">
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-3 tabular-nums">
+                        {formatDurationSeconds(run.started_at, run.finished_at)}
+                      </td>
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-2 tabular-nums">
                         {String(s.sourcesOk ?? "—")}/{String(s.sourceCount ?? "—")}
                       </td>
-                      <td className="py-3 pr-4 text-ink-2">
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-2 tabular-nums">
                         {String(s.fetched ?? 0)} / {String(s.inserted ?? 0)}
                       </td>
-                      <td className="py-3 pr-4 text-ink-2">
-                        {String(s.pending ?? 0)} / {String(s.autoApproved ?? 0)} / {String(s.rejected ?? 0)}
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-2 tabular-nums">
+                        {String(s.pending ?? 0)}
                       </td>
-                      <td className="max-w-xs truncate py-3 text-red" title={run.error ?? ""}>
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-2 tabular-nums">
+                        {String(s.autoApproved ?? 0)}
+                      </td>
+                      <td className="py-3 pe-4 text-end whitespace-nowrap text-ink-2 tabular-nums">
+                        {String(s.rejected ?? 0)}
+                      </td>
+                      <td className="max-w-xs truncate py-3 ps-4 text-red" title={run.error ?? ""}>
                         {run.error ?? "—"}
                       </td>
                     </tr>
@@ -195,8 +204,9 @@ export function RunsView() {
           </p>
         </div>
 
-        <form onSubmit={(e) => void handleAddAdmin(e)} className="flex flex-wrap items-center gap-2">
+        <form onSubmit={(e) => void handleAddAdmin(e)} className="flex flex-wrap items-center gap-rel-tight">
           <Input
+            controlSize="sm"
             value={newLogin}
             onChange={(e) => setNewLogin(e.target.value)}
             placeholder="GitHub 用户名（如 octocat）"
@@ -204,26 +214,27 @@ export function RunsView() {
             required
           />
           <Input
+            controlSize="sm"
             value={newNote}
             onChange={(e) => setNewNote(e.target.value)}
             placeholder="备注（可选）"
             maxLength={280}
             className="w-56 text-xs"
           />
-          <Button type="submit" variant="solid" size="sm" disabled={busy !== null}>
+          <Button type="submit" variant="solid" size="sm" className="h-9" disabled={busy !== null}>
             {busy === "add-admin" ? "解析并添加..." : "添加管理员"}
           </Button>
         </form>
 
         <ScrollArea axis="x">
-          <table className="w-full border-collapse border-t border-b border-ink text-left text-sm">
+          <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
             <thead>
               <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
-                <th className="py-inset-row-y pr-4">GitHub 账号</th>
-                <th className="py-inset-row-y pr-4">GitHub ID</th>
-                <th className="py-inset-row-y pr-4">备注</th>
-                <th className="py-inset-row-y pr-4">状态</th>
-                <th className="py-inset-row-y text-right">操作</th>
+                <th className="py-inset-row-y pe-4">GitHub 账号</th>
+                <th className="py-inset-row-y pe-4 text-end">GitHub ID</th>
+                <th className="py-inset-row-y ps-4 pe-4">备注</th>
+                <th className="py-inset-row-y pe-4">状态</th>
+                <th className="py-inset-row-y text-end">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule font-mono text-xs">
@@ -231,18 +242,18 @@ export function RunsView() {
                 const isSelf = row.github_id === admin.githubId;
                 return (
                   <tr key={row.id}>
-                    <td className="py-inset-row-y pr-4 text-ink">
+                    <td className="py-inset-row-y pe-4 text-ink">
                       @{row.github_login}
-                      {isSelf && <span className="ml-2 text-seal">（当前账号）</span>}
+                      {isSelf && <span className="ms-2 text-seal">（当前账号）</span>}
                     </td>
-                    <td className="py-inset-row-y pr-4 text-ink-2">{row.github_id}</td>
-                    <td className="py-inset-row-y pr-4 font-sans text-ink-2">{row.note || "—"}</td>
-                    <td className="py-inset-row-y pr-4">
+                    <td className="py-inset-row-y pe-4 text-end text-ink-2 tabular-nums">{row.github_id}</td>
+                    <td className="py-inset-row-y ps-4 pe-4 font-sans text-ink-2">{row.note || "—"}</td>
+                    <td className="py-inset-row-y pe-4">
                       <span className={row.enabled ? "text-seal" : "text-ink-3"}>
                         {row.enabled ? "已启用" : "已停用"}
                       </span>
                     </td>
-                    <td className="py-inset-row-y text-right">
+                    <td className="py-inset-row-y text-end">
                       <Button
                         variant="outline"
                         size="sm"

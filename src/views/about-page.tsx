@@ -10,13 +10,14 @@ import { AboutSeal } from "@/components/about/about-seal";
 import { QualitySignalShowcase } from "@/components/about/signal-filter-canvas";
 import { PartnerCommunitiesStrip } from "@/components/site/partner-communities";
 import { CropMarks } from "@/components/ui/crop-marks";
+import { JsonLd } from "@/components/ui/json-ld";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getAboutMessages } from "@/lib/i18n/messages/about";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { getPartnerCommunitiesCopy } from "@/lib/partners";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 
 export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getAboutMessages(locale);
@@ -29,6 +30,7 @@ export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/about", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -76,8 +78,18 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
     },
   ];
 
+  const orgLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: site.name,
+    description: site.description,
+    url: SITE_URL,
+    sameAs: [site.communityUrl, site.repoUrl],
+  };
+
   return (
     <div className="ab-page">
+      <JsonLd data={orgLd} />
       <AboutMotionController />
 
       <header data-header-banner className="ab-hero">

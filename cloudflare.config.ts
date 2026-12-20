@@ -1,16 +1,63 @@
-import { defineConfig } from "cf/config";
+import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig({
   worker: {
     name: "local-ai",
-    compatibilityDate: "2026-12-03",
+    entrypoint: "./worker/index.ts",
+    compatibilityDate: "2026-12-20",
     // 生产禁用 workers.dev 避免重复收录，单独开启 previewUrls 供 PR 预览
     workersDev: false,
     previewUrls: true,
     domains: ["evolocal.ai"],
+    observability: {
+      enabled: true,
+      traces: {
+        enabled: true,
+      },
+    },
+    env: {
+      ASSETS: bindings.assets(),
+    },
     assets: {
       htmlHandling: "drop-trailing-slash",
       notFoundHandling: "404-page",
+      runWorkerFirst: [
+        "/",
+        "/index.md",
+        "/zh",
+        "/zh/index.md",
+        "/directory",
+        "/directory.md",
+        "/zh/directory",
+        "/zh/directory.md",
+        "/benchmarks",
+        "/benchmarks.md",
+        "/benchmarks/*",
+        "/zh/benchmarks",
+        "/zh/benchmarks.md",
+        "/zh/benchmarks/*",
+        "/blog",
+        "/blog.md",
+        "/blog/*",
+        "/zh/blog",
+        "/zh/blog.md",
+        "/zh/blog/*",
+        "/feed",
+        "/feed.md",
+        "/zh/feed",
+        "/zh/feed.md",
+        "/about",
+        "/about.md",
+        "/zh/about",
+        "/zh/about.md",
+        "/tools/*",
+        "/zh/tools/*",
+        "/.well-known/search",
+        "/mcp",
+        "/mcp/*",
+        "!/blog/feed.xml",
+        "!/zh/blog/feed.xml",
+      ],
     },
   },
 });

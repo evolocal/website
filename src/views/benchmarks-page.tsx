@@ -1,13 +1,16 @@
+import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
 import { BenchmarksView } from "@/components/site/benchmarks-view";
+import { ButtonLink } from "@/components/ui/button";
+import { JsonLd } from "@/components/ui/json-ld";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
 
 export function buildBenchmarksMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -21,6 +24,7 @@ export function buildBenchmarksMetadata(locale: Locale = DEFAULT_LOCALE): Metada
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/benchmarks", locale, SITE_URL),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -32,33 +36,71 @@ export function buildBenchmarksMetadata(locale: Locale = DEFAULT_LOCALE): Metada
 }
 
 export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
-  const t = getBenchmarksMessages(locale).page;
-  const { benchmarks: officialBenchmarks, artifactMeta } = await fetchOfficialCatalogData();
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.page;
+  const {
+    benchmarks: officialBenchmarks,
+    artifactMeta,
+    sha256: officialCatalogSha256,
+  } = await fetchOfficialCatalogData();
+  const site = getSiteMeta(locale);
+  const pageUrl = `${SITE_URL}${localizePath("/benchmarks", locale)}`;
+  const datasetLd = {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: `${t.metaTitle} · ${site.name}`,
+    description: t.metaDescription,
+    url: pageUrl,
+    inLanguage: locale === "zh" ? "zh-CN" : "en",
+    creator: {
+      "@type": "Organization",
+      name: site.name,
+      url: SITE_URL,
+    },
+    distribution: [
+      {
+        "@type": "DataDownload",
+        encodingFormat: "application/json",
+        contentUrl: `${SITE_URL}/data/benchmarks.json`,
+      },
+    ],
+  };
 
   return (
     <section className="page-container pt-4 pb-10 sm:pt-8 lg:pt-10 lg:pb-14">
+      <JsonLd data={datasetLd} />
       <header className="@container mb-3 grid gap-2 sm:mb-5 sm:gap-4 lg:grid-cols-2 lg:gap-0">
-        <div className="self-start lg:border-r lg:border-rule-strong lg:py-4 lg:pr-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 sm:justify-start sm:gap-x-5">
-            <h1 className="text-[28px] leading-[1.2] font-normal tracking-[-0.02em] text-balance text-ink sm:text-[36px]">
-              {t.heading}
-            </h1>
+        <div className="self-start lg:border-e lg:border-rule-strong lg:py-4 lg:pe-8">
+          <h1 className="text-[28px] leading-[1.2] font-normal tracking-[-0.02em] text-balance text-ink sm:text-[36px]">
+            {t.heading}
+          </h1>
+          <p className="mt-1 max-w-[60ch] text-sm leading-5 text-pretty text-ink-2 sm:mt-2 sm:leading-relaxed">
+            {t.subtitle}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-tight">
+            <ButtonLink
+              href={asRoute(localizePath("/me", locale))}
+              variant="outline"
+              size="sm"
+              className="gap-rel-atomic border-rule-strong text-xs tracking-normal text-ink normal-case hover:border-ink"
+            >
+              <span>{messages.toolbar.manageSubmissions}</span>
+              <ArrowUpRight aria-hidden="true" size={14} strokeWidth={1.5} />
+            </ButtonLink>
             <Link
               href={asRoute(localizePath("/benchmarks/pelican", locale))}
-              className="shrink-0 font-mono text-xs text-ink-3 hover:text-seal hover:underline"
+              className="inline-flex h-8 shrink-0 items-center font-mono text-xs text-ink-3 no-underline transition-colors duration-150 hover:text-seal hover:underline"
             >
               {t.pelicanLink}
             </Link>
           </div>
-          <p className="mt-1 max-w-[60ch] text-sm leading-5 text-pretty text-ink-2 sm:mt-2 sm:leading-relaxed">
-            {t.subtitle}
-          </p>
         </div>
         <InferYardGuide locale={locale} />
       </header>
       <BenchmarksView
         officialBenchmarks={officialBenchmarks}
         artifactMeta={artifactMeta}
+        officialCatalogSha256={officialCatalogSha256}
         locale={locale}
       />
     </section>

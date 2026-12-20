@@ -98,6 +98,8 @@ describe("static SEO & headers renderers", () => {
     expect(robots).toContain("Disallow: /admin");
     expect(robots).toContain("Disallow: /search");
     expect(robots).toContain("Disallow: /zh/search");
+    expect(robots).toContain("Content-Signal: ai-train=yes, search=yes, ai-input=yes");
+    expect(robots).toContain("Agentmap: https://evolocal.ai/.well-known/ai-catalog.json");
     expect(robots).toContain("Sitemap: https://evolocal.ai/sitemap.xml");
 
     const previewRobots = renderStaticRobotsTxt("https://evolocal.ai", true);
@@ -107,6 +109,12 @@ describe("static SEO & headers renderers", () => {
     const headers = renderCloudflareHeaders();
     expect(headers).toContain("X-Frame-Options: DENY");
     expect(headers).toContain("X-Content-Type-Options: nosniff");
+    expect(headers).toContain('rel="api-catalog"');
+    expect(headers).toContain("/.well-known/ai-catalog.json");
+    expect(headers).toContain("/.well-known/agent-skills/*/SKILL.md");
+    expect(headers).not.toContain("/.well-known/agent-skills/*\n");
+    expect(headers).toContain("/mcp/server-card");
+    expect(headers).toContain("/llms.txt");
     expect(headers).toContain("/blog/feed.xml");
     expect(headers).toContain("/zh/feed.xml");
     expect(headers).toContain("/zh/blog/feed.xml");

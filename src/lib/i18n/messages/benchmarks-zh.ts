@@ -59,7 +59,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     projectDetails: "项目详情",
     howToSummary: "如何测评并上传",
     step1Title: "安装 Studio",
-    step1BeforeCode: "在下载页的 Assets 中找以 ",
+    step1BeforeCode: "下载以 ",
     step1AfterCode: " 开头的安装包。",
     step1Mac: "macOS 选 .dmg",
     step1Win: "Windows 选 .exe",
@@ -82,8 +82,12 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
   },
   summary: {
     noRecords: "暂无记录",
+    loading: "加载中...",
     totalRunsLabel: "收录实测",
     totalRunsNote: (official, community) => `官方 ${official} · 社区 ${community}`,
+    officialScopeNote: "官方基线",
+    submissionsScopeNote: "社区明细",
+    aggregatesScopeNote: (groups) => `社区聚合 · ${groups} 组`,
     modelsLabel: "覆盖模型",
     modelsNote: (hardware, engines, quants) =>
       `${hardware} 种硬件 · ${engines} 种引擎 · ${quants} 种量化`,

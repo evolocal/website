@@ -4,7 +4,7 @@ import { FeedbackFormView } from "@/components/site/feedback-form-view";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getCommunityFeedbackMessages } from "@/lib/i18n/messages/community-feedback";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 
 export function buildFeedbackMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getCommunityFeedbackMessages(locale).page;
@@ -17,6 +17,7 @@ export function buildFeedbackMetadata(locale: Locale = DEFAULT_LOCALE): Metadata
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/feedback", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,

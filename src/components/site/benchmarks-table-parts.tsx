@@ -107,7 +107,8 @@ export function ExpandToggle({
     >
       <ChevronDown
         aria-hidden="true"
-        className={`h-3.5 w-3.5 transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
+        size={14}
+        className={`shrink-0 transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
         strokeWidth={1.5}
       />
       {expanded ? t.collapse : t.expandMore(count, groupBy)}
@@ -170,34 +171,41 @@ export function SortHeader({
   sortKey,
   sort,
   onSort,
+  align = "start",
   className,
 }: {
   label: string;
   sortKey: SortKey;
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
+  align?: "start" | "end";
   className: string;
 }) {
   const active = sort.key === sortKey;
+  const isEnd = align === "end";
   const Icon = sort.dir === "asc" ? ArrowUp : ArrowDown;
+  const iconEl = (
+    <Icon
+      aria-hidden="true"
+      className={`h-3 w-3 shrink-0 ${active ? "opacity-100" : "opacity-0"}`}
+      strokeWidth={1.5}
+    />
+  );
   return (
     <th
       aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-      className={`whitespace-nowrap py-inset-row-y font-normal ${className}`}
+      className={`whitespace-nowrap py-inset-row-y font-normal ${isEnd ? "text-end" : "text-start"} ${className}`}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
         className={`inline-flex cursor-pointer items-center gap-rel-atomic tracking-[0.12em] transition-colors duration-150 hover:text-ink ${
-          active ? "text-ink" : ""
-        }`}
+          isEnd ? "justify-end" : ""
+        } ${active ? "text-ink" : ""}`}
       >
-        {label}
-        <Icon
-          aria-hidden="true"
-          className={`h-3 w-3 ${active ? "opacity-100" : "opacity-0"}`}
-          strokeWidth={1.5}
-        />
+        {isEnd && iconEl}
+        <span>{label}</span>
+        {!isEnd && iconEl}
       </button>
     </th>
   );

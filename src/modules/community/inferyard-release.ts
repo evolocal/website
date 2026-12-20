@@ -1,0 +1,267 @@
+import {
+  INFERYARD_GITHUB_RELEASE_API_URL,
+  INFERYARD_RELEASE_MANIFEST_URL,
+  INFERYARD_REPO_URL,
+} from "@/lib/site";
+
+export { INFERYARD_GITHUB_RELEASE_API_URL, INFERYARD_RELEASE_MANIFEST_URL };
+
+export const STUDIO_PLATFORMS = ["macos", "windows", "linux"] as const;
+export type StudioPlatform = (typeof STUDIO_PLATFORMS)[number];
+
+export const STUDIO_PLATFORM_LABELS: Record<StudioPlatform, string> = {
+  macos: "macOS",
+  windows: "Windows",
+  linux: "Linux",
+};
+
+export interface StudioAssetDownload {
+  platform: StudioPlatform;
+  assetName: string;
+  url: string;
+  fallbackUrl: string;
+  size: number | null;
+}
+
+export interface InferYardReleaseInfo {
+  version: string;
+  tagName: string;
+  releaseUrl: string;
+  assets: Partial<Record<StudioPlatform, StudioAssetDownload>>;
+}
+
+export interface FetchInferYardReleaseOptions {
+  manifestUrl?: string | null;
+  githubApiUrl?: string | null;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  bypassCache?: boolean;
+}
+
+const RELEASE_TAG_RE = /^v?(\d+\.\d+\.\d+)$/;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const MOBILE_OR_UNSUPPORTED_RE =
+  /iphone|ipad|ipod|android|windows phone|iemobile|blackberry|bb10|webos|cros/i;
+const MACOS_RE = /(?:^|[^a-z])(?:mac(?:intosh|os|intel|arm64|ppc|68k)?|darwin)(?:$|[^a-z])/i;
+const WINDOWS_RE = /(?:^|[^a-z])win(?:dows|32|64|nt)?(?:$|[^a-z])/i;
+const LINUX_RE = /(?:^|[^a-z])linux(?:$|[^a-z])/i;
+const DEFAULT_TIMEOUT_MS = 8000;
+
+const resolvedCache = new Map<string, InferYardReleaseInfo>();
+const inFlightCache = new Map<string, Promise<InferYardReleaseInfo | null>>();
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asNonEmptyString(value: unknown): string {
+  return typeof value === "string" && value.trim() ? value.trim() : "";
+}
+
+function parseSafeHttpsUrl(value: unknown): string | null {
+  if (typeof value !== "string" || CONTROL_CHAR_RE.test(value)) return null;
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) {
+    return null;
+  }
+  return parsed.href;
+}
+
+function parseNonNegativeSize(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function normalizeEndpointUrl(url: string | null | undefined, fallback: string): string | null {
+  const trimmed = (url ?? fallback).trim();
+  if (!trimmed || trimmed === "off" || trimmed === "disabled") {
+    return null;
+  }
+  return trimmed;
+}
+
+function makeCacheKey(manifestUrl: string | null, githubApiUrl: string | null): string {
+  return `${manifestUrl ?? ""}|${githubApiUrl ?? ""}`;
+}
+
+export function resolveInferYardManifestUrl(
+  explicitUrl = process.env.NEXT_PUBLIC_INFERYARD_RELEASE_MANIFEST_URL,
+): string | null {
+  return normalizeEndpointUrl(explicitUrl, INFERYARD_RELEASE_MANIFEST_URL);
+}
+
+export function parseInferYardReleaseManifest(raw: unknown): InferYardReleaseInfo | null {
+  const doc = asRecord(raw);
+  if (!doc) return null;
+  if (doc.draft === true || doc.prerelease === true) return null;
+
+  const tagName = asNonEmptyString(doc.tag_name);
+  const tagMatch = RELEASE_TAG_RE.exec(tagName);
+  if (!tagMatch) return null;
+  const version = tagMatch[1]!;
+
+  if (!Array.isArray(doc.assets)) return null;
+
+  const expectedAssets = new Map<string, StudioPlatform>([
+    [`inferyard-studio-v${version}-darwin-arm64.dmg`, "macos"],
+    [`inferyard-studio-v${version}-windows-amd64.exe`, "windows"],
+    [`inferyard-studio-v${version}-linux-amd64.tar.gz`, "linux"],
+  ]);
+
+  const encodedTag = encodeURIComponent(tagName);
+  const assets: Partial<Record<StudioPlatform, StudioAssetDownload>> = {};
+
+  for (const rawAsset of doc.assets) {
+    const item = asRecord(rawAsset);
+    if (!item) continue;
+
+    const assetName = asNonEmptyString(item.name);
+    const platform = expectedAssets.get(assetName);
+    if (!platform || assets[platform]) continue;
+
+    const url = parseSafeHttpsUrl(item.browser_download_url);
+    if (!url) continue;
+
+    const synthesizedFallback = `${INFERYARD_REPO_URL}/releases/download/${encodedTag}/${encodeURIComponent(assetName)}`;
+    const fallbackUrl = parseSafeHttpsUrl(item.fallback_download_url) ?? synthesizedFallback;
+
+    assets[platform] = {
+      platform,
+      assetName,
+      url,
+      fallbackUrl,
+      size: parseNonNegativeSize(item.size),
+    };
+  }
+
+  if (Object.keys(assets).length === 0) return null;
+
+  const releaseUrl =
+    parseSafeHttpsUrl(doc.html_url) ?? `${INFERYARD_REPO_URL}/releases/tag/${encodedTag}`;
+
+  return {
+    version,
+    tagName,
+    releaseUrl,
+    assets,
+  };
+}
+
+export function detectStudioPlatform(userAgent: string, platform = ""): StudioPlatform | null {
+  const combined = `${platform} ${userAgent}`.trim();
+  if (!combined || MOBILE_OR_UNSUPPORTED_RE.test(combined)) {
+    return null;
+  }
+  if (MACOS_RE.test(combined)) return "macos";
+  if (WINDOWS_RE.test(combined)) return "windows";
+  if (LINUX_RE.test(combined)) return "linux";
+  return null;
+}
+
+export function resetInferYardReleaseCache(): void {
+  resolvedCache.clear();
+  inFlightCache.clear();
+}
+
+export function getCachedInferYardRelease(options?: {
+  manifestUrl?: string | null;
+  githubApiUrl?: string | null;
+}): InferYardReleaseInfo | null {
+  const manifestUrl =
+    options && "manifestUrl" in options
+      ? normalizeEndpointUrl(options.manifestUrl, "")
+      : resolveInferYardManifestUrl();
+  const githubApiUrl =
+    options && "githubApiUrl" in options
+      ? normalizeEndpointUrl(options.githubApiUrl, "")
+      : INFERYARD_GITHUB_RELEASE_API_URL;
+  return resolvedCache.get(makeCacheKey(manifestUrl, githubApiUrl)) ?? null;
+}
+
+async function fetchReleaseFromUrl(
+  url: string,
+  fetchFn: typeof fetch,
+  timeoutMs: number,
+): Promise<InferYardReleaseInfo | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    // Keep as a CORS simple request (no custom headers) so R2 serves latest.json without OPTIONS preflight.
+    const res = await fetchFn(url, {
+      mode: "cors",
+      credentials: "omit",
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return parseInferYardReleaseManifest(await res.json());
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchInferYardReleaseBrowser(
+  options?: FetchInferYardReleaseOptions,
+): Promise<InferYardReleaseInfo | null> {
+  const manifestUrl =
+    options && "manifestUrl" in options
+      ? normalizeEndpointUrl(options.manifestUrl, "")
+      : resolveInferYardManifestUrl();
+  const githubApiUrl =
+    options && "githubApiUrl" in options
+      ? normalizeEndpointUrl(options.githubApiUrl, "")
+      : INFERYARD_GITHUB_RELEASE_API_URL;
+
+  if (!manifestUrl && !githubApiUrl) {
+    return null;
+  }
+
+  const useCache = !options?.bypassCache;
+  const cacheKey = makeCacheKey(manifestUrl, githubApiUrl);
+
+  if (useCache) {
+    const cached = resolvedCache.get(cacheKey);
+    if (cached) return cached;
+    const pending = inFlightCache.get(cacheKey);
+    if (pending) return pending;
+  }
+
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  const request = (async (): Promise<InferYardReleaseInfo | null> => {
+    if (manifestUrl) {
+      const primary = await fetchReleaseFromUrl(manifestUrl, fetchFn, timeoutMs);
+      if (primary) {
+        if (useCache) resolvedCache.set(cacheKey, primary);
+        return primary;
+      }
+    }
+    if (githubApiUrl && githubApiUrl !== manifestUrl) {
+      const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, timeoutMs);
+      if (fallback) {
+        if (useCache) resolvedCache.set(cacheKey, fallback);
+        return fallback;
+      }
+    }
+    return null;
+  })().finally(() => {
+    if (useCache && inFlightCache.get(cacheKey) === request) {
+      inFlightCache.delete(cacheKey);
+    }
+  });
+
+  if (useCache) {
+    inFlightCache.set(cacheKey, request);
+  }
+  return request;
+}

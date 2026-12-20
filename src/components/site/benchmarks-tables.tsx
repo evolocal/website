@@ -30,6 +30,7 @@ import {
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -101,15 +102,30 @@ function DesktopTable({
   const columnCount = (rankColumn ? 1 : 0) + (osOpsMode ? 11 : 8);
   return (
     <ScrollArea axis="x" stickyHorizontal className="hidden @min-[64rem]:block">
-      <table className="w-full border-collapse border-y border-ink text-left text-sm">
+      <table className="w-full border-collapse border-y border-ink text-start text-sm">
         <thead>
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
-            {rankColumn && <th className="w-10 whitespace-nowrap py-inset-row-y pl-1 pr-3 font-normal">#</th>}
-            <th className={`whitespace-nowrap py-inset-row-y pr-4 font-normal ${rankColumn ? "" : "pl-1"}`}>
+            {rankColumn && (
+              <th className="w-10 whitespace-nowrap py-inset-row-y ps-1 pe-3 text-end font-normal">
+                #
+              </th>
+            )}
+            <th
+              className={`whitespace-nowrap py-inset-row-y pe-4 text-start font-normal ${rankColumn ? "" : "ps-1"}`}
+            >
               {t.modelAuthor}
             </th>
-            <th className="whitespace-nowrap py-inset-row-y pr-4 font-normal">{t.hardwareEngine}</th>
-            <SortHeader label={labels.pass} sortKey="pass_rate" sort={sort} onSort={onSort} className="w-32 pr-4" />
+            <th className="whitespace-nowrap py-inset-row-y pe-4 text-start font-normal">
+              {t.hardwareEngine}
+            </th>
+            <SortHeader
+              label={labels.pass}
+              sortKey="pass_rate"
+              sort={sort}
+              onSort={onSort}
+              align="end"
+              className="w-32 pe-4"
+            />
             {osOpsMode &&
               OS_OPS_PLATFORMS.map((platform) => (
                 <SortHeader
@@ -118,20 +134,43 @@ function DesktopTable({
                   sortKey={platform.key}
                   sort={sort}
                   onSort={onSort}
-                  className="w-28 pr-4"
+                  align="end"
+                  className="w-28 pe-4"
                 />
               ))}
-            <SortHeader label={labels.speed} sortKey="speed" sort={sort} onSort={onSort} className="w-28 pr-4" />
-            <SortHeader label={labels.memory} sortKey="memory" sort={sort} onSort={onSort} className="w-28 pr-4" />
-            <SortHeader label={labels.latency} sortKey="latency" sort={sort} onSort={onSort} className="w-28 pr-4" />
+            <SortHeader
+              label={labels.speed}
+              sortKey="speed"
+              sort={sort}
+              onSort={onSort}
+              align="end"
+              className="w-28 pe-4"
+            />
+            <SortHeader
+              label={labels.memory}
+              sortKey="memory"
+              sort={sort}
+              onSort={onSort}
+              align="end"
+              className="w-28 pe-4"
+            />
+            <SortHeader
+              label={labels.latency}
+              sortKey="latency"
+              sort={sort}
+              onSort={onSort}
+              align="end"
+              className="w-28 pe-4"
+            />
             <SortHeader
               label={labels.trailing}
               sortKey="date"
               sort={sort}
               onSort={onSort}
-              className={kind === "submissions" ? "w-44 pr-4" : "w-28 pr-4"}
+              align="end"
+              className={kind === "submissions" ? "w-44 pe-4" : "w-28 pe-4"}
             />
-            <th className="w-20 whitespace-nowrap py-inset-row-y pl-2 pr-1 text-right font-normal">
+            <th className="w-10 whitespace-nowrap py-inset-row-y ps-1 pe-1 text-end font-normal">
               <span className="sr-only">{t.detailsColumn}</span>
             </th>
           </tr>
@@ -147,7 +186,7 @@ function DesktopTable({
                 {dimension && (
                   <tr
                     data-sb-group-heading={groupLabel}
-                    className="border-b border-rule bg-seal-tint/20"
+                    className="border-b border-rule bg-surface-subtle"
                   >
                     <td colSpan={columnCount} className="px-inset-micro-tight-x py-inset-row-y">
                       <GroupHeading group={group} groupBy={groupBy} locale={locale} />
@@ -171,22 +210,26 @@ function DesktopTable({
                           if (isInteractiveTarget(event.target) || hasTextSelection()) return;
                           onToggleDetail(row.key);
                         }}
-                        className={`cursor-pointer border-b border-rule transition-colors duration-150 last:border-b-0 hover:bg-seal-tint/30 ${
-                          detailOpen ? "bg-seal-tint/20" : sameModel ? "bg-seal-tint/10" : ""
+                        className={`cursor-pointer border-b border-rule transition-colors duration-150 last:border-b-0 hover:bg-surface-hover ${
+                          detailOpen ? "bg-surface-selected" : sameModel ? "bg-surface-subtle" : ""
                         }`}
                       >
                         {rankColumn && (
                           <td
-                            className={`whitespace-nowrap py-inset-nested pl-1 pr-3 align-top font-mono text-xs tabular-nums ${
+                            className={`whitespace-nowrap py-inset-nested ps-1 pe-3 text-end align-top font-mono text-xs tabular-nums ${
                               rank !== null ? rankClass(rank) : ""
                             }`}
                           >
                             {rank !== null ? formatRank(rank) : ""}
                           </td>
                         )}
-                        <td className={`min-w-[220px] py-inset-nested pr-4 align-top ${rankColumn ? "" : "pl-1"}`}>
+                        <td
+                          className={`min-w-[220px] py-inset-nested pe-4 text-start align-top ${rankColumn ? "" : "ps-1"}`}
+                        >
                           {sameModel ? (
-                            <span className="pl-4 font-mono text-[11px] text-ink-3">{t.sameModel}</span>
+                            <span className="ps-4 font-mono text-[11px] text-ink-3">
+                              {t.sameModel}
+                            </span>
                           ) : (
                             <RowIdentity row={row} locale={locale} />
                           )}
@@ -200,66 +243,71 @@ function DesktopTable({
                             />
                           )}
                         </td>
-                        <td className="min-w-[180px] py-inset-nested pr-4 align-top">
+                        <td className="min-w-[180px] py-inset-nested pe-4 text-start align-top">
                           <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                         </td>
-                        <td className="w-32 py-inset-nested pr-4 align-top">
-                          <PassRateBlock row={row} showOsBreakdown={!osOpsMode} />
+                        <td className="w-32 py-inset-nested pe-4 text-end align-top">
+                          <PassRateBlock row={row} showOsBreakdown={!osOpsMode} align="end" />
                         </td>
                         {osOpsMode &&
                           OS_OPS_PLATFORMS.map((platform) => (
                             <td
                               key={platform.key}
-                              className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top"
+                              className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top"
                             >
-                              <OsScoreCell score={row.categoryScores?.[platform.key]} />
+                              <OsScoreCell
+                                score={row.categoryScores?.[platform.key]}
+                                align="end"
+                              />
                             </td>
                           ))}
-                        <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
+                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <SpeedBlock row={row} />
                         </td>
-                        <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
+                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <ResourceBlock row={row} locale={locale} />
                         </td>
-                        <td className="w-28 whitespace-nowrap py-inset-nested pr-4 align-top">
+                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <LatencyBlock row={row} />
                         </td>
-                        <td className="whitespace-nowrap py-inset-nested pr-4 align-top">
-                          <TrailingBlock row={row} kind={kind} locale={locale} />
+                        <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                          <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
-                        <td className="w-20 whitespace-nowrap py-inset-nested pl-2 pr-1 text-right align-top">
-                          <button
-                            type="button"
+                        <td className="w-10 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
+                          <IconButton
+                            size="sm"
+                            variant="ghost"
+                            label={t.detailsToggleAria(detailOpen, modelLabel(row))}
+                            title={detailOpen ? t.hideDetails : t.showDetails}
                             aria-expanded={detailOpen}
                             aria-controls={detailOpen ? detailId : undefined}
-                            aria-label={t.detailsToggleAria(detailOpen, modelLabel(row))}
                             onClick={(event) => {
                               event.stopPropagation();
                               onToggleDetail(row.key);
                             }}
-                            className={`inline-flex cursor-pointer items-center gap-rel-atomic border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none transition-colors duration-150 ${
-                              detailOpen
-                                ? "border-seal bg-seal-tint/60 text-seal"
-                                : "border-rule text-ink-3 hover:border-seal hover:text-seal"
-                            }`}
+                            className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
                           >
-                            <span>{detailOpen ? t.hideDetails : t.showDetails}</span>
                             <ChevronDown
                               aria-hidden="true"
-                              size={14}
+                              size={16}
                               strokeWidth={1.5}
                               className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
                             />
-                          </button>
+                          </IconButton>
                         </td>
                       </tr>
                       {detailOpen && (
                         <tr
                           id={detailId}
-                          className="border-b border-rule bg-seal-tint/10 last:border-b-0"
+                          className="border-b border-rule bg-surface-subtle last:border-b-0"
                         >
-                          <td colSpan={columnCount} className="px-4 py-4">
-                            <BenchmarkRowDetail row={row} kind={kind} locale={locale} />
+                          <td colSpan={columnCount} className="px-inset-nested py-inset-nested">
+                            <BenchmarkRowDetail
+                              row={row}
+                              kind={kind}
+                              mode="incremental"
+                              locale={locale}
+                            />
                           </td>
                         </tr>
                       )}

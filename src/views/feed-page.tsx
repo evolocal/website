@@ -15,7 +15,7 @@ import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
 import { FEED_ITEM_TYPES, getFeedItemTypeLabel, localizeSourceName } from "@/modules/content/contracts";
 import { buildHref, feedFiltersToParams, parseFeedFilters, totalPages, type Params } from "@/modules/content/filters";
@@ -38,6 +38,7 @@ export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
       },
     },
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,

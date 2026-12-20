@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -315,6 +316,27 @@ export const benchmarkSubmissions = pgTable(
     index("benchmark_submissions_pending_idx")
       .on(t.createdAt.desc(), t.id.desc())
       .where(sql`${t.status} = 'pending'`),
+    index("benchmark_submissions_public_verified_idx")
+      .on(sql`(coalesce(${t.reviewedAt}, ${t.createdAt})) DESC`, t.id.desc().nullsFirst())
+      .where(sql`${t.status} = 'approved' and ${t.suite} <> 'zh-svg-pelican'`),
+    index("benchmark_submissions_pelican_verified_idx")
+      .on(sql`(coalesce(${t.reviewedAt}, ${t.createdAt})) DESC`, t.id.desc().nullsFirst())
+      .where(sql`${t.status} = 'approved' and ${t.suite} = 'zh-svg-pelican'`),
+    index("benchmark_submissions_agg_bucket_idx")
+      .on(
+        t.artifactId,
+        t.hardwareClass,
+        t.engine,
+        t.backend,
+        t.suite,
+        t.bundleVersion,
+        t.scorerVersion,
+        t.reasoningMode,
+        t.speedMetric,
+      )
+      .where(
+        sql`${t.status} = 'approved' and ${t.bindingConfidence} = 'catalog_matched' and ${t.speedTps} is not null and lower(btrim(${t.hardwareClass})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware') and lower(btrim(${t.hardwareLabel})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')`,
+      ),
     check(
       "benchmark_submissions_binding_check",
       sql`${t.bindingConfidence} in ('catalog_matched', 'unmatched_local')`,
@@ -340,6 +362,59 @@ export const benchmarkSubmissions = pgTable(
     check(
       "benchmark_submissions_category_scores_object_check",
       sql`${t.categoryScores} is null or jsonb_typeof(${t.categoryScores}) = 'object'`,
+    ),
+  ],
+).enableRLS();
+
+export const communityAggregatesCache = pgTable(
+  "community_aggregates_cache",
+  {
+    artifactId: text("artifact_id").notNull(),
+    hardwareClass: text("hardware_class").notNull(),
+    engine: text("engine").notNull(),
+    backend: text("backend").notNull(),
+    suite: text("suite").notNull(),
+    bundleVersion: text("bundle_version").notNull(),
+    scorerVersion: text("scorer_version").notNull(),
+    reasoningMode: text("reasoning_mode").$type<ReasoningMode>().notNull(),
+    speedMetric: text("speed_metric").$type<SpeedMetric>().notNull(),
+    medianTps: doublePrecision("median_tps").notNull(),
+    p25Tps: doublePrecision("p25_tps").notNull(),
+    p75Tps: doublePrecision("p75_tps").notNull(),
+    medianPassRate: doublePrecision("median_pass_rate"),
+    sampleCount: integer("sample_count").notNull(),
+    contributorCount: integer("contributor_count").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    medianPeakMemBytes: doublePrecision("median_peak_mem_bytes"),
+    medianPeakGpuMemBytes: doublePrecision("median_peak_gpu_mem_bytes"),
+    medianLatencyP50Ms: doublePrecision("median_latency_p50_ms"),
+    medianCategoryPassRates: jsonb("median_category_pass_rates").$type<Record<string, number> | null>(),
+  },
+  (t) => [
+    primaryKey({
+      name: "community_aggregates_cache_pkey",
+      columns: [
+        t.artifactId,
+        t.hardwareClass,
+        t.engine,
+        t.backend,
+        t.suite,
+        t.bundleVersion,
+        t.scorerVersion,
+        t.reasoningMode,
+        t.speedMetric,
+      ],
+    }),
+    index("community_aggregates_cache_order_idx").on(
+      t.sampleCount.desc().nullsFirst(),
+      t.artifactId,
+      t.hardwareClass,
+      t.engine,
+      t.backend,
+      t.suite,
+      t.bundleVersion,
+      t.reasoningMode,
+      t.speedMetric,
     ),
   ],
 ).enableRLS();

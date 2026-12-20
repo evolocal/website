@@ -21,7 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 The repository runs in **two modes** from the same codebase:
 
 1. **Dynamic mode (`npm run dev`, `npm run build` / `standalone`)**: Next.js 16 Cache Components (`cacheComponents: true`), PostgreSQL full-text search, and `/admin` management console.
-2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` for Cloudflare Workers Static Assets (`cloudflare.config.ts`), without `/admin` or `/api`.
+2. **Static export mode (`npm run build:static`, `STATIC_EXPORT=1`)**: Exports public HTML + `out/data/*.json` + `feed.xml` / `sitemap.xml` / `robots.txt` / `_headers` + AgentReady discovery artifacts (`llms.txt`, `llms-full.txt`, `openapi.json`, `.well-known/*`, `mcp/server-card`, `md/**`) and bundles the lightweight Edge Worker (`worker/index.ts`) into `.cloudflare/output/v1/` for `cf deploy --prebuilt` (`cloudflare.config.ts`), without `/admin` server routes or `/api`.
 
 ## Architecture Invariants
 
@@ -70,7 +70,8 @@ The repository runs in **two modes** from the same codebase:
 | Locale routing & remembered language | `src/lib/i18n/config.ts`, `routing.ts`, `preference.ts` | Run `npm run test` after touching routing or the entry redirect |
 | UI copy (both languages) | `src/lib/i18n/messages/*.ts` | Every message key needs an `en` and a `zh` value |
 | English tool copy | `content/i18n/tools/*.en.json` | `tests/i18n/i18n.test.ts` fails until every seeded slug is covered |
-| Deployment & toolchain | `cloudflare.config.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+| Deployment & toolchain | `cloudflare.config.ts`, `worker/index.ts`, `scripts/build-cf-worker.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+| AgentReady protocols & Edge Worker | `src/modules/agent-ready/`, `worker/index.ts`, `src/components/site/webmcp-registrar.tsx` | Keep dynamic routes, static export, and Edge Worker in sync; run `npm run test` |
 
 ### Bilingual Content (EN default at `/`, ZH at `/zh`)
 

@@ -4,6 +4,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+import { authenticateGitHubUser, readBoundedBytes } from "../_shared/edge-auth.ts";
 import { dispatchAdminAction, type VerifiedAdmin } from "./handlers.ts";
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -25,54 +26,12 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-async function readBoundedBytes(req: Request, maxBytes: number): Promise<Uint8Array | null> {
-  const contentLen = req.headers.get("content-length");
-  if (contentLen && Number(contentLen) > maxBytes) return null;
-  if (!req.body) return new Uint8Array(0);
-
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: CORS_HEADERS });
   }
   if (req.method !== "POST") {
     return jsonResponse({ error: "method_not_allowed" }, 405);
-  }
-
-  const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) {
-    return jsonResponse({ error: "missing_bearer_token" }, 401);
-  }
-  const token = authHeader.slice("Bearer ".length).trim();
-  if (!token) {
-    return jsonResponse({ error: "empty_bearer_token" }, 401);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -86,19 +45,14 @@ Deno.serve(async (req: Request) => {
   });
 
   // 1. Validate JWT directly against Supabase Auth (rejects revoked/deleted sessions).
-  const { data: userData, error: authErr } = await adminClient.auth.getUser(token);
-  if (authErr || !userData?.user) {
-    return jsonResponse({ error: "invalid_or_expired_token" }, 401);
-  }
-  const user = userData.user;
-  const hasGitHubIdentity = Boolean(user.identities?.some((identity) => identity.provider === "github"));
-  if (!hasGitHubIdentity) {
-    return jsonResponse({ error: "github_identity_required" }, 403);
+  const auth = await authenticateGitHubUser(req, adminClient);
+  if (!auth.ok) {
+    return jsonResponse({ error: auth.error }, auth.status);
   }
 
   // 2. Sync & read verified GitHub identity from auth.identities (never raw_user_meta_data).
   const { data: profile, error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
-    p_user_id: user.id,
+    p_user_id: auth.userId,
   });
   if (syncErr || !profile || typeof profile !== "object") {
     return jsonResponse({ error: "github_profile_sync_failed" }, 403);
@@ -143,7 +97,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const verifiedAdmin: VerifiedAdmin = {
-    userId: user.id,
+    userId: auth.userId,
     githubId: p.github_id,
     githubLogin: p.github_login,
     displayName: p.display_name ?? p.github_login,

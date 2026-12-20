@@ -1,3 +1,5 @@
+import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
+import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
@@ -28,23 +30,10 @@ const ISO_DATETIME_RE =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 const ISO_DATE_RE = /^(\d{4}-\d{2}-\d{2})$/;
 
-interface ConditionItem {
-  key: string;
-  label: string;
-  value: string;
-  note?: string;
-  breakAll?: boolean;
-  tone?: "default" | "amber";
-}
-
 interface OrderedCategoryEntry {
   key: string;
   label: string;
   score: CategoryScoreDisplay;
-}
-
-function clampPercent(rate: number): number {
-  return Math.min(100, Math.max(0, rate * 100));
 }
 
 export function formatDetailContext(tokens: number | null): string | null {
@@ -104,41 +93,52 @@ function orderedCategoryEntries(
 export function BenchmarkRowDetail({
   row,
   kind,
+  mode = "full",
   locale = DEFAULT_LOCALE,
 }: {
   row: BenchmarkRow;
   kind: BenchmarkTab;
+  mode?: "full" | "incremental";
   locale?: Locale;
 }) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.rowDetail;
+  const incremental = mode === "incremental";
 
-  const conditions: ConditionItem[] = [];
+  const conditions: FactItemData[] = [];
 
   const suiteBundle = [row.suite.trim(), row.bundleVersion.trim()].filter(Boolean).join(" · ");
   if (suiteBundle) {
-    conditions.push({ key: "suite", label: t.suiteBundleLabel, value: suiteBundle });
+    conditions.push({ key: "suite", label: t.suiteBundleLabel, value: suiteBundle, mono: true });
   }
 
   const scorer = row.scorerVersion?.trim();
   if (scorer) {
-    conditions.push({ key: "scorer", label: t.scorerLabel, value: scorer });
+    conditions.push({ key: "scorer", label: t.scorerLabel, value: scorer, mono: true });
   }
 
-  const engineBackend = [row.engine.trim(), row.backend.trim()].filter(Boolean).join(" / ");
-  if (engineBackend) {
-    conditions.push({ key: "engine", label: t.engineBackendLabel, value: engineBackend });
+  if (!incremental) {
+    const engineBackend = [row.engine.trim(), row.backend.trim()].filter(Boolean).join(" / ");
+    if (engineBackend) {
+      conditions.push({
+        key: "engine",
+        label: t.engineBackendLabel,
+        value: engineBackend,
+        mono: true,
+      });
+    }
   }
 
   conditions.push({
     key: "reasoning",
     label: t.reasoningLabel,
     value: row.reasoningMode === "on" ? t.reasoningOn : t.reasoningOff,
+    mono: true,
   });
 
   const context = formatDetailContext(row.contextSize);
   if (context) {
-    conditions.push({ key: "context", label: t.contextLabel, value: context });
+    conditions.push({ key: "context", label: t.contextLabel, value: context, mono: true });
   }
 
   const speedParts: string[] = [];
@@ -159,50 +159,58 @@ export function BenchmarkRowDetail({
       key: "speed",
       label: t.speedLabel,
       value: speedParts.join(" · "),
-      note: row.speedMetric ? t.primaryMetric(row.speedMetric) : undefined,
+      hint: row.speedMetric ? t.primaryMetric(row.speedMetric) : undefined,
+      mono: true,
     });
   }
 
-  const latencyParts: string[] = [];
-  if (row.latencyP50Ms !== null) {
-    latencyParts.push(`P50 ${formatLatency(row.latencyP50Ms)}`);
-  }
-  if (row.latencyP95Ms !== null) {
-    latencyParts.push(`P95 ${formatLatency(row.latencyP95Ms)}`);
-  }
-  if (latencyParts.length > 0) {
-    conditions.push({
-      key: "latency",
-      label: t.latencyLabel,
-      value: latencyParts.join(" · "),
-    });
-  }
+  if (!incremental) {
+    const latencyParts: string[] = [];
+    if (row.latencyP50Ms !== null) {
+      latencyParts.push(`P50 ${formatLatency(row.latencyP50Ms)}`);
+    }
+    if (row.latencyP95Ms !== null) {
+      latencyParts.push(`P95 ${formatLatency(row.latencyP95Ms)}`);
+    }
+    if (latencyParts.length > 0) {
+      conditions.push({
+        key: "latency",
+        label: t.latencyLabel,
+        value: latencyParts.join(" · "),
+        mono: true,
+      });
+    }
 
-  const memoryParts: string[] = [];
-  if (row.peakMemBytes !== null) {
-    memoryParts.push(`${t.ramPrefix} ${formatBytes(row.peakMemBytes)}`);
-  }
-  if (row.peakGpuMemBytes !== null) {
-    memoryParts.push(`${t.vramPrefix} ${formatBytes(row.peakGpuMemBytes)}`);
-  }
-  if (memoryParts.length > 0) {
-    conditions.push({
-      key: "memory",
-      label: t.memoryLabel,
-      value: memoryParts.join(" · "),
-    });
+    const memoryParts: string[] = [];
+    if (row.peakMemBytes !== null) {
+      memoryParts.push(`${t.ramPrefix} ${formatBytes(row.peakMemBytes)}`);
+    }
+    if (row.peakGpuMemBytes !== null) {
+      memoryParts.push(`${t.vramPrefix} ${formatBytes(row.peakGpuMemBytes)}`);
+    }
+    if (memoryParts.length > 0) {
+      conditions.push({
+        key: "memory",
+        label: t.memoryLabel,
+        value: memoryParts.join(" · "),
+        mono: true,
+      });
+    }
   }
 
   const unknownHardware = isUnknownHardware(row.hardwareKey, row.hardwareLabel);
-  const hardware = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
-  if (hardware) {
-    conditions.push({
-      key: "hardware",
-      label: t.hardwareLabel,
-      value: hardware,
-      note: unknownHardware ? messages.hardware.unknownNote : undefined,
-      tone: unknownHardware ? "amber" : "default",
-    });
+  if (!incremental || unknownHardware) {
+    const hardware = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
+    if (hardware) {
+      conditions.push({
+        key: "hardware",
+        label: t.hardwareLabel,
+        value: hardware,
+        hint: unknownHardware ? messages.hardware.unknownNote : undefined,
+        tone: unknownHardware ? "amber" : "default",
+        mono: true,
+      });
+    }
   }
 
   const artifactId = row.artifactId.trim();
@@ -210,16 +218,17 @@ export function BenchmarkRowDetail({
     conditions.push({
       key: "artifact",
       label: t.artifactIdLabel,
-      value: artifactId,
-      breakAll: true,
+      value: <span className="break-all">{artifactId}</span>,
+      mono: true,
     });
   }
 
-  if (row.sampleCount !== null) {
+  if (!incremental && row.sampleCount !== null) {
     conditions.push({
       key: "samples",
       label: t.samplesLabel,
       value: messages.cells.aggregateSamples(row.sampleCount, row.contributorCount ?? 0),
+      mono: true,
     });
   }
 
@@ -229,71 +238,58 @@ export function BenchmarkRowDetail({
       key: "date",
       label: t.dateLabels[kind],
       value: formattedDate,
+      mono: true,
     });
   }
 
   const categories = orderedCategoryEntries(row.categoryScores, t.categoryLabels);
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-rel-cluster">
       <div>
         <p className="token-label text-ink-3">{t.conditionsHeading}</p>
-        <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-3 min-[420px]:grid-cols-2 @min-[46rem]:grid-cols-3 @min-[64rem]:grid-cols-4">
-          {conditions.map((item) => (
-            <div
-              key={item.key}
-              className={`min-w-0 border-l pl-3 ${
-                item.tone === "amber" ? "border-amber/60" : "border-rule"
-              }`}
-            >
-              <dt className="font-mono text-[11px] tracking-[0.06em] text-ink-3">{item.label}</dt>
-              <dd
-                className={`mt-1 font-mono text-xs tabular-nums ${
-                  item.tone === "amber" ? "text-ink-2" : "text-ink"
-                } ${item.breakAll ? "break-all" : "break-words"}`}
-              >
-                {item.value}
-              </dd>
-              {item.note && (
-                <dd className="mt-1 font-mono text-[11px] text-ink-3">{item.note}</dd>
-              )}
-            </div>
-          ))}
-        </dl>
+        <FactGrid
+          items={conditions}
+          columns={3}
+          density="compact"
+          className="mt-rel-tight"
+          listClassName="@min-[52rem]:grid-cols-4"
+        />
       </div>
 
       {categories.length > 0 && (
-        <div className="border-t border-rule pt-4">
+        <div className="border-t border-rule pt-rel-cluster">
           <p className="token-label text-ink-3">{t.categoriesHeading}</p>
-          <dl className="mt-2 grid grid-cols-2 gap-3 @min-[40rem]:grid-cols-3 @min-[64rem]:grid-cols-6">
-            {categories.map(({ key, label, score }) => {
-              const pct = clampPercent(score.passRate);
-              return (
-                <div key={key} className="min-w-0 border border-rule px-3 py-2">
-                  <dt className="truncate font-mono text-[11px] tracking-[0.04em] text-ink-2">
-                    {label}
-                  </dt>
-                  <dd className="mt-1">
-                    <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                      <span className="text-sm text-ink">{pct.toFixed(1)}%</span>
-                      {score.passed !== null && score.total !== null ? (
-                        <span className="text-[11px] text-ink-3">
-                          {score.passed}/{score.total}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 h-[2px] w-full bg-rule">
-                      <div className="h-full bg-seal" style={{ width: `${pct.toFixed(1)}%` }} />
-                    </div>
-                  </dd>
-                </div>
-              );
-            })}
+          <dl className="mt-rel-tight grid grid-cols-2 gap-x-rel-block gap-y-rel-group @min-[36rem]:grid-cols-3 @min-[56rem]:grid-cols-6">
+            {categories.map(({ key, label, score }) => (
+              <div
+                key={key}
+                className={
+                  incremental
+                    ? "min-w-0 border-t border-rule pt-rel-tight"
+                    : "min-w-0 bg-surface-subtle px-inset-nested-sm py-inset-row-compact-y"
+                }
+              >
+                <dt className="truncate font-mono text-[11px] leading-4 tracking-[0.04em] text-ink-2">
+                  {label}
+                </dt>
+                <dd className="mt-rel-atomic">
+                  <MetricBar
+                    rate={score.passRate}
+                    passed={score.passed}
+                    total={score.total}
+                    align="start"
+                    size="sm"
+                    className="w-full"
+                  />
+                </dd>
+              </div>
+            ))}
           </dl>
         </div>
       )}
 
-      <p className="border-t border-rule pt-3 text-xs leading-relaxed text-pretty text-ink-3">
+      <p className="border-t border-rule pt-rel-group text-xs leading-relaxed text-pretty text-ink-3">
         {t.summaryBoundaryNote}
       </p>
     </div>

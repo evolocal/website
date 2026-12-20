@@ -299,7 +299,9 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
               <Search size={16} strokeWidth={1.5} aria-hidden="true" />
             </Link>
             <LanguageToggle />
-            <AuthNavControl />
+            <div className="v-nav__auth">
+              <AuthNavControl />
+            </div>
             <ThemeToggle />
             <button
               type="button"
@@ -342,6 +344,11 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                     {t.nav.mySpace}
                   </Link>
                 </li>
+                {menuOpen && (
+                  <li className="border-b border-rule py-2">
+                    <AuthNavControl />
+                  </li>
+                )}
                 <li>
                   <Link
                     href={asRoute(localizePath("/search", locale))}

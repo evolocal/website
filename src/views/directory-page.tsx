@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { X } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
@@ -11,6 +10,8 @@ import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/
 import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
+import { ButtonLink } from "@/components/ui/button";
+import { JsonLd } from "@/components/ui/json-ld";
 import { Pagination } from "@/components/ui/pagination";
 import { LiveSearchForm } from "@/components/ui/live-search-form";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -19,7 +20,7 @@ import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, SITE_URL } from "@/lib/site";
+import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
 import {
   getHardwareLabel,
@@ -55,6 +56,7 @@ export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadat
     description: t.metaDescription,
     alternates: buildLocaleAlternates("/directory", locale),
     openGraph: {
+      images: shareCardImages(),
       type: "website",
       locale: ogLocale(locale),
       siteName: site.name,
@@ -204,13 +206,15 @@ async function DirectoryBody({
                   {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
                 </p>
                 {hasAnyFilter && (
-                  <Link
+                  <ButtonLink
                     href={asRoute(directoryPath)}
-                    className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+                    variant="outline"
+                    size="sm"
+                    className="mt-rel-cluster no-underline"
                   >
                     <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
                     {t.common.clearFilters}
-                  </Link>
+                  </ButtonLink>
                 )}
               </div>
             ) : (
@@ -278,9 +282,24 @@ export function DirectoryPageView({
   locale?: Locale;
 }) {
   const t = getContentMessages(locale).directory;
+  const site = getSiteMeta(locale);
+  const collectionLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `${t.metaTitle} · ${site.name}`,
+    description: t.metaDescription,
+    url: `${SITE_URL}${localizePath("/directory", locale)}`,
+    inLanguage: locale === "zh" ? "zh-CN" : "en",
+    isPartOf: {
+      "@type": "WebSite",
+      name: site.name,
+      url: SITE_URL,
+    },
+  };
 
   return (
     <div className="page-container py-10 lg:py-14">
+      <JsonLd data={collectionLd} />
       <SectionHeading as="h1" title={t.headingTitle} note={t.headingNote} />
       <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
         {IS_STATIC_EXPORT ? (

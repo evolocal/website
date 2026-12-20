@@ -8,37 +8,8 @@ import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { detectLocaleFromPathname, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
+import { resolveSafeNext } from "@/lib/safe-next";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
-
-function resolveSafeNext(nextRaw: string | null): string {
-  const candidateRaw = nextRaw || "/me";
-  if (
-    !candidateRaw.startsWith("/") ||
-    candidateRaw.startsWith("//") ||
-    candidateRaw.includes("\\")
-  ) {
-    return "/me";
-  }
-  try {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://evolocal.invalid";
-    const parsed = new URL(candidateRaw, origin);
-    const candidate = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    const reparsed = new URL(candidate, origin);
-    if (
-      parsed.origin === origin &&
-      reparsed.origin === origin &&
-      parsed.pathname.startsWith("/") &&
-      !parsed.pathname.startsWith("//") &&
-      !parsed.pathname.includes("\\")
-    ) {
-      return candidate;
-    }
-  } catch {
-    return "/me";
-  }
-  return "/me";
-}
 
 function AuthCallbackInner() {
   const router = useRouter();

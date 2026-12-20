@@ -4,16 +4,28 @@ import { ChevronDown } from "lucide-react";
 import { TextareaScrollWrapper } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
+export type FormControlSize = "sm" | "md";
+
 const controlClass =
-  "w-full border border-rule-strong bg-transparent px-inset-control-compact-x text-[15px] leading-6 text-ink " +
+  "w-full border border-rule-strong bg-transparent px-inset-control-compact-x text-ink " +
   "placeholder:text-ink-3 focus:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-seal " +
   "disabled:cursor-not-allowed disabled:opacity-50";
 
-export function Input({ className, invalid, ...props }: ComponentProps<"input"> & { invalid?: boolean }) {
+const CONTROL_SIZE_CLASS: Record<FormControlSize, string> = {
+  sm: "h-9 text-sm leading-5",
+  md: "h-10 text-[15px] leading-6",
+};
+
+export function Input({
+  className,
+  invalid,
+  controlSize = "md",
+  ...props
+}: ComponentProps<"input"> & { invalid?: boolean; controlSize?: FormControlSize }) {
   return (
     <input
       aria-invalid={invalid || undefined}
-      className={cn(controlClass, "h-10", invalid && "border-red", className)}
+      className={cn(controlClass, "block", CONTROL_SIZE_CLASS[controlSize], invalid && "border-red", className)}
       {...props}
     />
   );
@@ -23,25 +35,42 @@ export function Textarea({ className, invalid, ...props }: ComponentProps<"texta
   return (
     <TextareaScrollWrapper
       aria-invalid={invalid || undefined}
-      className={cn(controlClass, "block py-inset-control-y pr-4 leading-relaxed", invalid && "border-red", className)}
+      className={cn(
+        controlClass,
+        "block py-inset-control-y pe-4 text-[15px] leading-relaxed",
+        invalid && "border-red",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function Select({ className, invalid, children, ...props }: ComponentProps<"select"> & { invalid?: boolean }) {
+export function Select({
+  className,
+  invalid,
+  controlSize = "md",
+  children,
+  ...props
+}: ComponentProps<"select"> & { invalid?: boolean; controlSize?: FormControlSize }) {
   return (
     <span className="relative block">
       <select
         aria-invalid={invalid || undefined}
-        className={cn(controlClass, "h-10 appearance-none pr-9", invalid && "border-red", className)}
+        className={cn(
+          controlClass,
+          CONTROL_SIZE_CLASS[controlSize],
+          "appearance-none pe-9",
+          invalid && "border-red",
+          className,
+        )}
         {...props}
       >
         {children}
       </select>
       <ChevronDown
         aria-hidden
-        className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-ink-3"
+        className="pointer-events-none absolute top-1/2 end-3 h-4 w-4 -translate-y-1/2 text-ink-3"
         strokeWidth={1.5}
       />
     </span>
@@ -88,7 +117,9 @@ export function Field({
 }) {
   return (
     <div className={className}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label htmlFor={htmlFor} className="mb-rel-tight">
+        {label}
+      </Label>
       {children}
       {error ? (
         <p className="mt-rel-atomic text-[13px] leading-5 text-red" role="alert">

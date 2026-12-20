@@ -43,7 +43,7 @@ function Stat({
         )}
       </dt>
       <dd
-        className={`mt-rel-tight font-mono tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
+        className={`mt-rel-tight flex items-baseline font-mono leading-8 tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
       >
         {value}
       </dd>
@@ -73,16 +73,18 @@ function leaderNote(
 }
 
 function Unit({ children }: { children: ReactNode }) {
-  return <span className="ml-1 text-xs text-ink-3">{children}</span>;
+  return <span className="ms-1 text-xs leading-none text-ink-3">{children}</span>;
 }
 
 export function BenchmarksSummaryBar({
   summary,
   suite,
+  loading = false,
   locale = DEFAULT_LOCALE,
 }: {
   summary: BenchmarkSummary;
   suite?: string;
+  loading?: boolean;
   locale?: Locale;
 }) {
   const t = getBenchmarksMessages(locale).summary;
@@ -104,21 +106,39 @@ export function BenchmarksSummaryBar({
   const [latencyValue, latencyUnit] = summary.bestLatency
     ? formatLatency(summary.bestLatency.ms).split(" ")
     : ["—", ""];
-  const modelsNote = t.modelsNote(summary.hardwareCount, summary.engineCount, summary.quantCount);
+  const runsUnavailable = summary.totalRuns === null;
+  const runsNote =
+    summary.officialCount !== null && summary.communityCount !== null
+      ? t.totalRunsNote(summary.officialCount, summary.communityCount)
+      : summary.officialCount !== null
+        ? t.officialScopeNote
+        : summary.communityGroupCount !== null
+          ? t.aggregatesScopeNote(summary.communityGroupCount)
+          : summary.communityCount !== null
+            ? t.submissionsScopeNote
+            : loading
+              ? t.loading
+              : t.noRecords;
+  const modelsNote = runsUnavailable
+    ? loading
+      ? t.loading
+      : t.noRecords
+    : t.modelsNote(summary.hardwareCount, summary.engineCount, summary.quantCount);
 
   return (
     <div>
       <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6">
         <Stat
           label={t.totalRunsLabel}
-          value={summary.totalRuns}
-          note={t.totalRunsNote(summary.officialCount, summary.communityCount)}
+          value={summary.totalRuns ?? "—"}
+          note={runsNote}
+          title={runsNote}
         />
         <Stat
           label={t.modelsLabel}
-          value={summary.modelCount}
+          value={runsUnavailable ? "—" : summary.modelCount}
           note={modelsNote}
-          title={modelsNote}
+          title={runsUnavailable ? undefined : modelsNote}
         />
         <Stat
           label={t.bestPassLabel}

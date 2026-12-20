@@ -92,7 +92,7 @@ const EN_MESSAGES = {
     projectDetails: "Project details",
     howToSummary: "How to benchmark & upload",
     step1Title: "Install Studio",
-    step1BeforeCode: "Under Assets on the release page, download the installer starting with ",
+    step1BeforeCode: "Download the installer starting with ",
     step1AfterCode: ". Pick ",
     step1Mac: ".dmg for macOS",
     step1Win: ".exe for Windows",
@@ -118,8 +118,12 @@ const EN_MESSAGES = {
   },
   summary: {
     noRecords: "No records",
+    loading: "Loading...",
     totalRunsLabel: "Total Runs",
     totalRunsNote: (official: number, community: number) => `Official ${official} · Community ${community}`,
+    officialScopeNote: "Official baselines",
+    submissionsScopeNote: "Community runs",
+    aggregatesScopeNote: (groups: number) => `Community · ${pluralEn(groups, "group")}`,
     modelsLabel: "Models",
     modelsNote: (hardware: number, engines: number, quants: number) =>
       `${pluralEn(hardware, "device")} · ${pluralEn(engines, "engine")} · ${pluralEn(quants, "quant")}`,

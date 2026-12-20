@@ -1,9 +1,17 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
+import { FactGrid, FactItem } from "@/components/ui/fact-grid";
+import { Field, Input } from "@/components/ui/forms";
+import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
+import { MetricBar } from "@/components/ui/metric-bar";
+import { StatusSelect } from "@/components/ui/status-select";
+import { Tag, type TagTone } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -17,6 +25,7 @@ import {
   getSubmissionStatusLabel,
   getSubmissionVisibilityLabel,
   type MyBenchmarkSubmission,
+  type SubmissionStatus,
   type SubmissionVisibility,
 } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
@@ -26,13 +35,6 @@ function formatLocalizedDate(iso: string, locale: Locale): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
   return formatFullDate(parsed, locale);
-}
-
-function formatRate(rate: number | null, passed: number | null, total: number | null): string {
-  if (rate === null) return "—";
-  const pct = `${(rate * 100).toFixed(1)}%`;
-  if (passed !== null && total !== null) return `${pct} (${passed}/${total})`;
-  return pct;
 }
 
 function formatLocalizedResources(
@@ -46,6 +48,19 @@ function formatLocalizedResources(
     parts.push(`${vramLabel} ${formatBytes(metrics.peak_gpu_mem_bytes)}`);
   }
   return parts.join(" · ") || "—";
+}
+
+function submissionStatusTone(status: SubmissionStatus): TagTone {
+  switch (status) {
+    case "approved":
+      return "seal";
+    case "rejected":
+      return "red";
+    case "pending":
+      return "amber";
+    case "withdrawn":
+      return "neutral";
+  }
 }
 
 export function SubmissionCard({
@@ -65,252 +80,289 @@ export function SubmissionCard({
 
   const [visibility, setVisibility] = useState<SubmissionVisibility>(item.visibility);
   const [note, setNote] = useState(item.note);
-  const [saving, setSaving] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const [savingVisibility, setSavingVisibility] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
-  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "seal" | "red"; message: string } | null>(null);
 
-  const dirty = visibility !== item.visibility || note.trim() !== item.note;
+  const mutating = savingVisibility || savingNote || withdrawing;
+  const noteDirty = note.trim() !== item.note;
   const canWithdraw = item.status === "pending" || item.status === "approved";
+  const editNoteLabel =
+    locale === "zh" ? (item.note ? "编辑备注" : "添加备注") : item.note ? "Edit note" : "Add note";
+  const shortNotePrefix = t.noteLabel.split(/[（(]/)[0]?.trim() || t.noteLabel;
 
-  const handleSave = async () => {
-    setSaving(true);
+  const handleVisibilityChange = async (nextVisibility: SubmissionVisibility) => {
+    if (mutating) return;
+    const previous = visibility;
+    setVisibility(nextVisibility);
+    setSavingVisibility(true);
+    setFeedback(null);
+    try {
+      const updated = await updateMySubmission(
+        item.id,
+        { visibility: nextVisibility, note: item.note },
+        locale,
+      );
+      onUpdated({ ...item, ...updated });
+      setVisibility(updated.visibility ?? nextVisibility);
+      setFeedback({ tone: "seal", message: t.saved });
+    } catch (err) {
+      setVisibility(previous);
+      setFeedback({
+        tone: "red",
+        message: err instanceof Error ? err.message : t.saveFailed,
+      });
+    } finally {
+      setSavingVisibility(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (mutating) return;
+    setSavingNote(true);
     setFeedback(null);
     try {
       const updated = await updateMySubmission(item.id, { visibility, note }, locale);
       onUpdated({ ...item, ...updated });
-      setFeedback(t.saved);
+      setNote(updated.note ?? note.trim());
+      setEditingNote(false);
+      setFeedback({ tone: "seal", message: t.saved });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : t.saveFailed);
+      setFeedback({
+        tone: "red",
+        message: err instanceof Error ? err.message : t.saveFailed,
+      });
     } finally {
-      setSaving(false);
+      setSavingNote(false);
     }
   };
 
   const handleWithdraw = async () => {
+    if (mutating) return;
     setWithdrawing(true);
     setFeedback(null);
     try {
       await withdrawMySubmission(item.id, locale);
       onUpdated({ ...item, status: "withdrawn" });
-      setConfirmWithdraw(false);
-      setFeedback(item.status === "approved" ? t.withdrawnOffline : t.withdrawn);
+      setEditingNote(false);
+      setFeedback({
+        tone: "seal",
+        message: item.status === "approved" ? t.withdrawnOffline : t.withdrawn,
+      });
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : t.withdrawFailed);
+      setFeedback({
+        tone: "red",
+        message: err instanceof Error ? err.message : t.withdrawFailed,
+      });
     } finally {
       setWithdrawing(false);
     }
   };
 
   const handleDelete = async () => {
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await deleteMyWithdrawnSubmission(item.id, locale);
-      setConfirmDelete(false);
-      onDeleted();
-    } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : t.deleteFallbackError);
-    } finally {
-      setDeleting(false);
-    }
+    await deleteMyWithdrawnSubmission(item.id, locale);
+    onDeleted();
   };
 
   return (
-    <article className="border-t border-rule py-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-semibold text-ink">{item.artifact_id}</span>
-          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-2">
-            {item.engine} / {item.backend}
-          </span>
-          <span className="border border-rule px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink-3">
-            {item.suite}@{item.bundle_version} · {t.reasoningTag(item.reasoning_mode)}
-          </span>
+    <article className="border-t border-rule py-rel-block first:border-t-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-rel-cluster gap-y-rel-atomic">
+        <div className="min-w-0">
+          <h3 className="font-mono text-sm leading-6 font-semibold break-words text-ink">
+            {item.artifact_id}
+          </h3>
+          <p className="mt-rel-atomic font-mono text-xs leading-5 text-ink-3">
+            {item.engine} / {item.backend} · {item.suite}@{item.bundle_version} ·{" "}
+            {t.reasoningTag(item.reasoning_mode)}
+          </p>
         </div>
-        <div className="flex items-center gap-2 font-mono text-xs">
-          <span
-            className={
-              item.status === "approved"
-                ? "text-seal"
-                : item.status === "rejected"
-                  ? "text-red"
-                  : item.status === "pending"
-                    ? "text-amber"
-                    : "text-ink-3"
-            }
-          >
-            {getSubmissionStatusLabel(item.status, locale)}
-          </span>
-          <span className="text-ink-3">{formatLocalizedDate(item.created_at, locale)}</span>
-        </div>
+        <Tag tone={submissionStatusTone(item.status)} className="shrink-0">
+          {getSubmissionStatusLabel(item.status, locale)}
+        </Tag>
       </div>
 
-      <dl className="mt-3 grid grid-cols-2 gap-3 border border-rule p-3 font-mono text-xs sm:grid-cols-4">
-        <div>
-          <dt className="text-ink-3">{t.hardwareLabel}</dt>
-          <dd className="mt-1 text-ink">{item.hardware_label}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-3">{t.speedLabel(item.speed_metric)}</dt>
-          <dd className="mt-1 text-ink">
-            {item.speed_tps !== null ? `${item.speed_tps.toFixed(1)} tok/s` : "—"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-ink-3">{t.passRateLabel}</dt>
-          <dd className="mt-1 text-ink">{formatRate(item.pass_rate, item.passed, item.total)}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-3">{t.visibilityLabel}</dt>
-          <dd className="mt-1 text-ink">{getSubmissionVisibilityLabel(item.visibility, locale)}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-3">{t.resourcesLabel}</dt>
-          <dd className="mt-1 text-ink">
-            {formatLocalizedResources(item, t.ramLabel, t.vramLabel)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-ink-3">{t.latencyLabel}</dt>
-          <dd className="mt-1 text-ink">
-            {item.latency_p50_ms != null
+      <FactGrid columns={3} surface="subtle" density="compact" className="mt-rel-group">
+        <FactItem label={t.hardwareLabel} value={item.hardware_label} mono />
+        <FactItem
+          label={t.speedLabel(item.speed_metric)}
+          value={item.speed_tps !== null ? `${item.speed_tps.toFixed(1)} tok/s` : "—"}
+          mono
+        />
+        <FactItem
+          label={t.passRateLabel}
+          value={
+            <MetricBar
+              rate={item.pass_rate}
+              passed={item.passed}
+              total={item.total}
+              size="sm"
+              ariaLabel={t.passRateLabel}
+            />
+          }
+        />
+        <FactItem
+          label={t.resourcesLabel}
+          value={formatLocalizedResources(item, t.ramLabel, t.vramLabel)}
+          mono
+        />
+        <FactItem
+          label={t.latencyLabel}
+          value={
+            item.latency_p50_ms != null
               ? `${formatLatency(item.latency_p50_ms)} / ${formatLatency(item.latency_p95_ms)}`
-              : "—"}
-          </dd>
-        </div>
+              : "—"
+          }
+          mono
+        />
         {(item.suite === OS_OPS_SUITE || hasOsOpsScores(item.category_scores)) && (
-          <div className="col-span-2">
-            <dt className="text-ink-3">{t.osBreakdownLabel}</dt>
-            <dd className="mt-1">
-              <OsInlineBreakdown scores={item.category_scores} showEmpty={item.suite === OS_OPS_SUITE} />
-            </dd>
-          </div>
+          <FactItem
+            label={t.osBreakdownLabel}
+            fullWidth
+            value={
+              <OsInlineBreakdown
+                scores={item.category_scores}
+                showEmpty={item.suite === OS_OPS_SUITE}
+              />
+            }
+          />
         )}
-      </dl>
+      </FactGrid>
+
+      {!editingNote && item.note && (
+        <p className="mt-rel-group text-xs leading-5 text-ink-2">
+          <span className="font-mono text-ink-3">{shortNotePrefix}: </span>
+          {item.note}
+        </p>
+      )}
 
       {item.status === "rejected" && item.reject_reason && (
-        <p className="mt-2 border border-red bg-red-tint px-3 py-2 text-xs text-red">
+        <p className="mt-rel-group border-s-2 border-red bg-red-tint px-inset-nested-sm py-inset-control-y text-xs leading-5 text-red">
           {t.rejectReason(item.reject_reason)}
         </p>
       )}
 
-      {item.status === "withdrawn" ? (
-        <div className="mt-4 w-fit">
-          {!confirmDelete ? (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                setDeleteError(null);
-                setConfirmDelete(true);
-              }}
+      <div className="mt-rel-cluster flex flex-wrap items-center justify-between gap-rel-group">
+        <div className="flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic font-mono text-xs leading-5">
+          <time dateTime={item.created_at} className="text-ink-3 tabular-nums">
+            {formatLocalizedDate(item.created_at, locale)}
+          </time>
+          {feedback && (
+            <span
+              role={feedback.tone === "red" ? "alert" : "status"}
+              className={feedback.tone === "red" ? "text-red" : "text-seal"}
             >
-              {t.deleteButton}
-            </Button>
-          ) : (
-            <div className="space-y-rel-group border border-red/40 bg-red-tint p-inset-nested-sm">
-              <p className="text-xs leading-relaxed text-red">{t.deleteWarning}</p>
-              {deleteError && (
-                <p role="alert" className="border border-red/40 bg-paper px-inset-nested-sm py-inset-control-compact-y text-xs text-red">
-                  {t.deleteActionFailed(deleteError)}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={deleting}
-                  onClick={() => void handleDelete()}
-                >
-                  {deleting ? t.deleting : t.confirmDelete}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={deleting}
-                  onClick={() => {
-                    setDeleteError(null);
-                    setConfirmDelete(false);
-                  }}
-                >
-                  {t.cancel}
-                </Button>
-              </div>
-            </div>
+              {feedback.message}
+            </span>
           )}
         </div>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="flex flex-col gap-1">
-            <span className="font-mono text-xs text-ink-3">{t.visibilityPreference}</span>
-            <select
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value as SubmissionVisibility)}
-              className="h-10 border border-rule bg-transparent px-3 text-sm text-ink"
-            >
-              <option value="public">{getSubmissionVisibilityLabel("public", locale)}</option>
-              <option value="anonymous">{getSubmissionVisibilityLabel("anonymous", locale)}</option>
-            </select>
-          </label>
 
-          <label className="flex flex-1 flex-col gap-1">
-            <span className="font-mono text-xs text-ink-3">{t.noteLabel}</span>
-            <input
+        <div className="flex flex-wrap items-center gap-rel-tight">
+          {item.status === "withdrawn" ? (
+            <InlineConfirmButton
+              label={t.deleteButton}
+              confirmLabel={t.confirmDelete}
+              warning={t.deleteWarning}
+              onConfirm={handleDelete}
+            />
+          ) : (
+            <>
+              <StatusSelect<SubmissionVisibility>
+                value={visibility}
+                pending={savingVisibility}
+                disabled={mutating}
+                controlSize="sm"
+                aria-label={t.visibilityPreference}
+                options={[
+                  {
+                    value: "public",
+                    label: getSubmissionVisibilityLabel("public", locale),
+                    tone: "seal",
+                  },
+                  {
+                    value: "anonymous",
+                    label: getSubmissionVisibilityLabel("anonymous", locale),
+                    tone: "muted",
+                  },
+                ]}
+                onChange={(nextVisibility) => void handleVisibilityChange(nextVisibility)}
+              />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={mutating}
+                aria-expanded={editingNote}
+                onClick={() => {
+                  setFeedback(null);
+                  setEditingNote((open) => {
+                    if (open) setNote(item.note);
+                    return !open;
+                  });
+                }}
+              >
+                <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />
+                {editNoteLabel}
+              </Button>
+
+              {canWithdraw && (
+                <ActionMenu
+                  disabled={mutating}
+                  items={[
+                    {
+                      id: "withdraw",
+                      label: withdrawing ? t.withdrawing : t.withdraw,
+                      confirmLabel: t.confirmWithdraw,
+                      tone: "danger",
+                      disabled: mutating,
+                      onClick: handleWithdraw,
+                    },
+                  ]}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {editingNote && item.status !== "withdrawn" && (
+        <div className="mt-rel-group bg-surface-subtle p-inset-nested-sm">
+          <Field htmlFor={`submission-note-${item.id}`} label={t.noteLabel}>
+            <Input
+              id={`submission-note-${item.id}`}
+              controlSize="sm"
               type="text"
               maxLength={280}
               value={note}
+              disabled={mutating}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t.notePlaceholder}
-              className="h-10 w-full border border-rule bg-transparent px-3 text-sm text-ink placeholder:text-ink-3"
             />
-          </label>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!dirty || saving}
-              onClick={() => void handleSave()}
-              className="h-10 cursor-pointer border border-ink bg-ink px-4 text-sm text-paper transition-colors hover:bg-transparent hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          </Field>
+          <div className="mt-rel-group flex flex-wrap items-center gap-rel-tight">
+            <Button
+              variant="solid"
+              size="sm"
+              disabled={!noteDirty || mutating}
+              onClick={() => void handleSaveNote()}
             >
-              {saving ? t.saving : t.saveChanges}
-            </button>
-            {canWithdraw && !confirmWithdraw && (
-              <button
-                type="button"
-                onClick={() => setConfirmWithdraw(true)}
-                className="h-10 cursor-pointer border border-red bg-transparent px-3 text-sm text-red transition-colors hover:bg-red hover:text-paper"
-              >
-                {t.withdraw}
-              </button>
-            )}
-            {canWithdraw && confirmWithdraw && (
-              <div className="flex items-center gap-rel-tight">
-                <button
-                  type="button"
-                  disabled={withdrawing}
-                  onClick={() => void handleWithdraw()}
-                  className="h-10 cursor-pointer border border-red bg-red px-3 text-sm text-paper"
-                >
-                  {withdrawing ? t.withdrawing : t.confirmWithdraw}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmWithdraw(false)}
-                  className="h-10 cursor-pointer border border-rule px-3 text-sm text-ink-2"
-                >
-                  {t.cancel}
-                </button>
-              </div>
-            )}
+              {savingNote ? t.saving : t.saveChanges}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={mutating}
+              onClick={() => {
+                setNote(item.note);
+                setEditingNote(false);
+              }}
+            >
+              {t.cancel}
+            </Button>
           </div>
         </div>
       )}
-
-      {feedback && <p className="mt-2 font-mono text-xs text-seal">{feedback}</p>}
     </article>
   );
 }

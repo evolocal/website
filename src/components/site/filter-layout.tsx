@@ -26,7 +26,7 @@ export function FilterLayout({
 
   return (
     <div className="relative mt-rel-section grid grid-cols-[minmax(0,1fr)] items-start gap-x-rel-split lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-      <span aria-hidden className="absolute inset-y-0 left-[calc(17rem+1.25rem)] hidden w-px bg-rule-strong lg:block" />
+      <span aria-hidden className="absolute inset-y-0 start-[calc(17rem+1.25rem)] hidden w-px bg-rule-strong lg:block" />
 
       <div className="contents">
         <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-rel-cluster gap-y-rel-tight border-b border-rule-strong pb-rel-tight lg:col-start-2 lg:row-start-1">
