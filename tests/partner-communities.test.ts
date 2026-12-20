@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
@@ -14,7 +14,7 @@ import { getPartnerCommunities, getPartnerCommunitiesCopy } from "@/lib/partners
 const CJK_RE = /[\u4e00-\u9fff]/;
 
 const EXPECTED_PARTNERS = [
-  { slug: "kaiyuanshe", zhName: "开源社", enName: "KAIYUANSHE", url: "https://kaiyuanshe.cn/" },
+  { slug: "kaiyuanshe", zhName: "开源社", enName: "KaiSource", url: "https://kaiyuanshe.cn/" },
   {
     slug: "chance-foundation",
     zhName: "天工开物开源基金会",
@@ -92,5 +92,20 @@ describe("合作社区展示（首页底部 + 关于页，中英双语）", () =
       expect(enSection.find(`a[href="${expected.url}"]`)).toHaveLength(1);
       expect(zhSection.find(`a[href="${expected.url}"]`)).toHaveLength(1);
     }
+  });
+
+  it("合作社区 Logo 默认呈现单色印章态，仅在悬停或聚焦时还原原色", () => {
+    const cssPath = path.join(process.cwd(), "src/components/site/partner-communities.css");
+    const css = readFileSync(cssPath, "utf8");
+
+    expect(css).toMatch(/\.partner-strip__logo\s*\{[^}]*filter:\s*grayscale\(1\)/s);
+    expect(css).toMatch(/\.partner-strip__icon\s*\{[^}]*filter:\s*grayscale\(1\)/s);
+    expect(css).toMatch(/\.partner-strip__logo\[data-tone="dark"\]\s*\{[^}]*filter:/s);
+    expect(css).toMatch(
+      /\.partner-strip__link:is\(:hover,\s*:focus-visible\)\s*:is\(\.partner-strip__logo,\s*\.partner-strip__icon\)\s*\{[^}]*filter:\s*none;/s,
+    );
+    expect(css).toMatch(
+      /\.dark\s+\.partner-strip__link:is\(:hover,\s*:focus-visible\)\s+\.partner-strip__logo\[data-tone="dark"\]\s*\{[^}]*filter:\s*invert\(1\);/s,
+    );
   });
 });

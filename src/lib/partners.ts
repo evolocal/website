@@ -40,7 +40,7 @@ const PARTNER_COMMUNITY_ENTRIES: readonly PartnerCommunityEntry[] = [
     slug: "kaiyuanshe",
     name: {
       zh: "开源社",
-      en: "KAIYUANSHE",
+      en: "KaiSource",
     },
     url: "https://kaiyuanshe.cn/",
     logoSrc: "/images/partners/kaiyuanshe.png",
