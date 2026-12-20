@@ -59,7 +59,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     projectDetails: "项目详情",
     howToSummary: "如何测评并上传",
     step1Title: "安装 Studio",
-    step1BeforeCode: "在下载页的 Assets 中找以 ",
+    step1BeforeCode: "下载以 ",
     step1AfterCode: " 开头的安装包。",
     step1Mac: "macOS 选 .dmg",
     step1Win: "Windows 选 .exe",

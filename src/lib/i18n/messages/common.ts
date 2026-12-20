@@ -98,6 +98,14 @@ export interface CommonMessages {
     outlineHeading: string;
     outlineNavAria: string;
   };
+  inferyardDownload: {
+    githubReleases: string;
+    githubReleasesTitle: string;
+    platformsAria: string;
+    downloadForPlatformTitle: (platform: string, version: string) => string;
+    downloadForPlatformSr: (platform: string, version: string) => string;
+    platformLinkTitle: (platform: string, version: string, assetName: string) => string;
+  };
 }
 
 const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
@@ -199,6 +207,16 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       outlineHeading: "On this page",
       outlineNavAria: "Page outline",
     },
+    inferyardDownload: {
+      githubReleases: "GitHub Releases",
+      githubReleasesTitle: "Download from GitHub Releases",
+      platformsAria: "InferYard Studio installers",
+      downloadForPlatformTitle: (platform, version) =>
+        `Download InferYard Studio v${version} for ${platform}`,
+      downloadForPlatformSr: (platform, version) => ` (${platform}, v${version})`,
+      platformLinkTitle: (platform, version, assetName) =>
+        `Download InferYard Studio v${version} for ${platform} (${assetName})`,
+    },
   },
   zh: {
     nav: {
@@ -297,6 +315,16 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     docs: {
       outlineHeading: "本文小节",
       outlineNavAria: "本页大纲",
+    },
+    inferyardDownload: {
+      githubReleases: "GitHub 发布页",
+      githubReleasesTitle: "前往 GitHub 发布页下载",
+      platformsAria: "InferYard Studio 各平台安装包",
+      downloadForPlatformTitle: (platform, version) =>
+        `下载 InferYard Studio v${version}（${platform}）`,
+      downloadForPlatformSr: (platform, version) => `（${platform}，v${version}）`,
+      platformLinkTitle: (platform, version, assetName) =>
+        `下载 InferYard Studio v${version} ${platform} 安装包（${assetName}）`,
     },
   },
 };
