@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatFullDate, formatRelativeTime, formatShortDate } from "@/lib/format";
 import { htmlLang, ogLocale, rssLanguage } from "@/lib/i18n/config";
+import { resolveRememberedLocaleRedirect } from "@/lib/i18n/preference";
 import {
   buildLocaleAlternates,
   detectLocaleFromPathname,
@@ -93,6 +94,23 @@ describe("i18n routing & config helpers", () => {
     expect(formatFullDate(base, "zh")).toContain("2026年");
     expect(formatRelativeTime(base, later, "en")).toBe("2h ago");
     expect(formatRelativeTime(base, later, "zh")).toBe("2 小时前");
+  });
+});
+
+describe("remembered locale", () => {
+  it("redirects only the site entry to the remembered Chinese edition", () => {
+    expect(resolveRememberedLocaleRedirect("/", "", "", "zh")).toBe("/zh");
+    expect(resolveRememberedLocaleRedirect("/", "?tab=community", "#top", "zh")).toBe(
+      "/zh?tab=community#top",
+    );
+  });
+
+  it("never overrides explicit or deep-linked URLs", () => {
+    expect(resolveRememberedLocaleRedirect("/", "", "", "en")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/", "", "", null)).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/zh", "", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/directory", "", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/tools/ollama", "", "", "zh")).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { writeLocalePreference } from "@/lib/i18n/preference";
 import { switchLocalePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
 import { asRoute } from "@/lib/routes";
@@ -25,6 +26,7 @@ function MountedLanguageLink({ targetLocale }: { targetLocale: "en" | "zh" }) {
     <Link
       href={asRoute(href)}
       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+      onClick={() => writeLocalePreference(targetLocale)}
       aria-label={t.language.ariaLabel}
       className={TOGGLE_CLASS}
     >
@@ -45,6 +47,7 @@ export function LanguageToggle({ fallbackHref }: { fallbackHref?: string }) {
       <Link
         href={asRoute(href)}
         hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
+        onClick={() => writeLocalePreference(targetLocale)}
         aria-label={t.language.ariaLabel}
         className={TOGGLE_CLASS}
       >
