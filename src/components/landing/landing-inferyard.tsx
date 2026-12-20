@@ -1,13 +1,17 @@
 import { ArrowRight, Cpu, Download, Layers, Star } from "lucide-react";
 import Link from "next/link";
 
+import {
+  InferYardDownloadLink,
+  InferYardPlatformLinks,
+} from "@/components/site/inferyard-download";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ButtonAnchor } from "@/components/ui/button";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getLandingMessages } from "@/lib/i18n/messages/landing";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
+import { INFERYARD_REPO_URL } from "@/lib/site";
 
 export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getLandingMessages(locale).inferyard;
@@ -49,13 +53,13 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
           </div>
           <p>{t.description}</p>
           <div className="v-inferyard__actions">
-            <a href={INFERYARD_DOWNLOAD_URL} className="v-btn">
+            <InferYardDownloadLink locale={locale} className="v-btn">
               <Download aria-hidden />
               <span>
                 {t.downloadPrefix} <span className="sr-only">InferYard </span>
                 {t.downloadProduct}
               </span>
-            </a>
+            </InferYardDownloadLink>
             <Link href={asRoute(localizePath("/tools/inferyard", locale))} className="v-text-link">
               {t.projectDetails} <ArrowRight aria-hidden />
             </Link>
@@ -63,7 +67,7 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
               {t.viewBenchmarks} <ArrowRight aria-hidden />
             </Link>
           </div>
-          <div className="v-inferyard__platforms">macOS · Windows · Linux</div>
+          <InferYardPlatformLinks locale={locale} className="v-inferyard__platforms" />
         </div>
         <dl className="v-inferyard__features">
           {features.map(({ icon, title, detail }) => (
