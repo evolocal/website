@@ -263,6 +263,27 @@ describe("Cloudflare Edge Worker AgentReady endpoints", () => {
     expect(benchJson.result.structuredContent.total).toBe(1);
     expect(benchJson.result.structuredContent.items[0]?.modelTitle).toBe("Qwen3 8B");
 
+    const feedRes = await handleWorkerFetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: { name: "list_latest_feed", arguments: { type: "release", locale: "zh" } },
+        }),
+      }),
+      { ASSETS: assets },
+    );
+    expect(feedRes.status).toBe(200);
+    const feedJson = (await feedRes.json()) as {
+      result: { structuredContent: { total: number; items: Array<{ title: string; publishedAt: string | null }> } };
+    };
+    expect(feedJson.result.structuredContent.total).toBe(1);
+    expect(feedJson.result.structuredContent.items[0]?.title).toBe("Ollama 发布 v0.40.20");
+    expect(feedJson.result.structuredContent.items[0]?.publishedAt).toBe("2026-12-15T00:00:00.000Z");
+
     const getMethodRes = await handleWorkerFetch(new Request(`${ORIGIN}/mcp`), { ASSETS: assets });
     expect(getMethodRes.status).toBe(405);
     expect(getMethodRes.headers.get("Allow")).toBe("POST, OPTIONS");
