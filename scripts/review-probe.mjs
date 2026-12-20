@@ -65,7 +65,7 @@ function git(repo, args, extra = {}) {
 function snapshotRepo(repo) {
   return {
     head: git(repo, ["rev-parse", "HEAD"]).trim(),
-    status: git(repo, ["status", "--porcelain=v1", "--untracked-files=all"]),
+    status: git(repo, ["status", "--porcelain=v1", "--untracked-files=all", "--ignored=matching"]),
   };
 }
 
@@ -91,6 +91,18 @@ function assertOutOfRepo(repoRoot, outDir) {
   }
 }
 
+function assertNoRepoSymlinks(rootDir, currentDir = rootDir) {
+  for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = join(currentDir, entry.name);
+    if (entry.isSymbolicLink()) {
+      throw new Error(`Repository symlink is not allowed inside review sandbox: ${relative(rootDir, fullPath)}`);
+    }
+    if (entry.isDirectory()) {
+      assertNoRepoSymlinks(rootDir, fullPath);
+    }
+  }
+}
+
 function exportSandbox(repoRoot, outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
@@ -112,13 +124,23 @@ function exportSandbox(repoRoot, outDir) {
     if (SKIP_PREFIXES.some((p) => relPath === p.slice(0, -1) || relPath.startsWith(p))) continue;
     const src = join(repoRoot, relPath);
     const dest = join(outDir, relPath);
-    if (!fs.existsSync(src)) {
+    let stat = null;
+    try {
+      stat = fs.lstatSync(src);
+    } catch {
+      stat = null;
+    }
+    if (!stat) {
       fs.rmSync(dest, { recursive: true, force: true });
-    } else if (!fs.lstatSync(src).isDirectory()) {
+    } else if (stat.isSymbolicLink()) {
+      throw new Error(`Repository symlink is not allowed inside review sandbox: ${relPath}`);
+    } else if (!stat.isDirectory()) {
       fs.mkdirSync(dirname(dest), { recursive: true });
-      fs.cpSync(src, dest, { force: true, verbatimSymlinks: true });
+      fs.cpSync(src, dest, { force: true });
     }
   }
+
+  assertNoRepoSymlinks(outDir);
 }
 
 function isValidNodeModules(nmPath) {

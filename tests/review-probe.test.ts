@@ -209,4 +209,59 @@ describe("scripts/review-probe.mjs", () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });
+
+  it("rejects both committed and dirty repository symlinks before running probes", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-probe-symlink-"));
+    try {
+      const targetRepo = path.join(tempRoot, "target-repo");
+      const depsRepo = path.join(tempRoot, "deps-repo");
+      const sandboxDir = path.join(tempRoot, "out-sandbox");
+      const externalMarker = path.join(tempRoot, "external-marker.txt");
+      const escapeProbe = path.join(tempRoot, "escape-probe.mjs");
+
+      initGitRepo(targetRepo, MATCHING_LOCKFILE);
+      createFakeDepsRepo(depsRepo, MATCHING_LOCKFILE, "matched-pkg");
+      fs.writeFileSync(externalMarker, "clean\n", "utf8");
+      fs.writeFileSync(
+        escapeProbe,
+        'import fs from "node:fs"; fs.writeFileSync("escape-link", "sandbox-write\\n");',
+        "utf8",
+      );
+
+      // 1. Dirty untracked symlink pointing outside the repo.
+      fs.symlinkSync(externalMarker, path.join(targetRepo, "escape-link"));
+      const dirtyRes = runProbe([
+        "--repo",
+        targetRepo,
+        "--out",
+        sandboxDir,
+        "--deps-from",
+        depsRepo,
+        "--run",
+        escapeProbe,
+      ]);
+      expect(dirtyRes.status).toBe(1);
+      expect(dirtyRes.stderr).toContain("Repository symlink is not allowed");
+      expect(fs.readFileSync(externalMarker, "utf8")).toBe("clean\n");
+
+      // 2. Committed symlink exported via git archive.
+      git(targetRepo, ["add", "escape-link"]);
+      git(targetRepo, ["commit", "-m", "add symlink"]);
+      const committedRes = runProbe([
+        "--repo",
+        targetRepo,
+        "--out",
+        sandboxDir,
+        "--deps-from",
+        depsRepo,
+        "--run",
+        escapeProbe,
+      ]);
+      expect(committedRes.status).toBe(1);
+      expect(committedRes.stderr).toContain("Repository symlink is not allowed");
+      expect(fs.readFileSync(externalMarker, "utf8")).toBe("clean\n");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });
