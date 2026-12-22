@@ -98,10 +98,10 @@ it("falls back cleanly when migration 0011 category score columns are not yet de
   expect(await fetchPublicUserSubmissions("alice")).toEqual([sub]);
   expect(await fetchMySubmissions()).toEqual([sub]);
 
-  expect(selectsByPath.get("public_community_aggregates")?.[0]).toContain("median_category_pass_rates");
-  expect(selectsByPath.get("public_community_aggregates")?.[1]).not.toContain("median_category_pass_rates");
-  expect(selectsByPath.get("public_benchmark_submissions")?.[0]).toContain("category_scores");
-  expect(selectsByPath.get("public_benchmark_submissions")?.[1]).not.toContain("category_scores");
-  expect(selectsByPath.get("benchmark_submissions")?.[0]).toContain("category_scores");
-  expect(selectsByPath.get("benchmark_submissions")?.[1]).not.toContain("category_scores");
+  expect(selectsByPath.get("public_community_aggregates")?.[0]).toContain("recommended_launch_config");
+  expect(selectsByPath.get("public_community_aggregates")?.at(-1)).not.toContain("median_category_pass_rates");
+  expect(selectsByPath.get("public_benchmark_submissions")?.[0]).toContain("launch_config");
+  expect(selectsByPath.get("public_benchmark_submissions")?.at(-1)).not.toContain("category_scores");
+  expect(selectsByPath.get("benchmark_submissions")?.[0]).toContain("launch_config");
+  expect(selectsByPath.get("benchmark_submissions")?.at(-1)).not.toContain("category_scores");
 });

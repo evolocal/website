@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, Download, Star } from "lucide-react";
 import Link from "next/link";
 
+import { BenchmarksAgentSkillBar } from "@/components/site/benchmarks-agent-skill";
 import {
   InferYardDownloadButton,
   InferYardPlatformLinks,
@@ -142,6 +143,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
         </details>
       </div>
       <InferYardPlatformLinks locale={locale} className="mt-2 font-mono text-xs leading-5 text-ink-3" />
+      <BenchmarksAgentSkillBar locale={locale} />
     </aside>
   );
 }

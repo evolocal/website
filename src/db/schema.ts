@@ -32,6 +32,7 @@ import type {
   FeedbackSource,
   FeedbackStatus,
 } from "@/modules/community/feedback-contracts";
+import type { LaunchConfigRecord } from "@/modules/community/launch-config";
 
 import type {
   FeedItemStatus,
@@ -290,6 +291,7 @@ export const benchmarkSubmissions = pgTable(
     latencyP95Ms: doublePrecision("latency_p95_ms"),
     contextSize: integer("context_size"),
     categoryScores: jsonb("category_scores").$type<CategoryScoresRecord | null>(),
+    launchConfig: jsonb("launch_config").$type<LaunchConfigRecord | null>(),
     hardwareLabel: text("hardware_label").notNull(),
     hardwareClass: text("hardware_class").notNull(),
     sourceManifestSha256: text("source_manifest_sha256").notNull(),
@@ -363,6 +365,10 @@ export const benchmarkSubmissions = pgTable(
       "benchmark_submissions_category_scores_object_check",
       sql`${t.categoryScores} is null or jsonb_typeof(${t.categoryScores}) = 'object'`,
     ),
+    check(
+      "benchmark_submissions_launch_config_object_check",
+      sql`${t.launchConfig} is null or jsonb_typeof(${t.launchConfig}) = 'object'`,
+    ),
   ],
 ).enableRLS();
 
@@ -389,6 +395,7 @@ export const communityAggregatesCache = pgTable(
     medianPeakGpuMemBytes: doublePrecision("median_peak_gpu_mem_bytes"),
     medianLatencyP50Ms: doublePrecision("median_latency_p50_ms"),
     medianCategoryPassRates: jsonb("median_category_pass_rates").$type<Record<string, number> | null>(),
+    recommendedLaunchConfig: jsonb("recommended_launch_config").$type<LaunchConfigRecord | null>(),
   },
   (t) => [
     primaryKey({

@@ -79,6 +79,17 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     footerBeforeLink: "完整报告留在本机，测评摘要经核实后上榜。可在",
     footerLinkLabel: "「我的空间」",
     footerAfterLink: "查看进度。",
+    agentSkillTitle: "用 AI Agent 自动安装 CLI、测评并上传（Skill）",
+    agentSkillShortTitle: "Agent Skill",
+    agentSkillDesc:
+      "将该 Skill 发给你的 AI 编程助手，自动下载 InferYard CLI、按规范完成正式测评并将启动参数与结果上传社区。",
+    agentSkillCopyPrompt: "复制 Agent 指令",
+    agentSkillCopyCli: "复制 CLI 安装命令",
+    agentSkillCopyCliUnix: "CLI (sh)",
+    agentSkillCopyCliWin: "CLI (ps1)",
+    agentSkillCopied: "已复制",
+    agentSkillPrompt: (skillUrl) =>
+      `请阅读 ${skillUrl}，按其中的规范检查或安装 InferYard CLI，对我的本地模型执行正式测评，并将脱敏启动参数与测评结果上传到 EvoLocal Lab 社区榜单。`,
   },
   summary: {
     noRecords: "暂无记录",
@@ -258,6 +269,17 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
       os_linux: "Linux",
       os_macos: "macOS",
     },
+    launchConfigHeading: "启动命令与参数",
+    recommendedLaunchHeading: "推荐启动方案",
+    copyCommand: "复制命令",
+    copiedCommand: "已复制",
+    launchInInferYard: "在 InferYard 中启动",
+    launchInInferYardHint: "唤起本地 InferYard Studio 并自动预填该模型与启动参数",
+    modelPlaceholderHint: "将 <model> 替换为本机模型文件路径即可运行。",
+    launchFallbackNotice:
+      "未检测到支持一键启动的 InferYard Studio（未安装或版本过旧）。",
+    launchFallbackDownload: "下载 / 更新 Studio",
+    launchFallbackDismiss: "关闭提示",
     summaryBoundaryNote:
       "当前页展示经核实的测评摘要，完整逐题明细与本地报告保留在运行设备本机。",
   },

@@ -227,14 +227,22 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       // 2. Apply migration 0015 on top of existing pre-0015 rows!
       await runMigrations(connectionString, path.resolve("drizzle"));
 
-      // Verify 100% column compatibility (exact names, order, and Postgres types).
+      // Verify backward-compatible column prefix (exact names, order, and Postgres types)
+      // plus additive migration 0016 column `recommended_launch_config`.
       const postCols = await admin.query(`
         SELECT column_name, data_type, ordinal_position
         FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'public_community_aggregates'
         ORDER BY ordinal_position
       `);
-      expect(postCols.rows).toEqual(preCols.rows);
+      expect(postCols.rows.slice(0, preCols.rows.length)).toEqual(preCols.rows);
+      expect(postCols.rows.slice(preCols.rows.length)).toEqual([
+        {
+          column_name: "recommended_launch_config",
+          data_type: "jsonb",
+          ordinal_position: preCols.rows.length + 1,
+        },
+      ]);
 
       // Verify migration 0015 backfilled both buckets accurately with all 6 zh-core + 3 OS categories
       // and excluded unknown-hardware rows.
@@ -662,7 +670,34 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
               )
             ),
             '{}'::jsonb
-          ) AS median_category_pass_rates
+          ) AS median_category_pass_rates,
+          (
+            SELECT best.launch_config
+            FROM public.benchmark_submissions best
+            JOIN public.user_profiles bp ON bp.user_id = best.user_id
+            WHERE best.status = 'approved'
+              AND best.binding_confidence = 'catalog_matched'
+              AND bp.trust_level <> 'blocked'
+              AND best.speed_tps IS NOT NULL
+              AND lower(btrim(best.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+              AND lower(btrim(best.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+              AND best.launch_config IS NOT NULL
+              AND best.artifact_id = s.artifact_id
+              AND best.hardware_class = s.hardware_class
+              AND best.engine = s.engine
+              AND best.backend = s.backend
+              AND best.suite = s.suite
+              AND best.bundle_version = s.bundle_version
+              AND best.scorer_version = s.scorer_version
+              AND best.reasoning_mode = s.reasoning_mode
+              AND best.speed_metric = s.speed_metric
+            ORDER BY
+              best.pass_rate DESC NULLS LAST,
+              best.speed_tps DESC NULLS LAST,
+              COALESCE(best.reviewed_at, best.created_at) DESC,
+              best.id DESC
+            LIMIT 1
+          ) AS recommended_launch_config
         FROM public.benchmark_submissions s
         JOIN public.user_profiles p ON p.user_id = s.user_id
         WHERE s.status = 'approved'

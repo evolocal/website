@@ -8,6 +8,10 @@ import type {
   PublicBenchmarkSubmission,
   PublicCommunityAggregate,
 } from "@/modules/community/contracts";
+import {
+  parseLaunchConfig,
+  type LaunchConfigRecord,
+} from "@/modules/community/launch-config";
 import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
@@ -70,6 +74,7 @@ export interface BenchmarkRow {
   latencyP50Ms: number | null;
   latencyP95Ms: number | null;
   contextSize: number | null;
+  launchConfig: LaunchConfigRecord | null;
   date: string;
   submitter: string | null;
   submitterAvatarUrl: string | null;
@@ -223,6 +228,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     latencyP50Ms: row.latency_p50_ms,
     latencyP95Ms: row.latency_p95_ms,
     contextSize: row.context_size,
+    launchConfig: parseLaunchConfig(row.launch_config),
     date: row.measured_at,
     submitter: null,
     submitterAvatarUrl: null,
@@ -277,7 +283,8 @@ export function aggregateToRow(
     peakGpuMemBytes: row.median_peak_gpu_mem_bytes ?? null,
     latencyP50Ms: row.median_latency_p50_ms ?? null,
     latencyP95Ms: null,
-    contextSize: null,
+    contextSize: row.recommended_launch_config?.context_size ?? null,
+    launchConfig: parseLaunchConfig(row.recommended_launch_config),
     date: row.updated_at,
     submitter: null,
     submitterAvatarUrl: null,
@@ -360,6 +367,7 @@ export function submissionToRow(
     latencyP50Ms: row.latency_p50_ms ?? null,
     latencyP95Ms: row.latency_p95_ms ?? null,
     contextSize: row.context_size ?? null,
+    launchConfig: parseLaunchConfig(row.launch_config),
     date: row.verified_at || row.created_at,
     submitter: row.submitter_login,
     submitterAvatarUrl: row.submitter_avatar_url,

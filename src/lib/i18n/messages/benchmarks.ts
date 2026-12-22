@@ -115,6 +115,17 @@ const EN_MESSAGES = {
       "Full reports stay on your machine; summaries appear on the leaderboard after verification. Track status in ",
     footerLinkLabel: "My Space",
     footerAfterLink: ".",
+    agentSkillTitle: "Run & Submit via AI Coding Agent (Skill)",
+    agentSkillShortTitle: "Agent Skill",
+    agentSkillDesc:
+      "Give this skill to your coding agent to install InferYard CLI, run a compliant formal benchmark, and upload results with launch parameters.",
+    agentSkillCopyPrompt: "Copy Agent Prompt",
+    agentSkillCopyCli: "Copy CLI Install",
+    agentSkillCopyCliUnix: "CLI (sh)",
+    agentSkillCopyCliWin: "CLI (ps1)",
+    agentSkillCopied: "Copied",
+    agentSkillPrompt: (skillUrl: string) =>
+      `Read ${skillUrl} and follow it to install InferYard CLI (if missing), run a formal benchmark on my local model, and upload the verified result to the EvoLocal Lab community leaderboard.`,
   },
   summary: {
     noRecords: "No records",
@@ -301,6 +312,17 @@ const EN_MESSAGES = {
       os_linux: "Linux",
       os_macos: "macOS",
     } as Record<string, string>,
+    launchConfigHeading: "Launch Command & Parameters",
+    recommendedLaunchHeading: "Recommended Launch Config",
+    copyCommand: "Copy Command",
+    copiedCommand: "Copied",
+    launchInInferYard: "Launch in InferYard",
+    launchInInferYardHint: "Opens InferYard Studio with this model and launch parameters prefilled",
+    modelPlaceholderHint: "Replace <model> with your local model path.",
+    launchFallbackNotice:
+      "InferYard Studio didn't open (not installed or an older version without inferyard:// support).",
+    launchFallbackDownload: "Download / Update Studio",
+    launchFallbackDismiss: "Dismiss notice",
     summaryBoundaryNote:
       "This page displays verified benchmark summaries; full per-case breakdowns and local reports stay on the device that ran them.",
   },

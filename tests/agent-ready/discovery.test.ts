@@ -205,7 +205,14 @@ describe("AgentReady discovery specs", () => {
   it("builds Agent Skills v0.2.0 index with exact SHA-256 digests", () => {
     const bundle = buildAgentSkillsBundle(SITE);
     expect(bundle.index.$schema).toBe(AGENT_SKILLS_SCHEMA_URL);
-    expect(bundle.index.skills.length).toBe(3);
+    expect(bundle.index.skills.length).toBe(4);
+
+    const submitSkill = bundle.artifacts.find((a) => a.name === "benchmark-and-submit-model");
+    expect(submitSkill).toBeDefined();
+    expect(submitSkill?.content).toContain("https://updates.evolocal.ai/install.sh");
+    expect(submitSkill?.content).toContain("inferyard update");
+    expect(submitSkill?.content).toContain("inferyard submit --run");
+    expect(submitSkill?.content).toContain("launch_config");
 
     for (const artifact of bundle.artifacts) {
       expect(artifact.name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

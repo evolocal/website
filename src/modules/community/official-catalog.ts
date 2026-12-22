@@ -2,6 +2,10 @@ import {
   extractModelSources,
   type ModelHostLink,
 } from "@/modules/community/catalog-sources";
+import {
+  parseLaunchConfig,
+  type LaunchConfigRecord,
+} from "@/modules/community/launch-config";
 import { parseCategoryScores, type CategoryScoresRecord } from "@/modules/community/os-ops";
 import { sha256HexSync } from "@/modules/community/sha256";
 import { SVG_SUITE } from "@/modules/community/suites";
@@ -66,6 +70,7 @@ export interface OfficialBenchmarkEntry {
   context_size: number | null;
   measured_at: string;
   category_scores?: CategoryScoresRecord | null;
+  launch_config?: LaunchConfigRecord | null;
 }
 
 interface RawArtifact {
@@ -103,6 +108,7 @@ interface RawEvidenceEntry {
   hardware_label?: unknown;
   measured_at?: unknown;
   category_scores?: unknown;
+  launch_config?: unknown;
 }
 
 function asNumberOrNull(value: unknown): number | null {
@@ -225,6 +231,7 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
         context_size: asNonNegativeOrNull(item.context_size),
         measured_at: asNonEmptyString(item.measured_at),
         category_scores: parseCategoryScores(item.category_scores),
+        launch_config: parseLaunchConfig(item.launch_config),
       });
     });
   }

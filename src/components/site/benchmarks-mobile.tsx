@@ -8,6 +8,7 @@ import {
   SpeedBlock,
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
+import { BenchmarkQuickLaunchActions } from "@/components/site/benchmarks-launch-bar";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import {
   ExpandToggle,
@@ -180,6 +181,7 @@ export function MobileCards({
                         </div>
                         <div className="flex shrink-0 items-center gap-rel-tight">
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
+                          <BenchmarkQuickLaunchActions row={row} locale={locale} />
                           <IconButton
                             size="sm"
                             variant="ghost"

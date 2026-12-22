@@ -11,6 +11,7 @@ import {
   SpeedBlock,
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
+import { BenchmarkQuickLaunchActions } from "@/components/site/benchmarks-launch-bar";
 import { MobileCards } from "@/components/site/benchmarks-mobile";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { OsScoreCell } from "@/components/site/os-ops-scores";
@@ -273,27 +274,30 @@ function DesktopTable({
                         <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
-                        <td className="w-10 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t.detailsToggleAria(detailOpen, modelLabel(row))}
-                            title={detailOpen ? t.hideDetails : t.showDetails}
-                            aria-expanded={detailOpen}
-                            aria-controls={detailOpen ? detailId : undefined}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onToggleDetail(row.key);
-                            }}
-                            className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
-                          >
-                            <ChevronDown
-                              aria-hidden="true"
-                              size={16}
-                              strokeWidth={1.5}
-                              className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
-                            />
-                          </IconButton>
+                        <td className="w-28 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <BenchmarkQuickLaunchActions row={row} locale={locale} />
+                            <IconButton
+                              size="sm"
+                              variant="ghost"
+                              label={t.detailsToggleAria(detailOpen, modelLabel(row))}
+                              title={detailOpen ? t.hideDetails : t.showDetails}
+                              aria-expanded={detailOpen}
+                              aria-controls={detailOpen ? detailId : undefined}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onToggleDetail(row.key);
+                              }}
+                              className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
+                            >
+                              <ChevronDown
+                                aria-hidden="true"
+                                size={16}
+                                strokeWidth={1.5}
+                                className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
+                              />
+                            </IconButton>
+                          </div>
                         </td>
                       </tr>
                       {detailOpen && (
