@@ -36,6 +36,9 @@ async function main() {
   for (const error of summary.errors) {
     console.error(`  ! #${error.id} ${error.title}: ${error.message}`);
   }
+  if (summary.errors.length > 0 && summary.processed === 0 && summary.enrichedApproved === 0) {
+    process.exitCode = 1;
+  }
 }
 
 main()

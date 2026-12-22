@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    name: typecheck, lint, test & build
+    name: typecheck, lint, arch, test & build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,19 +35,65 @@ jobs:
           restore-keys: |
             npm-${{ runner.os }}-
 
+      - name: Cache uv and Pluvy
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.local/share/uv
+          key: uv-pluvy-${{ runner.os }}-0.0.7
+          restore-keys: |
+            uv-pluvy-${{ runner.os }}-
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate Next.js route types & typecheck
+      - name: Generate Next.js route types & run parallel verification
+        shell: bash
         run: |
+          set -euo pipefail
           npx next typegen
-          npm run typecheck
 
-      - name: Lint
-        run: npm run lint
+          LOG_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LOG_DIR"' EXIT
 
-      - name: Run unit & contract tests
-        run: npm run test
+          names=(typecheck lint lint-arch test)
+          cmds=("npm run typecheck" "npm run lint" "npm run lint:arch" "npm run test")
+          pids=()
+
+          for i in "${!names[@]}"; do
+            bash -c "${cmds[$i]}" >"$LOG_DIR/${names[$i]}.log" 2>&1 &
+            pids+=("$!")
+          done
+
+          failed=0
+          for i in "${!names[@]}"; do
+            name="${names[$i]}"
+            pid="${pids[$i]}"
+            status=0
+            wait "$pid" || status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::group::[FAIL] $name (exit $status)"
+              cat "$LOG_DIR/$name.log"
+              echo "::endgroup::"
+              echo "::error title=${name} failed::${cmds[$i]} exited with status ${status}"
+              failed=1
+            else
+              echo "::group::[PASS] $name"
+              cat "$LOG_DIR/$name.log"
+              echo "::endgroup::"
+            fi
+          done
+
+          exit "$failed"
 
       - name: Build dynamic app (database-free)
         run: npm run build

@@ -1,8 +1,9 @@
-name: Daily Ingest & Static Deploy
+name: Website Daily CI, Ingest & Deploy
 
 on:
   schedule:
-    - cron: "0 22 * * *"
+    # 03:17 BJT（避开整点拥堵，紧随 inferyard daily 后、早于 04:45 巡检与 06:30 开发时段）
+    - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
       force_deploy:
@@ -10,19 +11,178 @@ on:
         required: false
         default: false
         type: boolean
+      skip_quality:
+        description: "跳过每日质量与跨仓契约检查（仅紧急内容抓取发布时使用）"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: static-site-deploy
   cancel-in-progress: false
 
 jobs:
+  daily-quality-and-contract:
+    if: github.ref == 'refs/heads/main' && inputs.skip_quality != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Checkout evolocal/inferyard
+        uses: actions/checkout@v7
+        with:
+          repository: evolocal/inferyard
+          ref: main
+          path: _inferyard
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup toolchain via mise
+        uses: jdx/mise-action@v5
+        with:
+          cache: true
+
+      - name: Setup Go toolchain for inferyard contract verification
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: _inferyard/go.mod
+          cache: true
+          cache-dependency-path: _inferyard/go.sum
+
+      - name: Cache npm packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
+      - name: Cache uv and Pluvy
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.local/share/uv
+          key: uv-pluvy-${{ runner.os }}-0.0.7
+          restore-keys: |
+            uv-pluvy-${{ runner.os }}-
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Cache static Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/next-static-cache
+          key: next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Next.js route types & run parallel verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx next typegen
+
+          LOG_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LOG_DIR"' EXIT
+
+          names=(typecheck lint lint-arch test)
+          cmds=("npm run typecheck" "npm run lint" "npm run lint:arch" "npm run test")
+          pids=()
+
+          for i in "${!names[@]}"; do
+            bash -c "${cmds[$i]}" >"$LOG_DIR/${names[$i]}.log" 2>&1 &
+            pids+=("$!")
+          done
+
+          failed=0
+          for i in "${!names[@]}"; do
+            name="${names[$i]}"
+            pid="${pids[$i]}"
+            status=0
+            wait "$pid" || status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::group::[FAIL] $name (exit $status)"
+              cat "$LOG_DIR/$name.log"
+              echo "::endgroup::"
+              echo "::error title=${name} failed::${cmds[$i]} exited with status ${status}"
+              failed=1
+            else
+              echo "::group::[PASS] $name"
+              cat "$LOG_DIR/$name.log"
+              echo "::endgroup::"
+            fi
+          done
+
+          exit "$failed"
+
+      - name: Build dynamic app (database-free)
+        run: npm run build
+
+      - name: Run embedded-postgres static build smoke test
+        env:
+          STATIC_NEXT_CACHE_DIR: ${{ runner.temp }}/next-static-cache
+        run: npm run test:static-smoke
+
+      - name: Verify inferyard cross-repo contract and live endpoints
+        run: npm run verify:cross-repo -- --inferyard-dir _inferyard --live-smoke
+
+      - name: Notify on daily quality or cross-repo contract failure
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "[Website Daily] Daily quality or cross-repo contract check failed";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "Scheduled `daily-quality-and-contract` job failed.",
+              "",
+              `- Commit: \`${context.sha}\``,
+              `- Run: ${runUrl}`,
+            ].join("\n");
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = issues.find((issue) => !issue.pull_request && issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }
+
   ingest-and-deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -40,6 +200,14 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: |
             npm-${{ runner.os }}-
+
+      - name: Cache static Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/next-static-cache
+          key: next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Install dependencies
         run: npm ci
@@ -77,6 +245,44 @@ jobs:
             echo "- Check the \`Run AI triage & Chinese draft enrichment\` step logs and LLM API status."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: File or update AI triage soft failure issue
+        if: steps.triage.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "[Website Daily] AI triage soft failure";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "`npm run triage` exited with an error (non-blocking; static deploy continued).",
+              "",
+              `- Event: \`${context.eventName}\``,
+              `- Commit: \`${context.sha}\``,
+              `- Run: ${runUrl}`,
+            ].join("\n");
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = issues.find((issue) => !issue.pull_request && issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }
+
       - name: Check public content fingerprint
         id: fingerprint
         env:
@@ -89,6 +295,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SITE_URL: ${{ secrets.SITE_URL }}
+          STATIC_NEXT_CACHE_DIR: ${{ runner.temp }}/next-static-cache
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build:static
@@ -100,3 +307,39 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx cf deploy --prebuilt
+
+      - name: Notify on daily ingest or static deploy failure
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "[Website Daily] Daily ingest or static deploy failed";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "Scheduled `ingest-and-deploy` job failed.",
+              "",
+              `- Commit: \`${context.sha}\``,
+              `- Run: ${runUrl}`,
+            ].join("\n");
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = issues.find((issue) => !issue.pull_request && issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }
