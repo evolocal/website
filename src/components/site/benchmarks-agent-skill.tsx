@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Check, Copy, ExternalLink, Terminal } from "lucide-react";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -11,15 +11,18 @@ const SKILL_PATH = "/.well-known/agent-skills/benchmark-and-submit-model/SKILL.m
 const CLI_INSTALL_SH = "curl -fsSL https://updates.evolocal.ai/install.sh | sh";
 const CLI_INSTALL_PS1 = "irm https://updates.evolocal.ai/install.ps1 | iex";
 
+const noopSubscribe = () => () => {};
+const getClientIsWindows = () =>
+  typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
+const getServerIsWindows = () => false;
+
 export function BenchmarksAgentSkillBar({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const [copiedMode, setCopiedMode] = useState<"prompt" | "cli" | null>(null);
-  const [isWindows, setIsWindows] = useState(false);
-
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent)) {
-      setIsWindows(true);
-    }
-  }, []);
+  const isWindows = useSyncExternalStore(
+    noopSubscribe,
+    getClientIsWindows,
+    getServerIsWindows,
+  );
 
   const t = getBenchmarksMessages(locale).inferyardGuide;
   const skillUrl = `${SITE_URL.replace(/\/+$/, "")}${SKILL_PATH}`;
