@@ -135,6 +135,69 @@ function shellQuotePosix(token: string): string {
   return `'${token.replace(/'/g, "'\"'\"'")}'`;
 }
 
+/**
+ * Declarative command preview prefixes matching `inferyard engine list --json`
+ * (`DetectionSpec.CommandPreviewPrefix`).
+ */
+export const ENGINE_COMMAND_PREFIXES: Readonly<Record<string, readonly string[]>> = {
+  "llama-cpp": ["llama-server", "-m", "<model>"],
+  "mlx-lm": ["python", "-m", "mlx_lm.server", "--model", "<model>"],
+  omlx: ["omlx", "serve", "--model-dir", "<model>"],
+  vllm: ["vllm", "serve", "<model>"],
+  strata: ["python", "serve/server.py", "--engine", "strata", "--config", "<config>"],
+  polystrata: ["python", "serve/server.py", "--engine", "strata", "--config", "<config>"],
+  ninfer: ["ninfer-serve", "<model>"],
+};
+
+const ENGINE_ALIASES: Readonly<Record<string, string>> = {
+  "llama.cpp": "llama-cpp",
+  llama_cpp: "llama-cpp",
+  llama: "llama-cpp",
+  llamacpp: "llama-cpp",
+  llama_server_v1: "llama-cpp",
+  mlx_lm: "mlx-lm",
+  mlx: "mlx-lm",
+  "vllm-metal": "vllm",
+  "polystrata-server": "polystrata",
+  "strata-poly": "polystrata",
+};
+
+interface EngineCommandFlagSpec {
+  readonly contextFlag?: string;
+  readonly gpuLayersFlag?: string;
+  readonly threadsFlag?: string;
+}
+
+const ENGINE_COMMAND_FLAGS: Readonly<Record<string, EngineCommandFlagSpec>> = {
+  "llama-cpp": {
+    contextFlag: "--ctx-size",
+    gpuLayersFlag: "--n-gpu-layers",
+    threadsFlag: "--threads",
+  },
+  vllm: {
+    contextFlag: "--max-model-len",
+  },
+};
+
+export function resolveEngineCommandPrefix(engine: string): {
+  canonicalId: string;
+  prefix: readonly string[];
+} | null {
+  const normalized = engine.trim().toLowerCase();
+  if (!normalized) return null;
+  const canonicalId = Object.hasOwn(ENGINE_ALIASES, normalized)
+    ? ENGINE_ALIASES[normalized]
+    : Object.hasOwn(ENGINE_COMMAND_PREFIXES, normalized)
+      ? normalized
+      : normalized.includes("llama")
+        ? "llama-cpp"
+        : normalized;
+  const prefix = Object.hasOwn(ENGINE_COMMAND_PREFIXES, canonicalId)
+    ? ENGINE_COMMAND_PREFIXES[canonicalId]
+    : [canonicalId, "<model>"];
+  return { canonicalId, prefix };
+}
+
 export function formatLaunchCommand(
   config: LaunchConfigRecord | null | undefined,
   fallback?: { engine?: string; contextSize?: number | null },
@@ -148,24 +211,21 @@ export function formatLaunchCommand(
   if (!engine && args.length === 0) return null;
 
   const tokens: string[] = [];
-  if (engine.includes("llama")) {
-    tokens.push("llama-server", "-m", "<model>");
-    if (ctx && ctx > 0) tokens.push("--ctx-size", String(ctx));
-    if (config?.gpu_layers !== undefined && config.gpu_layers !== null) {
-      tokens.push("--n-gpu-layers", String(config.gpu_layers));
+  const resolved = resolveEngineCommandPrefix(engine);
+  if (resolved) {
+    tokens.push(...resolved.prefix);
+    const flags = Object.hasOwn(ENGINE_COMMAND_FLAGS, resolved.canonicalId)
+      ? ENGINE_COMMAND_FLAGS[resolved.canonicalId]
+      : undefined;
+    if (flags?.contextFlag && ctx && ctx > 0) {
+      tokens.push(flags.contextFlag, String(ctx));
     }
-    if (config?.threads !== undefined && config.threads !== null) {
-      tokens.push("--threads", String(config.threads));
+    if (flags?.gpuLayersFlag && config?.gpu_layers !== undefined && config.gpu_layers !== null) {
+      tokens.push(flags.gpuLayersFlag, String(config.gpu_layers));
     }
-  } else if (engine === "mlx-lm" || engine === "mlx") {
-    tokens.push("mlx_lm.server", "--model", "<model>");
-  } else if (engine === "omlx") {
-    tokens.push("omlx", "serve", "<model>");
-  } else if (engine === "vllm") {
-    tokens.push("vllm", "serve", "<model>");
-    if (ctx && ctx > 0) tokens.push("--max-model-len", String(ctx));
-  } else if (engine) {
-    tokens.push(engine, "<model>");
+    if (flags?.threadsFlag && config?.threads !== undefined && config.threads !== null) {
+      tokens.push(flags.threadsFlag, String(config.threads));
+    }
   }
   tokens.push(...args);
   return tokens.length > 0 ? tokens.map(shellQuotePosix).join(" ") : null;
