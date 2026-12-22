@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import type { LaunchConfigRecord } from "@/modules/community/launch-config";
+import { parseLaunchConfig } from "@/modules/community/launch-config";
 import {
   CATEGORY_SCORE_KEY_RE,
   MAX_CATEGORY_SCORES,
@@ -167,6 +169,10 @@ export const communitySubmissionInputSchema = z
     note: z.string().trim().max(280).optional().default(""),
     svg_outputs: z.array(svgOutputSchema).max(MAX_SVG_OUTPUTS).optional().default([]),
     category_scores: categoryScoresSchema,
+    launch_config: z
+      .unknown()
+      .optional()
+      .transform((val) => parseLaunchConfig(val)),
   })
   .superRefine((val, ctx) => {
     const wantMajor = SUPPORTED_SUITE_MAJORS[val.suite];
@@ -272,6 +278,7 @@ export interface MyBenchmarkSubmission extends ReportMetrics {
   reviewed_at: string | null;
   created_at: string;
   category_scores?: CategoryScoresRecord | null;
+  launch_config?: LaunchConfigRecord | null;
 }
 
 export interface PublicBenchmarkSubmission extends ReportMetrics {
@@ -299,6 +306,7 @@ export interface PublicBenchmarkSubmission extends ReportMetrics {
   model_quantization?: string | null;
   model_publisher?: string | null;
   category_scores?: CategoryScoresRecord | null;
+  launch_config?: LaunchConfigRecord | null;
 }
 
 export interface PublicCommunityAggregate {
@@ -322,6 +330,7 @@ export interface PublicCommunityAggregate {
   median_peak_gpu_mem_bytes: number | null;
   median_latency_p50_ms: number | null;
   median_category_pass_rates?: Record<string, number> | null;
+  recommended_launch_config?: LaunchConfigRecord | null;
 }
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {

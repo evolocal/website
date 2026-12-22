@@ -113,6 +113,13 @@
       "when": 1797594835382,
       "tag": "0015_community_aggregates_materialized",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797650000000,
+      "tag": "0016_community_launch_config",
+      "breakpoints": true
     }
   ]
 }

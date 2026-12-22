@@ -155,12 +155,120 @@ Use this skill to retrieve recent open-source local AI releases, papers, and Evo
   };
 }
 
+function buildBenchmarkAndSubmitSkill(base: string): Omit<AgentSkillArtifact, "digest"> {
+  const name = "benchmark-and-submit-model";
+  const description =
+    "Install or launch InferYard CLI/Studio, run a compliant formal local model benchmark with recorded launch arguments, and upload verified results to the EvoLocal Lab community leaderboard.";
+  const content = `---
+name: ${name}
+description: ${description}
+---
+
+# Benchmark a Local Model & Submit Results to EvoLocal Lab
+
+Use this skill when a user wants to install InferYard CLI/Studio, benchmark their own local LLM according to EvoLocal Lab's reproducibility rules, and publish the verified summary (including sanitized launch command and parameters) to the community leaderboard.
+
+## 1. Check, Upgrade, or Install InferYard CLI / Studio
+
+First check whether \`inferyard\` is already installed and whether it is managed by Studio or standalone:
+
+\`\`\`sh
+inferyard --version && inferyard doctor
+\`\`\`
+
+- **Already installed (older version)**:
+  - Always make sure the CLI is up to date so \`launch_config\` (launch command and parameters) is included in community submissions.
+  - **Standalone CLI**: run \`inferyard update\` before benchmarking.
+  - **Studio-managed CLI** (reported by \`inferyard doctor\`): update InferYard Studio from the app or ${INFERYARD_DOWNLOAD_URL} — do **not** overwrite a Studio-managed CLI with a separate standalone copy.
+  - You can verify support during \`inferyard submit --run <run_dir> --dry-run\`: confirm the preview JSON contains \`launch_config\`.
+
+If not installed:
+
+- **macOS / Linux (standalone CLI, auto-detects Studio if present)**:
+  \`\`\`sh
+  curl -fsSL https://updates.evolocal.ai/install.sh | sh
+  \`\`\`
+- **Windows x64 (PowerShell)**:
+  \`\`\`powershell
+  irm https://updates.evolocal.ai/install.ps1 | iex
+  \`\`\`
+- **Desktop GUI (InferYard Studio, bundles matching CLI)**: ${INFERYARD_DOWNLOAD_URL}
+- **Direct launch from leaderboard**: clicking **Launch in InferYard** on \`${base}/benchmarks\` opens \`inferyard://launch?...\` in InferYard Studio with the model and parameters prefilled.
+
+## 2. Prepare a Compliant Benchmark Workspace
+
+1. Initialize an isolated workspace and inspect supported suites:
+   \`\`\`sh
+   inferyard init --out ./ws
+   inferyard bundles list
+   \`\`\`
+   Supported community leaderboard suites:
+   - \`zh-core\` (default, 120 Chinese tasks across 6 categories)
+   - \`zh-smoke\` (24 lightweight sanity tasks)
+   - \`zh-context-speed\` (64K / 128K / 256K long-context speed)
+   - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
+   - \`zh-svg-pelican\` (visual reasoning SVG gallery)
+2. Prepare the serving plan and candidate config so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
+   \`\`\`sh
+   inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve-plan.json
+   inferyard config create --workspace ./ws --model <model_path> --engine <engine_path> --context-size 8192 --bundle zh-core --out ./ws/candidate.json
+   \`\`\`
+3. Start the local model server using the prepared plan, then bind the live loopback endpoint and PID:
+   \`\`\`sh
+   inferyard config bind --candidate ./ws/candidate.json --pid <server_pid> --endpoint http://127.0.0.1:<port>/v1 --out ./ws/bound-config.json
+   \`\`\`
+
+## 3. Run a Formal Benchmark (Reproducibility Rules)
+
+Run the sealed formal evaluation:
+
+\`\`\`sh
+inferyard run --config ./ws/bound-config.json
+\`\`\`
+
+Strict project rules for leaderboard eligibility:
+- **Do NOT pass \`--diagnostic\`**: diagnostic runs are rejected by community submission.
+- **Do NOT edit evidence files or \`manifest.json\`**: every submission is verified against its sealed SHA-256 manifest digest.
+- **Never include credentials in launch args**: flags like \`--api-key\`, \`--hf-token\`, or \`sk-*\` tokens are rejected; local file paths are automatically redacted to \`<model>\` in \`launch_config\`.
+
+## 4. Sign In, Dry-Run, and Upload to Community Leaderboard
+
+1. Authenticate with GitHub (if not already signed in):
+   \`\`\`sh
+   inferyard auth status
+   inferyard auth login
+   \`\`\`
+2. Preview the exact payload before uploading (verify \`artifact_id\`, \`hardware_label\`, \`pass_rate\`, \`speed_tps\`, and sanitized \`launch_config\`):
+   \`\`\`sh
+   inferyard submit --run <run_dir> --dry-run
+   \`\`\`
+3. Publish to the community leaderboard (\`--visibility public\` or \`anonymous\`, optional \`--note\` up to 280 chars):
+   \`\`\`sh
+   inferyard submit --run <run_dir> --visibility public
+   \`\`\`
+
+## 5. After Submission
+
+- Manage visibility, notes, or withdrawals at \`${base}/me\`.
+- Approved runs appear on \`${base}/benchmarks\`; top-performing runs with valid \`launch_config\` are automatically promoted as the recommended launch configuration for matching hardware and engine groups.
+- Repository & docs: ${INFERYARD_REPO_URL}
+`;
+  return {
+    name,
+    type: "skill-md",
+    description,
+    url: `/.well-known/agent-skills/${name}/SKILL.md`,
+    content,
+  };
+}
+
 export function buildAgentSkillsBundle(siteUrl: string): AgentSkillsBundle {
   const base = normalizeSiteUrl(siteUrl);
   const rawSkills = [
     buildExploreToolsSkill(base),
     buildCompareBenchmarksSkill(base),
     buildTrackUpdatesSkill(base),
+    buildBenchmarkAndSubmitSkill(base),
   ];
 
   const artifacts: AgentSkillArtifact[] = rawSkills.map((skill) => ({

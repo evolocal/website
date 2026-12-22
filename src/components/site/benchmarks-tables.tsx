@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Play } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 
 import {
@@ -35,6 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { buildInferYardDeepLink } from "@/modules/community/launch-config";
 import {
   modelLabel,
   type BenchmarkGroup,
@@ -273,27 +274,51 @@ function DesktopTable({
                         <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
-                        <td className="w-10 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t.detailsToggleAria(detailOpen, modelLabel(row))}
-                            title={detailOpen ? t.hideDetails : t.showDetails}
-                            aria-expanded={detailOpen}
-                            aria-controls={detailOpen ? detailId : undefined}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onToggleDetail(row.key);
-                            }}
-                            className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
-                          >
-                            <ChevronDown
-                              aria-hidden="true"
-                              size={16}
-                              strokeWidth={1.5}
-                              className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
-                            />
-                          </IconButton>
+                        <td className="w-20 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            {(() => {
+                              const rowLink = buildInferYardDeepLink({
+                                artifactId: row.artifactId,
+                                modelTitle: row.meta?.title ?? null,
+                                engine: row.engine,
+                                contextSize: row.contextSize,
+                                launchConfig: row.launchConfig,
+                              });
+                              if (!rowLink) return null;
+                              const rd = getBenchmarksMessages(locale).rowDetail;
+                              return (
+                                <a
+                                  href={rowLink}
+                                  onClick={(event) => event.stopPropagation()}
+                                  title={rd.launchInInferYard}
+                                  aria-label={`${rd.launchInInferYard}: ${modelLabel(row)}`}
+                                  className="inline-flex size-8 items-center justify-center rounded text-ink-3 no-underline transition-colors hover:bg-seal-tint hover:text-seal"
+                                >
+                                  <Play aria-hidden="true" size={14} strokeWidth={1.75} />
+                                </a>
+                              );
+                            })()}
+                            <IconButton
+                              size="sm"
+                              variant="ghost"
+                              label={t.detailsToggleAria(detailOpen, modelLabel(row))}
+                              title={detailOpen ? t.hideDetails : t.showDetails}
+                              aria-expanded={detailOpen}
+                              aria-controls={detailOpen ? detailId : undefined}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onToggleDetail(row.key);
+                              }}
+                              className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
+                            >
+                              <ChevronDown
+                                aria-hidden="true"
+                                size={16}
+                                strokeWidth={1.5}
+                                className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
+                              />
+                            </IconButton>
+                          </div>
                         </td>
                       </tr>
                       {detailOpen && (

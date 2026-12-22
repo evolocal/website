@@ -244,6 +244,19 @@ export function buildAiCatalog(siteUrl: string) {
         ],
       },
       {
+        identifier: `urn:air:${host}:benchmark-and-submit-model:skill`,
+        displayName: "benchmark-and-submit-model",
+        type: "application/agent-skills+md",
+        url: `${base}/.well-known/agent-skills/benchmark-and-submit-model/SKILL.md`,
+        description:
+          "Install or launch InferYard CLI/Studio, run a compliant formal local model benchmark with recorded launch arguments, and upload verified results to EvoLocal Lab.",
+        representativeQueries: [
+          "install InferYard CLI and benchmark my local LLM",
+          "how do I submit my local model benchmark and launch parameters to EvoLocal Lab",
+          "run formal zh-core benchmark with InferYard and upload to community leaderboard",
+        ],
+      },
+      {
         identifier: `urn:air:${host}:public-data:openapi`,
         displayName: "EvoLocal Lab Public Read-Only API",
         type: "application/openapi+json",

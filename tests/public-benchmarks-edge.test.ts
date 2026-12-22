@@ -434,15 +434,17 @@ describe("public-benchmarks Edge Function handler", () => {
     expect(data.submissionTotal).toBe(1);
 
     const aggSelects = selectsByView.get("public_community_aggregates") ?? [];
-    expect(aggSelects).toHaveLength(2);
-    expect(aggSelects[0]).toContain("median_category_pass_rates");
-    expect(aggSelects[1]).not.toContain("median_category_pass_rates");
+    expect(aggSelects).toHaveLength(3);
+    expect(aggSelects[0]).toContain("recommended_launch_config");
+    expect(aggSelects[1]).toContain("median_category_pass_rates");
+    expect(aggSelects[2]).not.toContain("median_category_pass_rates");
 
     const subSelects = selectsByView.get("public_benchmark_submissions") ?? [];
-    expect(subSelects).toHaveLength(3);
-    expect(subSelects[0]).toContain("category_scores");
-    expect(subSelects[1]).toContain("model_title");
-    expect(subSelects[2]).not.toContain("model_title");
+    expect(subSelects).toHaveLength(4);
+    expect(subSelects[0]).toContain("launch_config");
+    expect(subSelects[1]).toContain("category_scores");
+    expect(subSelects[2]).toContain("model_title");
+    expect(subSelects[3]).not.toContain("model_title");
   });
 
   it("paginates across multiple pages up to the row cap", async () => {
