@@ -9,6 +9,11 @@ import { SITE_URL } from "../src/lib/site";
 import { exportStaticArtifacts } from "../src/modules/static/export-data";
 
 import { buildCloudflareOutput } from "./build-cf-worker";
+import {
+  persistStaticNextCache,
+  resolveStaticNextCacheDir,
+  restoreStaticNextCache,
+} from "./static-next-cache";
 
 const ROOT = process.cwd();
 const STAGE_DIR = path.join(ROOT, ".static-stage");
@@ -208,7 +213,16 @@ async function main() {
       blogEmpty = true;
     }
 
+    const staticNextCacheDir = resolveStaticNextCacheDir();
+    if (staticNextCacheDir) {
+      await restoreStaticNextCache(STAGE_DIR, staticNextCacheDir);
+    }
+
     await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty);
+
+    if (staticNextCacheDir) {
+      await persistStaticNextCache(STAGE_DIR, staticNextCacheDir);
+    }
 
     const stageOut = path.join(STAGE_DIR, "out");
     await patchChineseHtmlLang(path.join(stageOut, "zh"));

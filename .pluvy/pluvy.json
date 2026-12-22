@@ -10,7 +10,8 @@
     "out/*",
     ".static-stage/*",
     "node_modules/*",
-    "drizzle/*"
+    "drizzle/*",
+    "_inferyard/*"
   ],
   "third_party_modules": [],
   "checkers": {

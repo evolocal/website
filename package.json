@@ -16,6 +16,8 @@
     "review:probe": "node scripts/review-probe.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:static-smoke": "tsx scripts/ci-static-smoke.ts",
+    "verify:cross-repo": "tsx scripts/verify-inferyard-contract.ts",
     "db:start": "tsx scripts/db-start.ts",
     "db:generate": "drizzle-kit generate",
     "db:reset": "tsx scripts/db-reset.ts",
