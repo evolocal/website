@@ -214,7 +214,7 @@ If not installed:
    inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve
    inferyard config create --model <model_path> --engine <engine_path> --results ./ws/results --context-size 8192 --bundle zh-core --out ./ws/candidate
    \`\`\`
-3. Start the local model server using \`./ws/serve/serve_plan.json\`, then bind the live loopback endpoint and PID:
+3. Start the local model server using \`./ws/serve/serve-plan.json\`, then bind the live loopback endpoint and PID:
    \`\`\`sh
    inferyard config bind --candidate ./ws/candidate/candidate.toml --pid <server_pid> --endpoint http://127.0.0.1:<port>/v1 --out ./ws/bound
    \`\`\`
