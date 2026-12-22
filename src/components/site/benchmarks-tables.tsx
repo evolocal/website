@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Play } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 
 import {
@@ -11,6 +11,7 @@ import {
   SpeedBlock,
   TrailingBlock,
 } from "@/components/site/benchmarks-cells";
+import { BenchmarkQuickLaunchActions } from "@/components/site/benchmarks-launch-bar";
 import { MobileCards } from "@/components/site/benchmarks-mobile";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { OsScoreCell } from "@/components/site/os-ops-scores";
@@ -35,7 +36,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { buildInferYardDeepLink } from "@/modules/community/launch-config";
 import {
   modelLabel,
   type BenchmarkGroup,
@@ -274,30 +274,9 @@ function DesktopTable({
                         <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
-                        <td className="w-20 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
+                        <td className="w-28 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
                           <div className="inline-flex items-center justify-end gap-1">
-                            {(() => {
-                              const rowLink = buildInferYardDeepLink({
-                                artifactId: row.artifactId,
-                                modelTitle: row.meta?.title ?? null,
-                                engine: row.engine,
-                                contextSize: row.contextSize,
-                                launchConfig: row.launchConfig,
-                              });
-                              if (!rowLink) return null;
-                              const rd = getBenchmarksMessages(locale).rowDetail;
-                              return (
-                                <a
-                                  href={rowLink}
-                                  onClick={(event) => event.stopPropagation()}
-                                  title={rd.launchInInferYard}
-                                  aria-label={`${rd.launchInInferYard}: ${modelLabel(row)}`}
-                                  className="inline-flex size-8 items-center justify-center rounded text-ink-3 no-underline transition-colors hover:bg-seal-tint hover:text-seal"
-                                >
-                                  <Play aria-hidden="true" size={14} strokeWidth={1.75} />
-                                </a>
-                              );
-                            })()}
+                            <BenchmarkQuickLaunchActions row={row} locale={locale} />
                             <IconButton
                               size="sm"
                               variant="ghost"

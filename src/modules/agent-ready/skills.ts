@@ -197,9 +197,10 @@ If not installed:
 
 ## 2. Prepare a Compliant Benchmark Workspace
 
-1. Initialize an isolated workspace and inspect supported suites:
+1. Initialize an isolated workspace, run hardware preflight, and inspect supported suites:
    \`\`\`sh
    inferyard init --out ./ws
+   inferyard device-check --out ./ws/device
    inferyard bundles list
    \`\`\`
    Supported community leaderboard suites:
@@ -208,14 +209,14 @@ If not installed:
    - \`zh-context-speed\` (64K / 128K / 256K long-context speed)
    - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
    - \`zh-svg-pelican\` (visual reasoning SVG gallery)
-2. Prepare the serving plan and candidate config so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
+2. Prepare the serving plan and candidate config directory so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
    \`\`\`sh
-   inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve-plan.json
-   inferyard config create --workspace ./ws --model <model_path> --engine <engine_path> --context-size 8192 --bundle zh-core --out ./ws/candidate.json
+   inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve
+   inferyard config create --model <model_path> --engine <engine_path> --results ./ws/results --context-size 8192 --bundle zh-core --out ./ws/candidate
    \`\`\`
-3. Start the local model server using the prepared plan, then bind the live loopback endpoint and PID:
+3. Start the local model server using \`./ws/serve/serve_plan.json\`, then bind the live loopback endpoint and PID:
    \`\`\`sh
-   inferyard config bind --candidate ./ws/candidate.json --pid <server_pid> --endpoint http://127.0.0.1:<port>/v1 --out ./ws/bound-config.json
+   inferyard config bind --candidate ./ws/candidate/candidate.toml --pid <server_pid> --endpoint http://127.0.0.1:<port>/v1 --out ./ws/bound
    \`\`\`
 
 ## 3. Run a Formal Benchmark (Reproducibility Rules)
@@ -223,7 +224,7 @@ If not installed:
 Run the sealed formal evaluation:
 
 \`\`\`sh
-inferyard run --config ./ws/bound-config.json
+inferyard run --config ./ws/bound/config.toml
 \`\`\`
 
 Strict project rules for leaderboard eligibility:

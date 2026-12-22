@@ -211,6 +211,9 @@ BEGIN
       WHERE best."status" = 'approved'
         AND best."binding_confidence" = 'catalog_matched'
         AND bp."trust_level" <> 'blocked'
+        AND best."speed_tps" IS NOT NULL
+        AND lower(btrim(best."hardware_class")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+        AND lower(btrim(best."hardware_label")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
         AND best."launch_config" IS NOT NULL
         AND best."artifact_id" = p_artifact_id
         AND best."hardware_class" = p_hardware_class

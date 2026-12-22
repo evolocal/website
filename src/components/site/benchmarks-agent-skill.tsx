@@ -47,7 +47,7 @@ export function BenchmarksAgentSkillBar({ locale = DEFAULT_LOCALE }: { locale?: 
         type="button"
         onClick={() => copyText("prompt", agentPrompt)}
         title={t.agentSkillDesc}
-        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-rule bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-ink"
+        className="inline-flex h-7 cursor-pointer items-center gap-1 border border-rule bg-surface px-2 text-xs font-medium text-ink transition-colors hover:border-ink"
       >
         {copiedMode === "prompt" ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
         <span>{copiedMode === "prompt" ? t.agentSkillCopied : t.agentSkillCopyPrompt}</span>
@@ -56,7 +56,7 @@ export function BenchmarksAgentSkillBar({ locale = DEFAULT_LOCALE }: { locale?: 
         type="button"
         onClick={() => copyText("cli", cliCmd)}
         title={cliCmd}
-        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-rule bg-surface px-2 font-mono text-xs text-ink-2 transition-colors hover:border-ink hover:text-ink"
+        className="inline-flex h-7 cursor-pointer items-center gap-1 border border-rule bg-surface px-2 font-mono text-xs text-ink-2 transition-colors hover:border-ink hover:text-ink"
       >
         {copiedMode === "cli" ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
         <span>{copiedMode === "cli" ? t.agentSkillCopied : cliLabel}</span>

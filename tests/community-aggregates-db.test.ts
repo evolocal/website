@@ -678,6 +678,9 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
             WHERE best.status = 'approved'
               AND best.binding_confidence = 'catalog_matched'
               AND bp.trust_level <> 'blocked'
+              AND best.speed_tps IS NOT NULL
+              AND lower(btrim(best.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+              AND lower(btrim(best.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
               AND best.launch_config IS NOT NULL
               AND best.artifact_id = s.artifact_id
               AND best.hardware_class = s.hardware_class
