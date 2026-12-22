@@ -185,14 +185,16 @@ export function resolveEngineCommandPrefix(engine: string): {
 } | null {
   const normalized = engine.trim().toLowerCase();
   if (!normalized) return null;
-  const canonicalId =
-    ENGINE_ALIASES[normalized] ??
-    (normalized in ENGINE_COMMAND_PREFIXES
+  const canonicalId = Object.hasOwn(ENGINE_ALIASES, normalized)
+    ? ENGINE_ALIASES[normalized]
+    : Object.hasOwn(ENGINE_COMMAND_PREFIXES, normalized)
       ? normalized
       : normalized.includes("llama")
         ? "llama-cpp"
-        : normalized);
-  const prefix = ENGINE_COMMAND_PREFIXES[canonicalId] ?? [canonicalId, "<model>"];
+        : normalized;
+  const prefix = Object.hasOwn(ENGINE_COMMAND_PREFIXES, canonicalId)
+    ? ENGINE_COMMAND_PREFIXES[canonicalId]
+    : [canonicalId, "<model>"];
   return { canonicalId, prefix };
 }
 
@@ -212,7 +214,9 @@ export function formatLaunchCommand(
   const resolved = resolveEngineCommandPrefix(engine);
   if (resolved) {
     tokens.push(...resolved.prefix);
-    const flags = ENGINE_COMMAND_FLAGS[resolved.canonicalId];
+    const flags = Object.hasOwn(ENGINE_COMMAND_FLAGS, resolved.canonicalId)
+      ? ENGINE_COMMAND_FLAGS[resolved.canonicalId]
+      : undefined;
     if (flags?.contextFlag && ctx && ctx > 0) {
       tokens.push(flags.contextFlag, String(ctx));
     }
