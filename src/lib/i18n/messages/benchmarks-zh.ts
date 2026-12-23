@@ -276,6 +276,10 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     launchInInferYard: "在 InferYard 中启动",
     launchInInferYardHint: "唤起本地 InferYard Studio 并自动预填该模型与启动参数",
     modelPlaceholderHint: "将 <model> 替换为本机模型文件路径即可运行。",
+    configPlaceholderHint: "将 <config> 替换为本机 Strata 模型配置文件路径即可运行。",
+    launchArgsLabel: "参数",
+    launchEnvLabel: "环境变量",
+    launchRequestParamsLabel: "请求参数",
     launchFallbackNotice:
       "未检测到支持一键启动的 InferYard Studio（未安装或版本过旧）。",
     launchFallbackDownload: "下载 / 更新 Studio",
@@ -286,6 +290,38 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
   hardware: {
     unknownLabel: "未识别硬件",
     unknownNote: "未采集到设备型号，仅供参考且不参与同硬件聚合",
+  },
+  tuning: {
+    badgeGeneric: "已调优",
+    badgeByClass: {
+      exact: "已调优 · 无损",
+      placement: "已调优 · 轻微差异",
+      nonrepeatable: "已调优 · 非确定性",
+      quality: "已调优 · 有损",
+    },
+    classLabel: {
+      exact: "无损",
+      placement: "轻微差异",
+      nonrepeatable: "非确定性",
+      quality: "有损",
+    },
+    sourceLabel: {
+      strata_auto: "Strata 自动调优",
+      inferyard_sweep: "InferYard 参数寻优",
+      manual: "手动调优",
+    },
+    modeLabel: {
+      quick: "快速模式",
+      thorough: "深度模式",
+    },
+    tooltipGeneric: "该实测使用了调优后的启动参数。",
+    tooltipByClass: {
+      exact: "仅做无损加速，模型回答与标准默认设置完全一致。",
+      placement: "调整了模型层分配或显存布局，回答可能与标准默认设置存在轻微差异。",
+      nonrepeatable: "启用了非确定性加速优化，同一问题多次运行结果可能略有不同。",
+      quality: "启用了可能影响精度的优化，回答质量可能与标准默认设置有明显差异。",
+    },
+    formatTooltipMeta: (parts) => `（${parts.join("，")}）`,
   },
   cells: {
     ram: "内存",

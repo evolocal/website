@@ -1,0 +1,196 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
+import { communitySubmissionInputSchema } from "@/modules/community/contracts";
+import { isSecretLaunchKey, parseLaunchConfig } from "@/modules/community/launch-config";
+import { parseCommunitySubmission } from "../../supabase/functions/inferyard-submit/validate";
+
+const BASE_PAYLOAD = {
+  schema_version: "community-submission.v1" as const,
+  source_manifest_sha256: "a".repeat(64),
+  artifact_id: "qwen3-32b-strata",
+  engine: "strata",
+  backend: "metal",
+  suite: "zh-core",
+  bundle_version: "3.1.0",
+  scorer_version: "phase2.v3",
+  reasoning_mode: "off" as const,
+  speed_metric: "decode_tps" as const,
+  speed_tps: 48.2,
+  passed: 54,
+  total: 60,
+  pass_rate: 0.9,
+  peak_mem_bytes: 20_000_000_000,
+  hardware_label: "Apple M4 Max 64GB",
+  hardware_class: "apple-m4-max-64gb",
+};
+
+const arbSafeEnvKey = fc
+  .stringMatching(/^[A-Z][A-Z0-9_]{1,18}$/)
+  .filter((k) => !isSecretLaunchKey(k));
+
+const arbSafeReqKey = fc
+  .stringMatching(/^[a-z][a-z0-9_]{0,16}$/)
+  .filter((k) => !isSecretLaunchKey(k));
+
+const arbSafeVal = fc
+  .stringMatching(/^[A-Za-z0-9._:/+-]{1,24}$/)
+  .filter((v) => !v.toLowerCase().startsWith("sk-") && !v.includes("://"));
+
+const arbValidEnv = fc
+  .array(fc.tuple(arbSafeEnvKey, arbSafeVal), { minLength: 1, maxLength: 8 })
+  .map((entries) => Object.fromEntries(entries));
+
+const arbValidReqParams = fc
+  .array(
+    fc.tuple(
+      arbSafeReqKey,
+      fc.oneof(
+        arbSafeVal,
+        fc.double({ min: -1000, max: 1000, noNaN: true, noDefaultInfinity: true }),
+        fc.boolean(),
+      ),
+    ),
+    { minLength: 1, maxLength: 8 },
+  )
+  .map((entries) => Object.fromEntries(entries));
+
+const arbValidTuning = fc
+  .record({
+    source: fc.constantFrom("strata_auto" as const, "inferyard_sweep" as const, "manual" as const),
+    answer_class: fc.option(
+      fc.constantFrom(
+        "exact" as const,
+        "placement" as const,
+        "nonrepeatable" as const,
+        "quality" as const,
+      ),
+      { nil: undefined },
+    ),
+    mode: fc.option(fc.constantFrom("quick" as const, "thorough" as const), { nil: undefined }),
+    gain_pct: fc.option(
+      fc.double({ min: -100, max: 10000, noNaN: true, noDefaultInfinity: true }),
+      { nil: undefined },
+    ),
+  })
+  .map((t) => {
+    const out: Record<string, unknown> = { source: t.source };
+    if (t.answer_class !== undefined) out.answer_class = t.answer_class;
+    if (t.mode !== undefined) out.mode = t.mode;
+    if (t.gain_pct !== undefined) out.gain_pct = t.gain_pct;
+    return out;
+  });
+
+const arbValidLaunchConfig = fc
+  .record({
+    startup_args: fc.option(
+      fc.array(fc.constantFrom("--kv-grow", "--kv-resident", "65536", "--max-context", "32768"), {
+        minLength: 1,
+        maxLength: 8,
+      }),
+      { nil: undefined },
+    ),
+    context_size: fc.option(fc.integer({ min: 1, max: 262_144 }), { nil: undefined }),
+    formal: fc.option(fc.boolean(), { nil: undefined }),
+    env: fc.option(arbValidEnv, { nil: undefined }),
+    request_params: fc.option(arbValidReqParams, { nil: undefined }),
+    tuning: fc.option(arbValidTuning, { nil: undefined }),
+  })
+  .map((cfg) => {
+    const out: Record<string, unknown> = {};
+    if (cfg.startup_args !== undefined) out.startup_args = cfg.startup_args;
+    if (cfg.context_size !== undefined) out.context_size = cfg.context_size;
+    if (cfg.formal !== undefined) out.formal = cfg.formal;
+    if (cfg.env !== undefined) out.env = cfg.env;
+    if (cfg.request_params !== undefined) out.request_params = cfg.request_params;
+    if (cfg.tuning !== undefined) out.tuning = cfg.tuning;
+    return out;
+  });
+
+function runBoth(launchConfig: unknown) {
+  const payload = { ...BASE_PAYLOAD, launch_config: launchConfig };
+  const zodRes = communitySubmissionInputSchema.safeParse(payload);
+  let edgeOk = false;
+  let edgeData: unknown;
+  let edgeError = "";
+  try {
+    edgeData = parseCommunitySubmission(payload);
+    edgeOk = true;
+  } catch (err) {
+    edgeOk = false;
+    edgeError = err instanceof Error ? err.message : String(err);
+  }
+  return { zodRes, edgeOk, edgeData, edgeError };
+}
+
+describe("launch_config Web/Edge validation parity properties", () => {
+  it("accepts valid launch_config with env, request_params, and tuning identically across Edge, Zod, and lenient sanitizer", async () => {
+    await fc.assert(
+      fc.property(arbValidLaunchConfig, (cfg) => {
+        const { zodRes, edgeOk, edgeData } = runBoth(cfg);
+        expect(zodRes.success).toBe(true);
+        expect(edgeOk).toBe(true);
+        if (zodRes.success) {
+          expect(edgeData).toEqual(zodRes.data);
+          expect(parseLaunchConfig(cfg)).toEqual(zodRes.data.launch_config);
+        }
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("maintains exact reject parity under secret keys, credential values, and out-of-bounds mutations", async () => {
+    const arbSecretWord = fc.constantFrom(
+      "KEY",
+      "TOKEN",
+      "SECRET",
+      "PASSWORD",
+      "PASSWD",
+      "AUTH",
+      "CREDENTIAL",
+      "COOKIE",
+      "PRIVATE",
+      "BEARER",
+    );
+
+    const arbBadMutation = fc.oneof(
+      arbSecretWord.map((w) => ({
+        kind: "cred" as const,
+        patch: { env: { [`MY_${w}_VAL`]: "1" } },
+      })),
+      arbSecretWord.map((w) => ({
+        kind: "cred" as const,
+        patch: { request_params: { [`my_${w.toLowerCase()}`]: "1" } },
+      })),
+      fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "sk-live-123" } } }),
+      fc
+        .oneof(
+          fc.double({ min: -10000, max: -100.01, noNaN: true, noDefaultInfinity: true }),
+          fc.double({ min: 10000.01, max: 50000, noNaN: true, noDefaultInfinity: true }),
+        )
+        .map((gain) => ({
+          kind: "invalid" as const,
+          patch: { tuning: { source: "strata_auto", gain_pct: gain } },
+        })),
+      fc.constantFrom("bad", "", "approx").map((cls) => ({
+        kind: "invalid" as const,
+        patch: { tuning: { source: "strata_auto", answer_class: cls } },
+      })),
+      fc.constant({ kind: "invalid" as const, patch: { env: { bad_lower: "1" } } }),
+      fc.constant({ kind: "invalid" as const, patch: { request_params: { BAD_UPPER: 1 } } }),
+    );
+
+    await fc.assert(
+      fc.property(arbValidLaunchConfig, arbBadMutation, (base, mut) => {
+        const merged = { ...base, ...mut.patch };
+        const { zodRes, edgeOk, edgeError } = runBoth(merged);
+        expect(zodRes.success).toBe(false);
+        expect(edgeOk).toBe(false);
+        expect(edgeError).toBe(
+          mut.kind === "cred" ? "launch_config_credentials_forbidden" : "invalid_launch_config",
+        );
+      }),
+      { numRuns: 150 },
+    );
+  });
+});

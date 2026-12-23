@@ -1,0 +1,216 @@
+import { load } from "cheerio";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { HardwareBlock } from "@/components/site/benchmarks-cells";
+import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
+import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import { groupRows } from "@/modules/community/benchmark-dimensions";
+import { buildHardwareIndex, submissionToRow } from "@/modules/community/benchmark-rows";
+import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
+import type { LaunchConfigRecord } from "@/modules/community/launch-config";
+
+const GB = 1024 ** 3;
+
+function makeStrataSubmission(
+  launchConfig: LaunchConfigRecord | null,
+  overrides: Partial<PublicBenchmarkSubmission> = {},
+): PublicBenchmarkSubmission {
+  return {
+    id: 901,
+    artifact_id: "qwen3-32b-strata",
+    model_title: "Qwen3 32B",
+    model_quantization: "Q4_K_M",
+    model_publisher: "Qwen",
+    engine: "strata",
+    backend: "metal",
+    suite: "zh-core",
+    bundle_version: "3.1.0",
+    scorer_version: "phase2.v3",
+    reasoning_mode: "off",
+    speed_metric: "decode_tps",
+    speed_tps: 51.2,
+    passed: 54,
+    total: 60,
+    pass_rate: 0.9,
+    peak_mem_bytes: 22 * GB,
+    peak_gpu_mem_bytes: null,
+    decode_tps: 51.2,
+    output_tps: 44.8,
+    latency_p50_ms: 920,
+    latency_p95_ms: 1900,
+    context_size: 32768,
+    hardware_label: "Apple M4 Max 64GB",
+    hardware_class: "apple-m4-max-64gb",
+    visibility: "public",
+    submitter_login: "strata-user",
+    submitter_avatar_url: null,
+    verified_at: "2026-12-22T09:00:00Z",
+    created_at: "2026-12-22T08:55:00Z",
+    launch_config: launchConfig,
+    ...overrides,
+  };
+}
+
+describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
+  it("renders distinct tuning badges and accessible plain-language tooltips for all answer classes in EN and ZH", () => {
+    const cases: Array<{
+      tuning: LaunchConfigRecord["tuning"];
+      enLabel: string;
+      zhLabel: string;
+      toneClass: string;
+    }> = [
+      {
+        tuning: { source: "strata_auto" },
+        enLabel: "Tuned",
+        zhLabel: "已调优",
+        toneClass: "text-seal",
+      },
+      {
+        tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
+        enLabel: "Tuned · Exact",
+        zhLabel: "已调优 · 无损",
+        toneClass: "text-seal",
+      },
+      {
+        tuning: { source: "strata_auto", answer_class: "placement", mode: "thorough", gain_pct: 12 },
+        enLabel: "Tuned · Placement",
+        zhLabel: "已调优 · 轻微差异",
+        toneClass: "text-amber",
+      },
+      {
+        tuning: { source: "inferyard_sweep", answer_class: "nonrepeatable" },
+        enLabel: "Tuned · Non-repeatable",
+        zhLabel: "已调优 · 非确定性",
+        toneClass: "text-amber",
+      },
+      {
+        tuning: { source: "manual", answer_class: "quality", gain_pct: 22.5 },
+        enLabel: "Tuned · Lossy",
+        zhLabel: "已调优 · 有损",
+        toneClass: "text-red",
+      },
+    ];
+
+    for (const c of cases) {
+      const sub = makeStrataSubmission({ tuning: c.tuning });
+      const hw = buildHardwareIndex([], [sub], []);
+      const row = submissionToRow(sub, undefined, hw);
+
+      const $en = load(renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "en" })));
+      const badgeEn = $en("[data-tuning-class]");
+      expect(badgeEn).toHaveLength(1);
+      expect(badgeEn.text().trim()).toBe(c.enLabel);
+      expect(badgeEn.attr("class")).toContain(c.toneClass);
+      expect(badgeEn.attr("title")).toBeTruthy();
+
+      const $zh = load(renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "zh" })));
+      const badgeZh = $zh("[data-tuning-class]");
+      expect(badgeZh).toHaveLength(1);
+      expect(badgeZh.text().trim()).toBe(c.zhLabel);
+      expect(badgeZh.attr("class")).toContain(c.toneClass);
+      expect(badgeZh.attr("title")).toBeTruthy();
+      expect(badgeZh.attr("title")).not.toMatch(/人工|签审|审核人|签字/);
+    }
+  });
+
+  it("renders tuning summary chip, arg/env/req chips, clean Strata command preview, <config> hint, and deep link in detail view", () => {
+    const sub = makeStrataSubmission({
+      startup_args: [
+        "--kv-resident",
+        "65536",
+        "--kv-grow",
+        "--batch-size",
+        "1024",
+        "--prefill-chunk",
+        "512",
+        "--threads-batch",
+        "8",
+        "--spec-k",
+        "4",
+        "--extra-flag",
+        "on",
+      ],
+      context_size: 32768,
+      formal: true,
+      env: { STRATA_PIN_BY_NEED: "1" },
+      request_params: { spec_min_p: 0.5 },
+      tuning: {
+        source: "strata_auto",
+        answer_class: "placement",
+        mode: "thorough",
+        gain_pct: 12,
+      },
+    });
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+
+    const $en = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "en" }),
+      ),
+    );
+    const enText = $en.root().text();
+    expect(enText).toContain("Strata Auto-Tune · Placement (+12%)");
+    expect(enText).toContain("--kv-resident 65536");
+    expect(enText).toContain("--kv-grow");
+    expect(enText).toContain("+1");
+    expect(enText).toContain("STRATA_PIN_BY_NEED=1");
+    expect(enText).toContain("spec_min_p=0.5");
+    expect(enText).toContain("Replace <config> with your local Strata model config file path.");
+    expect($en("pre code").text()).toContain(
+      "STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --kv-resident 65536 --kv-grow",
+    );
+    expect($en("pre code").text()).not.toContain("'<config>'");
+
+    const launchHref = $en('a[href^="inferyard://launch?"]').attr("href");
+    expect(launchHref).toBeTruthy();
+    const url = new URL(launchHref!);
+    expect(url.searchParams.getAll("env")).toEqual(["STRATA_PIN_BY_NEED=1"]);
+    expect(url.searchParams.getAll("req_param")).toEqual(["spec_min_p=0.5"]);
+    expect(url.searchParams.get("tune_source")).toBe("strata_auto");
+    expect(url.searchParams.get("tune_class")).toBe("placement");
+    expect(url.searchParams.get("tune_mode")).toBe("thorough");
+
+    const $zh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "zh" }),
+      ),
+    );
+    const zhText = $zh.root().text();
+    expect(zhText).toContain("Strata 自动调优 · 轻微差异 (+12%)");
+    expect(zhText).toContain("将 <config> 替换为本机 Strata 模型配置文件路径即可运行。");
+    expect(zhText).toContain("环境变量");
+    expect(zhText).toContain("请求参数");
+  });
+
+  it("renders tuning badges in both desktop table rows and mobile cards via BenchmarkTable", () => {
+    const sub = makeStrataSubmission({
+      startup_args: ["--kv-grow"],
+      tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
+    });
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+
+    const $ = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "submissions",
+          groups: groupRows([row], "none"),
+          groupBy: "none",
+          showRank: false,
+          sort: { key: "speed", dir: "desc" },
+          onSort: () => {},
+          locale: "en",
+        }),
+      ),
+    );
+
+    // One badge in desktop tbody, one badge in mobile ul cards
+    expect($("tbody [data-tuning-class='exact']")).toHaveLength(1);
+    expect($("ul [data-tuning-class='exact']")).toHaveLength(1);
+    expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
+    expect($("ul [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
+  });
+});

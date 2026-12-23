@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TuningBadge } from "@/components/site/benchmarks-tuning-badge";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -167,11 +168,14 @@ export function HardwareBlock({
       ) : (
         <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
       )}
-      <div className="mt-rel-atomic flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
+      <div className="mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
+        {row.launchConfig?.tuning && (
+          <TuningBadge tuning={row.launchConfig.tuning} locale={locale} />
+        )}
         {showNonCoreSuite && (
           <span className="inline-flex items-center gap-rel-atomic text-[11px] text-ink-3">
             <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-3/60" />
