@@ -25,17 +25,33 @@ const BASE_PAYLOAD = {
   hardware_class: "apple-m4-max-64gb",
 };
 
+const BLOCKED_LOADER_KEYS = new Set([
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
+  "LD_PRELOAD",
+  "PYTHONINSPECT",
+  "PYTHONSTARTUP",
+]);
+
+const MODEL_EXT_RE = /\.(gguf|strata|safetensors|bin|mlx)$/i;
+
 const arbSafeEnvKey = fc
   .stringMatching(/^[A-Z][A-Z0-9_]{1,18}$/)
-  .filter((k) => !isSecretLaunchKey(k));
+  .filter((k) => !isSecretLaunchKey(k) && !BLOCKED_LOADER_KEYS.has(k) && !k.startsWith("DYLD_"));
 
 const arbSafeReqKey = fc
   .stringMatching(/^[a-z][a-z0-9_]{0,16}$/)
-  .filter((k) => !isSecretLaunchKey(k));
+  .filter(
+    (k) =>
+      !isSecretLaunchKey(k) &&
+      !BLOCKED_LOADER_KEYS.has(k.toUpperCase()) &&
+      !k.toUpperCase().startsWith("DYLD_"),
+  );
 
 const arbSafeVal = fc
-  .stringMatching(/^[A-Za-z0-9._:/+-]{1,24}$/)
-  .filter((v) => !v.toLowerCase().startsWith("sk-") && !v.includes("://"));
+  .stringMatching(/^[A-Za-z0-9._+-]{1,24}$/)
+  .filter((v) => !v.toLowerCase().startsWith("sk-") && !MODEL_EXT_RE.test(v));
 
 const arbValidEnv = fc
   .array(fc.tuple(arbSafeEnvKey, arbSafeVal), { minLength: 1, maxLength: 8 })
@@ -178,6 +194,12 @@ describe("launch_config Web/Edge validation parity properties", () => {
       })),
       fc.constant({ kind: "invalid" as const, patch: { env: { bad_lower: "1" } } }),
       fc.constant({ kind: "invalid" as const, patch: { request_params: { BAD_UPPER: 1 } } }),
+      fc.constant({ kind: "invalid" as const, patch: { env: { PYTHONINSPECT: "1" } } }),
+      fc.constant({ kind: "invalid" as const, patch: { env: { STRATA_DIR: "/opt/strata" } } }),
+      fc.constant({
+        kind: "invalid" as const,
+        patch: { request_params: { profile: "测评".repeat(12) } },
+      }),
     );
 
     await fc.assert(

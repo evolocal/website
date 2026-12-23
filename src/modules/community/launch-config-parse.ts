@@ -64,6 +64,18 @@ const SECRET_KEY_SUBSTRINGS = [
   "BEARER",
 ] as const;
 
+const BLOCKED_LOADER_ENV_KEYS = new Set([
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
+  "LD_PRELOAD",
+  "PYTHONINSPECT",
+  "PYTHONSTARTUP",
+]);
+
+const MODEL_FILE_EXTS = [".gguf", ".strata", ".safetensors", ".bin", ".mlx"] as const;
+const UTF8_ENCODER = new TextEncoder();
+
 const LAUNCH_ENV_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const LAUNCH_REQ_PARAM_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
@@ -79,6 +91,31 @@ const LAUNCH_TUNING_MODES = new Set<string>(["quick", "thorough"]);
 
 function hasControlChars(token: string): boolean {
   return CONTROL_CHAR_RE.test(token);
+}
+
+function isBlockedLoaderKey(key: string): boolean {
+  const upper = key.toUpperCase();
+  return BLOCKED_LOADER_ENV_KEYS.has(upper) || upper.startsWith("DYLD_");
+}
+
+function utf8ByteLength(value: string): number {
+  return UTF8_ENCODER.encode(value).length;
+}
+
+function looksLikeLocalPath(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "<model>" || trimmed === "<config>") return false;
+  if (trimmed.startsWith("/") || trimmed.startsWith("~/") || trimmed.startsWith("\\\\")) {
+    return true;
+  }
+  if (trimmed.length >= 3 && trimmed[1] === ":" && (trimmed[2] === "\\" || trimmed[2] === "/")) {
+    return true;
+  }
+  const lower = trimmed.toLowerCase();
+  if (MODEL_FILE_EXTS.some((ext) => lower.endsWith(ext))) return true;
+  if (trimmed.includes("\\")) return true;
+  const firstSlash = trimmed.indexOf("/");
+  return firstSlash >= 0 && trimmed.indexOf("/", firstSlash + 1) >= 0;
 }
 
 export function isSecretLaunchKey(key: string): boolean {
@@ -153,10 +190,17 @@ function sanitizeLaunchEnv(raw: unknown): Record<string, string> | undefined {
   const parsed: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (parsed.length >= MAX_LAUNCH_ENV_ENTRIES) break;
-    if (!LAUNCH_ENV_KEY_RE.test(key) || isSecretLaunchKey(key)) continue;
+    if (!LAUNCH_ENV_KEY_RE.test(key) || isBlockedLoaderKey(key) || isSecretLaunchKey(key)) {
+      continue;
+    }
     if (typeof value !== "string" || hasControlChars(value)) continue;
     const trimmed = value.trim();
-    if (!trimmed || trimmed.length > MAX_LAUNCH_ENV_VAL_LEN || isCredentialToken(trimmed)) {
+    if (
+      !trimmed ||
+      utf8ByteLength(trimmed) > MAX_LAUNCH_ENV_VAL_LEN ||
+      looksLikeLocalPath(trimmed) ||
+      isCredentialToken(trimmed)
+    ) {
       continue;
     }
     parsed.push([key, trimmed]);
@@ -171,11 +215,18 @@ function sanitizeLaunchRequestParams(
   const parsed: Array<[string, string | number | boolean]> = [];
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (parsed.length >= MAX_LAUNCH_REQUEST_PARAMS) break;
-    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isSecretLaunchKey(key)) continue;
+    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isBlockedLoaderKey(key) || isSecretLaunchKey(key)) {
+      continue;
+    }
     if (typeof value === "string") {
       if (hasControlChars(value)) continue;
       const trimmed = value.trim();
-      if (!trimmed || trimmed.length > MAX_LAUNCH_REQ_PARAM_VAL_LEN || isCredentialToken(trimmed)) {
+      if (
+        !trimmed ||
+        utf8ByteLength(trimmed) > MAX_LAUNCH_REQ_PARAM_VAL_LEN ||
+        looksLikeLocalPath(trimmed) ||
+        isCredentialToken(trimmed)
+      ) {
         continue;
       }
       parsed.push([key, trimmed]);
@@ -311,16 +362,19 @@ function parseStrictEnv(raw: unknown): Record<string, string> | undefined {
   if (entries.length > MAX_LAUNCH_ENV_ENTRIES) throw new Error("invalid_launch_config");
   const parsed: Array<[string, string]> = [];
   for (const [key, value] of entries) {
-    if (!LAUNCH_ENV_KEY_RE.test(key)) throw new Error("invalid_launch_config");
+    if (!LAUNCH_ENV_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
+      throw new Error("invalid_launch_config");
+    }
     if (isSecretLaunchKey(key)) throw new Error("launch_config_credentials_forbidden");
     if (typeof value !== "string" || hasControlChars(value)) {
       throw new Error("invalid_launch_config");
     }
     const trimmed = value.trim();
-    if (trimmed.length === 0 || trimmed.length > MAX_LAUNCH_ENV_VAL_LEN) {
+    if (trimmed.length === 0 || utf8ByteLength(trimmed) > MAX_LAUNCH_ENV_VAL_LEN) {
       throw new Error("invalid_launch_config");
     }
     if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
+    if (looksLikeLocalPath(trimmed)) throw new Error("invalid_launch_config");
     parsed.push([key, trimmed]);
   }
   return Object.fromEntries(parsed);
@@ -336,15 +390,18 @@ function parseStrictRequestParams(
   if (entries.length > MAX_LAUNCH_REQUEST_PARAMS) throw new Error("invalid_launch_config");
   const parsed: Array<[string, string | number | boolean]> = [];
   for (const [key, value] of entries) {
-    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key)) throw new Error("invalid_launch_config");
+    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
+      throw new Error("invalid_launch_config");
+    }
     if (isSecretLaunchKey(key)) throw new Error("launch_config_credentials_forbidden");
     if (typeof value === "string") {
       if (hasControlChars(value)) throw new Error("invalid_launch_config");
       const trimmed = value.trim();
-      if (trimmed.length === 0 || trimmed.length > MAX_LAUNCH_REQ_PARAM_VAL_LEN) {
+      if (trimmed.length === 0 || utf8ByteLength(trimmed) > MAX_LAUNCH_REQ_PARAM_VAL_LEN) {
         throw new Error("invalid_launch_config");
       }
       if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
+      if (looksLikeLocalPath(trimmed)) throw new Error("invalid_launch_config");
       parsed.push([key, trimmed]);
     } else if (typeof value === "number") {
       if (!Number.isFinite(value)) throw new Error("invalid_launch_config");

@@ -6,6 +6,7 @@ import {
   formatStartupArgChips,
   parseLaunchConfig,
 } from "@/modules/community/launch-config";
+import { parseStrictLaunchConfig } from "@/modules/community/launch-config-parse";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
 
 function baseSubmission(overrides: Record<string, unknown> = {}) {
@@ -262,5 +263,37 @@ describe("launch-config helpers & submission validation", () => {
         }),
       ),
     ).toThrow("launch_config_credentials_forbidden");
+  });
+
+  it("blocks loader env vars, local paths, and over-byte-limit UTF-8 values across Edge, Zod, and display parser", () => {
+    const invalidConfigs = [
+      { env: { PYTHONINSPECT: "1" } },
+      { env: { LD_PRELOAD: "libhack.so" } },
+      { env: { DYLD_CUSTOM_FLAG: "1" } },
+      { env: { STRATA_DIR: "/opt/strata" } },
+      { env: { STRATA_CACHE: "~/cache" } },
+      { env: { STRATA_WIN: "C:\\strata\\cfg" } },
+      { env: { STRATA_UTF8: "测".repeat(43) } },
+      { request_params: { profile: "/opt/strata/profile" } },
+      { request_params: { model_ref: "weights.gguf" } },
+      { request_params: { profile: "测评".repeat(12) } },
+      { request_params: { pythoninspect: "1" } },
+    ];
+    for (const launch_config of invalidConfigs) {
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "invalid_launch_config",
+      );
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow("invalid_launch_config");
+      expect(parseLaunchConfig(launch_config)).toBeNull();
+    }
+
+    const validBoundary = {
+      env: { STRATA_TAG: "测".repeat(42) },
+      request_params: { profile: "测".repeat(21) },
+    };
+    expect(parseCommunitySubmission(baseSubmission({ launch_config: validBoundary })).launch_config)
+      .toEqual(validBoundary);
+    expect(parseStrictLaunchConfig(validBoundary)).toEqual(validBoundary);
+    expect(parseLaunchConfig(validBoundary)).toEqual(validBoundary);
   });
 });
