@@ -7,6 +7,11 @@ import {
   type SortDir,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
+import type {
+  LaunchTuningAnswerClass,
+  LaunchTuningMode,
+  LaunchTuningSource,
+} from "@/modules/community/launch-config";
 
 export type ResolvedGroupBy = Exclude<GroupBy, "auto">;
 
@@ -319,6 +324,10 @@ const EN_MESSAGES = {
     launchInInferYard: "Launch in InferYard",
     launchInInferYardHint: "Opens InferYard Studio with this model and launch parameters prefilled",
     modelPlaceholderHint: "Replace <model> with your local model path.",
+    configPlaceholderHint: "Replace <config> with your local Strata model config file path.",
+    launchArgsLabel: "Args",
+    launchEnvLabel: "Env",
+    launchRequestParamsLabel: "Request",
     launchFallbackNotice:
       "InferYard Studio didn't open (not installed or an older version without inferyard:// support).",
     launchFallbackDownload: "Download / Update Studio",
@@ -329,6 +338,41 @@ const EN_MESSAGES = {
   hardware: {
     unknownLabel: "Unidentified hardware",
     unknownNote: "Hardware model not captured; reference only, excluded from hardware aggregates",
+  },
+  tuning: {
+    badgeGeneric: "Tuned",
+    badgeByClass: {
+      exact: "Tuned · Exact",
+      placement: "Tuned · Placement",
+      nonrepeatable: "Tuned · Non-repeatable",
+      quality: "Tuned · Lossy",
+    } as Record<LaunchTuningAnswerClass, string>,
+    classLabel: {
+      exact: "Exact",
+      placement: "Placement",
+      nonrepeatable: "Non-repeatable",
+      quality: "Lossy",
+    } as Record<LaunchTuningAnswerClass, string>,
+    sourceLabel: {
+      strata_auto: "Strata Auto-Tune",
+      inferyard_sweep: "InferYard Sweep",
+      manual: "Manual Tune",
+    } as Record<LaunchTuningSource, string>,
+    modeLabel: {
+      quick: "Quick mode",
+      thorough: "Thorough mode",
+    } as Record<LaunchTuningMode, string>,
+    tooltipGeneric: "Run used tuned launch parameters.",
+    tooltipByClass: {
+      exact: "Tuned for speed without changing model answers compared to standard settings.",
+      placement:
+        "Tuned layer placement or memory layout; answers may differ slightly from standard settings.",
+      nonrepeatable:
+        "Tuned with non-deterministic runtime optimizations; repeated runs on the same prompt may vary slightly.",
+      quality:
+        "Tuned with quality-trading optimizations; answers may differ noticeably from standard settings.",
+    } as Record<LaunchTuningAnswerClass, string>,
+    formatTooltipMeta: (parts: readonly string[]) => ` (${parts.join(", ")})`,
   },
   cells: {
     ram: "RAM",

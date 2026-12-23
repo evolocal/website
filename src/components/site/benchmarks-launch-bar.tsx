@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, Play, X } from "lucide-react";
 
+import { TuningSummaryChip } from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { INFERYARD_DOWNLOAD_URL } from "@/lib/site";
@@ -10,6 +11,7 @@ import { modelLabel, type BenchmarkRow, type BenchmarkTab } from "@/modules/comm
 import {
   buildInferYardDeepLink,
   formatLaunchCommand,
+  formatStartupArgChips,
 } from "@/modules/community/launch-config";
 import { useInferYardLaunch } from "@/modules/community/use-inferyard-launch";
 
@@ -118,6 +120,7 @@ export function BenchmarkLaunchBar({
   locale?: Locale;
 }) {
   const [copied, setCopied] = useState(false);
+  const [argsExpanded, setArgsExpanded] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
   const cfg = row.launchConfig;
@@ -154,6 +157,20 @@ export function BenchmarkLaunchBar({
     chips.push("formal");
   }
 
+  const argChips = formatStartupArgChips(
+    cfg?.startup_args,
+    argsExpanded ? Number.MAX_SAFE_INTEGER : undefined,
+  );
+  const collapsedArgChips = argsExpanded ? formatStartupArgChips(cfg?.startup_args) : argChips;
+  const envEntries = cfg?.env
+    ? Object.entries(cfg.env).sort(([a], [b]) => a.localeCompare(b))
+    : [];
+  const reqParamEntries = cfg?.request_params
+    ? Object.entries(cfg.request_params).sort(([a], [b]) => a.localeCompare(b))
+    : [];
+  const hasExtraParams =
+    argChips.visible.length > 0 || envEntries.length > 0 || reqParamEntries.length > 0;
+
   const handleCopy = async () => {
     if (!cmdText) return;
     try {
@@ -175,10 +192,11 @@ export function BenchmarkLaunchBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="token-label text-ink-3">{heading}</p>
+          {cfg?.tuning && <TuningSummaryChip tuning={cfg.tuning} locale={locale} />}
           {chips.map((chip) => (
             <span
               key={chip}
-              className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] text-ink-2"
+              className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
             >
               {chip}
             </span>
@@ -250,6 +268,73 @@ export function BenchmarkLaunchBar({
         </div>
       )}
 
+      {hasExtraParams && (
+        <div className="flex flex-wrap items-center gap-x-rel-group gap-y-rel-tight">
+          {argChips.visible.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="font-mono text-[11px] text-ink-3">{t.launchArgsLabel}</span>
+              {argChips.visible.map((chip, idx) => (
+                <span
+                  key={`${chip}-${idx}`}
+                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
+                >
+                  {chip}
+                </span>
+              ))}
+              {!argsExpanded && argChips.hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setArgsExpanded(true)}
+                  title={argChips.hiddenSummary}
+                  aria-expanded={false}
+                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-2 transition-colors hover:border-ink hover:text-ink"
+                >
+                  +{argChips.hiddenCount}
+                </button>
+              )}
+              {argsExpanded && collapsedArgChips.hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setArgsExpanded(false)}
+                  aria-expanded={true}
+                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-3 transition-colors hover:border-ink hover:text-ink"
+                >
+                  −{collapsedArgChips.hiddenCount}
+                </button>
+              )}
+            </div>
+          )}
+          {envEntries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="font-mono text-[11px] text-ink-3">{t.launchEnvLabel}</span>
+              {envEntries.map(([key, value]) => (
+                <span
+                  key={key}
+                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
+                >
+                  {key}={value}
+                </span>
+              ))}
+            </div>
+          )}
+          {reqParamEntries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="font-mono text-[11px] text-ink-3">
+                {t.launchRequestParamsLabel}
+              </span>
+              {reqParamEntries.map(([key, value]) => (
+                <span
+                  key={key}
+                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
+                >
+                  {key}={String(value)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {cmdText && (
         <div className="space-y-1">
           <pre className="overflow-x-auto border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
@@ -257,6 +342,9 @@ export function BenchmarkLaunchBar({
           </pre>
           {cmdText.includes("<model>") && (
             <p className="font-mono text-[11px] text-ink-3">{t.modelPlaceholderHint}</p>
+          )}
+          {cmdText.includes("<config>") && (
+            <p className="font-mono text-[11px] text-ink-3">{t.configPlaceholderHint}</p>
           )}
         </div>
       )}

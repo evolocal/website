@@ -1,8 +1,14 @@
 import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import type { LaunchConfigRecord } from "@/modules/community/launch-config";
-import { parseLaunchConfig } from "@/modules/community/launch-config";
+import {
+  parseStrictLaunchConfig,
+  type LaunchConfigRecord,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningRecord,
+  type LaunchTuningSource,
+} from "@/modules/community/launch-config";
 import {
   CATEGORY_SCORE_KEY_RE,
   MAX_CATEGORY_SCORES,
@@ -24,6 +30,11 @@ export {
   SVG_SUITE,
   type CategoryScoreRecord,
   type CategoryScoresRecord,
+  type LaunchConfigRecord,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningRecord,
+  type LaunchTuningSource,
 };
 
 export const COMMUNITY_SUBMISSION_SCHEMA_VERSION = "community-submission.v1" as const;
@@ -172,7 +183,17 @@ export const communitySubmissionInputSchema = z
     launch_config: z
       .unknown()
       .optional()
-      .transform((val) => parseLaunchConfig(val)),
+      .transform((val, ctx) => {
+        try {
+          return parseStrictLaunchConfig(val);
+        } catch (err) {
+          ctx.addIssue({
+            code: "custom",
+            message: err instanceof Error ? err.message : "invalid_launch_config",
+          });
+          return z.NEVER;
+        }
+      }),
   })
   .superRefine((val, ctx) => {
     const wantMajor = SUPPORTED_SUITE_MAJORS[val.suite];

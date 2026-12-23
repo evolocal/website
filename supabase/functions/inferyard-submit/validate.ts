@@ -1,36 +1,42 @@
+import {
+  MAX_LAUNCH_COMMAND_TOKENS,
+  MAX_LAUNCH_ENV_ENTRIES,
+  MAX_LAUNCH_ENV_VAL_LEN,
+  MAX_LAUNCH_REQ_PARAM_VAL_LEN,
+  MAX_LAUNCH_REQUEST_PARAMS,
+  MAX_LAUNCH_STARTUP_ARGS,
+  MAX_LAUNCH_TOKEN_LEN,
+  parseLaunchConfig,
+  type LaunchConfig,
+  type LaunchTuning,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningSource,
+} from "./launch-config.ts";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
 
-export { isAcceptableSvg, MAX_SVG_BYTES };
+export {
+  isAcceptableSvg,
+  MAX_LAUNCH_COMMAND_TOKENS,
+  MAX_LAUNCH_ENV_ENTRIES,
+  MAX_LAUNCH_ENV_VAL_LEN,
+  MAX_LAUNCH_REQ_PARAM_VAL_LEN,
+  MAX_LAUNCH_REQUEST_PARAMS,
+  MAX_LAUNCH_STARTUP_ARGS,
+  MAX_LAUNCH_TOKEN_LEN,
+  MAX_SVG_BYTES,
+  type LaunchConfig,
+  type LaunchTuning,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningSource,
+};
 
 export const MAX_SVG_OUTPUTS = 4;
 export const MAX_BODY_BYTES = 64 * 1024 + MAX_SVG_OUTPUTS * MAX_SVG_BYTES * 2;
 export const MAX_SUBMISSIONS_PER_HOUR = 20;
 export const MAX_CATEGORY_SCORES = 16;
-export const MAX_LAUNCH_COMMAND_TOKENS = 48;
-export const MAX_LAUNCH_STARTUP_ARGS = 32;
-export const MAX_LAUNCH_TOKEN_LEN = 256;
 export const SVG_SUITE = "zh-svg-pelican";
-
-const FORBIDDEN_CREDENTIAL_FLAGS = new Set([
-  "--api-key",
-  "--api_key",
-  "--api-key-file",
-  "-k",
-  "--password",
-  "--token",
-  "--auth-token",
-  "--bearer-token",
-  "-hft",
-  "--hf-token",
-]);
-const FORBIDDEN_STARTUP_FLAGS = new Set([
-  "--port",
-  "-p",
-  "-c",
-  "--ctx-size",
-  "--context-length",
-  "--max-model-len",
-]);
 
 const SHA256_RE = /^[a-f0-9]{64}$/;
 const SVG_CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -84,15 +90,6 @@ export interface ValidSubmission {
   svg_outputs: SvgOutput[];
   category_scores: CategoryScores | null;
   launch_config: LaunchConfig | null;
-}
-
-export interface LaunchConfig {
-  command?: string[];
-  startup_args?: string[];
-  context_size?: number;
-  gpu_layers?: number;
-  threads?: number;
-  formal?: boolean;
 }
 
 export interface CategoryScore {
@@ -164,133 +161,6 @@ function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | nul
     parsed.push([key, { passed, total, pass_rate: passRate }]);
   }
   return Object.fromEntries(parsed);
-}
-
-function isCredentialToken(token: string): boolean {
-  const trimmed = token.trim();
-  const lower = trimmed.toLowerCase();
-  const eqIdx = lower.indexOf("=");
-  const key = eqIdx >= 0 ? lower.slice(0, eqIdx) : lower;
-  const val = eqIdx >= 0 ? lower.slice(eqIdx + 1) : "";
-  if (FORBIDDEN_CREDENTIAL_FLAGS.has(key) || key.startsWith("sk-") || val.startsWith("sk-")) {
-    return true;
-  }
-  const candidates = eqIdx >= 0 ? [trimmed.slice(eqIdx + 1), trimmed] : [trimmed];
-  for (const cand of candidates) {
-    if (!cand.includes("://")) continue;
-    try {
-      const parsed = new URL(cand);
-      if (parsed.username || parsed.password) return true;
-    } catch {
-      return true;
-    }
-  }
-  return false;
-}
-
-function parseLaunchTokenArray(
-  raw: unknown,
-  maxItems: number,
-  forbidPortCtxFlags: boolean,
-): string[] | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (!Array.isArray(raw) || raw.length > maxItems) throw new Error("invalid_launch_config");
-  const out: string[] = [];
-  for (const item of raw) {
-    if (typeof item !== "string") throw new Error("invalid_launch_config");
-    const trimmed = item.trim();
-    if (
-      trimmed.length === 0 ||
-      trimmed.length > MAX_LAUNCH_TOKEN_LEN ||
-      /[\u0000-\u001f\u007f]/.test(trimmed)
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    if (isCredentialToken(trimmed)) {
-      throw new Error("launch_config_credentials_forbidden");
-    }
-    if (forbidPortCtxFlags) {
-      const eqIdx = trimmed.indexOf("=");
-      const flag = (eqIdx >= 0 ? trimmed.slice(0, eqIdx) : trimmed).toLowerCase();
-      if (FORBIDDEN_STARTUP_FLAGS.has(flag)) throw new Error("invalid_launch_config");
-    }
-    out.push(trimmed);
-  }
-  return out.length > 0 ? out : undefined;
-}
-
-function parseLaunchConfig(obj: Record<string, unknown>): LaunchConfig | null {
-  const raw = obj.launch_config;
-  if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_launch_config");
-  const rec = raw as Record<string, unknown>;
-  const command = parseLaunchTokenArray(rec.command, MAX_LAUNCH_COMMAND_TOKENS, false);
-  const startupArgs = parseLaunchTokenArray(rec.startup_args, MAX_LAUNCH_STARTUP_ARGS, true);
-
-  let contextSize: number | undefined;
-  if (rec.context_size !== undefined && rec.context_size !== null) {
-    if (
-      typeof rec.context_size !== "number" ||
-      !Number.isInteger(rec.context_size) ||
-      rec.context_size < 1 ||
-      rec.context_size > 10_000_000
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    contextSize = rec.context_size;
-  }
-
-  let gpuLayers: number | undefined;
-  if (rec.gpu_layers !== undefined && rec.gpu_layers !== null) {
-    if (
-      typeof rec.gpu_layers !== "number" ||
-      !Number.isInteger(rec.gpu_layers) ||
-      rec.gpu_layers < -1 ||
-      rec.gpu_layers > 9999
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    gpuLayers = rec.gpu_layers;
-  }
-
-  let threads: number | undefined;
-  if (rec.threads !== undefined && rec.threads !== null) {
-    if (
-      typeof rec.threads !== "number" ||
-      !Number.isInteger(rec.threads) ||
-      rec.threads < 1 ||
-      rec.threads > 4096
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    threads = rec.threads;
-  }
-
-  let formal: boolean | undefined;
-  if (rec.formal !== undefined && rec.formal !== null) {
-    if (typeof rec.formal !== "boolean") throw new Error("invalid_launch_config");
-    formal = rec.formal;
-  }
-
-  if (
-    !command &&
-    !startupArgs &&
-    contextSize === undefined &&
-    gpuLayers === undefined &&
-    threads === undefined &&
-    formal === undefined
-  ) {
-    return null;
-  }
-
-  const out: LaunchConfig = {};
-  if (command) out.command = command;
-  if (startupArgs) out.startup_args = startupArgs;
-  if (contextSize !== undefined) out.context_size = contextSize;
-  if (gpuLayers !== undefined) out.gpu_layers = gpuLayers;
-  if (threads !== undefined) out.threads = threads;
-  if (formal !== undefined) out.formal = formal;
-  return out;
 }
 
 function reqString(obj: Record<string, unknown>, key: string, maxLen: number): string {

@@ -301,3 +301,200 @@ describe("isAcceptableSvg hardening parity", () => {
     }
   });
 });
+
+describe("launch_config env, request_params, and tuning validation parity", () => {
+  it("accepts valid Strata auto-tuned launch_config identically across Edge and Zod", () => {
+    const out = expectBothAccept({
+      ...basePayload,
+      engine: "strata",
+      launch_config: {
+        command: [
+          "python",
+          "serve/server.py",
+          "--engine",
+          "strata",
+          "--config",
+          "<config>",
+          "--kv-resident",
+          "65536",
+        ],
+        startup_args: ["--kv-resident", "65536", "--kv-grow", "--max-context", "32768"],
+        context_size: 32768,
+        formal: true,
+        env: {
+          STRATA_PIN_BY_NEED: " 1 ",
+          CUDA_VISIBLE_DEVICES: "0",
+        },
+        request_params: {
+          spec_min_p: 0.5,
+          draft_steps: 4,
+          fast_path: true,
+          profile: " balanced ",
+          zero_val: -0,
+        },
+        tuning: {
+          source: "strata_auto",
+          answer_class: "placement",
+          mode: "thorough",
+          gain_pct: 12.4,
+        },
+      },
+    });
+    expect(out.launch_config).toEqual({
+      command: [
+        "python",
+        "serve/server.py",
+        "--engine",
+        "strata",
+        "--config",
+        "<config>",
+        "--kv-resident",
+        "65536",
+      ],
+      startup_args: ["--kv-resident", "65536", "--kv-grow", "--max-context", "32768"],
+      context_size: 32768,
+      formal: true,
+      env: {
+        STRATA_PIN_BY_NEED: "1",
+        CUDA_VISIBLE_DEVICES: "0",
+      },
+      request_params: {
+        spec_min_p: 0.5,
+        draft_steps: 4,
+        fast_path: true,
+        profile: "balanced",
+        zero_val: 0,
+      },
+      tuning: {
+        source: "strata_auto",
+        answer_class: "placement",
+        mode: "thorough",
+        gain_pct: 12.4,
+      },
+    });
+
+    // Empty env / request_params objects normalize away; empty launch_config normalizes to null.
+    expect(
+      expectBothAccept({
+        ...basePayload,
+        launch_config: { env: {}, request_params: {} },
+      }).launch_config,
+    ).toBeNull();
+
+    // All tuning enum combinations & gain_pct bounds.
+    for (const source of ["strata_auto", "inferyard_sweep", "manual"] as const) {
+      for (const answerClass of ["exact", "placement", "nonrepeatable", "quality"] as const) {
+        expectBothAccept({
+          ...basePayload,
+          launch_config: {
+            tuning: { source, answer_class: answerClass, mode: "quick", gain_pct: -100 },
+          },
+        });
+      }
+    }
+    expectBothAccept({
+      ...basePayload,
+      launch_config: {
+        tuning: { source: "strata_auto", answer_class: null, mode: null, gain_pct: 10000 },
+      },
+    });
+  });
+
+  it("rejects secret env and request_params keys and credential values with launch_config_credentials_forbidden", () => {
+    const secretEnvKeys = [
+      "OPENAI_API_KEY",
+      "HF_TOKEN",
+      "MY_SECRET",
+      "DB_PASSWORD",
+      "USER_PASSWD",
+      "OAUTH_HEADER",
+      "AWS_CREDENTIAL",
+      "SESSION_COOKIE",
+      "PRIVATE_ENDPOINT",
+      "BEARER_VAL",
+    ];
+    for (const key of secretEnvKeys) {
+      expectBothReject(
+        { ...basePayload, launch_config: { env: { [key]: "1" } } },
+        "launch_config_credentials_forbidden",
+      );
+    }
+
+    const secretReqKeys = [
+      "api_key",
+      "auth_token",
+      "client_secret",
+      "db_password",
+      "user_passwd",
+      "oauth_mode",
+      "credential_id",
+      "session_cookie",
+      "private_flag",
+      "bearer_val",
+    ];
+    for (const key of secretReqKeys) {
+      expectBothReject(
+        { ...basePayload, launch_config: { request_params: { [key]: "ok" } } },
+        "launch_config_credentials_forbidden",
+      );
+    }
+
+    expectBothReject(
+      { ...basePayload, launch_config: { env: { STRATA_OPT: "sk-proj-secret123" } } },
+      "launch_config_credentials_forbidden",
+    );
+    expectBothReject(
+      { ...basePayload, launch_config: { env: { STRATA_URL: "https://user:pass@example.com" } } },
+      "launch_config_credentials_forbidden",
+    );
+    expectBothReject(
+      { ...basePayload, launch_config: { request_params: { custom_val: "sk-leak-999" } } },
+      "launch_config_credentials_forbidden",
+    );
+  });
+
+  it("rejects malformed env, request_params, tuning, and forbidden startup flags identically across Edge and Zod", () => {
+    const nineEnv = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`VAR_${i}`, "1"]));
+    const nineReq = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`param_${i}`, i]));
+
+    const invalidConfigs: unknown[] = [
+      "not-an-object",
+      [],
+      { startup_args: ["--port", "8080"] },
+      { env: [] },
+      { env: nineEnv },
+      { env: { lower_var: "1" } },
+      { env: { A: "1" } },
+      { env: { [`A${"B".repeat(64)}`]: "1" } },
+      { env: { STRATA_OPT: "" } },
+      { env: { STRATA_OPT: "   " } },
+      { env: { STRATA_OPT: "a".repeat(129) } },
+      { env: { STRATA_OPT: "1\n2" } },
+      { env: { STRATA_OPT: 1 } },
+      { request_params: [] },
+      { request_params: nineReq },
+      { request_params: { UPPER_PARAM: 1 } },
+      { request_params: { [`p${"a".repeat(32)}`]: 1 } },
+      { request_params: { spec_min_p: "" } },
+      { request_params: { spec_min_p: "a".repeat(65) } },
+      { request_params: { spec_min_p: "ok\t" } },
+      { request_params: { spec_min_p: Number.NaN } },
+      { request_params: { spec_min_p: Number.POSITIVE_INFINITY } },
+      { request_params: { spec_min_p: null } },
+      { request_params: { spec_min_p: { nested: true } } },
+      { tuning: "strata_auto" },
+      { tuning: {} },
+      { tuning: { source: "unknown_tuner" } },
+      { tuning: { source: "strata_auto", answer_class: "approx" } },
+      { tuning: { source: "strata_auto", mode: "ultra" } },
+      { tuning: { source: "strata_auto", gain_pct: -100.1 } },
+      { tuning: { source: "strata_auto", gain_pct: 10000.1 } },
+      { tuning: { source: "strata_auto", gain_pct: Number.NaN } },
+      { tuning: { source: "strata_auto", gain_pct: "8.4" } },
+    ];
+
+    for (const launch_config of invalidConfigs) {
+      expectBothReject({ ...basePayload, launch_config }, "invalid_launch_config");
+    }
+  });
+});

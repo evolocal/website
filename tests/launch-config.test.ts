@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildInferYardDeepLink,
   formatLaunchCommand,
+  formatStartupArgChips,
   parseLaunchConfig,
 } from "@/modules/community/launch-config";
+import { parseStrictLaunchConfig } from "@/modules/community/launch-config-parse";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
 
 function baseSubmission(overrides: Record<string, unknown> = {}) {
@@ -49,7 +51,127 @@ describe("launch-config helpers & submission validation", () => {
     expect(formatLaunchCommand(cfg)).toBe("llama-server -m <model> --ctx-size 8192 -fa on");
   });
 
-  it("builds inferyard://launch deeplink with parameters", () => {
+  it("sanitizes env, request_params, and tuning in web helper while stripping secrets", () => {
+    const cfg = parseLaunchConfig({
+      startup_args: ["--kv-resident", "65536", "--kv-grow"],
+      env: {
+        STRATA_PIN_BY_NEED: " 1 ",
+        OPENAI_API_KEY: "sk-drop-me",
+        BAD_VAL: "sk-secret-value",
+        bad_lower: "1",
+      },
+      request_params: {
+        spec_min_p: 0.5,
+        fast_path: true,
+        profile: " balanced ",
+        auth_token: "drop-me",
+        bad_num: Number.NaN,
+      },
+      tuning: {
+        source: "strata_auto",
+        answer_class: "placement",
+        mode: "thorough",
+        gain_pct: 12.4,
+      },
+    });
+    expect(cfg).toEqual({
+      startup_args: ["--kv-resident", "65536", "--kv-grow"],
+      env: { STRATA_PIN_BY_NEED: "1" },
+      request_params: { spec_min_p: 0.5, fast_path: true, profile: "balanced" },
+      tuning: {
+        source: "strata_auto",
+        answer_class: "placement",
+        mode: "thorough",
+        gain_pct: 12.4,
+      },
+    });
+
+    expect(
+      parseLaunchConfig({
+        tuning: { source: "invalid_source", answer_class: "exact" },
+      }),
+    ).toBeNull();
+  });
+
+  it("formats Strata commands cleanly with unquoted <config> and optional sorted env prefix", () => {
+    expect(
+      formatLaunchCommand(
+        {
+          startup_args: ["--kv-resident", "65536", "--kv-grow"],
+        },
+        { engine: "strata" },
+      ),
+    ).toBe("python serve/server.py --engine strata --config <config> --kv-resident 65536 --kv-grow");
+
+    expect(
+      formatLaunchCommand(
+        {
+          startup_args: ["--kv-resident", "65536"],
+          env: { STRATA_PIN_BY_NEED: "1", CUDA_OPT: "fast mode" },
+        },
+        { engine: "polystrata" },
+      ),
+    ).toBe(
+      "CUDA_OPT='fast mode' STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --kv-resident 65536",
+    );
+
+    expect(
+      formatLaunchCommand({
+        command: [
+          "python",
+          "serve/server.py",
+          "--engine",
+          "strata",
+          "--config",
+          "<config>",
+          "--kv-grow",
+        ],
+        env: { STRATA_PIN_BY_NEED: "1" },
+      }),
+    ).toBe("STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --kv-grow");
+
+    // Env-only config without engine/command/args produces no runnable command.
+    expect(formatLaunchCommand({ env: { STRATA_PIN_BY_NEED: "1" } })).toBeNull();
+  });
+
+  it("pairs startup_args flags and values into scannable capped chips", () => {
+    expect(
+      formatStartupArgChips(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"]),
+    ).toEqual({
+      visible: ["--kv-resident 65536", "--kv-grow", "--gpu-layers -1", "--fa=on"],
+      hiddenCount: 0,
+      hiddenSummary: "",
+    });
+
+    expect(
+      formatStartupArgChips(
+        [
+          "--a",
+          "1",
+          "--b",
+          "2",
+          "--c",
+          "3",
+          "--d",
+          "4",
+          "--e",
+          "5",
+          "--f",
+          "6",
+          "--g",
+          "7",
+          "--h",
+        ],
+        6,
+      ),
+    ).toEqual({
+      visible: ["--a 1", "--b 2", "--c 3", "--d 4", "--e 5", "--f 6"],
+      hiddenCount: 2,
+      hiddenSummary: "--g 7 · --h",
+    });
+  });
+
+  it("builds inferyard://launch deeplink with parameters, sorted env/req_param, and tuning", () => {
     const link = buildInferYardDeepLink({
       artifactId: "qwen3-8b-q4-k-m",
       modelTitle: "Qwen3 8B",
@@ -67,6 +189,35 @@ describe("launch-config helpers & submission validation", () => {
     expect(link).toContain("context_size=8192");
     expect(link).toContain("gpu_layers=99");
     expect(link).toContain("arg=-fa&arg=on");
+
+    const strataLink = buildInferYardDeepLink({
+      artifactId: "qwen3-32b-strata",
+      modelTitle: "Qwen3 32B",
+      engine: "strata",
+      launchConfig: {
+        startup_args: ["--kv-resident", "65536", "--kv-grow"],
+        env: { STRATA_PIN_BY_NEED: "1", A_MODE: "fast" },
+        request_params: { spec_min_p: 0.5, draft_steps: 4, fast_path: true },
+        tuning: {
+          source: "strata_auto",
+          answer_class: "placement",
+          mode: "thorough",
+          gain_pct: 12,
+        },
+      },
+    });
+    expect(strataLink).toBeTruthy();
+    const parsed = new URL(strataLink!);
+    expect(parsed.searchParams.getAll("arg")).toEqual(["--kv-resident", "65536", "--kv-grow"]);
+    expect(parsed.searchParams.getAll("env")).toEqual(["A_MODE=fast", "STRATA_PIN_BY_NEED=1"]);
+    expect(parsed.searchParams.getAll("req_param")).toEqual([
+      "draft_steps=4",
+      "fast_path=true",
+      "spec_min_p=0.5",
+    ]);
+    expect(parsed.searchParams.get("tune_source")).toBe("strata_auto");
+    expect(parsed.searchParams.get("tune_class")).toBe("placement");
+    expect(parsed.searchParams.get("tune_mode")).toBe("thorough");
   });
 
   it("accepts valid launch_config in edge submit validator and rejects credentials", () => {
@@ -77,6 +228,9 @@ describe("launch-config helpers & submission validation", () => {
           startup_args: ["-fa", "on"],
           context_size: 8192,
           gpu_layers: 99,
+          env: { STRATA_PIN_BY_NEED: "1" },
+          request_params: { spec_min_p: 0.5 },
+          tuning: { source: "strata_auto", answer_class: "exact", mode: "quick", gain_pct: 8.4 },
         },
       }),
     );
@@ -85,6 +239,9 @@ describe("launch-config helpers & submission validation", () => {
       startup_args: ["-fa", "on"],
       context_size: 8192,
       gpu_layers: 99,
+      env: { STRATA_PIN_BY_NEED: "1" },
+      request_params: { spec_min_p: 0.5 },
+      tuning: { source: "strata_auto", answer_class: "exact", mode: "quick", gain_pct: 8.4 },
     });
 
     expect(() =>
@@ -96,5 +253,47 @@ describe("launch-config helpers & submission validation", () => {
         }),
       ),
     ).toThrow("launch_config_credentials_forbidden");
+
+    expect(() =>
+      parseCommunitySubmission(
+        baseSubmission({
+          launch_config: {
+            env: { OPENAI_API_KEY: "abc" },
+          },
+        }),
+      ),
+    ).toThrow("launch_config_credentials_forbidden");
+  });
+
+  it("blocks loader env vars, local paths, and over-byte-limit UTF-8 values across Edge, Zod, and display parser", () => {
+    const invalidConfigs = [
+      { env: { PYTHONINSPECT: "1" } },
+      { env: { LD_PRELOAD: "libhack.so" } },
+      { env: { DYLD_CUSTOM_FLAG: "1" } },
+      { env: { STRATA_DIR: "/opt/strata" } },
+      { env: { STRATA_CACHE: "~/cache" } },
+      { env: { STRATA_WIN: "C:\\strata\\cfg" } },
+      { env: { STRATA_UTF8: "测".repeat(43) } },
+      { request_params: { profile: "/opt/strata/profile" } },
+      { request_params: { model_ref: "weights.gguf" } },
+      { request_params: { profile: "测评".repeat(12) } },
+      { request_params: { pythoninspect: "1" } },
+    ];
+    for (const launch_config of invalidConfigs) {
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "invalid_launch_config",
+      );
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow("invalid_launch_config");
+      expect(parseLaunchConfig(launch_config)).toBeNull();
+    }
+
+    const validBoundary = {
+      env: { STRATA_TAG: "测".repeat(42) },
+      request_params: { profile: "测".repeat(21) },
+    };
+    expect(parseCommunitySubmission(baseSubmission({ launch_config: validBoundary })).launch_config)
+      .toEqual(validBoundary);
+    expect(parseStrictLaunchConfig(validBoundary)).toEqual(validBoundary);
+    expect(parseLaunchConfig(validBoundary)).toEqual(validBoundary);
   });
 });
