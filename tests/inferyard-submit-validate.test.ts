@@ -383,7 +383,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
     ).toBeNull();
 
     // All tuning enum combinations & gain_pct bounds.
-    for (const source of ["strata_auto", "inferyard_sweep", "manual"] as const) {
+    for (const source of ["strata_auto", "splash_auto", "inferyard_sweep", "manual"] as const) {
       for (const answerClass of ["exact", "placement", "nonrepeatable", "quality"] as const) {
         expectBothAccept({
           ...basePayload,
@@ -397,6 +397,12 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       ...basePayload,
       launch_config: {
         tuning: { source: "strata_auto", answer_class: null, mode: null, gain_pct: 10000 },
+      },
+    });
+    expectBothAccept({
+      ...basePayload,
+      launch_config: {
+        tuning: { source: "splash_auto", answer_class: null, mode: null, gain_pct: 10000 },
       },
     });
   });
@@ -438,6 +444,36 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       expectBothAccept({ ...basePayload, engine: "splash", backend: "metal", launch_config: fallbackCfg })
         .launch_config,
     ).toEqual(fallbackCfg);
+
+    const splashAutoCfg = {
+      startup_args: ["--kv-format", "bf16", "--activations", "auto", "--ple-memory", "off"],
+      context_size: 32768,
+      formal: true,
+      tuning: {
+        source: "splash_auto" as const,
+        answer_class: "exact" as const,
+        mode: "quick" as const,
+        gain_pct: 14.2,
+      },
+    };
+    expect(
+      expectBothAccept({
+        ...basePayload,
+        engine: "splash",
+        backend: "metal",
+        launch_config: splashAutoCfg,
+      }).launch_config,
+    ).toEqual(splashAutoCfg);
+
+    expectBothReject(
+      {
+        ...basePayload,
+        engine: "splash",
+        backend: "metal",
+        launch_config: { tuning: { source: "splash_unknown", answer_class: "exact" } },
+      },
+      "invalid_launch_config",
+    );
 
     expectBothReject(
       {
@@ -533,11 +569,15 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       { request_params: { spec_min_p: null } },
       { request_params: { spec_min_p: { nested: true } } },
       { tuning: "strata_auto" },
+      { tuning: "splash_auto" },
       { tuning: {} },
       { tuning: { source: "unknown_tuner" } },
       { tuning: { source: "strata_auto", answer_class: "approx" } },
+      { tuning: { source: "splash_auto", answer_class: "approx" } },
       { tuning: { source: "strata_auto", mode: "ultra" } },
+      { tuning: { source: "splash_auto", mode: "ultra" } },
       { tuning: { source: "strata_auto", gain_pct: -100.1 } },
+      { tuning: { source: "splash_auto", gain_pct: 10000.1 } },
       { tuning: { source: "strata_auto", gain_pct: 10000.1 } },
       { tuning: { source: "strata_auto", gain_pct: Number.NaN } },
       { tuning: { source: "strata_auto", gain_pct: "8.4" } },

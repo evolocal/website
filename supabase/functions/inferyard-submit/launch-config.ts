@@ -6,7 +6,7 @@ export const MAX_LAUNCH_ENV_VAL_LEN = 128;
 export const MAX_LAUNCH_REQUEST_PARAMS = 8;
 export const MAX_LAUNCH_REQ_PARAM_VAL_LEN = 64;
 
-export type LaunchTuningSource = "strata_auto" | "inferyard_sweep" | "manual";
+export type LaunchTuningSource = "strata_auto" | "splash_auto" | "inferyard_sweep" | "manual";
 export type LaunchTuningAnswerClass = "exact" | "placement" | "nonrepeatable" | "quality";
 export type LaunchTuningMode = "quick" | "thorough";
 
@@ -80,7 +80,12 @@ const LAUNCH_ENV_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const LAUNCH_REQ_PARAM_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 
-const LAUNCH_TUNING_SOURCES = new Set<string>(["strata_auto", "inferyard_sweep", "manual"]);
+const LAUNCH_TUNING_SOURCES = new Set<string>([
+  "strata_auto",
+  "splash_auto",
+  "inferyard_sweep",
+  "manual",
+]);
 const LAUNCH_TUNING_ANSWER_CLASSES = new Set<string>([
   "exact",
   "placement",
