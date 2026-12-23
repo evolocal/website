@@ -308,6 +308,9 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     sourceLabel: {
       strata_auto: "Strata 自动调优",
       splash_auto: "Splash 自动调优",
+      llama_cpp_auto: "llama.cpp 自动调优",
+      mlx_lm_auto: "mlx-lm 自动调优",
+      vllm_auto: "vLLM 自动调优",
       inferyard_sweep: "InferYard 参数寻优",
       manual: "手动调优",
     },

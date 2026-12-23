@@ -383,7 +383,15 @@ describe("launch_config env, request_params, and tuning validation parity", () =
     ).toBeNull();
 
     // All tuning enum combinations & gain_pct bounds.
-    for (const source of ["strata_auto", "splash_auto", "inferyard_sweep", "manual"] as const) {
+    for (const source of [
+      "strata_auto",
+      "splash_auto",
+      "llama_cpp_auto",
+      "mlx_lm_auto",
+      "vllm_auto",
+      "inferyard_sweep",
+      "manual",
+    ] as const) {
       for (const answerClass of ["exact", "placement", "nonrepeatable", "quality"] as const) {
         expectBothAccept({
           ...basePayload,
@@ -392,19 +400,13 @@ describe("launch_config env, request_params, and tuning validation parity", () =
           },
         });
       }
+      expectBothAccept({
+        ...basePayload,
+        launch_config: {
+          tuning: { source, answer_class: null, mode: null, gain_pct: 10000 },
+        },
+      });
     }
-    expectBothAccept({
-      ...basePayload,
-      launch_config: {
-        tuning: { source: "strata_auto", answer_class: null, mode: null, gain_pct: 10000 },
-      },
-    });
-    expectBothAccept({
-      ...basePayload,
-      launch_config: {
-        tuning: { source: "splash_auto", answer_class: null, mode: null, gain_pct: 10000 },
-      },
-    });
   });
 
   it("accepts realistic Splash launch_config payloads identically across Edge and Zod", () => {
@@ -484,6 +486,109 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
       "launch_config_credentials_forbidden",
     );
+  });
+
+  it("accepts realistic llama_cpp_auto, mlx_lm_auto, and vllm_auto launch_config payloads identically across Edge and Zod", () => {
+    const llamaCppAutoCfg = {
+      command: [
+        "llama-server",
+        "-m",
+        "<model>",
+        "--ctx-size",
+        "16384",
+        "--n-gpu-layers",
+        "99",
+        "--threads",
+        "8",
+        "-fa",
+        "on",
+      ],
+      startup_args: ["-fa", "on", "--batch-size", "2048", "--ubatch-size", "512"],
+      context_size: 16384,
+      gpu_layers: 99,
+      threads: 8,
+      formal: true,
+      env: { GGML_METAL_FUSION: "1" },
+      request_params: { temperature: 0.2 },
+      tuning: {
+        source: "llama_cpp_auto" as const,
+        answer_class: "exact" as const,
+        mode: "quick" as const,
+        gain_pct: 18.5,
+      },
+    };
+    expect(
+      expectBothAccept({
+        ...basePayload,
+        artifact_id: "qwen3-8b-q4-k-m",
+        engine: "llama-cpp",
+        backend: "metal",
+        launch_config: llamaCppAutoCfg,
+      }).launch_config,
+    ).toEqual(llamaCppAutoCfg);
+
+    const mlxLmAutoCfg = {
+      startup_args: ["--prompt-cache-size", "4", "--kv-bits", "8", "--kv-group-size", "64"],
+      context_size: 32768,
+      formal: true,
+      env: { MLX_METAL_FAST_SYNCH: "1" },
+      tuning: {
+        source: "mlx_lm_auto" as const,
+        answer_class: "quality" as const,
+        mode: "thorough" as const,
+        gain_pct: 11.3,
+      },
+    };
+    expect(
+      expectBothAccept({
+        ...basePayload,
+        artifact_id: "qwen3-14b-mlx-4bit",
+        engine: "mlx-lm",
+        backend: "metal",
+        launch_config: mlxLmAutoCfg,
+      }).launch_config,
+    ).toEqual(mlxLmAutoCfg);
+
+    const vllmAutoCfg = {
+      startup_args: [
+        "--gpu-memory-utilization",
+        "0.92",
+        "--kv-cache-dtype",
+        "fp8",
+        "--enable-prefix-caching",
+      ],
+      context_size: 32768,
+      formal: true,
+      env: { VLLM_USE_V1: "1" },
+      request_params: { top_p: 0.95 },
+      tuning: {
+        source: "vllm_auto" as const,
+        answer_class: "placement" as const,
+        mode: "thorough" as const,
+        gain_pct: 24.7,
+      },
+    };
+    expect(
+      expectBothAccept({
+        ...basePayload,
+        artifact_id: "qwen3-32b-awq",
+        engine: "vllm",
+        backend: "cuda",
+        hardware_label: "NVIDIA RTX 4090 24GB",
+        hardware_class: "nvidia-rtx-4090-24gb",
+        launch_config: vllmAutoCfg,
+      }).launch_config,
+    ).toEqual(vllmAutoCfg);
+
+    for (const badSource of ["llama_cpp_unknown", "mlx_lm_unknown", "vllm_unknown"]) {
+      expectBothReject(
+        {
+          ...basePayload,
+          launch_config: { tuning: { source: badSource, answer_class: "exact" } },
+        },
+        "invalid_launch_config",
+      );
+    }
   });
 
   it("rejects secret env and request_params keys and credential values with launch_config_credentials_forbidden", () => {
@@ -570,14 +675,26 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       { request_params: { spec_min_p: { nested: true } } },
       { tuning: "strata_auto" },
       { tuning: "splash_auto" },
+      { tuning: "llama_cpp_auto" },
+      { tuning: "mlx_lm_auto" },
+      { tuning: "vllm_auto" },
       { tuning: {} },
       { tuning: { source: "unknown_tuner" } },
       { tuning: { source: "strata_auto", answer_class: "approx" } },
       { tuning: { source: "splash_auto", answer_class: "approx" } },
+      { tuning: { source: "llama_cpp_auto", answer_class: "approx" } },
+      { tuning: { source: "mlx_lm_auto", answer_class: "approx" } },
+      { tuning: { source: "vllm_auto", answer_class: "approx" } },
       { tuning: { source: "strata_auto", mode: "ultra" } },
       { tuning: { source: "splash_auto", mode: "ultra" } },
+      { tuning: { source: "llama_cpp_auto", mode: "ultra" } },
+      { tuning: { source: "mlx_lm_auto", mode: "ultra" } },
+      { tuning: { source: "vllm_auto", mode: "ultra" } },
       { tuning: { source: "strata_auto", gain_pct: -100.1 } },
       { tuning: { source: "splash_auto", gain_pct: 10000.1 } },
+      { tuning: { source: "llama_cpp_auto", gain_pct: -100.1 } },
+      { tuning: { source: "mlx_lm_auto", gain_pct: 10000.1 } },
+      { tuning: { source: "vllm_auto", gain_pct: -100.1 } },
       { tuning: { source: "strata_auto", gain_pct: 10000.1 } },
       { tuning: { source: "strata_auto", gain_pct: Number.NaN } },
       { tuning: { source: "strata_auto", gain_pct: "8.4" } },
