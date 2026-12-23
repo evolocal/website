@@ -132,14 +132,14 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
       </SearchStage>
 
       {activeLoadError ? (
-        <div className="mt-rel-section border-b border-rule pb-rel-section">
+        <div className="mt-rel-section">
           <p className="text-sm text-red">{activeLoadError}</p>
           <Button size="sm" onClick={retryLoad} className="mt-rel-group">
             {t.common.retryLoadIndex}
           </Button>
         </div>
       ) : isLoading ? (
-        <p className="mt-rel-section border-b border-rule pb-rel-section text-sm text-ink-3">
+        <p className="mt-rel-section text-sm text-ink-3">
           {t.search.loadingIndex}
         </p>
       ) : result === null ? (
@@ -178,7 +178,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
                     title={post.title}
                     wrap
                     leading={
-                      <span className="shrink-0 font-mono text-xs leading-6 tracking-[0.08em] text-seal">
+                      <span className="shrink-0 font-mono text-xs leading-6 text-ink-3">
                         {formatIssueNumber(post.issueNumber)}
                       </span>
                     }

@@ -1,4 +1,4 @@
-import { ArrowRight, ChartNoAxesColumn } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { VantageCloud } from "@/components/landing/vantage-cloud";
@@ -29,7 +29,7 @@ export function LandingHero({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {
               {t.exploreDirectory} <ArrowRight aria-hidden />
             </Link>
             <Link href={asRoute(localizePath("/benchmarks", locale))} className="v-btn v-btn--line">
-              <ChartNoAxesColumn aria-hidden /> {t.benchmarks}
+              {t.benchmarks}
             </Link>
           </div>
         </div>

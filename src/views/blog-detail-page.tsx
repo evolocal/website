@@ -140,7 +140,7 @@ export async function BlogPostPageView({
         <header data-header-banner className="blog-header">
           <div className="blog-header__top">
             <nav aria-label={t.breadcrumbAria}>
-              <ol className="flex flex-wrap items-center gap-rel-atomic font-mono text-xs leading-5 text-ink-3">
+              <ol className="flex flex-wrap items-center gap-rel-atomic text-[13px] leading-5 text-ink-3">
                 <li>
                   <Link href={asRoute(blogPath)} className="hover:text-ink">
                     {t.headingTitle}
@@ -189,7 +189,7 @@ export async function BlogPostPageView({
 
             {post.tags.length > 0 && (
               <div className="blog-header__tags" aria-label={t.tagsAria}>
-                <TagList items={post.tags} max={post.tags.length} tone="neutral" />
+                <TagList items={post.tags} max={post.tags.length} tone="neutral" variant="plain" className="gap-x-rel-group" />
               </div>
             )}
           </div>
@@ -236,7 +236,7 @@ export async function BlogPostPageView({
                       href={asRoute(localizePath(`/blog/${older.slug}`, locale))}
                       className="blog-pager__card group"
                     >
-                      <span className="block font-mono text-[11px] leading-4 tracking-[0.14em] text-ink-3">
+                      <span className="block text-[13px] leading-5 text-ink-3">
                         {t.olderPost} · {formatIssueNumber(older.issueNumber)}
                       </span>
                       <span className="mt-rel-tight block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">
@@ -252,7 +252,7 @@ export async function BlogPostPageView({
                       href={asRoute(localizePath(`/blog/${newer.slug}`, locale))}
                       className="blog-pager__card blog-pager__card--next group"
                     >
-                      <span className="block font-mono text-[11px] leading-4 tracking-[0.14em] text-ink-3">
+                      <span className="block text-[13px] leading-5 text-ink-3">
                         {t.newerPost} · {formatIssueNumber(newer.issueNumber)}
                       </span>
                       <span className="mt-rel-tight block text-sm leading-6 text-ink group-hover:text-seal group-hover:underline">

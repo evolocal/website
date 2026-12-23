@@ -69,8 +69,8 @@ export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?:
   return (
     <section className="page-container pt-4 pb-10 sm:pt-8 lg:pt-10 lg:pb-14">
       <JsonLd data={datasetLd} />
-      <header className="@container mb-3 grid gap-2 sm:mb-5 sm:gap-4 lg:grid-cols-2 lg:gap-0">
-        <div className="self-start lg:border-e lg:border-rule-strong lg:py-4 lg:pe-8">
+      <header className="@container mb-rel-section grid gap-rel-section lg:mb-rel-chapter lg:grid-cols-2 lg:gap-rel-band">
+        <div className="self-start">
           <h1 className="text-[28px] leading-[1.2] font-normal tracking-[-0.02em] text-balance text-ink sm:text-[36px]">
             {t.heading}
           </h1>
@@ -82,14 +82,14 @@ export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?:
               href={asRoute(localizePath("/me", locale))}
               variant="outline"
               size="sm"
-              className="gap-rel-atomic border-rule-strong text-xs tracking-normal text-ink normal-case hover:border-ink"
+              className="gap-rel-atomic"
             >
               <span>{messages.toolbar.manageSubmissions}</span>
               <ArrowUpRight aria-hidden="true" size={14} strokeWidth={1.5} />
             </ButtonLink>
             <Link
               href={asRoute(localizePath("/benchmarks/pelican", locale))}
-              className="inline-flex h-8 shrink-0 items-center font-mono text-xs text-ink-3 no-underline transition-colors duration-150 hover:text-seal hover:underline"
+              className="inline-flex h-8 shrink-0 items-center text-sm text-ink-2 no-underline transition-colors duration-150 hover:text-seal hover:underline"
             >
               {t.pelicanLink}
             </Link>

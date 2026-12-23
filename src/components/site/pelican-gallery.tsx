@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import { Button } from "@/components/ui/button";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { LightboxDialog } from "@/components/ui/lightbox-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Locale } from "@/lib/i18n/config";
@@ -64,7 +63,7 @@ function GalleryCard({
   const caption = artworkCaption(row, meta);
   const verifiedDate = row.verified_at.slice(0, 10);
   return (
-    <li className="row-span-4 grid grid-rows-[subgrid] border-b border-e border-rule">
+    <li className="row-span-4 grid grid-rows-[subgrid] gap-y-0">
       <button
         type="button"
         onClick={(event) => onOpen(row, event.currentTarget)}
@@ -81,7 +80,7 @@ function GalleryCard({
           className="h-full w-full object-contain"
         />
       </button>
-      <div className="border-t border-rule px-inset-nested-sm pt-inset-nested-sm pb-rel-tight">
+      <div className="pt-inset-nested-sm pb-rel-tight">
         <ModelIdentity
           artifactId={row.artifact_id}
           title={meta?.title}
@@ -94,14 +93,14 @@ function GalleryCard({
           locale={locale}
         />
       </div>
-      <p className="px-inset-nested-sm pb-rel-tight font-mono text-[11px] leading-relaxed text-ink-3">
+      <p className="pb-rel-tight text-xs leading-relaxed text-ink-3">
         {row.hardware_label}
         <br />
         {row.engine} · {row.backend}
-        {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
+        {row.reasoning_mode === "on" && <> · {t.reasoningOn}</>}
         {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
       </p>
-      <p className="flex items-baseline justify-between gap-rel-tight self-end px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] text-ink-3">
+      <p className="flex items-baseline justify-between gap-rel-tight self-end pt-rel-atomic text-xs text-ink-3">
         {row.submitter_login ? (
           <Link
             href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
@@ -116,7 +115,7 @@ function GalleryCard({
           className="inline-flex shrink-0 items-center gap-rel-atomic tabular-nums"
           title={t.verifiedDate(verifiedDate)}
         >
-          <Check aria-hidden="true" size={12} strokeWidth={1.5} className="text-seal" />
+          <Check aria-hidden="true" size={12} strokeWidth={1.5} />
           <time dateTime={verifiedDate}>{verifiedDate}</time>
         </span>
       </p>
@@ -126,11 +125,11 @@ function GalleryCard({
 
 function GallerySkeleton() {
   return (
-    <ul aria-hidden className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
+    <ul aria-hidden className="grid grid-cols-2 gap-x-rel-cluster gap-y-rel-section sm:grid-cols-3 lg:grid-cols-4">
       {Array.from({ length: 8 }, (_, index) => (
-        <li key={index} className="border-b border-e border-rule">
+        <li key={index}>
           <Skeleton className="aspect-square w-full" />
-          <div className="space-y-2 border-t border-rule px-inset-nested-sm py-inset-nested-sm">
+          <div className="space-y-2 py-inset-nested-sm">
             <Skeleton className="h-4 w-4/5" />
             <Skeleton className="h-3 w-3/5" />
           </div>
@@ -220,13 +219,13 @@ export function PelicanGallery({
 
   if (status === "unconfigured") {
     return (
-      <div className="border-y border-rule py-6 text-sm text-ink-2">
+      <div className="py-6 text-sm text-ink-2">
         {t.unconfigured}
       </div>
     );
   }
   if (status === "error") {
-    return <div className="border border-red bg-red-tint p-4 text-sm text-red">{displayError}</div>;
+    return <div className="bg-red-tint p-4 text-sm text-red">{displayError}</div>;
   }
   if (status === "loading") {
     return (
@@ -238,7 +237,7 @@ export function PelicanGallery({
   }
   if (rows.length === 0) {
     return (
-      <div className="border-y border-rule py-8 text-sm leading-relaxed text-ink-2 text-pretty">
+      <div className="py-8 text-sm leading-relaxed text-ink-2 text-pretty">
         {t.empty}
       </div>
     );
@@ -265,23 +264,20 @@ export function PelicanGallery({
 
   return (
     <div>
-      <p className="mb-3 font-mono text-xs text-ink-3">
+      <p className="mb-rel-cluster text-[13px] text-ink-3">
         {t.countSummary(total ?? rows.length)}
       </p>
-      <div className="relative">
-        <CropMarks />
-        <ul className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
-          {rows.map((row) => (
-            <GalleryCard
-              key={artworkKey(row)}
-              row={row}
-              meta={metaOf(row)}
-              onOpen={openArtwork}
-              locale={locale}
-            />
-          ))}
-        </ul>
-      </div>
+      <ul className="grid grid-cols-2 gap-x-rel-cluster gap-y-rel-section sm:grid-cols-3 lg:grid-cols-4">
+        {rows.map((row) => (
+          <GalleryCard
+            key={artworkKey(row)}
+            row={row}
+            meta={metaOf(row)}
+            onOpen={openArtwork}
+            locale={locale}
+          />
+        ))}
+      </ul>
       {displayError && <p className="mt-4 text-sm text-red">{displayError}</p>}
       {!done && (
         <div className="mt-6 flex justify-center">
@@ -311,7 +307,6 @@ export function PelicanGallery({
           canvas
           zoomable
           showOpenExternal={activeSources.length === 1 && Boolean(activePrimarySource?.url)}
-          cropMarks
           locale={locale}
           labels={activeOpenExternalLabel ? { openExternal: activeOpenExternalLabel } : undefined}
           onClose={closeArtwork}

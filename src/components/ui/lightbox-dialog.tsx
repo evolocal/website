@@ -3,7 +3,6 @@
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { CropMarks } from "@/components/ui/crop-marks";
 import { IconButton, IconButtonAnchor } from "@/components/ui/icon-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
@@ -46,7 +45,6 @@ export interface LightboxDialogProps {
   canvas?: boolean;
   zoomable?: boolean;
   showOpenExternal?: boolean;
-  cropMarks?: boolean;
   locale?: Locale;
   labels?: LightboxLabels;
   onImageError?: (item: LightboxImageItem, index: number) => void;
@@ -66,7 +64,6 @@ export function LightboxDialog({
   canvas = false,
   zoomable = false,
   showOpenExternal = false,
-  cropMarks = false,
   locale: explicitLocale,
   labels,
   onImageError,
@@ -204,8 +201,6 @@ export function LightboxDialog({
       className="fixed inset-0 m-0 h-dvh max-h-dvh w-screen max-w-screen overflow-hidden border-0 bg-scrim p-inset-nested-sm text-ink backdrop:bg-transparent open:flex open:items-center open:justify-center sm:p-inset-plate"
     >
       <div className="relative flex max-h-full w-fit max-w-full flex-col border border-rule-strong bg-paper sm:max-w-[min(94vw,90rem)]">
-        {cropMarks && <CropMarks />}
-
         <div className="flex min-h-11 shrink-0 items-center justify-between gap-rel-cluster border-b border-rule px-inset-nested-sm py-inset-row-compact-y sm:px-inset-nested">
           <div className="flex min-w-0 items-baseline gap-rel-group">
             {total > 1 && (

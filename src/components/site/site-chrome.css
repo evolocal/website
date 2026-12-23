@@ -63,7 +63,6 @@
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   border-bottom-color: color-mix(in oklab, var(--vc-rule) 65%, transparent);
-  box-shadow: var(--floating-shadow);
 }
 
 .v-nav[data-floating="enter-from"] {
@@ -230,7 +229,6 @@
   font-size: 1rem;
   color: var(--vc-ink);
   text-decoration: none;
-  border-bottom: 1px solid var(--vc-rule);
 }
 
 /* Editorial multi-column footer + interactive stippled giant wordmark */
@@ -327,8 +325,6 @@
   justify-content: space-between;
   gap: var(--space-rel-cluster);
   margin-top: var(--space-11);
-  padding-top: var(--space-5);
-  border-top: 1px solid color-mix(in oklab, var(--vc-rule) 65%, transparent);
 }
 
 .v-footer__copy {
@@ -350,22 +346,18 @@
   width: 36px;
   height: 36px;
   border-radius: 0;
-  border: 1px solid var(--vc-rule-2);
+  border: 0;
   background: transparent;
   color: var(--vc-ink-2);
   text-decoration: none;
   transition:
     color 140ms var(--vc-ease),
-    border-color 140ms var(--vc-ease),
-    background-color 140ms var(--vc-ease),
-    transform 160ms var(--vc-ease);
+    background-color 140ms var(--vc-ease);
 }
 
 .v-footer__icon-btn:hover {
   color: var(--vc-ink);
-  border-color: var(--vc-ink);
   background: var(--vc-paper-2);
-  transform: translateY(-1px);
 }
 
 .v-footer__wordmark-shell {

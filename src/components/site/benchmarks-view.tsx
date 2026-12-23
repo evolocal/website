@@ -373,7 +373,7 @@ export function BenchmarksView({
   }, [pageScrollbarActions, query, activeRowsByKey, locale, tableKey]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-rel-section">
       <SearchParamsSync onChange={handleQueryString} />
       <BenchmarksSummaryBar
         summary={summary}
@@ -413,10 +413,10 @@ export function BenchmarksView({
         aria-labelledby={benchmarkTabId(tab)}
       >
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-          <h2 className="text-[22px] font-normal leading-[28px] tracking-[-0.02em] text-ink">
+          <h2 className="text-[22px] font-medium leading-[28px] tracking-[-0.02em] text-ink">
             {t.tabs.items[tab].title}
           </h2>
-          <span className="font-mono text-xs tracking-[0.08em] text-ink-3">
+          <span className="text-[13px] text-ink-3">
             {t.table.formatRowCount(tab, activeSorted.length)}
             {groupBy !== "none" && ` · ${t.table.formatGroupCount(groupBy, activeGroups.length)}`}
           </span>
@@ -427,12 +427,12 @@ export function BenchmarksView({
         ) : (
           <>
             {isCommunityTab && loadedTotal > loadedCount && (
-              <p className="mb-3 border-s-2 border-amber ps-3 text-xs text-ink-2">
+              <p className="mb-3 text-[13px] text-amber">
                 {t.community.partialLoadedNotice(loadedTotal, loadedCount)}
               </p>
             )}
             {activeGroups.length === 0 ? (
-              <div className="border-y border-rule py-8 text-sm text-ink-2">
+              <div className="py-8 text-sm text-ink-2">
                 {t.tabs.items[tab].empty}
                 {hasFilters && (
                   <button

@@ -30,6 +30,7 @@ export function OsScoreCell({
 }) {
   return (
     <MetricBar
+      tone="muted"
       rate={score?.passRate ?? null}
       passed={score?.passed ?? null}
       total={score?.total ?? null}
@@ -56,7 +57,7 @@ export function OsInlineBreakdown({
     return (
       <dl
         className={cn(
-          "flex w-28 flex-col gap-rel-atomic font-mono text-[11px] leading-tight tabular-nums",
+          "flex w-28 flex-col gap-rel-atomic font-mono text-xs leading-tight tabular-nums",
           className,
         )}
       >
@@ -80,7 +81,7 @@ export function OsInlineBreakdown({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic font-mono text-[11px] tabular-nums text-ink-3",
+        "flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic font-mono text-xs tabular-nums text-ink-3",
         className,
       )}
     >
@@ -119,7 +120,7 @@ export function OsMobileGrid({
   return (
     <dl
       className={cn(
-        "mt-rel-group grid grid-cols-3 gap-rel-group border-t border-rule pt-rel-group font-mono tabular-nums",
+        "mt-rel-group grid grid-cols-3 gap-rel-group font-mono tabular-nums",
         className,
       )}
     >
@@ -127,9 +128,10 @@ export function OsMobileGrid({
         const entry = normalized?.[platform.key];
         return (
           <div key={platform.key} className="min-w-0">
-            <dt className="text-[11px] tracking-[0.08em] text-ink-3">{platform.label}</dt>
+            <dt className="text-xs text-ink-3">{platform.label}</dt>
             <dd className="mt-rel-atomic">
               <MetricBar
+                tone="muted"
                 rate={entry?.passRate ?? null}
                 passed={entry?.passed ?? null}
                 total={entry?.total ?? null}

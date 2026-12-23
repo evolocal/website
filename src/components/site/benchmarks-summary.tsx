@@ -13,7 +13,6 @@ function Stat({
   value,
   note,
   title,
-  accent = false,
   compactMobile = false,
 }: {
   label: string;
@@ -21,18 +20,11 @@ function Stat({
   value: ReactNode;
   note: ReactNode;
   title?: string;
-  accent?: boolean;
   compactMobile?: boolean;
 }) {
   return (
-    <div
-      className={
-        compactMobile
-          ? "min-w-0 bg-paper px-3 py-inset-nested sm:px-5"
-          : "min-w-0 bg-paper px-inset-nested py-inset-nested sm:px-5"
-      }
-    >
-      <dt className="truncate font-mono text-[11px] tracking-[0.12em] text-ink-3">
+    <div className="min-w-0">
+      <dt className="truncate text-[13px] leading-5 text-ink-2">
         {mobileLabel ? (
           <>
             <span className="sm:hidden">{mobileLabel}</span>
@@ -43,11 +35,11 @@ function Stat({
         )}
       </dt>
       <dd
-        className={`mt-rel-tight flex items-baseline font-mono leading-8 tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} ${accent ? "text-seal" : "text-ink"}`}
+        className={`mt-rel-atomic flex items-baseline font-mono leading-8 tabular-nums ${compactMobile ? "text-lg sm:text-2xl" : "text-2xl"} text-ink`}
       >
         {value}
       </dd>
-      <p className={`mt-rel-atomic truncate text-ink-2 ${compactMobile ? "text-[11px] sm:text-xs" : "text-xs"}`} title={title}>
+      <p className={`mt-rel-atomic truncate text-xs text-ink-3`} title={title}>
         {note}
       </p>
     </div>
@@ -127,7 +119,7 @@ export function BenchmarksSummaryBar({
 
   return (
     <div>
-      <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-x-rel-block gap-y-rel-block sm:grid-cols-3 xl:grid-cols-6">
         <Stat
           label={t.totalRunsLabel}
           value={summary.totalRuns ?? "—"}
@@ -142,7 +134,6 @@ export function BenchmarksSummaryBar({
         />
         <Stat
           label={t.bestPassLabel}
-          accent
           value={summary.bestPass ? `${(summary.bestPass.rate * 100).toFixed(1)}%` : "—"}
           note={pass.note}
           title={pass.title}
@@ -186,7 +177,7 @@ export function BenchmarksSummaryBar({
         />
       </dl>
       {showOsOps && (
-        <dl className="grid grid-cols-3 gap-px border-b border-rule-strong bg-rule">
+        <dl className="mt-rel-block grid grid-cols-3 gap-x-rel-block">
           {OS_OPS_PLATFORMS.map((platform) => {
             const best = summary.bestOsPass[platform.key];
             const bestNote = leaderNote(best, t.noRecords, locale);
@@ -195,7 +186,6 @@ export function BenchmarksSummaryBar({
                 key={platform.key}
                 label={osOpsT.summaryTopLabels[platform.key]}
                 mobileLabel={platform.label}
-                accent={Boolean(best)}
                 compactMobile
                 value={best ? `${(best.rate * 100).toFixed(1)}%` : "—"}
                 note={bestNote.note}

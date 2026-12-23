@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Download, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, Star } from "lucide-react";
 import Link from "next/link";
 
 import { BenchmarksAgentSkillBar } from "@/components/site/benchmarks-agent-skill";
@@ -20,7 +20,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
   return (
     <aside
       aria-labelledby="inferyard-guide"
-      className="min-w-0 border-t border-rule pt-2 lg:border-t-0 lg:pt-0 lg:ps-8"
+      className="min-w-0"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="tool-logo-trigger flex min-w-0 items-center gap-2 sm:gap-3">
@@ -33,7 +33,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
               href={INFERYARD_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="block font-mono text-xs break-all text-seal no-underline hover:underline max-[360px]:text-[11px] max-[340px]:text-[10px]"
+              className="block text-[13px] break-all text-ink-3 no-underline hover:underline max-[360px]:text-[11px] max-[340px]:text-[10px]"
             >
               {INFERYARD_REPO_URL.replace("https://", "")}
               <span className="sr-only">{t.opensInNewTabSr}</span>
@@ -65,7 +65,6 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           variant="solid"
           className="h-11 gap-rel-tight tracking-normal normal-case lg:h-9"
         >
-          <Download size={16} strokeWidth={1.5} aria-hidden />
           <span>
             {t.downloadPrefix}
             <span className="max-sm:sr-only">{t.downloadProductSr}</span>
@@ -74,13 +73,13 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
         </InferYardDownloadButton>
         <Link
           href={asRoute(localizePath("/tools/inferyard", locale))}
-          className="flex min-h-11 w-fit items-center gap-rel-atomic whitespace-nowrap text-[13px] text-seal no-underline underline-offset-4 hover:underline lg:min-h-9"
+          className="flex min-h-11 w-fit items-center gap-rel-atomic whitespace-nowrap text-[13px] text-ink-2 no-underline underline-offset-4 hover:underline lg:min-h-9"
         >
           <span>{t.projectDetails}</span>
           <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
         </Link>
         <details className="group col-span-2 sm:col-span-1 lg:col-span-2 xl:col-span-1">
-          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-rel-atomic text-[13px] text-seal underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-rel-atomic text-[13px] text-ink-2 underline-offset-4 hover:underline lg:min-h-9 [&::-webkit-details-marker]:hidden">
             {t.howToSummary}
             <ChevronDown
               size={15}
@@ -90,12 +89,11 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
             />
           </summary>
           <div className="flex justify-end pt-4">
-            <div className="w-[100cqw] shrink-0 border-t border-rule pt-4">
+            <div className="w-[100cqw] shrink-0 pt-rel-tight">
               <ol className="grid gap-4 text-sm leading-relaxed text-pretty text-ink-2 md:grid-cols-3 md:gap-8">
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="me-2 font-mono text-xs text-seal">01</span>
-                    {t.step1Title}
+                    1. {t.step1Title}
                   </h3>
                   {t.step1BeforeCode}
                   <code className="font-mono text-[13px] whitespace-nowrap text-ink">inferyard-studio</code>
@@ -109,8 +107,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="me-2 font-mono text-xs text-seal">02</span>
-                    {t.step2Title}
+                    2. {t.step2Title}
                   </h3>
                   {t.step2BeforeNav}
                   <span className="whitespace-nowrap">{t.step2Nav}</span>
@@ -120,8 +117,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
                 </li>
                 <li>
                   <h3 className="mb-1 text-[15px] text-ink">
-                    <span aria-hidden className="me-2 font-mono text-xs text-seal">03</span>
-                    {t.step3Title}
+                    3. {t.step3Title}
                   </h3>
                   {t.step3BeforeAction}
                   <span className="whitespace-nowrap text-ink">{t.step3Action}</span>
@@ -142,7 +138,7 @@ export function InferYardGuide({ locale = DEFAULT_LOCALE }: { locale?: Locale })
           </div>
         </details>
       </div>
-      <InferYardPlatformLinks locale={locale} className="mt-2 font-mono text-xs leading-5 text-ink-3" />
+      <InferYardPlatformLinks locale={locale} className="mt-rel-tight text-[13px] leading-5 text-ink-3" />
       <BenchmarksAgentSkillBar locale={locale} />
     </aside>
   );

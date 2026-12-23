@@ -4,8 +4,6 @@ import { ArrowUpRight, Star } from "lucide-react";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { platformSummary, shortLicense } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
-import { CropMarks } from "@/components/ui/crop-marks";
-import { Tag } from "@/components/ui/tag";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { localizePath } from "@/lib/i18n/routing";
@@ -62,11 +60,10 @@ export function CommunityToolSpotlight({
     <section
       aria-label={t.ariaLabel}
       className={cn(
-        "relative mt-7 border border-ink p-inset-surface",
-        hasDetailPage && "group transition-colors duration-150 hover:bg-surface-hover",
+        "relative mt-rel-block bg-surface-hover p-inset-surface",
+        hasDetailPage && "group transition-colors duration-150 hover:bg-surface-selected",
       )}
     >
-      <CropMarks />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
         <div className="tool-logo-trigger flex min-w-0 items-start gap-rel-cluster">
           <ToolLogo slug={item.slug} name={item.name} size="lg" eager />
@@ -84,9 +81,8 @@ export function CommunityToolSpotlight({
                   item.name
                 )}
               </h2>
-              <Tag tone="solid">{t.badge}</Tag>
-              <span className="font-mono text-xs leading-5 tracking-[0.06em] text-seal">
-                {t.openSourcePrefix} · {shortLicense(item.license)}
+              <span className="text-[13px] leading-5 text-ink-2">
+                {t.badge} · {t.openSourcePrefix} · {shortLicense(item.license)}
               </span>
             </div>
 
@@ -94,17 +90,14 @@ export function CommunityToolSpotlight({
               {item.tagline}
             </p>
 
-            <ul className="mt-rel-group flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic font-mono text-xs leading-5 text-ink-3">
+            <ul className="mt-rel-group flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic text-[13px] leading-5 text-ink-2">
               <li>{platformSummary(item.platforms, 3, locale)}</li>
               {t.pillars.map((pillar) => (
-                <li key={pillar} className="inline-flex items-center gap-rel-atomic">
-                  <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
-                  <span>{pillar}</span>
-                </li>
+                <li key={pillar}>{pillar}</li>
               ))}
               {item.stars !== null && (
                 <li className="inline-flex items-center gap-rel-atomic text-ink-2 tabular-nums">
-                  <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
+                  <Star className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
                   <span>{item.stars.toLocaleString("en-US")}</span>
                 </li>
               )}

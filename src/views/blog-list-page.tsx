@@ -4,10 +4,9 @@ import type { Metadata } from "next";
 
 import "@/components/blog/blog-layout.css";
 import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { Tag, TagList } from "@/components/ui/tag";
+import { TagList } from "@/components/ui/tag";
 import { formatFullDate, formatShortDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -74,7 +73,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
       />
 
       {!lead ? (
-        <div className="mt-8 border-b border-rule py-10">
+        <div className="mt-8 py-10">
           <p className="font-display text-xl leading-snug">{t.emptyTitle}</p>
           <p className="mt-2 max-w-[54ch] text-sm leading-relaxed text-ink-2">
             {t.emptyLeadBefore}
@@ -90,11 +89,9 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
         </div>
       ) : (
         <>
-          <article className="group relative mt-8 border border-rule-strong p-inset-plate transition-colors duration-150 hover:bg-surface-hover">
-            <CropMarks />
-
+          <article className="group relative mt-rel-section">
             <div className="flex flex-wrap items-baseline gap-x-rel-cluster gap-y-rel-tight">
-              <h2 className="font-display text-[24px] leading-[1.22] font-semibold tracking-[-0.02em] text-balance sm:text-[30px]">
+              <h2 className="font-display text-[24px] leading-[1.22] tracking-[-0.02em] text-balance sm:text-[30px]">
                 <Link
                   href={asRoute(localizePath(`/blog/${lead.slug}`, locale))}
                   className="rounded-none text-ink transition-colors group-hover:text-seal group-hover:underline focus-visible:outline-offset-4 after:absolute after:inset-0 after:content-['']"
@@ -102,15 +99,16 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
                   {lead.title}
                 </Link>
               </h2>
-              <Tag tone="seal">{formatIssueNumber(lead.issueNumber)}</Tag>
             </div>
 
-            <p className="mt-rel-group text-pretty text-base leading-relaxed text-ink-2">{lead.summary}</p>
+            <p className="mt-rel-group max-w-[72ch] text-pretty text-base leading-relaxed text-ink-2">{lead.summary}</p>
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic font-mono text-xs leading-5 tracking-[0.06em] text-ink-3">
+            <div className="mt-rel-cluster flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic text-[13px] leading-5 text-ink-3">
               <span className="relative z-10">
                 {leadAuthor ? <BlogAuthorPopover author={leadAuthor} locale={locale} /> : lead.author}
               </span>
+              <span aria-hidden="true">·</span>
+              <span>{formatIssueNumber(lead.issueNumber)}</span>
               <span aria-hidden="true">·</span>
               <time dateTime={lead.publishedAt.toISOString()}>
                 {formatFullDate(lead.publishedAt, locale)}
@@ -120,16 +118,14 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
             </div>
 
             {lead.tags.length > 0 && (
-              <div className="mt-rel-block border-t border-rule pt-rel-cluster">
-                <div className="relative z-10 w-fit" aria-label={t.tagsAria}>
-                  <TagList items={lead.tags} max={3} tone="neutral" />
-                </div>
+              <div className="relative z-10 mt-rel-tight w-fit" aria-label={t.tagsAria}>
+                <TagList items={lead.tags} max={3} tone="neutral" variant="plain" className="gap-x-rel-group" />
               </div>
             )}
           </article>
 
           {rest.length > 0 && (
-            <section className="mt-14">
+            <section className="mt-rel-band">
               <SectionHeading title={t.morePosts} note={t.morePostsCount(rest.length)} />
               <ul>
                 {rest.map((post) => (
@@ -139,7 +135,7 @@ export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: 
                     title={post.title}
                     wrap
                     leading={
-                      <span className="shrink-0 font-mono text-xs leading-6 tracking-[0.08em] text-seal">
+                      <span className="shrink-0 font-mono text-xs leading-6 text-ink-3">
                         {formatIssueNumber(post.issueNumber)}
                       </span>
                     }

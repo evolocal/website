@@ -248,7 +248,7 @@ export function BenchmarkRowDetail({
   return (
     <div className="@container space-y-rel-cluster">
       <div>
-        <p className="token-label text-ink-3">{t.conditionsHeading}</p>
+        <p className="token-label text-ink">{t.conditionsHeading}</p>
         <FactGrid
           items={conditions}
           columns={3}
@@ -259,23 +259,20 @@ export function BenchmarkRowDetail({
       </div>
 
       {categories.length > 0 && (
-        <div className="border-t border-rule pt-rel-cluster">
-          <p className="token-label text-ink-3">{t.categoriesHeading}</p>
+        <div className="pt-rel-tight">
+          <p className="token-label text-ink">{t.categoriesHeading}</p>
           <dl className="mt-rel-tight grid grid-cols-2 gap-x-rel-block gap-y-rel-group @min-[36rem]:grid-cols-3 @min-[56rem]:grid-cols-6">
             {categories.map(({ key, label, score }) => (
               <div
                 key={key}
-                className={
-                  incremental
-                    ? "min-w-0 border-t border-rule pt-rel-tight"
-                    : "min-w-0 bg-surface-subtle px-inset-nested-sm py-inset-row-compact-y"
-                }
+                className="min-w-0"
               >
-                <dt className="truncate font-mono text-[11px] leading-4 tracking-[0.04em] text-ink-2">
+                <dt className="truncate text-xs leading-4 text-ink-2">
                   {label}
                 </dt>
                 <dd className="mt-rel-atomic">
                   <MetricBar
+                    tone="muted"
                     rate={score.passRate}
                     passed={score.passed}
                     total={score.total}
@@ -292,7 +289,7 @@ export function BenchmarkRowDetail({
 
       <BenchmarkLaunchBar row={row} kind={kind} locale={locale} />
 
-      <p className="border-t border-rule pt-rel-group text-xs leading-relaxed text-pretty text-ink-3">
+      <p className="text-xs leading-relaxed text-pretty text-ink-3">
         {t.summaryBoundaryNote}
       </p>
     </div>

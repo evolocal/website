@@ -61,7 +61,7 @@ export function formatRank(index: number): string {
 }
 
 export function rankClass(index: number): string {
-  return index < 3 ? "text-seal" : "text-ink-3";
+  return index < 3 ? "text-ink" : "text-ink-3";
 }
 
 export function RowIdentity({
@@ -103,7 +103,7 @@ export function ExpandToggle({
       type="button"
       aria-expanded={expanded}
       onClick={onToggle}
-      className="mt-rel-tight inline-flex cursor-pointer items-center gap-rel-atomic font-mono text-[11px] text-ink-3 transition-colors duration-150 hover:text-seal"
+      className="mt-rel-tight inline-flex cursor-pointer items-center gap-rel-atomic text-xs text-ink-3 transition-colors duration-150 hover:text-seal"
     >
       <ChevronDown
         aria-hidden="true"
@@ -152,15 +152,15 @@ export function GroupHeading({
   const label = formatGroupHeadingLabel(group, groupBy, locale);
   return (
     <div className="flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic">
-      <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{prefix}</span>
+      <span className="text-xs text-ink-3">{prefix}</span>
       <span className={`text-[15px] ${unknownHardwareGroup ? "text-ink-2" : "text-ink"}`}>
         {label}
       </span>
-      <span className="font-mono text-[11px] text-ink-3">
+      <span className="text-xs text-ink-3">
         {t.table.groupHeadingCount(group.rest.length + 1)}
       </span>
       {unknownHardwareGroup && (
-        <span className="font-mono text-[11px] text-ink-3">{t.hardware.unknownNote}</span>
+        <span className="text-xs text-ink-3">{t.hardware.unknownNote}</span>
       )}
     </div>
   );
@@ -199,7 +199,7 @@ export function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-rel-atomic tracking-[0.12em] transition-colors duration-150 hover:text-ink ${
+        className={`inline-flex cursor-pointer items-center gap-rel-atomic transition-colors duration-150 hover:text-ink ${
           isEnd ? "justify-end" : ""
         } ${active ? "text-ink" : ""}`}
       >

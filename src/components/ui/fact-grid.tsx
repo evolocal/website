@@ -39,7 +39,7 @@ export function FactItem({
 }: FactItemProps) {
   return (
     <div className={cn("min-w-0", fullWidth && "col-span-full", className)}>
-      <dt className="font-mono text-[11px] leading-4 tracking-[0.08em] text-ink-3 uppercase">
+      <dt className="text-xs leading-4 text-ink-3">
         {label}
       </dt>
       <dd

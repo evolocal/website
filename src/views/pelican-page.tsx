@@ -37,7 +37,7 @@ export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Lo
 
   return (
     <section className="page-container py-10 lg:py-14">
-      <header className="mb-8 flex flex-col gap-3 border-b border-rule-strong pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-ink sm:text-[36px] text-balance">
             {t.heading}
@@ -50,7 +50,7 @@ export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Lo
         </div>
         <Link
           href={asRoute(localizePath("/benchmarks", locale))}
-          className="shrink-0 font-mono text-xs text-ink-3 hover:text-seal"
+          className="shrink-0 text-sm text-ink-2 hover:text-seal"
         >
           {t.backToBenchmarks}
         </Link>

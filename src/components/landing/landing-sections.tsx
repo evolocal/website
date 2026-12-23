@@ -43,12 +43,8 @@ export function HardwareComparison({ locale = DEFAULT_LOCALE }: { locale?: Local
       </div>
 
       <div className="v-specimens">
-        {specimens.map((item, index) => (
+        {specimens.map((item) => (
           <article key={item.id} id={`hw-${item.id}`} className="v-hw-plate">
-            <div className="v-hw-caption">
-              <span aria-hidden>FIG. {String(index + 1).padStart(2, "0")}</span>
-              {item.architecture}
-            </div>
             <HardwareEffectPlate
               src={item.imageSrc}
               width={item.imageWidth}
@@ -60,6 +56,7 @@ export function HardwareComparison({ locale = DEFAULT_LOCALE }: { locale?: Local
               darkSettings={PLATE_SETTINGS.dark}
             />
             <h3>{item.name}</h3>
+            <p className="v-hw-caption">{item.architecture}</p>
             <p className="v-hw-summary">{item.summary}</p>
             <dl className="v-hw-specs">
               <div>

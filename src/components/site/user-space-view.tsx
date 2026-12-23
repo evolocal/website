@@ -80,7 +80,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
 
   if (!configured) {
     return (
-      <div className="border border-rule p-6 text-sm text-ink-2">
+      <div className="py-6 text-sm text-ink-2">
         {t.notConfigured}
       </div>
     );
@@ -88,7 +88,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
 
   if (!login) {
     return (
-      <div className="border border-rule p-6 text-sm text-ink-2">
+      <div className="py-6 text-sm text-ink-2">
         {t.missingLoginBefore}
         <code className="font-mono">{exampleUserHref}</code>
         {t.missingLoginMiddle}
@@ -102,19 +102,19 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
 
   if (loading) {
     return (
-      <div className="border border-rule p-6 font-mono text-xs text-ink-3">
+      <div className="py-6 text-sm text-ink-3">
         {t.loadingUser(login)}
       </div>
     );
   }
 
   if (error) {
-    return <div className="border border-red bg-red-tint p-6 text-sm text-red">{error}</div>;
+    return <div className="bg-red-tint p-6 text-sm text-red">{error}</div>;
   }
 
   if (!profile) {
     return (
-      <div className="border border-rule p-6 text-sm text-ink-2">
+      <div className="py-6 text-sm text-ink-2">
         {t.userNotFoundBefore}
         <span className="font-mono text-ink">@{login}</span>
         {t.userNotFoundAfter}
@@ -124,7 +124,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-rule-strong pb-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {profile.avatar_url && (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -133,7 +133,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
               alt={profile.github_login}
               width={56}
               height={56}
-              className="h-14 w-14 border border-rule object-cover"
+              className="h-14 w-14 object-cover"
             />
           )}
           <div>
@@ -159,7 +159,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
       </header>
 
       <section>
-        <div className="flex items-baseline justify-between border-b border-rule pb-3">
+        <div className="flex items-baseline justify-between pb-3">
           <h2 className="text-lg font-semibold text-ink">
             {t.publicSubmissionsHeading(submissions.length)}
           </h2>
@@ -178,7 +178,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
             <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
               <table className="w-full border-collapse text-start text-sm">
                 <thead>
-                  <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
+                  <tr className="border-b border-rule text-xs text-ink-3">
                     <th className="py-inset-row-y pe-4 text-start font-normal">
                       {t.columns.artifact}
                     </th>
@@ -231,6 +231,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                       </td>
                       <td className="py-inset-row-y pe-4 text-end align-top">
                         <MetricBar
+                          tone="muted"
                           rate={row.pass_rate}
                           passed={row.passed}
                           total={row.total}
@@ -259,7 +260,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
               </table>
             </ScrollArea>
 
-            <ul className="divide-y divide-rule border-b border-rule md:hidden">
+            <ul className="divide-y divide-rule md:hidden">
               {submissions.map((row) => (
                 <li key={row.id} className="py-inset-nested">
                   <div className="flex items-start justify-between gap-rel-group">
@@ -275,6 +276,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                     </div>
                     <div className="shrink-0 text-end">
                       <MetricBar
+                        tone="muted"
                         rate={row.pass_rate}
                         passed={row.passed}
                         total={row.total}
@@ -340,7 +342,7 @@ export function UserSpaceView({ locale: explicitLocale }: { locale?: Locale } = 
   return (
     <Suspense
       fallback={
-        <div className="border border-rule p-6 font-mono text-xs text-ink-3">
+        <div className="py-6 text-sm text-ink-3">
           {t.loadingSpace}
         </div>
       }

@@ -1,12 +1,8 @@
 .v-entries__list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-rel-section);
   list-style: none;
-  border-block: 1px solid var(--rule-strong);
-}
-
-.v-entries li + li {
-  border-left: 1px solid var(--rule);
 }
 
 .v-entries__link {
@@ -15,16 +11,9 @@
   grid-template-columns: 1fr auto;
   align-items: start;
   align-content: start;
-  padding: var(--space-inset-surface) var(--space-inset-plate);
+  padding-block: var(--space-inset-nested);
   text-decoration: none;
-  transition: background-color 150ms;
-}
-
-.vantage-root main .v-diagram {
-  width: 66px;
-  height: 48px;
-  stroke-width: 1.25;
-  color: var(--seal);
+  transition: color 150ms;
 }
 
 .v-entries__arrow {
@@ -32,7 +21,10 @@
   transition: transform 150ms;
 }
 
-.v-entries__name,
+.v-entries__arrow {
+  grid-area: 1 / 2;
+}
+
 .v-entries__detail {
   grid-column: 1 / -1;
 }
@@ -40,7 +32,6 @@
 .v-entries__name {
   font-size: 1.25rem;
   font-weight: 500;
-  margin-top: var(--space-rel-cluster);
 }
 
 .v-entries__detail {
@@ -51,7 +42,6 @@
 }
 
 .v-entries__link:is(:hover, :focus-visible) {
-  background: color-mix(in oklab, var(--seal) 5%, transparent);
   color: var(--seal);
 }
 
@@ -68,8 +58,7 @@
   padding-block: var(--space-24) var(--space-18);
 }
 
-.v-section-head,
-.v-hw-caption {
+.v-section-head {
   display: flex;
   align-items: center;
   gap: var(--space-rel-block);
@@ -100,30 +89,16 @@
 }
 
 .v-hw-caption {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  justify-content: space-between;
-  border-top: 1px solid var(--ink);
-  padding-block: var(--space-inset-row-y);
-}
-
-.v-hw-caption span {
-  color: var(--seal);
-  font-family: var(--font-mono);
-  letter-spacing: 0.06em;
+  margin-top: var(--space-rel-atomic);
+  color: var(--ink-3);
+  font-size: 0.875rem;
 }
 
 .v-hw-figure {
   position: relative;
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  background: var(--grid), color-mix(in oklab, var(--seal) 3%, var(--paper));
-  background-size: 32px 32px;
-  background-position: center;
-}
-
-.dark .v-hw-figure {
-  background-color: var(--color-paper-2);
+  background: var(--surface-hover);
 }
 
 .v-hw-effect,
@@ -183,15 +158,13 @@
   display: grid;
   align-self: stretch;
   grid-template-rows: 1fr auto;
-  border-top: 1px solid var(--rule);
 }
 
 .v-hw-specs > div {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--space-rel-cluster);
-  border-bottom: 1px solid var(--rule);
-  padding-block: var(--space-inset-row-y);
+  padding-block: var(--space-inset-control-compact-y);
   font-size: 0.875rem;
 }
 
@@ -208,8 +181,6 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   margin-top: var(--space-18);
-  border-top: 1px solid var(--rule-strong);
-  padding-top: var(--space-rel-section);
   gap: var(--space-rel-section);
 }
 
@@ -217,8 +188,8 @@
   margin: var(--space-rel-group) 0;
 }
 
-.v-guide details {
-  border-bottom: 1px solid var(--rule);
+.v-guide details + details {
+  border-top: 1px solid var(--rule);
 }
 
 .v-guide summary {
@@ -238,7 +209,7 @@
 .v-guide summary::after {
   content: "+";
   font: 400 20px var(--font-mono);
-  color: var(--seal);
+  color: var(--ink-3);
 }
 
 .v-guide details[open] summary::after {
@@ -260,14 +231,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .v-entries li:nth-child(odd) {
-    border-left: 0;
-  }
-
-  .v-entries li:nth-child(n + 3) {
-    border-top: 1px solid var(--rule);
-  }
-
   .v-hardware {
     padding-block: var(--space-16) var(--space-12);
   }
@@ -279,16 +242,12 @@
 
   .v-hw-plate {
     grid-row: auto;
-    grid-template: auto auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: auto auto auto auto auto / minmax(0, 1fr) minmax(0, 1fr);
     gap: 0 var(--space-rel-block);
   }
 
-  .v-hw-caption {
-    grid-column: 1 / -1;
-  }
-
   .v-hw-media {
-    grid-row: 2 / span 4;
+    grid-row: 1 / span 5;
   }
 
   .v-hw-plate h3 {
@@ -297,18 +256,12 @@
 }
 
 @media (max-width: 44rem) {
-  .v-entries__link {
-    padding: var(--space-inset-surface-sm) var(--space-inset-nested-sm);
-  }
-
-  .vantage-root main .v-diagram {
-    width: 50px;
-    height: 36px;
+  .v-entries__list {
+    gap: var(--space-rel-tight) var(--space-rel-block);
   }
 
   .v-entries__name {
     font-size: 1.125rem;
-    margin-top: var(--space-rel-tight);
   }
 
   .v-entries__detail {
@@ -343,7 +296,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-rel-tight);
     margin-top: var(--space-rel-split);
-    padding-top: var(--space-5);
   }
 
   .v-guide h3 {

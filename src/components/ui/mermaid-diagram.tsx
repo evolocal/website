@@ -1,4 +1,3 @@
-import { CropMarks } from "@/components/ui/crop-marks";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
@@ -334,8 +333,7 @@ export function MermaidDiagram({
         className="article-diagram"
         aria-label={locale === "zh" ? "推理流程图" : "Inference pipeline diagram"}
       >
-        <CropMarks />
-        <div className="article-diagram__canvas dot-matrix">
+        <div className="article-diagram__canvas">
           <div className="article-pipeline">
             <TerminalBar node={inputNode} badge="IN" />
             <ArrowVertical label={orderedEdges[0]?.label} />
@@ -362,8 +360,7 @@ export function MermaidDiagram({
 
   return (
     <figure className="article-diagram" aria-label={locale === "zh" ? "流程图" : "Flowchart diagram"}>
-      <CropMarks />
-      <div className="article-diagram__canvas dot-matrix">
+      <div className="article-diagram__canvas">
         <ol className={horizontal ? "article-flow article-flow--lr" : "article-flow article-flow--td"}>
           {orderedNodes.map((node, index) => {
             const nextEdge = index < orderedNodes.length - 1 ? orderedEdges[index] : undefined;

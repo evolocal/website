@@ -201,30 +201,30 @@ export function StaticFeedView({
         />
       </div>
 
-      <div className="mt-6 flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-strong pb-2">
-        <p className="font-mono text-[13px] leading-6 text-ink-2">
+      <div className="mt-6 flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-[13px] leading-6 text-ink-2">
           {isLoadingFiltered ? t.feed.loadingIndex : t.feed.totalItems(total)}
         </p>
         <ActiveFilters chips={chips} locale={locale} />
       </div>
 
       {activeLoadError ? (
-        <div className="border-b border-rule py-8">
+        <div className="py-8">
           <p className="text-sm text-red">{activeLoadError}</p>
           <Button size="sm" onClick={retryLoad} className="mt-3">
             {t.common.retryLoadIndex}
           </Button>
         </div>
       ) : isLoadingFiltered ? (
-        <p className="border-b border-rule py-8 text-sm text-ink-3">{t.feed.filteringItems}</p>
+        <p className="py-8 text-sm text-ink-3">{t.feed.filteringItems}</p>
       ) : items.length === 0 ? (
-        <div className="border-b border-rule py-10">
+        <div className="py-10">
           <p className="font-display text-xl leading-snug">{t.feed.emptyTitle}</p>
           <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">{t.feed.emptyHint}</p>
           {chips.length > 0 && (
             <Link
               href={asRoute(feedPath)}
-              className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+              className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-rule-strong px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:border-ink hover:bg-surface-hover"
             >
               <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
               {t.common.clearFilters}
@@ -232,7 +232,7 @@ export function StaticFeedView({
           )}
         </div>
       ) : (
-        <ul className="border-t border-rule">
+        <ul>
           {items.map((item) => (
             <FeedRow key={item.id} item={item} showSummary locale={locale} />
           ))}

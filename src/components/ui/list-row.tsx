@@ -63,7 +63,7 @@ export function ListRow({
 
   return (
     // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
-    <li className={cn("group relative @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
+    <li className={cn("group relative @container border-b border-rule last:border-b-0", compact ? "py-inset-row-y" : "py-inset-nested", className)}>
       <div
         className={cn(
           "grid gap-y-rel-atomic @md:h-full",
@@ -89,7 +89,7 @@ export function ListRow({
         {hasFolio && (
           <span
             className={cn(
-              "min-w-0 font-mono text-ink-3 @md:border-s @md:border-rule @md:ps-inset-nested",
+              "min-w-0 font-mono text-ink-3 @md:ps-inset-nested",
               media && "col-start-2 @md:col-start-3 @md:row-start-1",
               compact
                 ? "text-xs leading-5 @md:w-44 @md:whitespace-normal"

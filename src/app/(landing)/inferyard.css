@@ -5,10 +5,9 @@
 .v-inferyard__grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-20);
-  padding-block: var(--space-20);
-  border-bottom: 1px solid var(--rule-strong);
+  padding-block: var(--space-24) var(--space-rel-chapter);
 }
 
 .v-inferyard__title,
@@ -37,44 +36,23 @@
 
 .v-inferyard__platforms {
   margin-top: var(--space-rel-group);
-  font: 0.8125rem/1.6 var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 
 .v-inferyard__features {
-  border-block: 1px solid var(--ink);
-}
-
-.v-inferyard__features > div {
-  padding-block: var(--space-inset-nested);
-}
-
-.v-inferyard__features > div + div {
-  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: var(--space-rel-section);
 }
 
 .v-inferyard__features dt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-rel-group);
   font-size: 1.125rem;
   font-weight: 500;
 }
 
-.v-inferyard__features svg {
-  color: var(--seal);
-}
-
-.v-inferyard__magpie {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: var(--seal);
-  mask: url("/images/platforms/magpie.svg") center / contain no-repeat;
-}
-
 .v-inferyard__features dd {
-  margin: var(--space-rel-atomic) 0 0 var(--space-8);
+  margin: var(--space-rel-atomic) 0 0;
   color: var(--ink-2);
   font-size: 0.9375rem;
   line-height: 1.7;

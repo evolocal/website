@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const tagVariants = cva(
-  "inline-flex items-center gap-rel-atomic font-mono text-xs leading-5 tracking-[0.08em] whitespace-nowrap",
+  "inline-flex items-center gap-rel-atomic text-xs leading-5 whitespace-nowrap",
   {
     variants: {
       tone: {

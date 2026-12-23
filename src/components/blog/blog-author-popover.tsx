@@ -3,7 +3,6 @@
 import { ArrowUpRight, Globe } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { CropMarks } from "@/components/ui/crop-marks";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getContentMessages } from "@/lib/i18n/messages/content";
@@ -168,8 +167,6 @@ export function BlogAuthorPopover({
 
       <div id={cardId} role="region" aria-label={t.blog.authorCardAria} className="blog-author-pop__layer">
         <div className="blog-author-pop__card">
-          <CropMarks />
-
           <div className="blog-author-pop__head">
             <span className="blog-author-pop__name">{author.name}</span>
             {author.role && <span className="blog-author-pop__role">{author.role}</span>}

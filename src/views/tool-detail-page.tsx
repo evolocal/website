@@ -9,7 +9,6 @@ import { FeedRow } from "@/components/site/feed-row";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ToolRow } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -138,7 +137,7 @@ async function ToolBody({
             label: d.factStars,
             value: (
               <span className="inline-flex items-center gap-rel-atomic">
-                <Star className="h-3.5 w-3.5 text-seal" strokeWidth={1.5} aria-hidden />
+                <Star className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
                 {tool.stars.toLocaleString("en-US")}
               </span>
             ),
@@ -180,7 +179,7 @@ async function ToolBody({
       />
 
       <nav aria-label={d.breadcrumbAria}>
-        <ol className="flex flex-wrap items-center gap-rel-atomic font-mono text-xs leading-5 text-ink-3">
+        <ol className="flex flex-wrap items-center gap-rel-atomic text-[13px] leading-5 text-ink-3">
           <li>
             <Link href={asRoute(directoryPath)} className="hover:text-ink">
               {t.directory.headingTitle}
@@ -202,12 +201,11 @@ async function ToolBody({
         </ol>
       </nav>
 
-      <header className="relative mt-9 border border-rule-strong px-inset-plate py-8 sm:py-10 lg:px-10 lg:py-12 lg:pe-40">
-        <CropMarks />
+      <header className="relative mt-rel-section pe-24 sm:pe-40">
         <VerifyStamp
           date={tool.verifiedAt}
           locale={locale}
-          className="pointer-events-none absolute -top-9 -end-2 h-24 w-24 sm:-top-11 sm:-end-11 sm:h-[132px] sm:w-[132px]"
+          className="pointer-events-none absolute end-0 -top-2 h-20 w-20 sm:h-[120px] sm:w-[120px]"
         />
         {getToolLogo(tool.slug) ? (
           <div className="tool-logo-trigger flex flex-wrap items-center gap-rel-cluster">
@@ -217,7 +215,7 @@ async function ToolBody({
                 {tool.name}
               </h1>
               {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
-                <Tag tone="solid">{d.communityBadge}</Tag>
+                <Tag>{d.communityBadge}</Tag>
               )}
             </div>
           </div>
@@ -250,42 +248,41 @@ async function ToolBody({
         </div>
       </header>
 
-      <section aria-label={d.keyFacts} className="border-b border-rule-strong py-inset-nested">
+      <section aria-label={d.keyFacts} className="mt-rel-chapter">
         <FactGrid columns={3} items={factItems} />
       </section>
 
-      <div className="mt-rel-chapter grid items-start gap-rel-chapter lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-rel-band grid items-start gap-rel-band lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-rel-chapter">
           <section>
             <SectionHeading title={d.whatItIs} />
-            <p className="mt-5 max-w-[64ch] text-[16px] leading-[1.85] text-pretty">{tool.summary}</p>
+            <p className="mt-rel-tight max-w-[64ch] text-[16px] leading-[1.85] text-pretty">{tool.summary}</p>
           </section>
 
           <section>
             <SectionHeading title={d.highlights} />
-            <ul className="mt-5 space-y-rel-group">
+            <ul className="mt-rel-tight list-disc space-y-rel-tight ps-5 marker:text-ink-3">
               {tool.highlights.map((highlight) => (
-                <li key={highlight} className="flex gap-rel-group">
-                  <span className="mt-rel-tight h-[7px] w-[7px] shrink-0 rounded-full bg-seal-pale" aria-hidden />
-                  <p className="max-w-[62ch] text-[15px] leading-[1.8] text-pretty">{highlight}</p>
+                <li key={highlight} className="max-w-[62ch] text-[15px] leading-[1.8] text-pretty">
+                  {highlight}
                 </li>
               ))}
             </ul>
           </section>
 
-          <section className="border-s-2 border-seal bg-surface-subtle px-inset-nested py-inset-nested">
-            <h2 className="font-display text-[22px] leading-7 tracking-[-0.02em]">{d.bestFor}</h2>
+          <section>
+            <SectionHeading title={d.bestFor} />
             <p className="mt-rel-tight max-w-[60ch] text-[15px] leading-relaxed text-pretty text-ink-2">
               {tool.bestFor}
             </p>
           </section>
         </div>
 
-        <aside className="space-y-rel-section">
+        <aside className="space-y-rel-chapter">
           {tool.hardwareNote && (
             <section>
               <SectionHeading title={d.hardwareRequirements} />
-              <p className="mt-rel-cluster text-sm leading-relaxed text-pretty text-ink-2">
+              <p className="mt-rel-tight text-sm leading-relaxed text-pretty text-ink-2">
                 {tool.hardwareNote}
               </p>
             </section>
@@ -293,15 +290,15 @@ async function ToolBody({
 
           <section>
             <SectionHeading title={resourcesTitle} />
-            <ul className="divide-y divide-rule border-b border-rule">
+            <ul>
               {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
                 <li>
                   <Link
                     href={asRoute(benchmarksPath)}
-                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-y text-sm text-ink no-underline transition-colors hover:text-seal"
+                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-compact-y text-sm text-ink no-underline transition-colors hover:text-seal"
                   >
                     <span className="font-medium group-hover:underline">{d.benchmarksCta}</span>
-                    <span className="inline-flex min-w-0 items-center gap-rel-atomic font-mono text-xs text-ink-3 group-hover:text-seal">
+                    <span className="inline-flex min-w-0 items-center gap-rel-atomic text-[13px] text-ink-3 group-hover:text-seal">
                       <span className="truncate">{benchmarksPath}</span>
                       <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
                     </span>
@@ -314,12 +311,12 @@ async function ToolBody({
                     href={resource.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-y text-sm text-ink no-underline transition-colors hover:text-seal"
+                    className="group flex items-baseline justify-between gap-rel-group py-inset-row-compact-y text-sm text-ink no-underline transition-colors hover:text-seal"
                   >
                     <span className="shrink-0 font-medium group-hover:underline">
                       {resource.label}
                     </span>
-                    <span className="inline-flex min-w-0 items-center gap-rel-atomic font-mono text-xs text-ink-3 group-hover:text-seal">
+                    <span className="inline-flex min-w-0 items-center gap-rel-atomic text-[13px] text-ink-3 group-hover:text-seal">
                       <span className="truncate">{formatResourceHost(resource.href)}</span>
                       <ArrowUpRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
                     </span>
@@ -335,7 +332,7 @@ async function ToolBody({
       {related.length > 0 && (
         <section className="mt-16">
           <SectionHeading title={d.relatedTools} note={category.label} />
-          <ul className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-10 sm:grid-cols-2 sm:[&>li:nth-last-child(2):nth-child(odd)]:border-b-0">
             {related.map((item) => (
               <ToolRow key={item.slug} tool={item} compact locale={locale} />
             ))}

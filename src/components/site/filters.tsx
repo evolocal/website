@@ -37,28 +37,24 @@ export interface FilterGroupData {
 function FilterGroup({ title, options, active }: FilterGroupData) {
   return (
     <div>
-      <h2 className="token-label border-b border-rule pb-rel-tight text-ink-3">{title}</h2>
+      <h2 className="token-label pb-rel-atomic text-ink">{title}</h2>
       <ul>
         {options.map((option) => {
           const isActive = option.value !== "" && active === option.value;
           return (
-            <li key={option.value || "all"} className="border-b border-rule last:border-b-0">
+            <li key={option.value || "all"}>
               <a
                 href={option.href}
                 aria-current={isActive ? "true" : undefined}
                 title={option.hint}
                 className={cn(
-                  "flex items-baseline gap-rel-tight py-inset-row-compact-y text-sm leading-6 transition-colors hover:text-seal",
-                  isActive ? "font-medium text-ink" : "text-ink-2",
+                  "flex items-baseline gap-rel-tight py-inset-control-compact-y text-sm leading-6 transition-colors hover:text-seal",
+                  isActive ? "font-medium text-seal" : "text-ink-2",
                 )}
               >
-                <span
-                  aria-hidden
-                  className={cn("h-[7px] w-[7px] shrink-0 self-center rounded-full", isActive ? "bg-seal-pale" : "bg-transparent")}
-                />
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 {option.count !== undefined && (
-                  <span className={cn("shrink-0 font-mono text-xs leading-6 tabular-nums", isActive ? "text-ink" : "text-ink-3")}>
+                  <span className={cn("shrink-0 font-mono text-xs leading-6 tabular-nums", isActive ? "text-seal" : "text-ink-3")}>
                     {option.count}
                   </span>
                 )}
@@ -99,7 +95,7 @@ export function ActiveFilters({
         <a
           key={chip.key}
           href={chip.href}
-          className="inline-flex max-w-full min-w-0 items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
+          className="inline-flex max-w-full min-w-0 items-center gap-rel-atomic bg-surface-selected px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
         >
           <span className="min-w-0 truncate">{chip.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
@@ -127,7 +123,7 @@ export function SortLinks({
           <span
             key={option.value}
             aria-current="true"
-            className="inline-flex h-8 items-center bg-ink px-inset-control-compact-x font-mono text-[13px] leading-5 text-paper"
+            className="inline-flex h-8 items-center px-inset-control-compact-x text-sm leading-5 font-medium text-ink underline decoration-ink underline-offset-8"
           >
             {option.label}
           </span>
@@ -135,7 +131,7 @@ export function SortLinks({
           <Link
             key={option.value}
             href={asRoute(option.href)}
-            className="inline-flex h-8 items-center px-inset-control-compact-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex h-8 items-center px-inset-control-compact-x text-sm leading-5 text-ink-2 transition-colors hover:text-ink"
           >
             {option.label}
           </Link>

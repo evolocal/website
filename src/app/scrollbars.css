@@ -340,7 +340,6 @@
   border-radius: 0;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--floating-shadow);
   pointer-events: none;
 }
 

@@ -127,7 +127,7 @@ function FeedbackTicketRow({
     <article
       id={`feedback-${item.id}`}
       className={`scroll-mt-24 border-t border-rule py-rel-block first:border-t-0 ${
-        highlighted ? "border-s-2 border-seal ps-inset-nested" : ""
+        highlighted ? "bg-surface-selected px-inset-nested" : ""
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-rel-cluster gap-y-rel-atomic">
@@ -186,9 +186,9 @@ function FeedbackTicketRow({
       )}
 
       {item.admin_reply && (
-        <div className="mt-rel-cluster border-s-2 border-seal bg-surface-subtle px-inset-nested py-inset-nested">
+        <div className="mt-rel-cluster bg-surface-hover px-inset-nested py-inset-nested">
           <div className="flex flex-wrap items-baseline justify-between gap-rel-tight font-mono text-xs">
-            <span className="text-seal">{t.adminReplyTitle}</span>
+            <span className="text-ink">{t.adminReplyTitle}</span>
             <span className="text-ink-3 tabular-nums">
               {item.admin_replied_by ? `@${item.admin_replied_by}` : t.maintainerFallback}
               {item.admin_replied_at ? ` · ${formatLocalizedDate(item.admin_replied_at, locale)}` : ""}
@@ -371,7 +371,7 @@ export function MyFeedbackSection({
       />
 
       {loadError ? (
-        <div role="alert" className="mt-rel-cluster border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
+        <div role="alert" className="mt-rel-cluster bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
           {t.loadFailed(loadError)}
         </div>
       ) : tickets.length === 0 ? (

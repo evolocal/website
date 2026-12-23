@@ -1,12 +1,10 @@
 ---
 name: "EvoLocal Lab"
-description: "设计年鉴的图版页：一张未涂布的近白纸，靠发丝线分区，唯一的强调色是一枚长春花蓝的骑缝章"
+description: "一份干净的目录：一张近白纸，靠留白和字号分区，唯一的强调色是长春花蓝"
 # 颜色键沿用 src/app/globals.css 里的变量名：浅色主题（:root）用原名，深色主题（.dark）带 dark- 前缀。
 # 角色对应：Primary = seal 一族，Neutral = paper / ink / rule 一族，状态 = amber / red。
 colors:
   paper: "#f5f4f6"
-  paper-warm: "#faf6f5"
-  paper-green: "#eef3ef"
   ink: "#16181a"
   ink-2: "#5c5e61"
   ink-3: "#6a6c6e"
@@ -23,8 +21,6 @@ colors:
   red-tint: "#f5ddd9"
   selection: "#dcddf3"
   dark-paper: "#121214"
-  dark-paper-warm: "#1b1719"
-  dark-paper-green: "#121a1a"
   dark-ink: "#ecebef"
   dark-ink-2: "#b7b6bf"
   dark-ink-3: "#a3a2ad"
@@ -65,11 +61,10 @@ typography:
     fontWeight: 400
     lineHeight: 1.6
   label:
-    fontFamily: "JetBrains Mono, ui-monospace, SF Mono, Menlo, Consolas, Liberation Mono, monospace, PingFang SC, Microsoft YaHei, Noto Sans SC"
-    fontSize: "12px"
-    fontWeight: 400
+    fontFamily: "Schibsted Grotesk, -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans SC, Helvetica Neue, Arial, sans-serif"
+    fontSize: "13px"
+    fontWeight: 500
     lineHeight: "20px"
-    letterSpacing: "0.08em"
 # 全站只有一档：直角。
 rounded:
   none: "0"
@@ -112,8 +107,7 @@ components:
     height: "40px"
     padding: "0 16px"
   button-outline-hover:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.ink}"
   button-ghost:
     backgroundColor: "transparent"
     textColor: "{colors.ink}"
@@ -121,7 +115,6 @@ components:
     height: "40px"
     padding: "0 16px"
   button-ghost-hover:
-    backgroundColor: "{colors.seal-tint}"
     textColor: "{colors.seal}"
   button-danger:
     textColor: "{colors.red}"
@@ -161,8 +154,7 @@ components:
     rounded: "{rounded.none}"
     padding: "4px 8px"
   pagination-current:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.seal}"
     rounded: "{rounded.none}"
     height: "36px"
     padding: "0 8px"
@@ -170,10 +162,6 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.none}"
     size: "44px"
-  plate:
-    backgroundColor: "transparent"
-    rounded: "{rounded.none}"
-    padding: "28px 24px 12px"
 ---
 
 # 设计系统：EvoLocal Lab
@@ -182,21 +170,20 @@ components:
 
 ## Overview
 
-**Creative North Star: "设计年鉴的图版页"**
+**Creative North Star: "一份干净的目录"**
 
-一张未涂布的近白纸，右上偏暖、左下偏绿。这张纸固定在视口上，所以无论页面多长，整张纸始终不中性。纸上只有墨、两级发丝线和一种强调色：长春花蓝的骑缝章。每个条目是一张"图版"——四角有套准十字，框里排着条目自己的信息，章压在角上、一半在框外，写明这条内容对照来源核实过、核实于哪个月。全站没有投影、没有圆角、没有斜体，层次全靠线：细线分行，重线分栏，墨线压住表格的上下沿和搜索框。
+一张近白纸，只有墨、灰和一种强调色：长春花蓝。层次先靠留白，再靠字号和墨色深浅，最后才用线。一条线只有在重复的行之间才有存在的理由：列表行、表格行、问答行。区块之间、标题下面、卡片四周都不画线。
 
-访客把这张纸当作一份可用的目录来读：吸顶栏里是站名、导航、搜索和主题切换；往下是分类索引带、一行图版、几条被竖向发丝线分开的清单。数据（许可证、平台、算力门槛、日期、数量）一律用等宽字，成句的中文用系统黑体，拉丁字只有自托管的 Schibsted Grotesk 400 一档字面。密度中等偏紧：行靠发丝线分隔，不靠留白块；列表行的行高是 24px，上下留 12px（紧凑型 8px），全站间距严格取 4px 倍数并遵循格式塔亲近度与嵌套包围语义（见 `src/app/spacing.css`）。
+访客把这张纸当作一份可用的目录来读：吸顶栏里是站名、导航、搜索和主题切换，往下是标题、筛选和清单。编号、日期、许可证和测量值用等宽字，说明、标签和按钮用正文字体。每一屏只有一个实心按钮，其余动作是浅描边或纯文字。
 
-深色主题是同一张纸的负片：只换 `:root` 变量在 `.dark` 下的取值，纸墨对调，章色变浅。运动只用来反馈状态：颜色过渡 150ms、按钮 100ms；带装饰性的只有骑缝章——外圈文字 25 秒转一圈。明确不用的做法：带 logo 的卡片墙、整块染色的面板容器、投影、圆角、斜体、第二种强调色。
+深色主题只换 `:root` 变量在 `.dark` 下的取值。运动只用来反馈状态：颜色过渡 150ms、按钮 100ms；带装饰性的只有骑缝章的外圈文字，25 秒转一圈。
 
 **Key Characteristics:**
-- 一张不中性的近白纸：右上偏暖、左下偏绿的两处径向色偏；深色主题是它的负片
-- 两级发丝线加墨线承担所有分区：细线分行，重线分栏，墨线压住需要分量的边界
-- 唯一强调色是长春花蓝的骑缝章，压在图版角上，一半在框外
-- 所有矩形都是直角；圆只属于章、7px 的指示点和主题切换按钮的命中区
-- 没有投影；层次靠线、实心墨块和纸面的色偏
-- 一种拉丁字（Schibsted Grotesk，仅 400 一档）；中文用系统黑体；事实与标签用 JetBrains Mono
+- 单一纸色，没有渐变、光晕和投影
+- 留白分区块，细线只分重复的行
+- 强调色只给链接、当前项、首页主按钮和骑缝章
+- 所有矩形都是直角，卡片不套卡片
+- 一种拉丁字（Schibsted Grotesk，仅 400 一档）；中文用系统黑体；数据用 JetBrains Mono
 - 列表行按自己所在容器的宽度决定数据栏放在右边还是标题下方
 - 博客正文常规块最宽 612px（博客双栏阅读模式下与配图、表格齐宽），只有对比表用满整栏
 
@@ -211,25 +198,26 @@ components:
 
 ### Do:
 
-- **Do** 用两级发丝线分区：`--rule` 分行，`--rule-strong` 分栏和框住东西；只有需要分量的边界（表格的上下沿、主要输入框）才用 `--ink`。
-- **Do** 让每个条目图版带上它的核实证据：骑缝章，或者图版里的一行"核实 + 日期"；章压在右上角，一半在框外。
-- **Do** 把事实交给等宽字：日期、数量、许可证、平台、算力门槛、字段名、导航项用 JetBrains Mono（11–13px，字距 0.04–0.16em），成句的中文留给系统黑体。
+- **Do** 先用留白分区：`--rule` 只分重复的行，`--rule-strong` 只给控件描边和表头下沿，`--ink` 只给主搜索框和键盘焦点。
+- **Do** 让每个条目详情带上核实证据：骑缝章放在标题右侧，信息栏里写“核实 + 日期”。
+- **Do** 只把编号、日期、许可证和测量值交给等宽字；字段名、说明、按钮和标签用正文字体，不加宽字距、不强制大写。
 - **Do** 让列表行随容器：数据栏放在右边还是标题下方，由行所在容器的宽度（28rem）决定，放进侧栏也不改组件。
-- **Do** 把说明放在标题的同一行：排序依据、数量、"全部"一类的出口用 12px 等宽字、灰墨，和区块标题组成一行。
-- **Do** 标题和图版名称/定位语用 `text-wrap: balance`，导读、正文段落和列表描述用 `text-wrap: pretty`；中文标题里不能拆开的短语包进不换行的跨度。
+- **Do** 把说明放在标题的同一行：排序依据、数量、“全部”一类的出口用 13px、灰墨，和区块标题组成一行。
+- **Do** 标题和定位语用 `text-wrap: balance`，导读、正文段落和列表描述用 `text-wrap: pretty`；中文标题里不能拆开的短语包进不换行的跨度。
 - **Do** 给每个交互元素两种状态：悬停变色（150ms）或变章色加下划线；键盘焦点是 2px 墨色外框（偏移 3px），文本输入是 2px 章色焦点环。
-- **Do** 图标只用 lucide 线性图标，描边 1.5，14–20px，对读屏软件隐藏，旁边带可见的文字。
+- **Do** 图标只用 lucide 线性图标，描边 1.5，14–20px，对读屏软件隐藏；只给动作和方向用，不放在每个标题或列表项前面做装饰。
 - **Do** 加载时用点阵占位，形状和要替换的内容一致；空状态用一段话讲清情况并给出下一步。
 - **Do** 深色主题只改变量的取值；新组件里只引用变量名，不写字面颜色。
 - **Do** 间距一律遵守 4px 倍数与格式塔语义 Token（`src/app/spacing.css`）：元素关系用 `rel-*`（内紧外松），容器内边距按嵌套深度用 `inset-*`（`L0 >= L1 >= L2 >= L3 >= L4`），禁止新增 `0.5`/`1.5`/`2.5`/`3.5` 或非 4px 像素/分数 `rem` 间距。
 
 ### Don't:
 
-- **Don't** 给任何矩形加圆角。圆只属于骑缝章、7px 的指示点和主题切换按钮的命中区。
-- **Don't** 用投影、发光或模糊制造层次——全站没有一处阴影。
+- **Don't** 给任何矩形加圆角。圆只属于骑缝章、表达状态的 7px 指示点和主题切换按钮的命中区。
+- **Don't** 用投影、发光、渐变、网格底纹或角标制造层次。
 - **Don't** 引入第二种强调色，或把长春花蓝铺成大面积底色；琥珀与朱红只表达状态。
 - **Don't** 用 #000 或 #fff：墨是 `--ink`，纸是 `--paper`。
-- **Don't** 做带 logo 的卡片墙或整块染色的面板容器；条目是带套准十字的图版，分区靠线。
+- **Don't** 用线框包住内容，也不在色块里再套卡片；彩色竖边、彩色顶边和标题底线都不用。
+- **Don't** 在同一屏放两个同样重的按钮；主要动作之外的都退成浅描边或文字。
 - **Don't** 用斜体，也不要给拉丁字换更粗的字重——字体只自托管了 400 一档，`strong` 里的仿粗是唯一的例外。
 - **Don't** 在标题的上方另起一行小标签；等宽字的小标签只作为一组或一栏的标题出现（筛选组、页脚栏目、"本文小节"）。
 - **Don't** 在骑缝章或公开文案里写"人工""签字""审核人"；只写"核实"和日期。

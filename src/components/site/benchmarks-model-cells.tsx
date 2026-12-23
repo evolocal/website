@@ -1,5 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
-
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
@@ -67,11 +65,9 @@ function PlatformLinks({
             target="_blank"
             rel="noopener noreferrer"
             title={t.platformTitle(labels.full, src.repo)}
-            className="inline-flex items-center gap-rel-atomic font-mono text-[11px] leading-4 text-ink-3 no-underline transition-colors duration-150 hover:text-seal hover:underline"
+            className="inline-flex items-center gap-rel-atomic text-xs leading-4 text-ink-3 no-underline transition-colors duration-150 hover:text-seal hover:underline"
           >
-            <PlatformLogo platform={src.platform} className="h-3 w-3" />
             <span>{labels.short}</span>
-            <ArrowUpRight aria-hidden="true" size={12} strokeWidth={1.5} className="shrink-0" />
             <span className="sr-only">{t.platformSr(labels.full, src.repo)}</span>
           </a>
         );
@@ -110,7 +106,7 @@ export function ModelIdentity({
   const titleClass = hasTitle
     ? compact
       ? "break-words text-sm leading-snug text-ink"
-      : "break-words text-[15px] leading-snug text-ink"
+      : "break-words text-[15px] leading-snug font-medium text-ink"
     : compact
       ? "break-words font-mono text-[13px] leading-snug text-ink"
       : "break-words font-mono text-sm leading-snug text-ink";
@@ -122,14 +118,14 @@ export function ModelIdentity({
           {displayTitle}
         </span>
         {quantization ? (
-          <span className="bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
+          <span className="font-mono text-xs text-ink-3">
             {quantization}
           </span>
         ) : null}
       </div>
       {showMetaRow ? (
         <div
-          className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3`}
+          className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic text-xs text-ink-3`}
           title={artifactId}
         >
           {authors.primary ? (
@@ -137,12 +133,12 @@ export function ModelIdentity({
               {compact ? (
                 <span className="text-ink-2">{authors.primary}</span>
               ) : (
-                <strong className="text-[13px] break-all text-seal">{authors.primary}</strong>
+                <strong className="font-medium break-all text-ink-2">{authors.primary}</strong>
               )}
               {authors.secondary && (
                 <span>
                   {t.quantByPrefix}
-                  {compact ? authors.secondary : <strong className="text-xs break-all text-ink">{authors.secondary}</strong>}
+                  {compact ? authors.secondary : <strong className="font-medium break-all text-ink-2">{authors.secondary}</strong>}
                 </span>
               )}
             </span>

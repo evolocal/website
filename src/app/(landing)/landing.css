@@ -6,10 +6,6 @@
   min-height: 100svh;
   color: var(--ink);
   font: 400 1rem/1.6 var(--font-body);
-  --grid-line: color-mix(in oklab, var(--seal) 11%, transparent);
-  --grid: linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  --floating-shadow: none;
 }
 
 .vantage-root :focus-visible {
@@ -87,13 +83,12 @@
   gap: var(--space-rel-group);
   background: transparent;
   color: var(--ink);
-  border-color: var(--ink-3);
+  border-color: var(--rule-strong);
 }
 
 .v-btn--line:hover {
-  color: var(--seal);
-  border-color: currentColor;
-  background: var(--seal-tint);
+  border-color: var(--ink);
+  background: var(--surface-hover);
 }
 
 .v-text-link {
@@ -108,19 +103,6 @@
 
 .v-hero {
   position: relative;
-  border-top: 1px solid var(--rule);
-  isolation: isolate;
-}
-
-.v-hero::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image: var(--grid);
-  background-size: 48px 48px;
-  background-position: center;
-  mask-image: radial-gradient(ellipse 49% 78% at 72% 49%, var(--ink) 0%, transparent 100%);
 }
 
 .v-hero__grid {
@@ -174,28 +156,6 @@
 .v-cloud-viewport {
   position: relative;
   height: clamp(408px, min(56svh, 38vw), 560px);
-}
-
-.v-cloud-viewport::before,
-.v-hw-figure::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border: 1px solid var(--seal);
-  mask: conic-gradient(at 12px 12px, transparent 75%, var(--ink) 0) 0 0 /
-    calc(100% - 12px) calc(100% - 12px);
-  z-index: 3;
-}
-
-.v-cloud-viewport::after {
-  content: "";
-  position: absolute;
-  inset: 0 32px auto;
-  height: 5px;
-  background: repeating-linear-gradient(90deg, var(--seal) 0 1px, transparent 1px 12px);
-  opacity: 0.4;
-  pointer-events: none;
 }
 
 .v-cloud-canvas {
@@ -252,11 +212,6 @@
 }
 
 @media (max-width: 48rem) {
-  .v-hero::before {
-    mask-image: radial-gradient(ellipse 85% 43% at 50% 72%, var(--ink), transparent);
-    background-size: 32px 32px;
-  }
-
   .v-hero__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-rel-section);

@@ -101,7 +101,7 @@ async function SearchBody({
                     title={post.title}
                     wrap
                     leading={
-                      <span className="shrink-0 font-mono text-xs leading-6 tracking-[0.08em] text-seal">
+                      <span className="shrink-0 font-mono text-xs leading-6 text-ink-3">
                         {formatIssueNumber(post.issueNumber)}
                       </span>
                     }

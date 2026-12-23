@@ -26,11 +26,10 @@
   color: var(--ink-3);
 }
 
-/* Flowchart plate container: square frame, registration crop marks, subtle dot-matrix bed */
+/* Flowchart container: one tinted surface, nodes sit on it as plain paper */
 .article-diagram {
   position: relative;
-  border: 1px solid var(--rule-strong);
-  background: var(--paper);
+  background: var(--surface-hover);
 }
 
 .article-diagram__canvas {
@@ -49,7 +48,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-rel-atomic) var(--space-rel-group);
-  border: 1px solid var(--rule-strong);
   background: var(--paper);
   padding: var(--space-inset-nested-sm) var(--space-inset-nested);
 }
@@ -58,18 +56,10 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: var(--space-0) var(--space-inset-micro-x);
-  background: var(--ink);
-  color: var(--paper);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
-  letter-spacing: 0.14em;
-}
-
-.article-flow__badge--in {
-  background: var(--seal);
-  color: var(--paper);
+  color: var(--ink-3);
 }
 
 .article-flow__terminal-title {
@@ -148,16 +138,10 @@
 .article-flow__node {
   flex: 1 1 auto;
   min-width: 0;
-  border: 1px solid var(--rule-strong);
   background: var(--paper);
   padding: var(--space-inset-nested);
   display: flex;
   flex-direction: column;
-}
-
-.article-flow__node--stage {
-  border-color: var(--ink);
-  border-top: 2px solid var(--seal);
 }
 
 .article-flow__head {
@@ -172,7 +156,7 @@
   font-size: 12px;
   line-height: 1.4;
   letter-spacing: 0.08em;
-  color: var(--seal);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -202,8 +186,6 @@
 
 .article-flow__specs {
   margin: var(--space-rel-group) 0 0;
-  padding-top: var(--space-rel-group);
-  border-top: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   gap: var(--space-rel-tight);
@@ -238,7 +220,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-rel-atomic);
-  color: var(--seal);
+  color: var(--ink-3);
 }
 
 .article-flow__connector--lr {
@@ -283,25 +265,21 @@
 
 .article-body p.article-refs-heading {
   margin-top: var(--space-rel-block);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.5;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--ink);
 }
 
 .article-body ul.article-refs {
   list-style: none;
   margin-top: var(--space-rel-group);
   padding: 0;
-  border-top: 1px solid var(--rule);
 }
 
 .article-body li.article-ref {
   margin-top: 0;
   padding: var(--space-inset-row-compact-y) 0;
-  border-bottom: 1px solid var(--rule);
   scroll-margin-top: var(--layout-sticky-top);
   display: flex;
   flex-wrap: wrap;
@@ -315,7 +293,7 @@
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--seal);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 

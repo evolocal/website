@@ -67,7 +67,7 @@ function SecondaryMetrics({
         ] as const
       ).map(([label, value]) => (
         <div key={label} className="min-w-0">
-          <dt className="mb-rel-atomic font-mono text-[11px] tracking-[0.08em] text-ink-3">{label}</dt>
+          <dt className="mb-rel-atomic text-xs text-ink-3">{label}</dt>
           <dd>{value}</dd>
         </div>
       ))}
@@ -106,7 +106,7 @@ export function MobileCards({
   const t = messages.table;
   const dimension = isDimensionGroup(groupBy);
   return (
-    <ul className="border-y border-ink @min-[64rem]:hidden">
+    <ul className="@min-[64rem]:hidden">
       {groups.map((group, groupIdx) => {
         const open = expanded.has(group.key);
         const hidden = hiddenCount(group, groupBy);
@@ -135,7 +135,7 @@ export function MobileCards({
                     data-sb-match-active={activeMatchKey === row.key ? "true" : undefined}
                     data-sb-row-group={modelLabel(row)}
                     data-detail-open={detailOpen ? "true" : undefined}
-                    className={cn(sameModel && "border-s border-rule ps-3")}
+                    className={cn(sameModel && "ps-3")}
                   >
                     <div
                       onClick={(event) => {
@@ -158,7 +158,7 @@ export function MobileCards({
                           )}
                           <div className="min-w-0 flex-1">
                             {sameModel ? (
-                              <span className="font-mono text-[11px] text-ink-3">{t.sameModel}</span>
+                              <span className="text-xs text-ink-3">{t.sameModel}</span>
                             ) : (
                               <RowIdentity row={row} locale={locale} />
                             )}
@@ -175,7 +175,7 @@ export function MobileCards({
                         showEmpty={row.suite === OS_OPS_SUITE}
                       />
 
-                      <div className="mt-rel-group flex items-end justify-between gap-rel-group border-t border-rule pt-rel-tight">
+                      <div className="mt-rel-group flex items-end justify-between gap-rel-group">
                         <div className="min-w-0 flex-1">
                           <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                         </div>
@@ -209,7 +209,7 @@ export function MobileCards({
                     {detailOpen && (
                       <div
                         id={detailId}
-                        className="border-t border-rule bg-surface-subtle px-inset-nested-sm py-inset-nested-sm"
+                        className="bg-surface-subtle px-inset-nested-sm py-inset-nested-sm"
                       >
                         <BenchmarkRowDetail
                           row={row}

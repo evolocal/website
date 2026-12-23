@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type MetricBarTone = "seal" | "ink" | "amber" | "red";
+export type MetricBarTone = "seal" | "ink" | "muted" | "amber" | "red";
 
 const FILL_TONE_CLASS: Record<MetricBarTone, string> = {
   seal: "bg-seal",
   ink: "bg-ink",
+  muted: "bg-ink-3",
   amber: "bg-amber",
   red: "bg-red",
 };
@@ -98,7 +99,7 @@ export function MetricBar({
           {displayValue}
         </span>
         {displayRatio !== null && (
-          <span className="text-[11px] leading-4 text-ink-3">{displayRatio}</span>
+          <span className="text-xs leading-4 text-ink-3">{displayRatio}</span>
         )}
       </div>
 

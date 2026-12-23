@@ -1,4 +1,4 @@
-import { ArrowRight, Cpu, Download, Layers, Star } from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -17,17 +17,14 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
   const t = getLandingMessages(locale).inferyard;
   const features = [
     {
-      icon: <Cpu aria-hidden />,
       title: t.features.recommendTitle,
       detail: t.features.recommendDetail,
     },
     {
-      icon: <Layers aria-hidden />,
       title: t.features.enginesTitle,
       detail: t.features.enginesDetail,
     },
     {
-      icon: <span className="v-inferyard__magpie" aria-hidden />,
       title: t.features.magpieTitle,
       detail: t.features.magpieDetail,
     },
@@ -43,7 +40,8 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
             <ButtonAnchor
               href={INFERYARD_REPO_URL}
               title="Star InferYard on GitHub"
-              className="h-11 gap-rel-atomic border-rule-strong px-inset-micro-x font-sans text-sm tracking-normal text-seal normal-case hover:border-seal hover:bg-seal-tint hover:text-seal @md:px-inset-control-compact-x"
+              variant="ghost"
+              className="h-11 gap-rel-atomic px-inset-micro-x text-ink-2"
             >
               <Star aria-hidden />
               <span>
@@ -54,7 +52,6 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
           <p>{t.description}</p>
           <div className="v-inferyard__actions">
             <InferYardDownloadLink locale={locale} className="v-btn">
-              <Download aria-hidden />
               <span>
                 {t.downloadPrefix} <span className="sr-only">InferYard </span>
                 {t.downloadProduct}
@@ -70,12 +67,9 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
           <InferYardPlatformLinks locale={locale} className="v-inferyard__platforms" />
         </div>
         <dl className="v-inferyard__features">
-          {features.map(({ icon, title, detail }) => (
+          {features.map(({ title, detail }) => (
             <div key={title}>
-              <dt>
-                {icon}
-                {title}
-              </dt>
+              <dt>{title}</dt>
               <dd>{detail}</dd>
             </div>
           ))}

@@ -33,7 +33,7 @@ export function FeedbackPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale 
 
   return (
     <section className="page-container py-10 lg:py-14">
-      <header className="mb-8 border-b border-rule-strong pb-5">
+      <header className="mb-8">
         <h1 className="text-2xl font-normal tracking-[-0.02em] text-ink lg:text-3xl">
           {t.heading}
         </h1>

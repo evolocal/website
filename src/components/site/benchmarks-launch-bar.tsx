@@ -171,14 +171,14 @@ export function BenchmarkLaunchBar({
       : t.launchConfigHeading;
 
   return (
-    <div className="border-t border-rule pt-rel-cluster space-y-rel-tight">
+    <div className="space-y-rel-tight pt-rel-tight">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="token-label text-ink-3">{heading}</p>
+          <p className="token-label text-ink">{heading}</p>
           {chips.map((chip) => (
             <span
               key={chip}
-              className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] text-ink-2"
+              className="font-mono text-xs text-ink-3"
             >
               {chip}
             </span>
@@ -189,7 +189,7 @@ export function BenchmarkLaunchBar({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule bg-surface px-3 font-mono text-xs text-ink transition-colors hover:border-ink"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 px-3 text-[13px] text-ink-2 transition-colors hover:text-ink"
             >
               {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
               <span>{copied ? t.copiedCommand : t.copyCommand}</span>
@@ -202,7 +202,7 @@ export function BenchmarkLaunchBar({
                 event.preventDefault();
                 triggerLaunch(deepLink);
               }}
-              className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+              className="inline-flex h-8 items-center gap-2 bg-ink px-3 text-[13px] text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
               title={t.launchInInferYardHint}
             >
               <Play className="size-3.5" aria-hidden />
@@ -215,7 +215,7 @@ export function BenchmarkLaunchBar({
       {fallbackOpen && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border border-rule bg-surface px-3 py-2 text-xs text-ink-2"
+          className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px] text-ink-2"
         >
           <span>{t.launchFallbackNotice}</span>
           <div className="flex flex-wrap items-center gap-2">
@@ -232,7 +232,7 @@ export function BenchmarkLaunchBar({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 border border-rule bg-surface px-2 font-mono text-xs text-ink hover:border-ink"
+                className="inline-flex h-7 cursor-pointer items-center gap-1 px-2 text-xs text-ink-2 hover:text-ink"
               >
                 <Copy className="size-3.5" aria-hidden />
                 <span>{copied ? t.copiedCommand : t.copyCommand}</span>
@@ -252,11 +252,11 @@ export function BenchmarkLaunchBar({
 
       {cmdText && (
         <div className="space-y-1">
-          <pre className="overflow-x-auto border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
+          <pre className="overflow-x-auto bg-surface-hover px-3 py-2 font-mono text-xs leading-relaxed text-ink">
             <code>{cmdText}</code>
           </pre>
           {cmdText.includes("<model>") && (
-            <p className="font-mono text-[11px] text-ink-3">{t.modelPlaceholderHint}</p>
+            <p className="text-xs text-ink-3">{t.modelPlaceholderHint}</p>
           )}
         </div>
       )}

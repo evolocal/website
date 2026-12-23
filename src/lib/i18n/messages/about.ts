@@ -14,9 +14,7 @@ export interface AboutMessages {
   heroLine2: string;
   heroLead: (siteName: string) => string;
   pillarsHeading: string;
-  pillarsNote: string;
   pillars: ReadonlyArray<{
-    index: string;
     href: "/directory" | "/benchmarks" | "/blog" | "/feed";
     title: string;
     description: string;
@@ -27,11 +25,9 @@ export interface AboutMessages {
   qualityStages: readonly AboutStageCopy[];
   polarityAria: string;
   inclusionTitle: string;
-  inclusionTag: string;
-  inclusionGates: ReadonlyArray<{ index: string; title: string; desc: string }>;
+  inclusionGates: ReadonlyArray<{ title: string; desc: string }>;
   refusalsTitle: string;
-  refusalsTag: string;
-  refusals: ReadonlyArray<{ index: string; title: string; desc: string }>;
+  refusals: ReadonlyArray<{ title: string; desc: string }>;
   followHeading: string;
   followSub: string;
   channels: {
@@ -57,31 +53,26 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     heroLead: (siteName) =>
       `${siteName} is dedicated to local and self-hosted AI. Browse verified tools in the directory, compare real-world benchmarks across hardware, read original technical essays, and follow curated open-source updates.`,
     pillarsHeading: "What's Here",
-    pillarsNote: "SITE STRUCTURE",
     pillars: [
       {
-        index: "01",
         href: "/directory",
         title: "Directory",
         description:
           "Curated inference engines, chat clients, local RAG stacks, coding agents, image, and speech tools — filterable by category, platform, hardware tier, pricing, and open-source status.",
       },
       {
-        index: "02",
         href: "/benchmarks",
         title: "Benchmarks",
         description:
           "Official and community InferYard runs. Filter by hardware, model, or engine to compare generation speed, pass rates, and memory footprint.",
       },
       {
-        index: "03",
         href: "/blog",
         title: "Blog",
         description:
           "Original deep dives into VRAM math, memory bandwidth, quantization formats, and runtime internals, with a dedicated RSS feed.",
       },
       {
-        index: "04",
         href: "/feed",
         title: "Feed",
         description:
@@ -113,49 +104,39 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     ],
     polarityAria: "Inclusion criteria and non-goals",
     inclusionTitle: "Inclusion Criteria",
-    inclusionTag: "INCLUDED",
     inclusionGates: [
       {
-        index: "01",
         title: "Local or Self-Hosted Only",
         desc: "Projects must directly support running AI locally or in a self-hosted environment. Cloud-only services are excluded.",
       },
       {
-        index: "02",
         title: "Actively Maintained",
         desc: "Projects with active commits or releases. Abandoned or long-unmaintained repositories are not listed.",
       },
       {
-        index: "03",
         title: "Verifiable Facts",
         desc: "Licenses, supported platforms, and positioning must be verifiable from official sites, repositories, or documentation.",
       },
       {
-        index: "04",
         title: "Quality Over Volume",
         desc: "Selected for practical usability and maintenance quality rather than padding entry counts.",
       },
     ],
     refusalsTitle: "What We Don't Do",
-    refusalsTag: "BOUNDARIES",
     refusals: [
       {
-        index: "01",
         title: "No Full-Text Reposting",
         desc: "We provide structured guides and comparisons while keeping original docs and announcements at their official sources.",
       },
       {
-        index: "02",
         title: "No One-Size-Fits-All Verdict",
         desc: "Different hardware and workflows have real trade-offs. We lay out facts and measurements so readers can decide.",
       },
       {
-        index: "03",
         title: "No Unverified Numbers",
         desc: "VRAM requirements, context limits, and licenses follow official documentation — never guesswork.",
       },
       {
-        index: "04",
         title: "No Hype Chasing",
         desc: "We skip unverified rumors and reserve space for reproducible local setups and real measurements.",
       },
@@ -183,31 +164,26 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     heroLead: (siteName) =>
       `${siteName} 关注本地与自托管 AI。你可以在工具目录里挑选应用，在实测榜单上对比模型表现，也可以阅读原创博客、追踪最新动态。`,
     pillarsHeading: "这里有什么",
-    pillarsNote: "站内结构",
     pillars: [
       {
-        index: "01",
         href: "/directory",
         title: "工具目录",
         description:
           "收录推理引擎、聊天客户端、本地知识库、编程助手、图像与语音等应用，支持按分类、平台、算力门槛、收费方式与开源状态筛选。",
       },
       {
-        index: "02",
         href: "/benchmarks",
         title: "实测榜单",
         description:
           "汇集 InferYard 官方和社区的实测结果。按硬件、模型或推理引擎筛选，对比生成速度、题集通过率和资源占用。",
       },
       {
-        index: "03",
         href: "/blog",
         title: "博客",
         description:
           "本站独家原创长文与实战拆解，围绕显存、带宽、量化与推理细节算清真实边界，并提供独立 RSS 订阅。",
       },
       {
-        index: "04",
         href: "/feed",
         title: "最新动态",
         description:
@@ -239,49 +215,39 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     ],
     polarityAria: "收录标准与不做事项",
     inclusionTitle: "收录标准",
-    inclusionTag: "收录门槛",
     inclusionGates: [
       {
-        index: "01",
         title: "仅限本地或自托管",
         desc: "项目须直接服务于在本地设备或自托管环境运行 AI，纯云端服务不收。",
       },
       {
-        index: "02",
         title: "保持活跃维护",
         desc: "仍有持续提交或版本发布，不收录长期停更或无人维护的项目。",
       },
       {
-        index: "03",
         title: "事实可查证",
         desc: "许可证、支持平台与核心定位都能对照官网、仓库或官方文档确认。",
       },
       {
-        index: "04",
         title: "同类择优",
         desc: "按实际可用性与维护质量取舍，不为扩充条目数凑量。",
       },
     ],
     refusalsTitle: "这个站不做什么",
-    refusalsTag: "边界声明",
     refusals: [
       {
-        index: "01",
         title: "不搬运原文",
         desc: "站内只提供中文导览与对比，原文与项目资料始终保留在官方出处。",
       },
       {
-        index: "02",
         title: "不给唯一结论",
         desc: "不同硬件与场景各有取舍，差异与实测数据摊在台面上，结论留给读者判断。",
       },
       {
-        index: "03",
         title: "不发无据数字",
         desc: "显存门槛、上下文与授权条款均以官方文档为准，不凭印象估数。",
       },
       {
-        index: "04",
         title: "不追短期传闻",
         desc: "不为制造热度反复转载未经验证的消息，把版面留给可复现的本地实践。",
       },

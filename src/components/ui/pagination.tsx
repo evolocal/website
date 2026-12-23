@@ -9,7 +9,7 @@ const linkClass =
   "inline-flex h-9 min-w-9 items-center justify-center px-inset-micro-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-seal";
 
 const arrowClass =
-  "inline-flex h-11 w-11 items-center justify-center rounded-none border border-rule-strong text-ink transition-colors hover:border-ink";
+  "inline-flex h-11 w-11 items-center justify-center rounded-none text-ink transition-colors hover:bg-surface-hover";
 
 interface PaginationProps {
   page: number;
@@ -36,8 +36,6 @@ export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE 
         </span>
       )}
 
-      <span className="mx-2 h-5 w-px bg-rule-strong" aria-hidden />
-
       {entries.map((entry, index) =>
         entry === "gap" ? (
           <span key={`gap-${index}`} className="px-1 font-mono text-[13px] text-ink-3" aria-hidden>
@@ -47,7 +45,7 @@ export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE 
           <span
             key={entry}
             aria-current="page"
-            className="inline-flex h-9 min-w-9 items-center justify-center bg-ink px-inset-micro-x font-mono text-[13px] text-paper"
+            className="inline-flex h-9 min-w-9 items-center justify-center bg-surface-selected px-inset-micro-x font-mono text-[13px] text-seal"
           >
             {entry}
           </span>
@@ -57,8 +55,6 @@ export function Pagination({ page, totalPages, hrefFor, locale = DEFAULT_LOCALE 
           </a>
         ),
       )}
-
-      <span className="mx-2 h-5 w-px bg-rule-strong" aria-hidden />
 
       {page < totalPages ? (
         <a href={hrefFor(page + 1)} className={arrowClass} rel="next">

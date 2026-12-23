@@ -49,6 +49,7 @@ export function PassRateBlock({
   return (
     <div className={cn(size === "sm" ? "w-24" : "w-28", align === "end" && "ms-auto")}>
       <MetricBar
+        tone="muted"
         rate={row.passRate}
         passed={row.passed}
         total={row.total}
@@ -80,13 +81,13 @@ export function SpeedBlock({ row }: { row: BenchmarkRow }) {
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">
         {row.speed.toFixed(1)}
-        <span className="ms-1 text-[11px] text-ink-3">tok/s</span>
+        <span className="ms-1 text-xs text-ink-3">tok/s</span>
       </div>
-      <div className="mt-rel-atomic text-[11px] text-ink-3">
+      <div className="mt-rel-atomic text-xs text-ink-3">
         {row.speedMetric === "output_tps" ? "output" : "decode"}
         {row.speedRange ? ` · ${row.speedRange}` : ""}
       </div>
-      {secondary && <div className="text-[11px] text-ink-3">{secondary}</div>}
+      {secondary && <div className="text-xs text-ink-3">{secondary}</div>}
     </div>
   );
 }
@@ -97,14 +98,14 @@ export function LatencyBlock({ row }: { row: BenchmarkRow }) {
     return (
       <div className="font-mono tabular-nums">
         <div className="text-sm text-ink">{formatLatency(row.latencyP95Ms)}</div>
-        <div className="mt-rel-atomic text-[11px] text-ink-3">P95</div>
+        <div className="mt-rel-atomic text-xs text-ink-3">P95</div>
       </div>
     );
   }
   return (
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">{formatLatency(row.latencyP50Ms!)}</div>
-      <div className="mt-rel-atomic text-[11px] text-ink-3">
+      <div className="mt-rel-atomic text-xs text-ink-3">
         P50{row.latencyP95Ms !== null ? ` · P95 ${formatLatency(row.latencyP95Ms)}` : ""}
       </div>
     </div>
@@ -124,12 +125,12 @@ export function ResourceBlock({
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">
         {formatBytes(row.peakMemBytes)}
-        <span className="ms-1 text-[11px] text-ink-3">{t.ram}</span>
+        <span className="ms-1 text-xs text-ink-3">{t.ram}</span>
       </div>
       {row.peakGpuMemBytes !== null && (
         <div className="text-sm text-ink">
           {formatBytes(row.peakGpuMemBytes)}
-          <span className="ms-1 text-[11px] text-ink-3">{t.vram}</span>
+          <span className="ms-1 text-xs text-ink-3">{t.vram}</span>
         </div>
       )}
     </div>
@@ -155,28 +156,22 @@ export function HardwareBlock({
       {unknownHardware ? (
         <div title={messages.hardware.unknownNote}>
           <div className="flex flex-wrap items-center gap-rel-atomic">
-            <span className="inline-flex items-center gap-rel-tight font-mono text-xs text-amber">
-              <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-amber" />
-              <span>{messages.hardware.unknownLabel}</span>
-            </span>
+            <span className="text-sm text-amber">{messages.hardware.unknownLabel}</span>
           </div>
-          <p className="mt-rel-atomic text-[11px] leading-snug text-ink-3">
+          <p className="mt-rel-atomic text-xs leading-snug text-ink-3">
             {messages.hardware.unknownNote}
           </p>
         </div>
       ) : (
         <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
       )}
-      <div className="mt-rel-atomic flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
-        <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
+      <div className="mt-rel-atomic flex flex-wrap items-baseline gap-x-rel-tight gap-y-rel-atomic text-xs text-ink-3">
+        <strong className="font-medium break-all text-ink-2">{row.engine}</strong>
         <span>{row.backend}</span>
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
         {showNonCoreSuite && (
-          <span className="inline-flex items-center gap-rel-atomic text-[11px] text-ink-3">
-            <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-3/60" />
-            <span>{row.suite}</span>
-          </span>
+          <span className="text-ink-3">{row.suite}</span>
         )}
       </div>
     </div>
@@ -203,13 +198,13 @@ export function TrailingBlock({
       <Link
         href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale))}
         className={cn(
-          "group inline-flex max-w-full items-center gap-2 font-mono whitespace-normal text-seal no-underline",
+          "group inline-flex max-w-full items-center gap-2 whitespace-normal text-ink-2 no-underline hover:text-seal",
           align === "end" && "flex-row-reverse text-end",
         )}
       >
         <span
           aria-hidden
-          className="relative grid size-8 shrink-0 place-items-center border border-rule bg-surface-subtle text-sm group-hover:border-seal"
+          className="relative grid size-8 shrink-0 place-items-center bg-surface-hover text-sm"
         >
           {row.submitter[0].toUpperCase()}
           {row.submitterAvatarUrl && (
@@ -229,7 +224,7 @@ export function TrailingBlock({
         </span>
         <span className="min-w-0">
           <span className="block text-[13px] break-all group-hover:underline">@{row.submitter}</span>
-          <span className="block text-[11px] whitespace-nowrap tabular-nums text-ink-3">
+          <span className="block text-xs whitespace-nowrap tabular-nums text-ink-3">
             {formatDateCell(row.date)}
           </span>
         </span>
@@ -240,14 +235,14 @@ export function TrailingBlock({
     <div className={cn("font-mono tabular-nums", align === "end" && "text-end")}>
       <div className="text-xs">
         {kind === "aggregates" ? (
-          <span className="text-seal">
+          <span className="text-ink-2">
             {t.aggregateSamples(row.sampleCount ?? 0, row.contributorCount ?? 0)}
           </span>
         ) : (
           <span className="text-ink-3">{t.anonymousContributor}</span>
         )}
       </div>
-      <div className="mt-rel-atomic text-[11px] text-ink-3">{formatDateCell(row.date)}</div>
+      <div className="mt-rel-atomic text-xs text-ink-3">{formatDateCell(row.date)}</div>
     </div>
   );
 }

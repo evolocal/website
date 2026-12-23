@@ -9,14 +9,14 @@ import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-rel-tight whitespace-nowrap font-mono text-[13px] leading-none tracking-[0.08em] uppercase transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex cursor-pointer items-center justify-center gap-rel-tight whitespace-nowrap text-sm leading-none transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         solid: "bg-ink text-paper hover:bg-transparent hover:text-ink hover:outline hover:outline-ink",
         outline:
-          "border border-ink text-ink hover:bg-ink hover:text-paper disabled:hover:bg-transparent disabled:hover:text-ink",
-        ghost: "text-ink hover:bg-seal-tint hover:text-seal",
+          "border border-rule-strong text-ink hover:border-ink hover:bg-surface-hover disabled:hover:border-rule-strong disabled:hover:bg-transparent",
+        ghost: "text-ink hover:bg-surface-hover hover:text-seal",
         danger: "border border-red text-red hover:bg-red hover:text-paper",
       },
       size: {

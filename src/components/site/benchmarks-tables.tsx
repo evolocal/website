@@ -103,9 +103,9 @@ function DesktopTable({
   const columnCount = (rankColumn ? 1 : 0) + (osOpsMode ? 11 : 8);
   return (
     <ScrollArea axis="x" stickyHorizontal className="hidden @min-[64rem]:block">
-      <table className="w-full border-collapse border-y border-ink text-start text-sm">
+      <table className="w-full border-collapse text-start text-sm">
         <thead>
-          <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
+          <tr className="border-b border-rule-strong text-xs text-ink-3">
             {rankColumn && (
               <th className="w-10 whitespace-nowrap py-inset-row-y ps-1 pe-3 text-end font-normal">
                 #
@@ -228,7 +228,7 @@ function DesktopTable({
                           className={`min-w-[220px] py-inset-nested pe-4 text-start align-top ${rankColumn ? "" : "ps-1"}`}
                         >
                           {sameModel ? (
-                            <span className="ps-4 font-mono text-[11px] text-ink-3">
+                            <span className="ps-4 text-xs text-ink-3">
                               {t.sameModel}
                             </span>
                           ) : (
@@ -404,7 +404,7 @@ export function BenchmarkTable({
         locale={locale}
       />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-xs text-ink-3">
+        <span className="text-[13px] text-ink-3">
           {unit
             ? t.shownWithUnit(shown.length, groups.length, unit)
             : t.shown(shown.length, groups.length, kind, groupBy)}

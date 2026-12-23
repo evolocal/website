@@ -174,11 +174,11 @@ async function DirectoryBody({
         summary={
           <>
             <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
-              <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
+              <p className="min-w-0 break-words text-[13px] leading-6 text-ink-2">
                 {t.directory.totalTools(total, filters.q || undefined)}
               </p>
               {filters.q && total > 0 && (
-                <span className="font-mono text-xs leading-6 text-ink-3">
+                <span className="text-[13px] leading-6 text-ink-3">
                   · {t.directory.searchMatchScope}
                 </span>
               )}
@@ -200,7 +200,7 @@ async function DirectoryBody({
         results={
           <>
             {items.length === 0 ? (
-              <div className="border-b border-rule py-10">
+              <div className="py-10">
                 <p className="font-display text-xl leading-snug tracking-[-0.01em]">{t.directory.emptyTitle}</p>
                 <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">
                   {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
@@ -218,7 +218,7 @@ async function DirectoryBody({
                 )}
               </div>
             ) : (
-              <ul className="border-t border-rule">
+              <ul>
                 {items.map((tool) => (
                   <ToolRow
                     key={tool.slug}

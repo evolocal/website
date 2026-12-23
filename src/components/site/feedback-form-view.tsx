@@ -84,7 +84,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
 
   if (!configured) {
     return (
-      <div className="border border-rule-strong p-6">
+      <div className="max-w-2xl">
         <p className="text-sm text-ink-2">{t.notConfiguredDesc}</p>
         <div className="mt-5">
           <ButtonAnchor href={site.issuesUrl} variant="outline" size="md">
@@ -98,15 +98,15 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
 
   if (checkingAuth) {
     return (
-      <div className="border border-rule p-6">
-        <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">{t.checkingAuth}</p>
+      <div>
+        <p className="text-sm text-ink-3">{t.checkingAuth}</p>
       </div>
     );
   }
 
   if (!signedIn) {
     return (
-      <div className="max-w-2xl border border-rule-strong p-6 sm:p-8">
+      <div className="max-w-2xl">
         <h2 className="text-lg font-semibold text-ink">{t.signInHeading}</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">{t.signInDesc}</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -162,8 +162,8 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
     ];
 
     return (
-      <div className="max-w-2xl border border-ink p-inset-surface">
-        <div className="flex items-center gap-rel-tight font-mono text-xs tracking-[0.08em] text-seal uppercase">
+      <div className="max-w-2xl">
+        <div className="flex items-center gap-rel-tight text-sm text-seal">
           <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>{t.receiptBadge(receipt.result.ticket_id)}</span>
         </div>
@@ -171,7 +171,6 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
         <FactGrid
           items={receiptItems}
           columns={attachmentsCount > 0 ? 2 : 3}
-          surface="subtle"
           density="compact"
           className="mt-rel-cluster"
         />
@@ -265,7 +264,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-rule pb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-sm text-ink-2">{t.signedInNotice}</p>
         <Link
           href={asRoute(localizePath("/me#feedback", locale))}
@@ -359,7 +358,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
           locale={locale}
         />
 
-        <div className="border-t border-rule pt-rel-cluster">
+        <div className="pt-rel-tight">
           <button
             type="button"
             aria-expanded={showEnv}
@@ -422,13 +421,13 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
         {error && (
           <div
             role="alert"
-            className="border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red"
+            className="bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red"
           >
             {error}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-5">
+        <div className="flex flex-wrap items-center gap-3 pt-rel-tight">
           <Button type="submit" variant="solid" size="md" disabled={submitting || !trimmedTitle}>
             {submitting ? t.submitting : t.submit}
           </Button>

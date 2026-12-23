@@ -183,7 +183,7 @@ export function SubmissionCard({
         </Tag>
       </div>
 
-      <FactGrid columns={3} surface="subtle" density="compact" className="mt-rel-group">
+      <FactGrid columns={3} density="compact" className="mt-rel-group">
         <FactItem label={t.hardwareLabel} value={item.hardware_label} mono />
         <FactItem
           label={t.speedLabel(item.speed_metric)}
@@ -194,6 +194,7 @@ export function SubmissionCard({
           label={t.passRateLabel}
           value={
             <MetricBar
+              tone="muted"
               rate={item.pass_rate}
               passed={item.passed}
               total={item.total}
@@ -238,7 +239,7 @@ export function SubmissionCard({
       )}
 
       {item.status === "rejected" && item.reject_reason && (
-        <p className="mt-rel-group border-s-2 border-red bg-red-tint px-inset-nested-sm py-inset-control-y text-xs leading-5 text-red">
+        <p className="mt-rel-group bg-red-tint px-inset-nested-sm py-inset-control-y text-xs leading-5 text-red">
           {t.rejectReason(item.reject_reason)}
         </p>
       )}

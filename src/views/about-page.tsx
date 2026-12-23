@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderGit2, MessageSquarePlus, MessageSquareWarning, Rss } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 
@@ -9,7 +9,6 @@ import { AboutMotionController } from "@/components/about/about-motion";
 import { AboutSeal } from "@/components/about/about-seal";
 import { QualitySignalShowcase } from "@/components/about/signal-filter-canvas";
 import { PartnerCommunitiesStrip } from "@/components/site/partner-communities";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { JsonLd } from "@/components/ui/json-ld";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getAboutMessages } from "@/lib/i18n/messages/about";
@@ -52,28 +51,24 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
       href: localizePath("/feedback", locale),
       name: t.channels.feedbackName,
       desc: t.channels.feedbackDesc,
-      icon: MessageSquarePlus,
       kind: "internal" as const,
     },
     {
       href: localizePath("/feed.xml", locale),
       name: t.channels.rssName,
       desc: t.channels.rssDesc,
-      icon: Rss,
       kind: "rss" as const,
     },
     {
       href: site.issuesUrl,
       name: t.channels.issuesName,
       desc: t.channels.issuesDesc,
-      icon: MessageSquareWarning,
       kind: "external" as const,
     },
     {
       href: site.repoUrl,
       name: t.channels.repoName,
       desc: t.channels.repoDesc,
-      icon: FolderGit2,
       kind: "external" as const,
     },
   ];
@@ -107,7 +102,6 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
         </div>
 
         <div className="ab-hero__seal-wrap" aria-hidden="true">
-          <CropMarks />
           <AboutSeal className="ab-seal" locale={locale} />
         </div>
       </header>
@@ -117,10 +111,9 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
           <h2 id="ab-pillars-heading" className="ab-chapter__title">
             {t.pillarsHeading}
           </h2>
-          <span className="ab-chapter__note">{t.pillarsNote}</span>
         </div>
 
-        <ol className="ab-bands">
+        <ul className="ab-bands">
           {t.pillars.map((band, idx) => (
             <li
               key={band.href}
@@ -129,67 +122,56 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
               style={{ "--stagger": idx } as CSSProperties}
             >
               <Link href={asRoute(localizePath(band.href, locale))} className="ab-band">
-                <span className="ab-band__num">{band.index}</span>
                 <h3 className="ab-band__title">{band.title}</h3>
                 <p className="ab-band__desc">{band.description}</p>
                 <ArrowUpRight size={17} strokeWidth={1.5} aria-hidden="true" className="ab-band__arrow" />
               </Link>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
 
-      <section className="ab-chapter ab-chapter--ruled" aria-labelledby="ab-quality-heading" data-reveal="">
+      <section className="ab-chapter" aria-labelledby="ab-quality-heading" data-reveal="">
         <QualitySignalShowcase stages={t.qualityStages} locale={locale} />
       </section>
 
       <section className="ab-chapter" aria-label={t.polarityAria} data-reveal="">
         <div className="ab-polarity">
-          <CropMarks />
-
-          <div className="ab-polarity__pane ab-polarity__pane--in" data-reveal="pane">
+          <div className="ab-polarity__pane" data-reveal="pane">
             <div className="ab-polarity__head">
               <h2 className="ab-polarity__title">{t.inclusionTitle}</h2>
-              <span className="ab-polarity__tag">{t.inclusionTag}</span>
             </div>
-            <ol className="ab-polarity__list">
+            <ul className="ab-polarity__list">
               {t.inclusionGates.map((item) => (
-                <li key={item.index} className="ab-polarity__row">
-                  <span className="ab-polarity__num">{item.index}</span>
-                  <div>
-                    <h3 className="ab-polarity__item-title">{item.title}</h3>
-                    <p className="ab-polarity__item-desc">{item.desc}</p>
-                  </div>
+                <li key={item.title} className="ab-polarity__row">
+                  <h3 className="ab-polarity__item-title">{item.title}</h3>
+                  <p className="ab-polarity__item-desc">{item.desc}</p>
                 </li>
               ))}
-            </ol>
+            </ul>
           </div>
 
           <div
-            className="ab-polarity__pane ab-polarity__pane--out"
+            className="ab-polarity__pane"
             data-reveal="pane"
             style={{ "--stagger": 1 } as CSSProperties}
           >
             <div className="ab-polarity__head">
               <h2 className="ab-polarity__title">{t.refusalsTitle}</h2>
-              <span className="ab-polarity__tag">{t.refusalsTag}</span>
             </div>
-            <ol className="ab-polarity__list">
+            <ul className="ab-polarity__list">
               {t.refusals.map((item) => (
-                <li key={item.index} className="ab-polarity__row">
-                  <span className="ab-polarity__num">{item.index}</span>
-                  <div>
-                    <h3 className="ab-polarity__item-title">{item.title}</h3>
-                    <p className="ab-polarity__item-desc">{item.desc}</p>
-                  </div>
+                <li key={item.title} className="ab-polarity__row">
+                  <h3 className="ab-polarity__item-title">{item.title}</h3>
+                  <p className="ab-polarity__item-desc">{item.desc}</p>
                 </li>
               ))}
-            </ol>
+            </ul>
           </div>
         </div>
       </section>
 
-      <section className="ab-chapter ab-chapter--ruled" aria-labelledby="ab-partners-heading" data-reveal="">
+      <section className="ab-chapter" aria-labelledby="ab-partners-heading" data-reveal="">
         <div className="ab-chapter__head">
           <h2 id="ab-partners-heading" className="ab-chapter__title">
             {partnersCopy.heading}
@@ -199,7 +181,7 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
         <PartnerCommunitiesStrip locale={locale} variant="about" revealStagger />
       </section>
 
-      <section className="ab-chapter ab-chapter--ruled" aria-labelledby="ab-follow-heading" data-reveal="">
+      <section className="ab-chapter" aria-labelledby="ab-follow-heading" data-reveal="">
         <div className="ab-close">
           <div>
             <h2 id="ab-follow-heading" className="ab-close__statement">
@@ -210,10 +192,8 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
 
           <ul className="ab-close__list">
             {exitChannels.map((channel, idx) => {
-              const Icon = channel.icon;
               const inner = (
                 <>
-                  <Icon size={15} strokeWidth={1.5} aria-hidden="true" className="ab-close__icon" />
                   <span className="ab-close__name">{channel.name}</span>
                   <span className="ab-close__desc">{channel.desc}</span>
                   <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" className="ab-close__ext" />

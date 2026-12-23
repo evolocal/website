@@ -278,7 +278,7 @@ export function BenchmarksToolbar({
     <div>
       <div className="flex flex-col @min-[64rem]:flex-row @min-[64rem]:items-end @min-[64rem]:justify-between @min-[64rem]:gap-rel-cluster">
         {tabs && (
-          <div className="min-w-0 shrink-0 border-b border-rule @min-[64rem]:border-b-0">
+          <div className="min-w-0 shrink-0">
             {tabs}
           </div>
         )}
@@ -298,7 +298,7 @@ export function BenchmarksToolbar({
               value={state.query}
               onChange={(e) => onChange({ query: e.target.value })}
               placeholder={t.searchPlaceholder}
-              className="border-ink ps-9 pe-3"
+              className="ps-9 pe-3"
             />
           </div>
 
@@ -333,7 +333,7 @@ export function BenchmarksToolbar({
             className={cn(
               "h-9 gap-rel-tight text-xs tracking-normal normal-case",
               filtersOpen
-                ? "border-seal bg-surface-selected text-seal hover:bg-surface-selected hover:text-seal"
+                ? "border-ink bg-surface-hover text-ink"
                 : filterCount > 0
                   ? "border-ink text-ink"
                   : "border-rule-strong text-ink-2 hover:border-ink hover:bg-surface-hover hover:text-ink",
@@ -360,11 +360,11 @@ export function BenchmarksToolbar({
       </div>
 
       {!filtersOpen && activeFacets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-rel-tight border-t border-rule py-inset-row-compact-y">
+        <div className="flex flex-wrap items-center gap-rel-tight py-inset-row-compact-y">
           {activeFacets.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex items-center gap-rel-atomic bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink"
+              className="inline-flex items-center gap-rel-atomic bg-surface-hover px-inset-micro-x py-inset-micro-y text-xs text-ink"
             >
               <span>{chip.label}</span>
               <button
@@ -383,7 +383,7 @@ export function BenchmarksToolbar({
       <div
         id={filtersPanelId}
         hidden={!filtersOpen}
-        className={filtersOpen ? "space-y-rel-group border-t border-rule py-inset-nested-sm" : "hidden"}
+        className={filtersOpen ? "space-y-rel-group py-inset-nested-sm" : "hidden"}
       >
         <div className="flex flex-wrap items-center gap-rel-tight">
           <FacetSelect
@@ -426,7 +426,7 @@ export function BenchmarksToolbar({
           <div className="inline-flex items-center gap-rel-tight sm:ms-auto">
             <label
               htmlFor={groupTriggerId}
-              className="cursor-pointer font-mono text-[11px] tracking-[0.08em] text-ink-3"
+              className="cursor-pointer text-xs text-ink-3"
             >
               {t.groupLabel}
             </label>
@@ -449,7 +449,7 @@ export function BenchmarksToolbar({
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs">
           <div className="flex items-center gap-1">
-            <span className="me-1 text-[11px] tracking-[0.08em] text-ink-3">{t.platformLabel}</span>
+            <span className="me-1 text-xs text-ink-3">{t.platformLabel}</span>
             {platformChips.map(([val, label]) => (
               <button
                 key={val}
@@ -467,7 +467,7 @@ export function BenchmarksToolbar({
           <Divider />
 
           <div className="flex items-center gap-1">
-            <span className="me-1 text-[11px] tracking-[0.08em] text-ink-3">{t.reasoningLabel}</span>
+            <span className="me-1 text-xs text-ink-3">{t.reasoningLabel}</span>
             {reasoningChips.map(([mode, label]) => (
               <button
                 key={mode}

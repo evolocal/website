@@ -33,7 +33,6 @@ export function ImageLightbox({
       canvas={canvas}
       zoomable
       showOpenExternal
-      cropMarks
       locale={locale}
       onClose={onClose}
     />

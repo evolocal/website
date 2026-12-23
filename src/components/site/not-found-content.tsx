@@ -28,7 +28,7 @@ export function NotFoundContent({ locale = DEFAULT_LOCALE }: { locale?: Locale }
           <li key={item.href}>
             <Link
               href={asRoute(item.href)}
-              className="inline-flex items-center border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
+              className="inline-flex items-center border border-rule-strong px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:border-ink hover:bg-surface-hover"
             >
               {item.label}
             </Link>

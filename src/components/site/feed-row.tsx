@@ -48,9 +48,9 @@ export function FeedRow({
   const date = item.publishedAt ? formatShortDate(item.publishedAt, locale) : "";
 
   return (
-    <li className="group border-b border-rule py-inset-row-y">
+    <li className="group border-b border-rule py-inset-nested last:border-b-0">
       <div className="flex items-baseline gap-rel-group">
-        <span className="w-20 shrink-0 font-mono text-xs leading-6 tracking-[0.06em] text-ink-3 sm:w-24">
+        <span className="w-20 shrink-0 text-[13px] leading-6 text-ink-3 sm:w-24">
           {getFeedItemTypeLabel(item.itemType, locale)}
         </span>
         <ExternalLink
@@ -61,7 +61,7 @@ export function FeedRow({
         >
           <span className="line-clamp-2 wrap-break-word">{title}</span>
           {showSource && (
-            <span className="mt-rel-atomic block font-mono text-xs leading-5 tracking-[0.04em] font-normal text-ink-3 no-underline">
+            <span className="mt-rel-atomic block text-[13px] leading-5 font-normal text-ink-3 no-underline">
               {sourceName}
             </span>
           )}
@@ -77,7 +77,7 @@ export function FeedRow({
       </div>
       {showSummary && (
         <p className="mt-rel-atomic line-clamp-2 max-w-[72ch] pl-[92px] text-sm leading-relaxed text-ink-2 max-sm:pl-0 sm:pl-[108px]">
-          <Tag tone="seal">{sourceName}</Tag> {summary}
+          <Tag className="text-[13px]">{sourceName}</Tag> {summary}
         </p>
       )}
     </li>

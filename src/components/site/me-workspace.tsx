@@ -198,14 +198,14 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
   return (
     <div className="space-y-rel-split">
       {error && (
-        <div role="alert" className="border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
+        <div role="alert" className="bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
           {error}
         </div>
       )}
 
       {profile && (
-        <section className="border-b border-rule pb-rel-section">
-          <div className="flex flex-wrap items-center justify-between gap-rel-cluster border-b border-rule pb-rel-cluster">
+        <section className="pb-rel-cluster">
+          <div className="flex flex-wrap items-center justify-between gap-rel-cluster">
             <div className="flex items-center gap-rel-group">
               {profile.avatar_url && (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -214,7 +214,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
                   alt={profile.github_login}
                   width={44}
                   height={44}
-                  className="h-11 w-11 border border-rule object-cover"
+                  className="h-11 w-11 object-cover"
                 />
               )}
               <div>
@@ -305,9 +305,9 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
         />
 
         {submissions.length === 0 ? (
-          <div className="border-b border-rule py-rel-split text-sm text-ink-2">{t.noSubmissions}</div>
+          <div className="py-rel-cluster text-sm text-ink-2">{t.noSubmissions}</div>
         ) : (
-          <div className="border-b border-rule">
+          <div>
             {submissions.map((item) => (
               <SubmissionCard
                 key={item.id}
