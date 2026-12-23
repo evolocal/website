@@ -356,6 +356,9 @@ const EN_MESSAGES = {
     sourceLabel: {
       strata_auto: "Strata Auto-Tune",
       splash_auto: "Splash Auto-Tune",
+      llama_cpp_auto: "llama.cpp Auto-Tune",
+      mlx_lm_auto: "mlx-lm Auto-Tune",
+      vllm_auto: "vLLM Auto-Tune",
       inferyard_sweep: "InferYard Sweep",
       manual: "Manual Tune",
     } as Record<LaunchTuningSource, string>,

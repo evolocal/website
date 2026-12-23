@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { HardwareBlock } from "@/components/site/benchmarks-cells";
+import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import { TuningBadge, TuningSummaryChip } from "@/components/site/benchmarks-tuning-badge";
@@ -79,6 +80,24 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
         enLabel: "Tuned · Exact",
         zhLabel: "已调优 · 无损",
         toneClass: "text-seal",
+      },
+      {
+        tuning: { source: "llama_cpp_auto", answer_class: "exact", mode: "quick", gain_pct: 18.5 },
+        enLabel: "Tuned · Exact",
+        zhLabel: "已调优 · 无损",
+        toneClass: "text-seal",
+      },
+      {
+        tuning: { source: "mlx_lm_auto", answer_class: "quality", mode: "thorough", gain_pct: 11.3 },
+        enLabel: "Tuned · Lossy",
+        zhLabel: "已调优 · 有损",
+        toneClass: "text-red",
+      },
+      {
+        tuning: { source: "vllm_auto", answer_class: "placement", mode: "thorough", gain_pct: 24.7 },
+        enLabel: "Tuned · Placement",
+        zhLabel: "已调优 · 轻微差异",
+        toneClass: "text-amber",
       },
       {
         tuning: { source: "strata_auto", answer_class: "placement", mode: "thorough", gain_pct: 12 },
@@ -411,5 +430,252 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     const chipZh = $detailZh("[data-tuning-source='splash_auto']");
     expect(chipZh).toHaveLength(1);
     expect(chipZh.text().trim()).toBe("Splash 自动调优 · 无损 (+14.2%)");
+  });
+
+  it("renders llama_cpp_auto, mlx_lm_auto, and vllm_auto badges, summary chips, launch bar chips, commands, and deep links in EN & ZH", () => {
+    const engineCases = [
+      {
+        id: 905,
+        artifactId: "qwen3-8b-q4-k-m",
+        modelTitle: "Qwen3 8B",
+        engine: "llama-cpp",
+        backend: "metal",
+        tuning: {
+          source: "llama_cpp_auto" as const,
+          answer_class: "exact" as const,
+          mode: "quick" as const,
+          gain_pct: 18.5,
+        },
+        launchConfig: {
+          context_size: 16384,
+          gpu_layers: 99,
+          threads: 8,
+          startup_args: ["-fa", "on", "--batch-size", "2048", "--ubatch-size", "512"],
+        },
+        enBadge: "Tuned · Exact",
+        zhBadge: "已调优 · 无损",
+        enTooltipMeta: "Quick mode, +18.5%",
+        zhTooltipMeta: "快速模式，+18.5%",
+        enSourceOnly: "llama.cpp Auto-Tune",
+        zhSourceOnly: "llama.cpp 自动调优",
+        enChip: "llama.cpp Auto-Tune · Exact (+18.5%)",
+        zhChip: "llama.cpp 自动调优 · 无损 (+18.5%)",
+        expectedSpans: [
+          "ctx 16K",
+          "ngl 99",
+          "threads 8",
+          "-fa on",
+          "--batch-size 2048",
+          "--ubatch-size 512",
+        ],
+        expectedCommand:
+          "llama-server -m <model> --ctx-size 16384 --n-gpu-layers 99 --threads 8 -fa on --batch-size 2048 --ubatch-size 512",
+        expectedParams: {
+          engine: "llama-cpp",
+          context_size: "16384",
+          gpu_layers: "99",
+          threads: "8",
+          tune_source: "llama_cpp_auto",
+          tune_class: "exact",
+          tune_mode: "quick",
+        },
+      },
+      {
+        id: 906,
+        artifactId: "qwen3-14b-mlx-4bit",
+        modelTitle: "Qwen3 14B MLX",
+        engine: "mlx-lm",
+        backend: "metal",
+        tuning: {
+          source: "mlx_lm_auto" as const,
+          answer_class: "quality" as const,
+          mode: "thorough" as const,
+          gain_pct: 11.3,
+        },
+        launchConfig: {
+          context_size: 32768,
+          formal: true,
+          startup_args: ["--prompt-cache-size", "4", "--kv-bits", "8", "--kv-group-size", "64"],
+        },
+        enBadge: "Tuned · Lossy",
+        zhBadge: "已调优 · 有损",
+        enTooltipMeta: "Thorough mode, +11.3%",
+        zhTooltipMeta: "深度模式，+11.3%",
+        enSourceOnly: "mlx-lm Auto-Tune",
+        zhSourceOnly: "mlx-lm 自动调优",
+        enChip: "mlx-lm Auto-Tune · Lossy (+11.3%)",
+        zhChip: "mlx-lm 自动调优 · 有损 (+11.3%)",
+        expectedSpans: [
+          "ctx 32K",
+          "formal",
+          "--prompt-cache-size 4",
+          "--kv-bits 8",
+          "--kv-group-size 64",
+        ],
+        expectedCommand:
+          "python -m mlx_lm.server --model <model> --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
+        expectedParams: {
+          engine: "mlx-lm",
+          context_size: "32768",
+          formal: "1",
+          tune_source: "mlx_lm_auto",
+          tune_class: "quality",
+          tune_mode: "thorough",
+        },
+      },
+      {
+        id: 907,
+        artifactId: "qwen3-32b-awq",
+        modelTitle: "Qwen3 32B AWQ",
+        engine: "vllm",
+        backend: "cuda",
+        tuning: {
+          source: "vllm_auto" as const,
+          answer_class: "placement" as const,
+          mode: "thorough" as const,
+          gain_pct: 24.7,
+        },
+        launchConfig: {
+          context_size: 32768,
+          startup_args: [
+            "--gpu-memory-utilization",
+            "0.92",
+            "--kv-cache-dtype",
+            "fp8",
+            "--enable-prefix-caching",
+          ],
+        },
+        enBadge: "Tuned · Placement",
+        zhBadge: "已调优 · 轻微差异",
+        enTooltipMeta: "Thorough mode, +24.7%",
+        zhTooltipMeta: "深度模式，+24.7%",
+        enSourceOnly: "vLLM Auto-Tune",
+        zhSourceOnly: "vLLM 自动调优",
+        enChip: "vLLM Auto-Tune · Placement (+24.7%)",
+        zhChip: "vLLM 自动调优 · 轻微差异 (+24.7%)",
+        expectedSpans: [
+          "ctx 32K",
+          "--gpu-memory-utilization 0.92",
+          "--kv-cache-dtype fp8",
+          "--enable-prefix-caching",
+        ],
+        expectedCommand:
+          "vllm serve <model> --max-model-len 32768 --gpu-memory-utilization 0.92 --kv-cache-dtype fp8 --enable-prefix-caching",
+        expectedParams: {
+          engine: "vllm",
+          context_size: "32768",
+          tune_source: "vllm_auto",
+          tune_class: "placement",
+          tune_mode: "thorough",
+        },
+      },
+    ];
+
+    for (const c of engineCases) {
+      // Direct TuningBadge checks in EN & ZH
+      const $badgeEn = load(
+        renderToStaticMarkup(createElement(TuningBadge, { tuning: c.tuning, locale: "en" })),
+      );
+      expect($badgeEn(`[data-tuning-class='${c.tuning.answer_class}']`).text().trim()).toBe(
+        c.enBadge,
+      );
+      expect($badgeEn(`[data-tuning-class='${c.tuning.answer_class}']`).attr("title")).toContain(
+        c.enTooltipMeta,
+      );
+
+      const $badgeZh = load(
+        renderToStaticMarkup(createElement(TuningBadge, { tuning: c.tuning, locale: "zh" })),
+      );
+      expect($badgeZh(`[data-tuning-class='${c.tuning.answer_class}']`).text().trim()).toBe(
+        c.zhBadge,
+      );
+      expect($badgeZh(`[data-tuning-class='${c.tuning.answer_class}']`).attr("title")).toContain(
+        c.zhTooltipMeta,
+      );
+
+      // Direct TuningSummaryChip checks (source-only) in EN & ZH
+      const $chipMinEn = load(
+        renderToStaticMarkup(
+          createElement(TuningSummaryChip, {
+            tuning: { source: c.tuning.source },
+            locale: "en",
+          }),
+        ),
+      );
+      expect($chipMinEn(`[data-tuning-source='${c.tuning.source}']`).text().trim()).toBe(
+        c.enSourceOnly,
+      );
+
+      const $chipMinZh = load(
+        renderToStaticMarkup(
+          createElement(TuningSummaryChip, {
+            tuning: { source: c.tuning.source },
+            locale: "zh",
+          }),
+        ),
+      );
+      expect($chipMinZh(`[data-tuning-source='${c.tuning.source}']`).text().trim()).toBe(
+        c.zhSourceOnly,
+      );
+
+      // Direct BenchmarkLaunchBar rendering in EN & ZH (chip spans, summary chip, pre code, deep link)
+      const sub = makeStrataSubmission(
+        { ...c.launchConfig, tuning: c.tuning },
+        {
+          id: c.id,
+          artifact_id: c.artifactId,
+          model_title: c.modelTitle,
+          engine: c.engine,
+          backend: c.backend,
+          context_size: c.launchConfig.context_size,
+        },
+      );
+      const hw = buildHardwareIndex([], [sub], []);
+      const row = submissionToRow(sub, undefined, hw);
+
+      const $barEn = load(
+        renderToStaticMarkup(
+          createElement(BenchmarkLaunchBar, { row, kind: "submissions", locale: "en" }),
+        ),
+      );
+      const chipEn = $barEn(`[data-tuning-source='${c.tuning.source}']`);
+      expect(chipEn).toHaveLength(1);
+      expect(chipEn.text().trim()).toBe(c.enChip);
+
+      const spanTextsEn = $barEn("span")
+        .map((_, el) => $barEn(el).text().trim())
+        .get();
+      for (const expectedSpan of c.expectedSpans) {
+        expect(spanTextsEn).toContain(expectedSpan);
+      }
+      expect($barEn("pre code").text()).toBe(c.expectedCommand);
+      expect($barEn.root().text()).toContain("Replace <model> with your local model path.");
+
+      const href = $barEn('a[href^="inferyard://launch?"]').attr("href");
+      expect(href).toBeTruthy();
+      const url = new URL(href!);
+      for (const [k, v] of Object.entries(c.expectedParams)) {
+        expect(url.searchParams.get(k)).toBe(v);
+      }
+      expect(url.searchParams.getAll("arg")).toEqual(c.launchConfig.startup_args);
+
+      const $barZh = load(
+        renderToStaticMarkup(
+          createElement(BenchmarkLaunchBar, { row, kind: "submissions", locale: "zh" }),
+        ),
+      );
+      const chipZh = $barZh(`[data-tuning-source='${c.tuning.source}']`);
+      expect(chipZh).toHaveLength(1);
+      expect(chipZh.text().trim()).toBe(c.zhChip);
+
+      const spanTextsZh = $barZh("span")
+        .map((_, el) => $barZh(el).text().trim())
+        .get();
+      for (const expectedSpan of c.expectedSpans) {
+        expect(spanTextsZh).toContain(expectedSpan);
+      }
+      expect($barZh("pre code").text()).toBe(c.expectedCommand);
+      expect($barZh.root().text()).toContain("将 <model> 替换为本机模型文件路径即可运行。");
+    }
   });
 });

@@ -76,6 +76,9 @@ const arbValidTuning = fc
     source: fc.constantFrom(
       "strata_auto" as const,
       "splash_auto" as const,
+      "llama_cpp_auto" as const,
+      "mlx_lm_auto" as const,
+      "vllm_auto" as const,
       "inferyard_sweep" as const,
       "manual" as const,
     ),
@@ -120,6 +123,16 @@ const arbValidLaunchConfig = fc
           "--ple-memory",
           "off",
           "--disable-ane",
+          "-fa",
+          "on",
+          "--batch-size",
+          "2048",
+          "--kv-bits",
+          "8",
+          "--gpu-memory-utilization",
+          "0.92",
+          "--kv-cache-dtype",
+          "fp8",
         ),
         {
           minLength: 1,
@@ -129,6 +142,8 @@ const arbValidLaunchConfig = fc
       { nil: undefined },
     ),
     context_size: fc.option(fc.integer({ min: 1, max: 262_144 }), { nil: undefined }),
+    gpu_layers: fc.option(fc.integer({ min: -1, max: 9999 }), { nil: undefined }),
+    threads: fc.option(fc.integer({ min: 1, max: 4096 }), { nil: undefined }),
     formal: fc.option(fc.boolean(), { nil: undefined }),
     env: fc.option(arbValidEnv, { nil: undefined }),
     request_params: fc.option(arbValidReqParams, { nil: undefined }),
@@ -138,6 +153,8 @@ const arbValidLaunchConfig = fc
     const out: Record<string, unknown> = {};
     if (cfg.startup_args !== undefined) out.startup_args = cfg.startup_args;
     if (cfg.context_size !== undefined) out.context_size = cfg.context_size;
+    if (cfg.gpu_layers !== undefined) out.gpu_layers = cfg.gpu_layers;
+    if (cfg.threads !== undefined) out.threads = cfg.threads;
     if (cfg.formal !== undefined) out.formal = cfg.formal;
     if (cfg.env !== undefined) out.env = cfg.env;
     if (cfg.request_params !== undefined) out.request_params = cfg.request_params;
@@ -203,7 +220,13 @@ describe("launch_config Web/Edge validation parity properties", () => {
       fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "sk-live-123" } } }),
       fc
         .tuple(
-          fc.constantFrom("strata_auto" as const, "splash_auto" as const),
+          fc.constantFrom(
+            "strata_auto" as const,
+            "splash_auto" as const,
+            "llama_cpp_auto" as const,
+            "mlx_lm_auto" as const,
+            "vllm_auto" as const,
+          ),
           fc.oneof(
             fc.double({ min: -10000, max: -100.01, noNaN: true, noDefaultInfinity: true }),
             fc.double({ min: 10000.01, max: 50000, noNaN: true, noDefaultInfinity: true }),
@@ -215,17 +238,32 @@ describe("launch_config Web/Edge validation parity properties", () => {
         })),
       fc
         .tuple(
-          fc.constantFrom("strata_auto" as const, "splash_auto" as const),
+          fc.constantFrom(
+            "strata_auto" as const,
+            "splash_auto" as const,
+            "llama_cpp_auto" as const,
+            "mlx_lm_auto" as const,
+            "vllm_auto" as const,
+          ),
           fc.constantFrom("bad", "", "approx"),
         )
         .map(([source, cls]) => ({
           kind: "invalid" as const,
           patch: { tuning: { source, answer_class: cls } },
         })),
-      fc.constantFrom("unknown_auto", "splash_manual", "").map((badSource) => ({
-        kind: "invalid" as const,
-        patch: { tuning: { source: badSource } },
-      })),
+      fc
+        .constantFrom(
+          "unknown_auto",
+          "splash_manual",
+          "llama_cpp_manual",
+          "mlx_lm_manual",
+          "vllm_manual",
+          "",
+        )
+        .map((badSource) => ({
+          kind: "invalid" as const,
+          patch: { tuning: { source: badSource } },
+        })),
       fc.constant({ kind: "invalid" as const, patch: { env: { bad_lower: "1" } } }),
       fc.constant({ kind: "invalid" as const, patch: { request_params: { BAD_UPPER: 1 } } }),
       fc.constant({ kind: "invalid" as const, patch: { env: { PYTHONINSPECT: "1" } } }),

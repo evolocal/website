@@ -336,6 +336,208 @@ describe("launch-config helpers & submission validation", () => {
     expect(edgeAccepted.launch_config).toEqual(expectedSplashTuned);
   });
 
+  it("parses llama_cpp_auto, mlx_lm_auto, and vllm_auto tuning metadata, formats commands, and preserves deep links", () => {
+    const rawLlamaCppTuned = {
+      startup_args: ["-fa", "on", "--batch-size", "2048", "--ubatch-size", "512"],
+      context_size: 16384,
+      gpu_layers: 99,
+      threads: 8,
+      tuning: {
+        source: "llama_cpp_auto",
+        answer_class: "exact",
+        mode: "quick",
+        gain_pct: 18.5,
+      },
+    };
+    const expectedLlamaCppTuned = {
+      startup_args: ["-fa", "on", "--batch-size", "2048", "--ubatch-size", "512"],
+      context_size: 16384,
+      gpu_layers: 99,
+      threads: 8,
+      tuning: {
+        source: "llama_cpp_auto" as const,
+        answer_class: "exact" as const,
+        mode: "quick" as const,
+        gain_pct: 18.5,
+      },
+    };
+
+    expect(parseLaunchConfig(rawLlamaCppTuned)).toEqual(expectedLlamaCppTuned);
+    expect(parseStrictLaunchConfig(rawLlamaCppTuned)).toEqual(expectedLlamaCppTuned);
+    expect(formatLaunchCommand(expectedLlamaCppTuned, { engine: "llama-cpp" })).toBe(
+      "llama-server -m <model> --ctx-size 16384 --n-gpu-layers 99 --threads 8 -fa on --batch-size 2048 --ubatch-size 512",
+    );
+
+    const llamaCppLink = buildInferYardDeepLink({
+      artifactId: "qwen3-8b-q4-k-m",
+      modelTitle: "Qwen3 8B",
+      engine: "llama-cpp",
+      contextSize: 16384,
+      launchConfig: expectedLlamaCppTuned,
+    });
+    expect(llamaCppLink).toBeTruthy();
+    const llamaCppParsed = new URL(llamaCppLink!);
+    expect(llamaCppParsed.searchParams.get("engine")).toBe("llama-cpp");
+    expect(llamaCppParsed.searchParams.get("context_size")).toBe("16384");
+    expect(llamaCppParsed.searchParams.get("gpu_layers")).toBe("99");
+    expect(llamaCppParsed.searchParams.get("threads")).toBe("8");
+    expect(llamaCppParsed.searchParams.get("tune_source")).toBe("llama_cpp_auto");
+    expect(llamaCppParsed.searchParams.get("tune_class")).toBe("exact");
+    expect(llamaCppParsed.searchParams.get("tune_mode")).toBe("quick");
+    expect(llamaCppParsed.searchParams.getAll("arg")).toEqual([
+      "-fa",
+      "on",
+      "--batch-size",
+      "2048",
+      "--ubatch-size",
+      "512",
+    ]);
+
+    expect(
+      parseCommunitySubmission(
+        baseSubmission({
+          engine: "llama-cpp",
+          backend: "metal",
+          launch_config: rawLlamaCppTuned,
+        }),
+      ).launch_config,
+    ).toEqual(expectedLlamaCppTuned);
+
+    const rawMlxLmTuned = {
+      startup_args: ["--prompt-cache-size", "4", "--kv-bits", "8", "--kv-group-size", "64"],
+      context_size: 32768,
+      formal: true,
+      tuning: {
+        source: "mlx_lm_auto",
+        answer_class: "quality",
+        mode: "thorough",
+        gain_pct: 11.3,
+      },
+    };
+    const expectedMlxLmTuned = {
+      startup_args: ["--prompt-cache-size", "4", "--kv-bits", "8", "--kv-group-size", "64"],
+      context_size: 32768,
+      formal: true,
+      tuning: {
+        source: "mlx_lm_auto" as const,
+        answer_class: "quality" as const,
+        mode: "thorough" as const,
+        gain_pct: 11.3,
+      },
+    };
+
+    expect(parseLaunchConfig(rawMlxLmTuned)).toEqual(expectedMlxLmTuned);
+    expect(parseStrictLaunchConfig(rawMlxLmTuned)).toEqual(expectedMlxLmTuned);
+    expect(formatLaunchCommand(expectedMlxLmTuned, { engine: "mlx-lm" })).toBe(
+      "python -m mlx_lm.server --model <model> --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
+    );
+
+    const mlxLmLink = buildInferYardDeepLink({
+      artifactId: "qwen3-14b-mlx-4bit",
+      modelTitle: "Qwen3 14B MLX",
+      engine: "mlx-lm",
+      contextSize: 32768,
+      launchConfig: expectedMlxLmTuned,
+    });
+    expect(mlxLmLink).toBeTruthy();
+    const mlxLmParsed = new URL(mlxLmLink!);
+    expect(mlxLmParsed.searchParams.get("engine")).toBe("mlx-lm");
+    expect(mlxLmParsed.searchParams.get("context_size")).toBe("32768");
+    expect(mlxLmParsed.searchParams.get("formal")).toBe("1");
+    expect(mlxLmParsed.searchParams.get("tune_source")).toBe("mlx_lm_auto");
+    expect(mlxLmParsed.searchParams.get("tune_class")).toBe("quality");
+    expect(mlxLmParsed.searchParams.get("tune_mode")).toBe("thorough");
+    expect(mlxLmParsed.searchParams.getAll("arg")).toEqual([
+      "--prompt-cache-size",
+      "4",
+      "--kv-bits",
+      "8",
+      "--kv-group-size",
+      "64",
+    ]);
+
+    expect(
+      parseCommunitySubmission(
+        baseSubmission({
+          engine: "mlx-lm",
+          backend: "metal",
+          launch_config: rawMlxLmTuned,
+        }),
+      ).launch_config,
+    ).toEqual(expectedMlxLmTuned);
+
+    const rawVllmTuned = {
+      startup_args: [
+        "--gpu-memory-utilization",
+        "0.92",
+        "--kv-cache-dtype",
+        "fp8",
+        "--enable-prefix-caching",
+      ],
+      context_size: 32768,
+      tuning: {
+        source: "vllm_auto",
+        answer_class: "placement",
+        mode: "thorough",
+        gain_pct: 24.7,
+      },
+    };
+    const expectedVllmTuned = {
+      startup_args: [
+        "--gpu-memory-utilization",
+        "0.92",
+        "--kv-cache-dtype",
+        "fp8",
+        "--enable-prefix-caching",
+      ],
+      context_size: 32768,
+      tuning: {
+        source: "vllm_auto" as const,
+        answer_class: "placement" as const,
+        mode: "thorough" as const,
+        gain_pct: 24.7,
+      },
+    };
+
+    expect(parseLaunchConfig(rawVllmTuned)).toEqual(expectedVllmTuned);
+    expect(parseStrictLaunchConfig(rawVllmTuned)).toEqual(expectedVllmTuned);
+    expect(formatLaunchCommand(expectedVllmTuned, { engine: "vllm" })).toBe(
+      "vllm serve <model> --max-model-len 32768 --gpu-memory-utilization 0.92 --kv-cache-dtype fp8 --enable-prefix-caching",
+    );
+
+    const vllmLink = buildInferYardDeepLink({
+      artifactId: "qwen3-32b-awq",
+      modelTitle: "Qwen3 32B AWQ",
+      engine: "vllm",
+      contextSize: 32768,
+      launchConfig: expectedVllmTuned,
+    });
+    expect(vllmLink).toBeTruthy();
+    const vllmParsed = new URL(vllmLink!);
+    expect(vllmParsed.searchParams.get("engine")).toBe("vllm");
+    expect(vllmParsed.searchParams.get("context_size")).toBe("32768");
+    expect(vllmParsed.searchParams.get("tune_source")).toBe("vllm_auto");
+    expect(vllmParsed.searchParams.get("tune_class")).toBe("placement");
+    expect(vllmParsed.searchParams.get("tune_mode")).toBe("thorough");
+    expect(vllmParsed.searchParams.getAll("arg")).toEqual([
+      "--gpu-memory-utilization",
+      "0.92",
+      "--kv-cache-dtype",
+      "fp8",
+      "--enable-prefix-caching",
+    ]);
+
+    expect(
+      parseCommunitySubmission(
+        baseSubmission({
+          engine: "vllm",
+          backend: "cuda",
+          launch_config: rawVllmTuned,
+        }),
+      ).launch_config,
+    ).toEqual(expectedVllmTuned);
+  });
+
   it("pairs startup_args flags and values into scannable capped chips", () => {
     expect(
       formatStartupArgChips(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"]),
