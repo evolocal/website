@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { HardwareBlock } from "@/components/site/benchmarks-cells";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import { TuningBadge, TuningSummaryChip } from "@/components/site/benchmarks-tuning-badge";
 import { groupRows } from "@/modules/community/benchmark-dimensions";
 import { buildHardwareIndex, submissionToRow } from "@/modules/community/benchmark-rows";
 import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
@@ -69,6 +70,12 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       },
       {
         tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
+        enLabel: "Tuned · Exact",
+        zhLabel: "已调优 · 无损",
+        toneClass: "text-seal",
+      },
+      {
+        tuning: { source: "splash_auto", answer_class: "exact", mode: "quick", gain_pct: 14.2 },
         enLabel: "Tuned · Exact",
         zhLabel: "已调优 · 无损",
         toneClass: "text-seal",
@@ -309,5 +316,100 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       "splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --model-dir <model> --max-context 32768 --kv-format nvfp4",
     );
     expect($explicit.root().text()).toContain("Replace <model> with your local model path.");
+  });
+
+  it("renders Splash Auto-Tune badge, summary chip, Splash flags, command preview, and deep link in EN & ZH", () => {
+    const tuning = {
+      source: "splash_auto" as const,
+      answer_class: "exact" as const,
+      mode: "quick" as const,
+      gain_pct: 14.2,
+    };
+
+    // Direct TuningBadge & TuningSummaryChip rendering for splash_auto (full & source-only) in EN & ZH.
+    const $badgeEn = load(
+      renderToStaticMarkup(createElement(TuningBadge, { tuning, locale: "en" })),
+    );
+    expect($badgeEn("[data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
+    expect($badgeEn("[data-tuning-class='exact']").attr("title")).toContain("Quick mode, +14.2%");
+
+    const $badgeZh = load(
+      renderToStaticMarkup(createElement(TuningBadge, { tuning, locale: "zh" })),
+    );
+    expect($badgeZh("[data-tuning-class='exact']").text().trim()).toBe("已调优 · 无损");
+    expect($badgeZh("[data-tuning-class='exact']").attr("title")).toContain("快速模式，+14.2%");
+
+    const $chipMinEn = load(
+      renderToStaticMarkup(
+        createElement(TuningSummaryChip, { tuning: { source: "splash_auto" }, locale: "en" }),
+      ),
+    );
+    expect($chipMinEn("[data-tuning-source='splash_auto']").text().trim()).toBe("Splash Auto-Tune");
+
+    const $chipMinZh = load(
+      renderToStaticMarkup(
+        createElement(TuningSummaryChip, { tuning: { source: "splash_auto" }, locale: "zh" }),
+      ),
+    );
+    expect($chipMinZh("[data-tuning-source='splash_auto']").text().trim()).toBe("Splash 自动调优");
+
+    const splashAutoSub = makeStrataSubmission(
+      {
+        context_size: 32768,
+        startup_args: ["--kv-format", "bf16", "--activations", "auto", "--ple-memory", "off"],
+        tuning,
+      },
+      {
+        id: 904,
+        artifact_id: "qwen4-35b-a3b-ud-q4-k-m",
+        model_title: "Qwen4 35B A3B",
+        model_quantization: "UD-Q4_K_M",
+        engine: "splash",
+        backend: "metal",
+        submitter_login: "splash-auto-user",
+      },
+    );
+    const hw = buildHardwareIndex([], [splashAutoSub], []);
+    const row = submissionToRow(splashAutoSub, undefined, hw);
+
+    const $detailEn = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "en" }),
+      ),
+    );
+    const chipEn = $detailEn("[data-tuning-source='splash_auto']");
+    expect(chipEn).toHaveLength(1);
+    expect(chipEn.text().trim()).toBe("Splash Auto-Tune · Exact (+14.2%)");
+    expect($detailEn.root().text()).toContain("--kv-format bf16");
+    expect($detailEn.root().text()).toContain("--activations auto");
+    expect($detailEn.root().text()).toContain("--ple-memory off");
+    expect($detailEn("pre code").text()).toBe(
+      "splash serve --model <model> --max-context 32768 --kv-format bf16 --activations auto --ple-memory off",
+    );
+
+    const href = $detailEn('a[href^="inferyard://launch?"]').attr("href");
+    expect(href).toBeTruthy();
+    const url = new URL(href!);
+    expect(url.searchParams.get("engine")).toBe("splash");
+    expect(url.searchParams.get("tune_source")).toBe("splash_auto");
+    expect(url.searchParams.get("tune_class")).toBe("exact");
+    expect(url.searchParams.get("tune_mode")).toBe("quick");
+    expect(url.searchParams.getAll("arg")).toEqual([
+      "--kv-format",
+      "bf16",
+      "--activations",
+      "auto",
+      "--ple-memory",
+      "off",
+    ]);
+
+    const $detailZh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "zh" }),
+      ),
+    );
+    const chipZh = $detailZh("[data-tuning-source='splash_auto']");
+    expect(chipZh).toHaveLength(1);
+    expect(chipZh.text().trim()).toBe("Splash 自动调优 · 无损 (+14.2%)");
   });
 });

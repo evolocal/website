@@ -355,6 +355,7 @@ const EN_MESSAGES = {
     } as Record<LaunchTuningAnswerClass, string>,
     sourceLabel: {
       strata_auto: "Strata Auto-Tune",
+      splash_auto: "Splash Auto-Tune",
       inferyard_sweep: "InferYard Sweep",
       manual: "Manual Tune",
     } as Record<LaunchTuningSource, string>,

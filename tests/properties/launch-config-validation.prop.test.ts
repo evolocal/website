@@ -73,7 +73,12 @@ const arbValidReqParams = fc
 
 const arbValidTuning = fc
   .record({
-    source: fc.constantFrom("strata_auto" as const, "inferyard_sweep" as const, "manual" as const),
+    source: fc.constantFrom(
+      "strata_auto" as const,
+      "splash_auto" as const,
+      "inferyard_sweep" as const,
+      "manual" as const,
+    ),
     answer_class: fc.option(
       fc.constantFrom(
         "exact" as const,
@@ -109,6 +114,11 @@ const arbValidLaunchConfig = fc
           "32768",
           "--kv-format",
           "nvfp4",
+          "bf16",
+          "--activations",
+          "auto",
+          "--ple-memory",
+          "off",
           "--disable-ane",
         ),
         {
@@ -192,17 +202,29 @@ describe("launch_config Web/Edge validation parity properties", () => {
       })),
       fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "sk-live-123" } } }),
       fc
-        .oneof(
-          fc.double({ min: -10000, max: -100.01, noNaN: true, noDefaultInfinity: true }),
-          fc.double({ min: 10000.01, max: 50000, noNaN: true, noDefaultInfinity: true }),
+        .tuple(
+          fc.constantFrom("strata_auto" as const, "splash_auto" as const),
+          fc.oneof(
+            fc.double({ min: -10000, max: -100.01, noNaN: true, noDefaultInfinity: true }),
+            fc.double({ min: 10000.01, max: 50000, noNaN: true, noDefaultInfinity: true }),
+          ),
         )
-        .map((gain) => ({
+        .map(([source, gain]) => ({
           kind: "invalid" as const,
-          patch: { tuning: { source: "strata_auto", gain_pct: gain } },
+          patch: { tuning: { source, gain_pct: gain } },
         })),
-      fc.constantFrom("bad", "", "approx").map((cls) => ({
+      fc
+        .tuple(
+          fc.constantFrom("strata_auto" as const, "splash_auto" as const),
+          fc.constantFrom("bad", "", "approx"),
+        )
+        .map(([source, cls]) => ({
+          kind: "invalid" as const,
+          patch: { tuning: { source, answer_class: cls } },
+        })),
+      fc.constantFrom("unknown_auto", "splash_manual", "").map((badSource) => ({
         kind: "invalid" as const,
-        patch: { tuning: { source: "strata_auto", answer_class: cls } },
+        patch: { tuning: { source: badSource } },
       })),
       fc.constant({ kind: "invalid" as const, patch: { env: { bad_lower: "1" } } }),
       fc.constant({ kind: "invalid" as const, patch: { request_params: { BAD_UPPER: 1 } } }),

@@ -260,6 +260,82 @@ describe("launch-config helpers & submission validation", () => {
     });
   });
 
+  it("parses splash_auto tuning metadata, formats Splash tuned commands, and preserves tuning in deep links", () => {
+    const rawSplashTuned = {
+      startup_args: [
+        "--kv-format",
+        "bf16",
+        "--activations",
+        "auto",
+        "--ple-memory",
+        "off",
+      ],
+      context_size: 32768,
+      tuning: {
+        source: "splash_auto",
+        answer_class: "exact",
+        mode: "quick",
+        gain_pct: 14.2,
+      },
+    };
+    const expectedSplashTuned = {
+      startup_args: [
+        "--kv-format",
+        "bf16",
+        "--activations",
+        "auto",
+        "--ple-memory",
+        "off",
+      ],
+      context_size: 32768,
+      tuning: {
+        source: "splash_auto" as const,
+        answer_class: "exact" as const,
+        mode: "quick" as const,
+        gain_pct: 14.2,
+      },
+    };
+
+    expect(parseLaunchConfig(rawSplashTuned)).toEqual(expectedSplashTuned);
+    expect(parseStrictLaunchConfig(rawSplashTuned)).toEqual(expectedSplashTuned);
+
+    expect(formatLaunchCommand(expectedSplashTuned, { engine: "splash" })).toBe(
+      "splash serve --model <model> --max-context 32768 --kv-format bf16 --activations auto --ple-memory off",
+    );
+
+    const splashAutoLink = buildInferYardDeepLink({
+      artifactId: "qwen4-35b-a3b-ud-q4-k-m",
+      modelTitle: "Qwen4 35B A3B",
+      engine: "splash",
+      contextSize: 32768,
+      launchConfig: expectedSplashTuned,
+    });
+    expect(splashAutoLink).toBeTruthy();
+    const parsed = new URL(splashAutoLink!);
+    expect(parsed.searchParams.get("engine")).toBe("splash");
+    expect(parsed.searchParams.get("context_size")).toBe("32768");
+    expect(parsed.searchParams.get("tune_source")).toBe("splash_auto");
+    expect(parsed.searchParams.get("tune_class")).toBe("exact");
+    expect(parsed.searchParams.get("tune_mode")).toBe("quick");
+    expect(parsed.searchParams.getAll("arg")).toEqual([
+      "--kv-format",
+      "bf16",
+      "--activations",
+      "auto",
+      "--ple-memory",
+      "off",
+    ]);
+
+    const edgeAccepted = parseCommunitySubmission(
+      baseSubmission({
+        engine: "splash",
+        backend: "metal",
+        launch_config: rawSplashTuned,
+      }),
+    );
+    expect(edgeAccepted.launch_config).toEqual(expectedSplashTuned);
+  });
+
   it("pairs startup_args flags and values into scannable capped chips", () => {
     expect(
       formatStartupArgChips(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"]),
@@ -367,6 +443,37 @@ describe("launch-config helpers & submission validation", () => {
       "--weights",
       "auto",
       "--disable-ane",
+    ]);
+
+    const splashTunedLink = buildInferYardDeepLink({
+      artifactId: "qwen4-35b-a3b-ud-q4-k-m",
+      modelTitle: "Qwen4 35B A3B",
+      engine: "splash",
+      contextSize: 32768,
+      launchConfig: {
+        context_size: 32768,
+        startup_args: ["--kv-format", "bf16", "--activations", "auto", "--ple-memory", "off"],
+        tuning: {
+          source: "splash_auto",
+          answer_class: "placement",
+          mode: "thorough",
+          gain_pct: 9.6,
+        },
+      },
+    });
+    expect(splashTunedLink).toBeTruthy();
+    const splashTunedParsed = new URL(splashTunedLink!);
+    expect(splashTunedParsed.searchParams.get("engine")).toBe("splash");
+    expect(splashTunedParsed.searchParams.get("tune_source")).toBe("splash_auto");
+    expect(splashTunedParsed.searchParams.get("tune_class")).toBe("placement");
+    expect(splashTunedParsed.searchParams.get("tune_mode")).toBe("thorough");
+    expect(splashTunedParsed.searchParams.getAll("arg")).toEqual([
+      "--kv-format",
+      "bf16",
+      "--activations",
+      "auto",
+      "--ple-memory",
+      "off",
     ]);
   });
 
