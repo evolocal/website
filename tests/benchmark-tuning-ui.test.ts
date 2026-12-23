@@ -213,4 +213,101 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
     expect($("ul [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
   });
+
+  it("renders Splash command preview, <model> hint, and inferyard://launch deep link in EN & ZH", () => {
+    const splashSub = makeStrataSubmission(
+      {
+        context_size: 32768,
+        startup_args: ["--kv-format", "nvfp4", "--weights", "auto", "--disable-ane"],
+      },
+      {
+        id: 902,
+        artifact_id: "qwen4-35b-a3b-ud-q4-k-m",
+        model_title: "Qwen4 35B A3B",
+        model_quantization: "UD-Q4_K_M",
+        engine: "splash",
+        backend: "metal",
+        submitter_login: "splash-user",
+      },
+    );
+    const hw = buildHardwareIndex([], [splashSub], []);
+    const row = submissionToRow(splashSub, undefined, hw);
+
+    const $en = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "en" }),
+      ),
+    );
+    expect($en.root().text()).toContain("splash / metal");
+    expect($en.root().text()).toContain("--kv-format nvfp4");
+    expect($en.root().text()).toContain("--weights auto");
+    expect($en.root().text()).toContain("--disable-ane");
+    expect($en("pre code").text()).toBe(
+      "splash serve --model <model> --max-context 32768 --kv-format nvfp4 --weights auto --disable-ane",
+    );
+    expect($en.root().text()).toContain("Replace <model> with your local model path.");
+
+    const enHref = $en('a[href^="inferyard://launch?"]').attr("href");
+    expect(enHref).toBeTruthy();
+    const enUrl = new URL(enHref!);
+    expect(enUrl.searchParams.get("artifact_id")).toBe("qwen4-35b-a3b-ud-q4-k-m");
+    expect(enUrl.searchParams.get("engine")).toBe("splash");
+    expect(enUrl.searchParams.get("context_size")).toBe("32768");
+    expect(enUrl.searchParams.getAll("arg")).toEqual([
+      "--kv-format",
+      "nvfp4",
+      "--weights",
+      "auto",
+      "--disable-ane",
+    ]);
+
+    const $zh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row, kind: "submissions", locale: "zh" }),
+      ),
+    );
+    expect($zh.root().text()).toContain("splash / metal");
+    expect($zh("pre code").text()).toBe(
+      "splash serve --model <model> --max-context 32768 --kv-format nvfp4 --weights auto --disable-ane",
+    );
+    expect($zh.root().text()).toContain("将 <model> 替换为本机模型文件路径即可运行。");
+    expect($zh('a[href^="inferyard://launch?"]').attr("href")).toBe(enHref);
+
+    // Explicit Splash command with --model-dir <model> renders unquoted <model> and keeps the hint.
+    const explicitRow = submissionToRow(
+      makeStrataSubmission(
+        {
+          command: [
+            "splash",
+            "serve",
+            "--model",
+            "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "--model-dir",
+            "<model>",
+            "--max-context",
+            "32768",
+            "--kv-format",
+            "nvfp4",
+          ],
+        },
+        {
+          id: 903,
+          artifact_id: "qwen4-35b-a3b-ud-q4-k-m",
+          engine: "splash",
+          backend: "metal",
+        },
+      ),
+      undefined,
+      hw,
+    );
+    const $explicit = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, { row: explicitRow, kind: "submissions", locale: "en" }),
+      ),
+    );
+    expect($explicit("pre code").text()).toBe(
+      "splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --model-dir <model> --max-context 32768 --kv-format nvfp4",
+    );
+    expect($explicit.root().text()).toContain("Replace <model> with your local model path.");
+  });
 });

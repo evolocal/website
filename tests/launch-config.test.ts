@@ -5,6 +5,7 @@ import {
   formatLaunchCommand,
   formatStartupArgChips,
   parseLaunchConfig,
+  resolveEngineCommandPrefix,
 } from "@/modules/community/launch-config";
 import { parseStrictLaunchConfig } from "@/modules/community/launch-config-parse";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
@@ -134,6 +135,131 @@ describe("launch-config helpers & submission validation", () => {
     expect(formatLaunchCommand({ env: { STRATA_PIN_BY_NEED: "1" } })).toBeNull();
   });
 
+  it("resolves Splash aliases and formats fallback and explicit Splash commands cleanly", () => {
+    expect(resolveEngineCommandPrefix("splash")).toEqual({
+      canonicalId: "splash",
+      prefix: ["splash", "serve", "--model", "<model>"],
+    });
+    expect(resolveEngineCommandPrefix("splash-cli")).toEqual({
+      canonicalId: "splash",
+      prefix: ["splash", "serve", "--model", "<model>"],
+    });
+    expect(resolveEngineCommandPrefix("incoai-splash")).toEqual({
+      canonicalId: "splash",
+      prefix: ["splash", "serve", "--model", "<model>"],
+    });
+
+    expect(
+      formatLaunchCommand(
+        {
+          startup_args: ["--kv-format", "nvfp4", "--weights", "auto", "--disable-ane"],
+        },
+        { engine: "splash", contextSize: 32768 },
+      ),
+    ).toBe("splash serve --model <model> --max-context 32768 --kv-format nvfp4 --weights auto --disable-ane");
+
+    expect(
+      formatLaunchCommand(
+        { context_size: 16384, startup_args: ["--kv-format", "int8"] },
+        { engine: "splash-cli" },
+      ),
+    ).toBe("splash serve --model <model> --max-context 16384 --kv-format int8");
+
+    expect(
+      formatLaunchCommand(
+        { startup_args: ["--language-only", "--no-webui"] },
+        { engine: "incoai-splash", contextSize: 8192 },
+      ),
+    ).toBe("splash serve --model <model> --max-context 8192 --language-only --no-webui");
+
+    // Avoid duplicating --max-context when startup_args already carries it.
+    expect(
+      formatLaunchCommand(
+        {
+          context_size: 32768,
+          startup_args: ["--max-context", "32768", "--kv-format", "nvfp4"],
+        },
+        { engine: "splash" },
+      ),
+    ).toBe("splash serve --model <model> --max-context 32768 --kv-format nvfp4");
+    expect(
+      formatLaunchCommand(
+        { startup_args: ["--max-context=16384", "--kv-format", "int8"] },
+        { engine: "splash", contextSize: 32768 },
+      ),
+    ).toBe("splash serve --model <model> --max-context=16384 --kv-format int8");
+
+    // Explicit Splash command with HF model ref and --model-dir <model>.
+    expect(
+      formatLaunchCommand({
+        command: [
+          "splash",
+          "serve",
+          "--model",
+          "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+          "--model-dir",
+          "<model>",
+          "--max-context",
+          "32768",
+          "--kv-format",
+          "nvfp4",
+        ],
+      }),
+    ).toBe(
+      "splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --model-dir <model> --max-context 32768 --kv-format nvfp4",
+    );
+
+    // Lenient web parser preserves Splash flags while still stripping forbidden port/credential flags.
+    const parsedSplash = parseLaunchConfig({
+      startup_args: [
+        "--kv-format",
+        "int8",
+        "--state-format",
+        "bf16",
+        "--weights",
+        "auto",
+        "--activations",
+        "bf16",
+        "--verify-rows",
+        "all",
+        "--max-concurrent-requests",
+        "4",
+        "--max-memory",
+        "28G",
+        "--disable-ane",
+        "--language-only",
+        "--no-webui",
+        "--port",
+        "8080",
+        "--hf-token",
+        "hf_secret",
+      ],
+      context_size: 32768,
+    });
+    expect(parsedSplash).toEqual({
+      startup_args: [
+        "--kv-format",
+        "int8",
+        "--state-format",
+        "bf16",
+        "--weights",
+        "auto",
+        "--activations",
+        "bf16",
+        "--verify-rows",
+        "all",
+        "--max-concurrent-requests",
+        "4",
+        "--max-memory",
+        "28G",
+        "--disable-ane",
+        "--language-only",
+        "--no-webui",
+      ],
+      context_size: 32768,
+    });
+  });
+
   it("pairs startup_args flags and values into scannable capped chips", () => {
     expect(
       formatStartupArgChips(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"]),
@@ -218,6 +344,30 @@ describe("launch-config helpers & submission validation", () => {
     expect(parsed.searchParams.get("tune_source")).toBe("strata_auto");
     expect(parsed.searchParams.get("tune_class")).toBe("placement");
     expect(parsed.searchParams.get("tune_mode")).toBe("thorough");
+
+    const splashLink = buildInferYardDeepLink({
+      artifactId: "qwen4-35b-a3b-ud-q4-k-m",
+      modelTitle: "Qwen4 35B A3B",
+      engine: "splash",
+      contextSize: 32768,
+      launchConfig: {
+        context_size: 32768,
+        startup_args: ["--kv-format", "nvfp4", "--weights", "auto", "--disable-ane"],
+      },
+    });
+    expect(splashLink).toBeTruthy();
+    const splashParsed = new URL(splashLink!);
+    expect(splashParsed.searchParams.get("artifact_id")).toBe("qwen4-35b-a3b-ud-q4-k-m");
+    expect(splashParsed.searchParams.get("title")).toBe("Qwen4 35B A3B");
+    expect(splashParsed.searchParams.get("engine")).toBe("splash");
+    expect(splashParsed.searchParams.get("context_size")).toBe("32768");
+    expect(splashParsed.searchParams.getAll("arg")).toEqual([
+      "--kv-format",
+      "nvfp4",
+      "--weights",
+      "auto",
+      "--disable-ane",
+    ]);
   });
 
   it("accepts valid launch_config in edge submit validator and rejects credentials", () => {

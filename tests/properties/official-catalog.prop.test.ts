@@ -36,7 +36,7 @@ const arbRate = fc.integer({ min: 0, max: 10_000 }).map((n) => n / 10_000);
 const arbSpeed = fc.integer({ min: 1, max: 50_000 }).map((n) => n / 100);
 
 const arbRawEvidenceEntry = fc.record({
-  engine: fc.constantFrom("llama-cpp", "mlx-lm", "vllm", "ollama"),
+  engine: fc.constantFrom("llama-cpp", "mlx-lm", "vllm", "ollama", "splash"),
   backends: fc.subarray(["metal", "cuda", "vulkan", "cpu"], { minLength: 0, maxLength: 2 }),
   suite: fc.constantFrom(...ALL_SUITES),
   bundle_version: fc.constantFrom("3.1.0", "1.0.0", "2026.1"),

@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
-import { isSecretLaunchKey, parseLaunchConfig } from "@/modules/community/launch-config";
+import { isCredentialToken, isSecretLaunchKey, parseLaunchConfig } from "@/modules/community/launch-config";
 import { parseCommunitySubmission } from "../../supabase/functions/inferyard-submit/validate";
 
 const BASE_PAYLOAD = {
@@ -51,7 +51,7 @@ const arbSafeReqKey = fc
 
 const arbSafeVal = fc
   .stringMatching(/^[A-Za-z0-9._+-]{1,24}$/)
-  .filter((v) => !v.toLowerCase().startsWith("sk-") && !MODEL_EXT_RE.test(v));
+  .filter((v) => !isCredentialToken(v) && !MODEL_EXT_RE.test(v));
 
 const arbValidEnv = fc
   .array(fc.tuple(arbSafeEnvKey, arbSafeVal), { minLength: 1, maxLength: 8 })
@@ -100,10 +100,22 @@ const arbValidTuning = fc
 const arbValidLaunchConfig = fc
   .record({
     startup_args: fc.option(
-      fc.array(fc.constantFrom("--kv-grow", "--kv-resident", "65536", "--max-context", "32768"), {
-        minLength: 1,
-        maxLength: 8,
-      }),
+      fc.array(
+        fc.constantFrom(
+          "--kv-grow",
+          "--kv-resident",
+          "65536",
+          "--max-context",
+          "32768",
+          "--kv-format",
+          "nvfp4",
+          "--disable-ane",
+        ),
+        {
+          minLength: 1,
+          maxLength: 8,
+        },
+      ),
       { nil: undefined },
     ),
     context_size: fc.option(fc.integer({ min: 1, max: 262_144 }), { nil: undefined }),
