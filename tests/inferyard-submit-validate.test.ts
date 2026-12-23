@@ -220,6 +220,7 @@ describe("inferyard-submit cross-field & normalization validation parity", () =>
       { engine: "prism_llama_server_v1", backend: "rocm", hardware_class: "unknown" },
       { engine: "mlx-lm", backend: "metal", hardware_class: "apple-m5-pro-64gb" },
       { engine: "omlx", backend: "metal", hardware_class: "m4-max" },
+      { engine: "splash", backend: "metal", hardware_class: "apple-m4-max-64gb" },
       { engine: "vllm-metal", backend: "cuda + cpu", hardware_class: "linux-x86-64" },
       { engine: "strata-poly", backend: "cuda / cpu", hardware_class: "华为-昇腾-910B" },
       { engine: "unknown", backend: "vulkan|cpu", hardware_class: "intel-arc-a770" },
@@ -398,6 +399,55 @@ describe("launch_config env, request_params, and tuning validation parity", () =
         tuning: { source: "strata_auto", answer_class: null, mode: null, gain_pct: 10000 },
       },
     });
+  });
+
+  it("accepts realistic Splash launch_config payloads identically across Edge and Zod", () => {
+    const splashLaunchConfig = {
+      command: [
+        "splash", "serve", "--model", "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "--model-dir", "<model>", "--max-context", "32768", "--kv-format", "nvfp4",
+      ],
+      startup_args: [
+        "--kv-format", "nvfp4", "--state-format", "bf16", "--weights", "auto",
+        "--activations", "bf16", "--verify-rows", "all", "--max-concurrent-requests", "4",
+        "--max-memory", "28G", "--disable-ane", "--language-only", "--no-webui",
+      ],
+      context_size: 32768,
+      formal: true,
+      env: { SPLASH_LOG_LEVEL: "info" },
+      request_params: { temperature: 0.2, top_p: 0.9 },
+    };
+    const out = expectBothAccept({
+      ...basePayload,
+      artifact_id: "qwen4-35b-a3b-ud-q4-k-m",
+      engine: "splash",
+      backend: "metal",
+      hardware_label: "Apple M4 Max 64GB",
+      hardware_class: "apple-m4-max-64gb",
+      launch_config: splashLaunchConfig,
+    });
+    expect(out.engine).toBe("splash");
+    expect(out.backend).toBe("metal");
+    expect(out.launch_config).toEqual(splashLaunchConfig);
+
+    const fallbackCfg = {
+      startup_args: ["--kv-format", "int8", "--weights", "auto", "--disable-ane"],
+      context_size: 16384,
+    };
+    expect(
+      expectBothAccept({ ...basePayload, engine: "splash", backend: "metal", launch_config: fallbackCfg })
+        .launch_config,
+    ).toEqual(fallbackCfg);
+
+    expectBothReject(
+      {
+        ...basePayload,
+        engine: "splash",
+        backend: "metal",
+        launch_config: { startup_args: ["--kv-format", "nvfp4", "--hf-token", "hf_secret_123"] },
+      },
+      "launch_config_credentials_forbidden",
+    );
   });
 
   it("rejects secret env and request_params keys and credential values with launch_config_credentials_forbidden", () => {

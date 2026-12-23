@@ -38,6 +38,7 @@ export const ENGINE_COMMAND_PREFIXES: Readonly<Record<string, readonly string[]>
   strata: ["python", "serve/server.py", "--engine", "strata", "--config", "<config>"],
   polystrata: ["python", "serve/server.py", "--engine", "strata", "--config", "<config>"],
   ninfer: ["ninfer-serve", "<model>"],
+  splash: ["splash", "serve", "--model", "<model>"],
 };
 
 const ENGINE_ALIASES: Readonly<Record<string, string>> = {
@@ -51,6 +52,8 @@ const ENGINE_ALIASES: Readonly<Record<string, string>> = {
   "vllm-metal": "vllm",
   "polystrata-server": "polystrata",
   "strata-poly": "polystrata",
+  "splash-cli": "splash",
+  "incoai-splash": "splash",
 };
 
 interface EngineCommandFlagSpec {
@@ -67,6 +70,9 @@ const ENGINE_COMMAND_FLAGS: Readonly<Record<string, EngineCommandFlagSpec>> = {
   },
   vllm: {
     contextFlag: "--max-model-len",
+  },
+  splash: {
+    contextFlag: "--max-context",
   },
 };
 
@@ -106,6 +112,15 @@ function formatEnvPrefix(
     .map(([key, value]) => `${key}=${shellQuotePosix(value)}`);
 }
 
+function hasArgFlag(args: readonly string[], flag: string): boolean {
+  const lowerFlag = flag.toLowerCase();
+  return args.some((token) => {
+    const eqIdx = token.indexOf("=");
+    const key = (eqIdx >= 0 ? token.slice(0, eqIdx) : token).toLowerCase();
+    return key === lowerFlag;
+  });
+}
+
 export function formatLaunchCommand(
   config: LaunchConfigRecord | null | undefined,
   fallback?: { engine?: string; contextSize?: number | null },
@@ -127,13 +142,23 @@ export function formatLaunchCommand(
     const flags = Object.hasOwn(ENGINE_COMMAND_FLAGS, resolved.canonicalId)
       ? ENGINE_COMMAND_FLAGS[resolved.canonicalId]
       : undefined;
-    if (flags?.contextFlag && ctx && ctx > 0) {
+    if (flags?.contextFlag && ctx && ctx > 0 && !hasArgFlag(args, flags.contextFlag)) {
       tokens.push(flags.contextFlag, String(ctx));
     }
-    if (flags?.gpuLayersFlag && config?.gpu_layers !== undefined && config.gpu_layers !== null) {
+    if (
+      flags?.gpuLayersFlag &&
+      config?.gpu_layers !== undefined &&
+      config.gpu_layers !== null &&
+      !hasArgFlag(args, flags.gpuLayersFlag)
+    ) {
       tokens.push(flags.gpuLayersFlag, String(config.gpu_layers));
     }
-    if (flags?.threadsFlag && config?.threads !== undefined && config.threads !== null) {
+    if (
+      flags?.threadsFlag &&
+      config?.threads !== undefined &&
+      config.threads !== null &&
+      !hasArgFlag(args, flags.threadsFlag)
+    ) {
       tokens.push(flags.threadsFlag, String(config.threads));
     }
   }

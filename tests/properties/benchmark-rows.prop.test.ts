@@ -55,7 +55,7 @@ function arbBenchmarkRow(key: string, sampleCountArb: fc.Arbitrary<number | null
     .record({
       artifactId: fc.constantFrom("model-a", "model-b", "model-c", "model-d"),
       profile: fc.constantFrom(...KNOWN_HW_PROFILES),
-      engine: fc.constantFrom("llama-cpp", "mlx-lm", "vllm"),
+      engine: fc.constantFrom("llama-cpp", "mlx-lm", "vllm", "splash"),
       quant: fc.constantFrom("", "Q4_K_M", "Q8_0"),
       passRate: fc.option(arbRate, { nil: null }),
       speed: fc.option(arbSpeed, { nil: null }),
