@@ -120,6 +120,7 @@ export function BenchmarkLaunchBar({
   locale?: Locale;
 }) {
   const [copied, setCopied] = useState(false);
+  const [argsExpanded, setArgsExpanded] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
   const cfg = row.launchConfig;
@@ -156,7 +157,11 @@ export function BenchmarkLaunchBar({
     chips.push("formal");
   }
 
-  const argChips = formatStartupArgChips(cfg?.startup_args);
+  const argChips = formatStartupArgChips(
+    cfg?.startup_args,
+    argsExpanded ? Number.MAX_SAFE_INTEGER : undefined,
+  );
+  const collapsedArgChips = argsExpanded ? formatStartupArgChips(cfg?.startup_args) : argChips;
   const envEntries = cfg?.env
     ? Object.entries(cfg.env).sort(([a], [b]) => a.localeCompare(b))
     : [];
@@ -276,13 +281,26 @@ export function BenchmarkLaunchBar({
                   {chip}
                 </span>
               ))}
-              {argChips.hiddenCount > 0 && (
-                <span
+              {!argsExpanded && argChips.hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setArgsExpanded(true)}
                   title={argChips.hiddenSummary}
-                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-3"
+                  aria-expanded={false}
+                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-2 transition-colors hover:border-ink hover:text-ink"
                 >
                   +{argChips.hiddenCount}
-                </span>
+                </button>
+              )}
+              {argsExpanded && collapsedArgChips.hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setArgsExpanded(false)}
+                  aria-expanded={true}
+                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-3 transition-colors hover:border-ink hover:text-ink"
+                >
+                  −{collapsedArgChips.hiddenCount}
+                </button>
               )}
             </div>
           )}

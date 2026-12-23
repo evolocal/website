@@ -175,33 +175,37 @@ export function MobileCards({
                         showEmpty={row.suite === OS_OPS_SUITE}
                       />
 
-                      <div className="mt-rel-group flex items-end justify-between gap-rel-group border-t border-rule pt-rel-tight">
-                        <div className="min-w-0 flex-1">
+                      <div className="mt-rel-group space-y-rel-tight border-t border-rule pt-rel-tight">
+                        <div className="min-w-0">
                           <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
                         </div>
-                        <div className="flex shrink-0 items-center gap-rel-tight">
-                          <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
-                          <BenchmarkQuickLaunchActions row={row} locale={locale} />
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t.mobileDetailsToggleAria(detailOpen, modelLabel(row))}
-                            title={detailOpen ? t.mobileHideDetails : t.mobileShowDetails}
-                            aria-expanded={detailOpen}
-                            aria-controls={detailOpen ? detailId : undefined}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              onToggleDetail?.(row.key);
-                            }}
-                            className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
-                          >
-                            <ChevronDown
-                              aria-hidden="true"
-                              size={16}
-                              strokeWidth={1.5}
-                              className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
-                            />
-                          </IconButton>
+                        <div className="flex items-center justify-between gap-rel-tight">
+                          <div className="min-w-0">
+                            <TrailingBlock row={row} kind={kind} align="start" locale={locale} />
+                          </div>
+                          <div className="flex shrink-0 items-center gap-rel-tight">
+                            <BenchmarkQuickLaunchActions row={row} locale={locale} />
+                            <IconButton
+                              size="sm"
+                              variant="ghost"
+                              label={t.mobileDetailsToggleAria(detailOpen, modelLabel(row))}
+                              title={detailOpen ? t.mobileHideDetails : t.mobileShowDetails}
+                              aria-expanded={detailOpen}
+                              aria-controls={detailOpen ? detailId : undefined}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onToggleDetail?.(row.key);
+                              }}
+                              className={detailOpen ? "text-seal" : "text-ink-3 hover:text-seal"}
+                            >
+                              <ChevronDown
+                                aria-hidden="true"
+                                size={16}
+                                strokeWidth={1.5}
+                                className={`shrink-0 transition-transform duration-150 ${detailOpen ? "rotate-180" : ""}`}
+                              />
+                            </IconButton>
+                          </div>
                         </div>
                       </div>
                     </div>
