@@ -82,12 +82,16 @@ export function SpeedBlock({
   align?: "start" | "end";
   locale?: Locale;
 }) {
-  if (row.speed === null) return DASH;
   const tuning = row.launchConfig?.tuning;
   const hasGain = formatTuningGainPct(tuning?.gain_pct) !== null;
   const baseTps = tuning?.base_tps;
   const targetTps = tuning?.tuned_tps ?? row.speed;
-  const hasComparison = baseTps !== undefined && Number.isFinite(baseTps);
+  const hasComparison =
+    baseTps !== undefined &&
+    Number.isFinite(baseTps) &&
+    targetTps !== null &&
+    Number.isFinite(targetTps);
+  if (row.speed === null && !hasGain && !hasComparison) return DASH;
   const metricLabel = row.speedMetric === "output_tps" ? "output" : "decode";
   const secondary =
     row.speedMetric === "decode_tps" && row.outputTps !== null
@@ -104,10 +108,14 @@ export function SpeedBlock({
         )}
       >
         {tuning && hasGain && <TuningGainBadge tuning={tuning} locale={locale} />}
-        <span className="text-sm text-ink">
-          {row.speed.toFixed(1)}
-          <span className="ms-1 text-[11px] text-ink-3">tok/s</span>
-        </span>
+        {row.speed !== null ? (
+          <span className="text-sm text-ink">
+            {row.speed.toFixed(1)}
+            <span className="ms-1 text-[11px] text-ink-3">tok/s</span>
+          </span>
+        ) : (
+          <span className="text-xs text-ink-3">—</span>
+        )}
       </div>
       {hasComparison ? (
         <div
@@ -122,16 +130,20 @@ export function SpeedBlock({
             →
           </span>
           <span>{targetTps.toFixed(1)}</span>
-          <span className="text-ink-3">
-            · {metricLabel}
-            {row.speedRange ? ` · ${row.speedRange}` : ""}
-          </span>
+          {row.speed !== null && (
+            <span className="text-ink-3">
+              · {metricLabel}
+              {row.speedRange ? ` · ${row.speedRange}` : ""}
+            </span>
+          )}
         </div>
       ) : (
-        <div className="mt-rel-atomic text-[11px] text-ink-3">
-          {metricLabel}
-          {row.speedRange ? ` · ${row.speedRange}` : ""}
-        </div>
+        row.speed !== null && (
+          <div className="mt-rel-atomic text-[11px] text-ink-3">
+            {metricLabel}
+            {row.speedRange ? ` · ${row.speedRange}` : ""}
+          </div>
+        )
       )}
       {secondary && <div className="text-[11px] text-ink-3">{secondary}</div>}
     </div>
@@ -222,10 +234,7 @@ export function HardwareBlock({
         {row.launchConfig?.tuning && (
           <TuningBadge
             tuning={row.launchConfig.tuning}
-            compact={
-              row.speed !== null &&
-              formatTuningGainPct(row.launchConfig.tuning.gain_pct) !== null
-            }
+            compact={formatTuningGainPct(row.launchConfig.tuning.gain_pct) !== null}
             locale={locale}
           />
         )}

@@ -1014,4 +1014,47 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       expect(cjkRe.test(str), `Unexpected CJK in EN message: ${str}`).toBe(false);
     }
   });
+
+  it("renders tuning gain badge and baseline comparison when row speed is null", () => {
+    const sub: PublicBenchmarkSubmission = {
+      ...makeStrataSubmission({
+        startup_args: ["-b", "512"],
+        tuning: {
+          source: "llama_cpp_auto",
+          answer_class: "exact",
+          gain_pct: 20,
+          base_tps: 40,
+          tuned_tps: 48,
+          changed_args: ["--batch-size"],
+        },
+      }),
+      engine: "llama-cpp",
+      speed_tps: null,
+      decode_tps: null,
+    };
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+    for (const locale of ["en", "zh"] as const) {
+      const $ = load(
+        renderToStaticMarkup(
+          createElement(BenchmarkTable, {
+            kind: "submissions",
+            groups: groupRows([row], "none"),
+            groupBy: "none",
+            showRank: false,
+            sort: { key: "tuning_gain", dir: "desc" },
+            onSort: () => {},
+            locale,
+          }),
+        ),
+      );
+      expect($("tbody [data-tuning-gain='exact']").text().trim()).toBe("+20%");
+      expect($("ul [data-tuning-gain='exact']").text().trim()).toBe("+20%");
+      expect($("tbody [data-tuning-speed-compare='true']")).toHaveLength(1);
+      expect($("ul [data-tuning-speed-compare='true']")).toHaveLength(1);
+      expect($("tbody [data-tuning-class='exact']").text().trim()).toBe(
+        locale === "zh" ? "无损" : "Exact",
+      );
+    }
+  });
 });
