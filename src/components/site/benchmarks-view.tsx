@@ -191,15 +191,24 @@ export function BenchmarksView({
     };
   }, [rows, hw]);
 
-  const { hardware, platform, reasoning, engine, quant, suite, group, sort: sortKey, dir } = state;
+  const { hardware, platform, reasoning, tuning, engine, quant, suite, group, sort: sortKey, dir } = state;
   const hasFilters = hasActiveFilters(state);
   const hasDeferredFilters = hasActiveFilters({ ...state, query });
   const groupBy = resolveGroupBy(group, tab);
 
   const activeFiltered = useMemo(() => {
-    const filters: BenchmarkFilters = { query, hardware, platform, reasoning, engine, quant, suite };
+    const filters: BenchmarkFilters = {
+      query,
+      hardware,
+      platform,
+      reasoning,
+      tuning,
+      engine,
+      quant,
+      suite,
+    };
     return filterRows(rows[tab], filters);
-  }, [rows, tab, query, hardware, platform, reasoning, engine, quant, suite]);
+  }, [rows, tab, query, hardware, platform, reasoning, tuning, engine, quant, suite]);
 
   const activeSorted = useMemo(
     () => sortRows(activeFiltered, { key: sortKey, dir }),
@@ -254,7 +263,7 @@ export function BenchmarksView({
   const loadedTotal = tab === "aggregates" ? community.aggregateTotal : community.submissionTotal;
   const loadedCount = tab === "aggregates" ? community.aggregates.length : community.submissions.length;
 
-  const tableKey = [tab, query, hardware, platform, reasoning, engine, quant, suite, group, sortKey, dir].join("|");
+  const tableKey = [tab, query, hardware, platform, reasoning, tuning, engine, quant, suite, group, sortKey, dir].join("|");
 
   const panelRef = useRef<HTMLElement>(null);
   const pageScrollbarActions = usePageScrollbarActions();
@@ -379,6 +388,8 @@ export function BenchmarksView({
         summary={summary}
         suite={suite}
         loading={isCommunityTab && status === "loading"}
+        tuningFilter={tuning}
+        onSelectTuningFilter={(next) => update({ tuning: next })}
         locale={locale}
       />
 

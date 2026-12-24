@@ -145,7 +145,7 @@ function DesktopTable({
               sort={sort}
               onSort={onSort}
               align="end"
-              className="w-28 pe-4"
+              className="min-w-36 pe-4"
             />
             <SortHeader
               label={labels.memory}
@@ -262,8 +262,8 @@ function DesktopTable({
                               />
                             </td>
                           ))}
-                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
-                          <SpeedBlock row={row} />
+                        <td className="min-w-36 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                          <SpeedBlock row={row} align="end" locale={locale} />
                         </td>
                         <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <ResourceBlock row={row} locale={locale} />

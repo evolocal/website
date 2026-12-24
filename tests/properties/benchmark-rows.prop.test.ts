@@ -22,7 +22,15 @@ const KNOWN_HW_PROFILES = [
   { hwClass: "intel-arc-b580", hwLabel: "Intel Arc B580 12GB" },
 ] as const;
 
-const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date", ...OS_OPS_KEYS];
+const SORT_KEYS: readonly SortKey[] = [
+  "pass_rate",
+  "speed",
+  "tuning_gain",
+  "memory",
+  "latency",
+  "date",
+  ...OS_OPS_KEYS,
+];
 const EMPTY_HW = buildHardwareIndex([], [], []);
 
 const arbRate = fc.integer({ min: 0, max: 1000 }).map((n) => n / 1000);
@@ -65,6 +73,17 @@ function arbBenchmarkRow(key: string, sampleCountArb: fc.Arbitrary<number | null
       date: fc.oneof(fc.constant(""), arbIsoDate),
       categoryScores: arbCategoryScoresDisplay,
       sampleCount: sampleCountArb,
+      tuning: fc.option(
+        fc.record({
+          source: fc.constantFrom("strata_auto" as const, "llama_cpp_auto" as const),
+          answer_class: fc.option(
+            fc.constantFrom("exact" as const, "placement" as const, "quality" as const),
+            { nil: undefined },
+          ),
+          gain_pct: fc.option(fc.integer({ min: -200, max: 1000 }).map((n) => n / 10), { nil: undefined }),
+        }),
+        { nil: null },
+      ),
     })
     .map((r): BenchmarkRow => ({
       ...officialToRow(
@@ -81,6 +100,7 @@ function arbBenchmarkRow(key: string, sampleCountArb: fc.Arbitrary<number | null
         : undefined,
       categoryScores: r.categoryScores,
       sampleCount: r.sampleCount,
+      launchConfig: r.tuning ? { tuning: r.tuning } : null,
     }));
 }
 
@@ -93,6 +113,7 @@ function arbRowList(prefix: string, maxLength: number, sampleCountArb: fc.Arbitr
 function primaryMetricValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "pass_rate") return row.passRate;
   if (key === "speed") return row.speed;
+  if (key === "tuning_gain") return row.launchConfig?.tuning?.gain_pct ?? null;
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
   if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
@@ -493,6 +514,24 @@ describe("WEB-63-04: summarize_null_tab_counts_and_aggregate_sample_summing", ()
           const osRates = all.map((r) => osOpsPassRate(r.categoryScores, osKey)).filter((v): v is number => v !== null);
           expect(summary.bestOsPass[osKey]?.rate ?? null).toBe(osRates.length > 0 ? Math.max(...osRates) : null);
         }
+
+        const tunedRows = all.filter((r) => Boolean(r.launchConfig?.tuning));
+        const exactRows = tunedRows.filter((r) => r.launchConfig?.tuning?.answer_class === "exact");
+        expect(summary.tunedCount).toBe(tunedRows.length);
+        expect(summary.exactTunedCount).toBe(exactRows.length);
+        const exactGains = exactRows
+          .map((r) => r.launchConfig?.tuning?.gain_pct)
+          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+        const anyGains = tunedRows
+          .map((r) => r.launchConfig?.tuning?.gain_pct)
+          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+        const expectedBestGain =
+          exactGains.length > 0
+            ? Math.max(...exactGains)
+            : anyGains.length > 0
+              ? Math.max(...anyGains)
+              : null;
+        expect(summary.bestTunedGain?.gainPct ?? null).toBe(expectedBestGain);
       }),
     );
   });

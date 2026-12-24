@@ -1,8 +1,14 @@
-import type { LaunchConfigRecord } from "@/modules/community/launch-config-parse";
+import type {
+  LaunchConfigRecord,
+  LaunchTuningRecord,
+} from "@/modules/community/launch-config-parse";
 
 export {
   isCredentialToken,
   isSecretLaunchKey,
+  MAX_LAUNCH_CHANGED_ARGS,
+  MAX_LAUNCH_CHANGED_ENV,
+  MAX_LAUNCH_CHANGED_REQ_PARAMS,
   MAX_LAUNCH_COMMAND_TOKENS,
   MAX_LAUNCH_ENV_ENTRIES,
   MAX_LAUNCH_ENV_VAL_LEN,
@@ -175,17 +181,88 @@ export interface StartupArgChipsSummary {
   hiddenSummary: string;
 }
 
+export interface StartupArgChipItem {
+  text: string;
+  changed: boolean;
+}
+
+export interface StartupArgDiffChipsSummary {
+  visible: StartupArgChipItem[];
+  hiddenCount: number;
+  hiddenSummary: string;
+  changedCount: number;
+}
+
+const FLAG_CANONICAL_ALIASES: Readonly<Record<string, string>> = {
+  "-fa": "--flash-attn",
+  "-b": "--batch-size",
+  "-ub": "--ubatch-size",
+  "-ngl": "--n-gpu-layers",
+  "--gpu-layers": "--n-gpu-layers",
+  "-t": "--threads",
+  "-tb": "--threads-batch",
+  "-ctk": "--cache-type-k",
+  "-ctv": "--cache-type-v",
+};
+
+const CORE_PARAM_FLAGS: Readonly<Record<"gpu_layers" | "threads", readonly string[]>> = {
+  gpu_layers: ["--n-gpu-layers", "--gpu-layers", "-ngl"],
+  threads: ["--threads", "-t"],
+};
+
+function canonicalizeFlagName(flag: string): string {
+  const trimmed = flag.trim();
+  const normalized = trimmed.startsWith("--") ? trimmed.toLowerCase() : trimmed;
+  return Object.hasOwn(FLAG_CANONICAL_ALIASES, normalized)
+    ? FLAG_CANONICAL_ALIASES[normalized]!
+    : normalized;
+}
+
+export function extractStartupArgFlag(chip: string): string | null {
+  const trimmed = chip.trim();
+  if (!trimmed.startsWith("-")) return null;
+  const spaceIdx = trimmed.indexOf(" ");
+  const firstToken = spaceIdx >= 0 ? trimmed.slice(0, spaceIdx) : trimmed;
+  const eqIdx = firstToken.indexOf("=");
+  const flag = eqIdx >= 0 ? firstToken.slice(0, eqIdx) : firstToken;
+  return flag.startsWith("-") && flag.length > 1 ? flag : null;
+}
+
+export function isStartupArgChipChanged(
+  chip: string,
+  changedArgs: readonly string[] | undefined,
+): boolean {
+  if (!changedArgs || changedArgs.length === 0) return false;
+  const flag = extractStartupArgFlag(chip);
+  if (!flag) return false;
+  const target = canonicalizeFlagName(flag);
+  return changedArgs.some((changed) => canonicalizeFlagName(changed) === target);
+}
+
+export function isCoreParamChanged(
+  param: "gpu_layers" | "threads",
+  changedArgs: readonly string[] | undefined,
+): boolean {
+  if (!changedArgs || changedArgs.length === 0) return false;
+  const targets = new Set(CORE_PARAM_FLAGS[param].map(canonicalizeFlagName));
+  return changedArgs.some((changed) => targets.has(canonicalizeFlagName(changed)));
+}
+
+export function countTuningChanges(tuning: LaunchTuningRecord | undefined): number {
+  if (!tuning) return 0;
+  return (
+    (tuning.changed_args?.length ?? 0) +
+    (tuning.changed_env?.length ?? 0) +
+    (tuning.changed_request_params?.length ?? 0)
+  );
+}
+
 function isNegativeNumberToken(token: string): boolean {
   return /^-\d+(?:\.\d+)?$/.test(token);
 }
 
-export function formatStartupArgChips(
-  args: readonly string[] | undefined,
-  maxChips = 6,
-): StartupArgChipsSummary {
-  if (!args || args.length === 0) {
-    return { visible: [], hiddenCount: 0, hiddenSummary: "" };
-  }
+function pairStartupArgs(args: readonly string[] | undefined): string[] {
+  if (!args || args.length === 0) return [];
   const paired: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const token = args[i]!;
@@ -199,6 +276,17 @@ export function formatStartupArgChips(
     }
     paired.push(token);
   }
+  return paired;
+}
+
+export function formatStartupArgChips(
+  args: readonly string[] | undefined,
+  maxChips = 6,
+): StartupArgChipsSummary {
+  const paired = pairStartupArgs(args);
+  if (paired.length === 0) {
+    return { visible: [], hiddenCount: 0, hiddenSummary: "" };
+  }
   const cap = Math.max(0, Math.floor(maxChips));
   const visible = paired.slice(0, cap);
   const hidden = paired.slice(cap);
@@ -206,6 +294,36 @@ export function formatStartupArgChips(
     visible,
     hiddenCount: hidden.length,
     hiddenSummary: hidden.join(" · "),
+  };
+}
+
+export function formatStartupArgChipsWithDiff(
+  args: readonly string[] | undefined,
+  changedArgs: readonly string[] | undefined,
+  maxChips = 6,
+): StartupArgDiffChipsSummary {
+  const paired = pairStartupArgs(args);
+  if (paired.length === 0) {
+    return { visible: [], hiddenCount: 0, hiddenSummary: "", changedCount: 0 };
+  }
+  const changed: StartupArgChipItem[] = [];
+  const unchanged: StartupArgChipItem[] = [];
+  for (const text of paired) {
+    if (isStartupArgChipChanged(text, changedArgs)) {
+      changed.push({ text, changed: true });
+    } else {
+      unchanged.push({ text, changed: false });
+    }
+  }
+  const ordered = [...changed, ...unchanged];
+  const cap = Math.max(0, Math.floor(maxChips));
+  const visible = ordered.slice(0, cap);
+  const hidden = ordered.slice(cap);
+  return {
+    visible,
+    hiddenCount: hidden.length,
+    hiddenSummary: hidden.map((item) => item.text).join(" · "),
+    changedCount: changed.length,
   };
 }
 

@@ -19,6 +19,32 @@ function tuningToneClass(answerClass?: LaunchTuningAnswerClass): string {
   }
 }
 
+function tuningDotClass(answerClass?: LaunchTuningAnswerClass): string {
+  switch (answerClass) {
+    case "placement":
+    case "nonrepeatable":
+      return "bg-amber";
+    case "quality":
+      return "bg-red";
+    case "exact":
+    default:
+      return "bg-seal";
+  }
+}
+
+export function tuningGainToneClass(answerClass?: LaunchTuningAnswerClass): string {
+  switch (answerClass) {
+    case "placement":
+    case "nonrepeatable":
+      return "border-amber/40 bg-amber/10 text-amber";
+    case "quality":
+      return "border-red/40 bg-red-tint text-red";
+    case "exact":
+    default:
+      return "border-ink bg-ink text-paper";
+  }
+}
+
 export function formatTuningGainPct(gainPct: number | undefined): string | null {
   if (gainPct === undefined || !Number.isFinite(gainPct)) return null;
   const rounded = Math.round(gainPct * 10) / 10;
@@ -40,10 +66,18 @@ export function buildTuningTooltip(
     const gain = formatTuningGainPct(tuning.gain_pct);
     if (gain) meta.push(gain);
   }
+  if (
+    tuning.base_tps !== undefined &&
+    Number.isFinite(tuning.base_tps) &&
+    tuning.tuned_tps !== undefined &&
+    Number.isFinite(tuning.tuned_tps)
+  ) {
+    meta.push(`${tuning.base_tps.toFixed(1)} → ${tuning.tuned_tps.toFixed(1)} tok/s`);
+  }
   return meta.length > 0 ? `${base}${t.formatTooltipMeta(meta)}` : base;
 }
 
-export function TuningBadge({
+export function TuningGainBadge({
   tuning,
   locale = DEFAULT_LOCALE,
   className,
@@ -52,20 +86,57 @@ export function TuningBadge({
   locale?: Locale;
   className?: string;
 }) {
+  const gain = formatTuningGainPct(tuning.gain_pct);
+  if (!gain) return null;
+  const tooltip = buildTuningTooltip(tuning, locale, true);
+  return (
+    <span
+      data-tuning-gain={tuning.answer_class ?? "default"}
+      title={tooltip}
+      className={cn(
+        "inline-flex items-center border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none tabular-nums whitespace-nowrap",
+        tuningGainToneClass(tuning.answer_class),
+        className,
+      )}
+    >
+      {gain}
+    </span>
+  );
+}
+
+export function TuningBadge({
+  tuning,
+  compact = false,
+  locale = DEFAULT_LOCALE,
+  className,
+}: {
+  tuning: LaunchTuningRecord;
+  compact?: boolean;
+  locale?: Locale;
+  className?: string;
+}) {
   const t = getBenchmarksMessages(locale).tuning;
-  const label = tuning.answer_class ? t.badgeByClass[tuning.answer_class] : t.badgeGeneric;
+  const label = tuning.answer_class
+    ? compact
+      ? t.classLabel[tuning.answer_class]
+      : t.badgeByClass[tuning.answer_class]
+    : t.badgeGeneric;
   const tooltip = buildTuningTooltip(tuning, locale, true);
   return (
     <span
       data-tuning-class={tuning.answer_class ?? "default"}
       title={tooltip}
       className={cn(
-        "inline-flex items-center border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
+        "inline-flex items-center gap-rel-atomic border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
         tuningToneClass(tuning.answer_class),
         className,
       )}
     >
-      {label}
+      <span
+        aria-hidden="true"
+        className={cn("h-[7px] w-[7px] shrink-0 rounded-full", tuningDotClass(tuning.answer_class))}
+      />
+      <span>{label}</span>
     </span>
   );
 }
@@ -93,12 +164,16 @@ export function TuningSummaryChip({
       data-tuning-class={tuning.answer_class ?? "default"}
       title={tooltip}
       className={cn(
-        "inline-flex items-center border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
+        "inline-flex items-center gap-rel-atomic border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
         tuningToneClass(tuning.answer_class),
         className,
       )}
     >
-      {label}
+      <span
+        aria-hidden="true"
+        className={cn("h-[7px] w-[7px] shrink-0 rounded-full", tuningDotClass(tuning.answer_class))}
+      />
+      <span>{label}</span>
     </span>
   );
 }

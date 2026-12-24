@@ -1,3 +1,24 @@
+import {
+  MAX_LAUNCH_CHANGED_ARGS,
+  MAX_LAUNCH_CHANGED_ENV,
+  MAX_LAUNCH_CHANGED_REQ_PARAMS,
+  parseLaunchTuningRecord,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningRecord,
+  type LaunchTuningSource,
+} from "@/modules/community/launch-tuning-parse";
+
+export {
+  MAX_LAUNCH_CHANGED_ARGS,
+  MAX_LAUNCH_CHANGED_ENV,
+  MAX_LAUNCH_CHANGED_REQ_PARAMS,
+  type LaunchTuningAnswerClass,
+  type LaunchTuningMode,
+  type LaunchTuningRecord,
+  type LaunchTuningSource,
+};
+
 export const MAX_LAUNCH_COMMAND_TOKENS = 48;
 export const MAX_LAUNCH_STARTUP_ARGS = 32;
 export const MAX_LAUNCH_TOKEN_LEN = 256;
@@ -5,24 +26,6 @@ export const MAX_LAUNCH_ENV_ENTRIES = 8;
 export const MAX_LAUNCH_ENV_VAL_LEN = 128;
 export const MAX_LAUNCH_REQUEST_PARAMS = 8;
 export const MAX_LAUNCH_REQ_PARAM_VAL_LEN = 64;
-
-export type LaunchTuningSource =
-  | "strata_auto"
-  | "splash_auto"
-  | "llama_cpp_auto"
-  | "mlx_lm_auto"
-  | "vllm_auto"
-  | "inferyard_sweep"
-  | "manual";
-export type LaunchTuningAnswerClass = "exact" | "placement" | "nonrepeatable" | "quality";
-export type LaunchTuningMode = "quick" | "thorough";
-
-export interface LaunchTuningRecord {
-  source: LaunchTuningSource;
-  answer_class?: LaunchTuningAnswerClass;
-  mode?: LaunchTuningMode;
-  gain_pct?: number;
-}
 
 export interface LaunchConfigRecord {
   command?: string[];
@@ -87,23 +90,6 @@ const LAUNCH_ENV_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const LAUNCH_REQ_PARAM_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 
-const LAUNCH_TUNING_SOURCES = new Set<string>([
-  "strata_auto",
-  "splash_auto",
-  "llama_cpp_auto",
-  "mlx_lm_auto",
-  "vllm_auto",
-  "inferyard_sweep",
-  "manual",
-]);
-const LAUNCH_TUNING_ANSWER_CLASSES = new Set<string>([
-  "exact",
-  "placement",
-  "nonrepeatable",
-  "quality",
-]);
-const LAUNCH_TUNING_MODES = new Set<string>(["quick", "thorough"]);
-
 function hasControlChars(token: string): boolean {
   return CONTROL_CHAR_RE.test(token);
 }
@@ -160,6 +146,43 @@ export function isCredentialToken(token: string): boolean {
   return false;
 }
 
+const TUNING_PARSE_DEPS = {
+  envKeyRe: LAUNCH_ENV_KEY_RE,
+  reqParamKeyRe: LAUNCH_REQ_PARAM_KEY_RE,
+  forbiddenCredentialFlags: FORBIDDEN_CREDENTIAL_FLAGS,
+  forbiddenStartupFlags: FORBIDDEN_STARTUP_FLAGS,
+  isSecretKey: isSecretLaunchKey,
+  isBlockedLoaderKey,
+};
+
+function rejectOrSkip(
+  strict: boolean,
+  code: "invalid_launch_config" | "launch_config_credentials_forbidden" = "invalid_launch_config",
+): void {
+  if (strict) throw new Error(code);
+}
+
+function parseSafeStringVal(raw: unknown, maxBytes: number, strict: boolean): string | null {
+  if (typeof raw !== "string" || hasControlChars(raw)) {
+    rejectOrSkip(strict);
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || utf8ByteLength(trimmed) > maxBytes) {
+    rejectOrSkip(strict);
+    return null;
+  }
+  if (isCredentialToken(trimmed)) {
+    rejectOrSkip(strict, "launch_config_credentials_forbidden");
+    return null;
+  }
+  if (looksLikeLocalPath(trimmed)) {
+    rejectOrSkip(strict);
+    return null;
+  }
+  return trimmed;
+}
+
 function normalizeTokenList(
   raw: unknown,
   maxItems: number,
@@ -193,88 +216,113 @@ function normalizeTokenList(
   return out.length > 0 ? out : undefined;
 }
 
-function normalizeOptionalInt(raw: unknown, min: number, max: number): number | undefined {
+function parseStrictTokenArray(
+  raw: unknown,
+  maxItems: number,
+  forbidPortCtxFlags: boolean,
+): string[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw) || raw.length > maxItems) throw new Error("invalid_launch_config");
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") throw new Error("invalid_launch_config");
+    const trimmed = item.trim();
+    if (
+      trimmed.length === 0 ||
+      trimmed.length > MAX_LAUNCH_TOKEN_LEN ||
+      hasControlChars(trimmed)
+    ) {
+      throw new Error("invalid_launch_config");
+    }
+    if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
+    if (forbidPortCtxFlags) {
+      const eqIdx = trimmed.indexOf("=");
+      const flag = (eqIdx >= 0 ? trimmed.slice(0, eqIdx) : trimmed).toLowerCase();
+      if (FORBIDDEN_STARTUP_FLAGS.has(flag)) throw new Error("invalid_launch_config");
+    }
+    out.push(trimmed);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function parseIntField(raw: unknown, min: number, max: number, strict: boolean): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < min || raw > max) {
+    rejectOrSkip(strict);
     return undefined;
   }
   return raw;
 }
 
-function sanitizeLaunchEnv(raw: unknown): Record<string, string> | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+function parseEnvMap(raw: unknown, strict: boolean): Record<string, string> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    rejectOrSkip(strict);
+    return undefined;
+  }
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0) return undefined;
+  if (strict && entries.length > MAX_LAUNCH_ENV_ENTRIES) throw new Error("invalid_launch_config");
+
   const parsed: Array<[string, string]> = [];
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (parsed.length >= MAX_LAUNCH_ENV_ENTRIES) break;
-    if (!LAUNCH_ENV_KEY_RE.test(key) || isBlockedLoaderKey(key) || isSecretLaunchKey(key)) {
+  for (const [key, value] of entries) {
+    if (!strict && parsed.length >= MAX_LAUNCH_ENV_ENTRIES) break;
+    if (!LAUNCH_ENV_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
+      rejectOrSkip(strict);
       continue;
     }
-    if (typeof value !== "string" || hasControlChars(value)) continue;
-    const trimmed = value.trim();
-    if (
-      !trimmed ||
-      utf8ByteLength(trimmed) > MAX_LAUNCH_ENV_VAL_LEN ||
-      looksLikeLocalPath(trimmed) ||
-      isCredentialToken(trimmed)
-    ) {
+    if (isSecretLaunchKey(key)) {
+      rejectOrSkip(strict, "launch_config_credentials_forbidden");
       continue;
     }
-    parsed.push([key, trimmed]);
+    const clean = parseSafeStringVal(value, MAX_LAUNCH_ENV_VAL_LEN, strict);
+    if (clean !== null) parsed.push([key, clean]);
   }
   return parsed.length > 0 ? Object.fromEntries(parsed) : undefined;
 }
 
-function sanitizeLaunchRequestParams(
+function parseRequestParamMap(
   raw: unknown,
+  strict: boolean,
 ): Record<string, string | number | boolean> | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    rejectOrSkip(strict);
+    return undefined;
+  }
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0) return undefined;
+  if (strict && entries.length > MAX_LAUNCH_REQUEST_PARAMS) {
+    throw new Error("invalid_launch_config");
+  }
+
   const parsed: Array<[string, string | number | boolean]> = [];
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (parsed.length >= MAX_LAUNCH_REQUEST_PARAMS) break;
-    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isBlockedLoaderKey(key) || isSecretLaunchKey(key)) {
+  for (const [key, value] of entries) {
+    if (!strict && parsed.length >= MAX_LAUNCH_REQUEST_PARAMS) break;
+    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
+      rejectOrSkip(strict);
+      continue;
+    }
+    if (isSecretLaunchKey(key)) {
+      rejectOrSkip(strict, "launch_config_credentials_forbidden");
       continue;
     }
     if (typeof value === "string") {
-      if (hasControlChars(value)) continue;
-      const trimmed = value.trim();
-      if (
-        !trimmed ||
-        utf8ByteLength(trimmed) > MAX_LAUNCH_REQ_PARAM_VAL_LEN ||
-        looksLikeLocalPath(trimmed) ||
-        isCredentialToken(trimmed)
-      ) {
+      const clean = parseSafeStringVal(value, MAX_LAUNCH_REQ_PARAM_VAL_LEN, strict);
+      if (clean !== null) parsed.push([key, clean]);
+    } else if (typeof value === "number") {
+      if (!Number.isFinite(value)) {
+        rejectOrSkip(strict);
         continue;
       }
-      parsed.push([key, trimmed]);
-    } else if (typeof value === "number") {
-      if (!Number.isFinite(value)) continue;
       parsed.push([key, Object.is(value, -0) ? 0 : value]);
     } else if (typeof value === "boolean") {
       parsed.push([key, value]);
+    } else {
+      rejectOrSkip(strict);
     }
   }
   return parsed.length > 0 ? Object.fromEntries(parsed) : undefined;
-}
-
-function sanitizeLaunchTuning(raw: unknown): LaunchTuningRecord | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const rec = raw as Record<string, unknown>;
-  if (typeof rec.source !== "string" || !LAUNCH_TUNING_SOURCES.has(rec.source)) return undefined;
-  const out: LaunchTuningRecord = { source: rec.source as LaunchTuningSource };
-  if (typeof rec.answer_class === "string" && LAUNCH_TUNING_ANSWER_CLASSES.has(rec.answer_class)) {
-    out.answer_class = rec.answer_class as LaunchTuningAnswerClass;
-  }
-  if (typeof rec.mode === "string" && LAUNCH_TUNING_MODES.has(rec.mode)) {
-    out.mode = rec.mode as LaunchTuningMode;
-  }
-  if (
-    typeof rec.gain_pct === "number" &&
-    Number.isFinite(rec.gain_pct) &&
-    rec.gain_pct >= -100 &&
-    rec.gain_pct <= 10000
-  ) {
-    out.gain_pct = Object.is(rec.gain_pct, -0) ? 0 : rec.gain_pct;
-  }
-  return out;
 }
 
 function assembleLaunchConfig(fields: {
@@ -322,149 +370,14 @@ export function parseLaunchConfig(raw: unknown): LaunchConfigRecord | null {
   return assembleLaunchConfig({
     command: normalizeTokenList(obj.command, MAX_LAUNCH_COMMAND_TOKENS, false),
     startupArgs: normalizeTokenList(obj.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
-    contextSize: normalizeOptionalInt(obj.context_size, 1, 10_000_000),
-    gpuLayers: normalizeOptionalInt(obj.gpu_layers, -1, 9999),
-    threads: normalizeOptionalInt(obj.threads, 1, 4096),
+    contextSize: parseIntField(obj.context_size, 1, 10_000_000, false),
+    gpuLayers: parseIntField(obj.gpu_layers, -1, 9999, false),
+    threads: parseIntField(obj.threads, 1, 4096, false),
     formal: typeof obj.formal === "boolean" ? obj.formal : undefined,
-    env: sanitizeLaunchEnv(obj.env),
-    requestParams: sanitizeLaunchRequestParams(obj.request_params),
-    tuning: sanitizeLaunchTuning(obj.tuning),
+    env: parseEnvMap(obj.env, false),
+    requestParams: parseRequestParamMap(obj.request_params, false),
+    tuning: parseLaunchTuningRecord(obj.tuning, false, TUNING_PARSE_DEPS),
   });
-}
-
-function parseStrictTokenArray(
-  raw: unknown,
-  maxItems: number,
-  forbidPortCtxFlags: boolean,
-): string[] | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (!Array.isArray(raw) || raw.length > maxItems) throw new Error("invalid_launch_config");
-  const out: string[] = [];
-  for (const item of raw) {
-    if (typeof item !== "string") throw new Error("invalid_launch_config");
-    const trimmed = item.trim();
-    if (
-      trimmed.length === 0 ||
-      trimmed.length > MAX_LAUNCH_TOKEN_LEN ||
-      hasControlChars(trimmed)
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
-    if (forbidPortCtxFlags) {
-      const eqIdx = trimmed.indexOf("=");
-      const flag = (eqIdx >= 0 ? trimmed.slice(0, eqIdx) : trimmed).toLowerCase();
-      if (FORBIDDEN_STARTUP_FLAGS.has(flag)) throw new Error("invalid_launch_config");
-    }
-    out.push(trimmed);
-  }
-  return out.length > 0 ? out : undefined;
-}
-
-function parseStrictInt(raw: unknown, min: number, max: number): number | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < min || raw > max) {
-    throw new Error("invalid_launch_config");
-  }
-  return raw;
-}
-
-function parseStrictEnv(raw: unknown): Record<string, string> | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_launch_config");
-  const entries = Object.entries(raw as Record<string, unknown>);
-  if (entries.length === 0) return undefined;
-  if (entries.length > MAX_LAUNCH_ENV_ENTRIES) throw new Error("invalid_launch_config");
-  const parsed: Array<[string, string]> = [];
-  for (const [key, value] of entries) {
-    if (!LAUNCH_ENV_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
-      throw new Error("invalid_launch_config");
-    }
-    if (isSecretLaunchKey(key)) throw new Error("launch_config_credentials_forbidden");
-    if (typeof value !== "string" || hasControlChars(value)) {
-      throw new Error("invalid_launch_config");
-    }
-    const trimmed = value.trim();
-    if (trimmed.length === 0 || utf8ByteLength(trimmed) > MAX_LAUNCH_ENV_VAL_LEN) {
-      throw new Error("invalid_launch_config");
-    }
-    if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
-    if (looksLikeLocalPath(trimmed)) throw new Error("invalid_launch_config");
-    parsed.push([key, trimmed]);
-  }
-  return Object.fromEntries(parsed);
-}
-
-function parseStrictRequestParams(
-  raw: unknown,
-): Record<string, string | number | boolean> | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_launch_config");
-  const entries = Object.entries(raw as Record<string, unknown>);
-  if (entries.length === 0) return undefined;
-  if (entries.length > MAX_LAUNCH_REQUEST_PARAMS) throw new Error("invalid_launch_config");
-  const parsed: Array<[string, string | number | boolean]> = [];
-  for (const [key, value] of entries) {
-    if (!LAUNCH_REQ_PARAM_KEY_RE.test(key) || isBlockedLoaderKey(key)) {
-      throw new Error("invalid_launch_config");
-    }
-    if (isSecretLaunchKey(key)) throw new Error("launch_config_credentials_forbidden");
-    if (typeof value === "string") {
-      if (hasControlChars(value)) throw new Error("invalid_launch_config");
-      const trimmed = value.trim();
-      if (trimmed.length === 0 || utf8ByteLength(trimmed) > MAX_LAUNCH_REQ_PARAM_VAL_LEN) {
-        throw new Error("invalid_launch_config");
-      }
-      if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
-      if (looksLikeLocalPath(trimmed)) throw new Error("invalid_launch_config");
-      parsed.push([key, trimmed]);
-    } else if (typeof value === "number") {
-      if (!Number.isFinite(value)) throw new Error("invalid_launch_config");
-      parsed.push([key, Object.is(value, -0) ? 0 : value]);
-    } else if (typeof value === "boolean") {
-      parsed.push([key, value]);
-    } else {
-      throw new Error("invalid_launch_config");
-    }
-  }
-  return Object.fromEntries(parsed);
-}
-
-function parseStrictTuning(raw: unknown): LaunchTuningRecord | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_launch_config");
-  const rec = raw as Record<string, unknown>;
-  if (typeof rec.source !== "string" || !LAUNCH_TUNING_SOURCES.has(rec.source)) {
-    throw new Error("invalid_launch_config");
-  }
-  const out: LaunchTuningRecord = { source: rec.source as LaunchTuningSource };
-  if (rec.answer_class !== undefined && rec.answer_class !== null) {
-    if (
-      typeof rec.answer_class !== "string" ||
-      !LAUNCH_TUNING_ANSWER_CLASSES.has(rec.answer_class)
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    out.answer_class = rec.answer_class as LaunchTuningAnswerClass;
-  }
-  if (rec.mode !== undefined && rec.mode !== null) {
-    if (typeof rec.mode !== "string" || !LAUNCH_TUNING_MODES.has(rec.mode)) {
-      throw new Error("invalid_launch_config");
-    }
-    out.mode = rec.mode as LaunchTuningMode;
-  }
-  if (rec.gain_pct !== undefined && rec.gain_pct !== null) {
-    if (
-      typeof rec.gain_pct !== "number" ||
-      !Number.isFinite(rec.gain_pct) ||
-      rec.gain_pct < -100 ||
-      rec.gain_pct > 10000
-    ) {
-      throw new Error("invalid_launch_config");
-    }
-    out.gain_pct = Object.is(rec.gain_pct, -0) ? 0 : rec.gain_pct;
-  }
-  return out;
 }
 
 export function parseStrictLaunchConfig(raw: unknown): LaunchConfigRecord | null {
@@ -479,12 +392,12 @@ export function parseStrictLaunchConfig(raw: unknown): LaunchConfigRecord | null
   return assembleLaunchConfig({
     command: parseStrictTokenArray(rec.command, MAX_LAUNCH_COMMAND_TOKENS, false),
     startupArgs: parseStrictTokenArray(rec.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
-    contextSize: parseStrictInt(rec.context_size, 1, 10_000_000),
-    gpuLayers: parseStrictInt(rec.gpu_layers, -1, 9999),
-    threads: parseStrictInt(rec.threads, 1, 4096),
+    contextSize: parseIntField(rec.context_size, 1, 10_000_000, true),
+    gpuLayers: parseIntField(rec.gpu_layers, -1, 9999, true),
+    threads: parseIntField(rec.threads, 1, 4096, true),
     formal,
-    env: parseStrictEnv(rec.env),
-    requestParams: parseStrictRequestParams(rec.request_params),
-    tuning: parseStrictTuning(rec.tuning),
+    env: parseEnvMap(rec.env, true),
+    requestParams: parseRequestParamMap(rec.request_params, true),
+    tuning: parseLaunchTuningRecord(rec.tuning, true, TUNING_PARSE_DEPS),
   });
 }

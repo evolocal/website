@@ -3,14 +3,31 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HardwareBlock } from "@/components/site/benchmarks-cells";
+import { HardwareBlock, SpeedBlock } from "@/components/site/benchmarks-cells";
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
+import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { TuningBadge, TuningSummaryChip } from "@/components/site/benchmarks-tuning-badge";
+import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import {
+  TuningBadge,
+  TuningGainBadge,
+  TuningSummaryChip,
+} from "@/components/site/benchmarks-tuning-badge";
+import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { groupRows } from "@/modules/community/benchmark-dimensions";
-import { buildHardwareIndex, submissionToRow } from "@/modules/community/benchmark-rows";
-import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
+import {
+  aggregateToRow,
+  buildHardwareIndex,
+  submissionToRow,
+  summarize,
+} from "@/modules/community/benchmark-rows";
+import { DEFAULT_VIEW_STATE } from "@/modules/community/benchmark-url-state";
+import type {
+  PublicBenchmarkSubmission,
+  PublicCommunityAggregate,
+} from "@/modules/community/contracts";
 import type { LaunchConfigRecord } from "@/modules/community/launch-config";
 
 const GB = 1024 ** 3;
@@ -71,38 +88,38 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       },
       {
         tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
-        enLabel: "Tuned · Exact",
-        zhLabel: "已调优 · 无损",
+        enLabel: "Exact",
+        zhLabel: "无损",
         toneClass: "text-seal",
       },
       {
         tuning: { source: "splash_auto", answer_class: "exact", mode: "quick", gain_pct: 14.2 },
-        enLabel: "Tuned · Exact",
-        zhLabel: "已调优 · 无损",
+        enLabel: "Exact",
+        zhLabel: "无损",
         toneClass: "text-seal",
       },
       {
         tuning: { source: "llama_cpp_auto", answer_class: "exact", mode: "quick", gain_pct: 18.5 },
-        enLabel: "Tuned · Exact",
-        zhLabel: "已调优 · 无损",
+        enLabel: "Exact",
+        zhLabel: "无损",
         toneClass: "text-seal",
       },
       {
         tuning: { source: "mlx_lm_auto", answer_class: "quality", mode: "thorough", gain_pct: 11.3 },
-        enLabel: "Tuned · Lossy",
-        zhLabel: "已调优 · 有损",
+        enLabel: "Lossy",
+        zhLabel: "有损",
         toneClass: "text-red",
       },
       {
         tuning: { source: "vllm_auto", answer_class: "placement", mode: "thorough", gain_pct: 24.7 },
-        enLabel: "Tuned · Placement",
-        zhLabel: "已调优 · 轻微差异",
+        enLabel: "Placement",
+        zhLabel: "轻微差异",
         toneClass: "text-amber",
       },
       {
         tuning: { source: "strata_auto", answer_class: "placement", mode: "thorough", gain_pct: 12 },
-        enLabel: "Tuned · Placement",
-        zhLabel: "已调优 · 轻微差异",
+        enLabel: "Placement",
+        zhLabel: "轻微差异",
         toneClass: "text-amber",
       },
       {
@@ -113,8 +130,8 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       },
       {
         tuning: { source: "manual", answer_class: "quality", gain_pct: 22.5 },
-        enLabel: "Tuned · Lossy",
-        zhLabel: "已调优 · 有损",
+        enLabel: "Lossy",
+        zhLabel: "有损",
         toneClass: "text-red",
       },
     ];
@@ -233,11 +250,13 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       ),
     );
 
-    // One badge in desktop tbody, one badge in mobile ul cards
+    // One compact status badge and one gain badge in desktop tbody and mobile ul cards
     expect($("tbody [data-tuning-class='exact']")).toHaveLength(1);
     expect($("ul [data-tuning-class='exact']")).toHaveLength(1);
-    expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
-    expect($("ul [data-tuning-class='exact']").text().trim()).toBe("Tuned · Exact");
+    expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Exact");
+    expect($("ul [data-tuning-class='exact']").text().trim()).toBe("Exact");
+    expect($("tbody [data-tuning-gain='exact']").text().trim()).toBe("+8.4%");
+    expect($("ul [data-tuning-gain='exact']").text().trim()).toBe("+8.4%");
   });
 
   it("renders Splash command preview, <model> hint, and inferyard://launch deep link in EN & ZH", () => {
@@ -676,6 +695,366 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       }
       expect($barZh("pre code").text()).toBe(c.expectedCommand);
       expect($barZh.root().text()).toContain("将 <model> 替换为本机模型文件路径即可运行。");
+    }
+  });
+
+  it("renders TuningGainBadge tones, 7px TuningBadge dot, and SpeedBlock base -> tuned comparison", () => {
+    const exactGain = load(
+      renderToStaticMarkup(
+        createElement(TuningGainBadge, {
+          tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 24.6 },
+          locale: "zh",
+        }),
+      ),
+    );
+    expect(exactGain("[data-tuning-gain='exact']").text().trim()).toBe("+24.6%");
+    expect(exactGain("[data-tuning-gain='exact']").attr("class")).toContain("bg-ink text-paper");
+
+    const placementGain = load(
+      renderToStaticMarkup(
+        createElement(TuningGainBadge, {
+          tuning: { source: "llama_cpp_auto", answer_class: "placement", gain_pct: 16.8 },
+        }),
+      ),
+    );
+    expect(placementGain("[data-tuning-gain='placement']").attr("class")).toContain("text-amber");
+
+    const qualityGain = load(
+      renderToStaticMarkup(
+        createElement(TuningGainBadge, {
+          tuning: { source: "llama_cpp_auto", answer_class: "quality", gain_pct: 31.2 },
+        }),
+      ),
+    );
+    expect(qualityGain("[data-tuning-gain='quality']").attr("class")).toContain("text-red");
+
+    const missingGain = renderToStaticMarkup(
+      createElement(TuningGainBadge, { tuning: { source: "strata_auto" } }),
+    );
+    expect(missingGain).toBe("");
+
+    const badgeDot = load(
+      renderToStaticMarkup(
+        createElement(TuningBadge, {
+          tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 24.6 },
+          compact: true,
+          locale: "zh",
+        }),
+      ),
+    );
+    expect(badgeDot("[data-tuning-class='exact'] span").first().attr("class")).toContain(
+      "h-[7px] w-[7px] shrink-0 rounded-full",
+    );
+    expect(badgeDot("[data-tuning-class='exact']").text().trim()).toBe("无损");
+
+    const sub = makeStrataSubmission(
+      {
+        tuning: {
+          source: "strata_auto",
+          answer_class: "exact",
+          mode: "thorough",
+          gain_pct: 24.6,
+          base_tps: 38.7,
+          tuned_tps: 48.2,
+        },
+      },
+      { speed_tps: 48.2, decode_tps: 48.2 },
+    );
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+
+    const $speedDesktop = load(
+      renderToStaticMarkup(createElement(SpeedBlock, { row, align: "end", locale: "zh" })),
+    );
+    expect($speedDesktop("[data-tuning-gain='exact']").text().trim()).toBe("+24.6%");
+    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("38.7");
+    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("48.2");
+    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("decode");
+
+    const $speedMobile = load(
+      renderToStaticMarkup(createElement(SpeedBlock, { row, align: "start", locale: "en" })),
+    );
+    expect($speedMobile("[data-tuning-gain='exact']").text().trim()).toBe("+24.6%");
+    expect($speedMobile("[data-tuning-speed-compare='true']").text()).toContain("38.7");
+  });
+
+  it("renders BenchmarkTuningPanel bars vs legacy fallback, aggregate scope note, and delta diff chips in BenchmarkLaunchBar", () => {
+    const richSub = makeStrataSubmission(
+      {
+        context_size: 32768,
+        gpu_layers: 99,
+        threads: 12,
+        startup_args: ["--unchanged", "1", "--kv-grow", "--batch-mtp"],
+        env: { A_KEEP: "0", STRATA_METAL_FAST_MATMUL: "1" },
+        request_params: { alpha_keep: 1, spec_min_p: 0.5 },
+        tuning: {
+          source: "strata_auto",
+          answer_class: "exact",
+          mode: "thorough",
+          gain_pct: 24.6,
+          base_tps: 38.7,
+          tuned_tps: 48.2,
+          changed_args: ["--kv-grow", "--batch-mtp", "-ngl"],
+          changed_env: ["STRATA_METAL_FAST_MATMUL"],
+          changed_request_params: ["spec_min_p"],
+        },
+      },
+      { speed_tps: 48.2, decode_tps: 48.2 },
+    );
+    const hw = buildHardwareIndex([], [richSub], []);
+    const richRow = submissionToRow(richSub, undefined, hw);
+
+    const $zh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkLaunchBar, { row: richRow, kind: "submissions", locale: "zh" }),
+      ),
+    );
+    expect($zh("[data-tuning-panel='true']")).toHaveLength(1);
+    expect($zh("[data-tuning-bars='true']")).toHaveLength(1);
+    expect($zh("[data-tuning-legacy-summary='true']")).toHaveLength(0);
+    expect($zh("[data-tuning-panel='true']").text()).toContain("调优实测对比");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("38.7");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("48.2");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("+24.6%");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("策略：深度模式");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("回答一致性：无损");
+    expect($zh("[data-tuning-panel='true']").text()).toContain("改动项：5 个");
+    expect($zh("[data-tuning-diff-legend='true']").text().trim()).toBe("Δ 为调优改动项");
+
+    const changedChipTexts = $zh("[data-tuning-changed='true']")
+      .map((_, el) => $zh(el).text().trim())
+      .get();
+    expect(changedChipTexts).toContain("Δngl 99");
+    expect(changedChipTexts).toContain("Δ--kv-grow");
+    expect(changedChipTexts).toContain("Δ--batch-mtp");
+    expect(changedChipTexts).toContain("ΔSTRATA_METAL_FAST_MATMUL=1");
+    expect(changedChipTexts).toContain("Δspec_min_p=0.5");
+    expect($zh("[data-tuning-changed='true']").first().attr("class")).toContain(
+      "border-seal bg-seal-tint",
+    );
+
+    const legacySub = makeStrataSubmission({
+      startup_args: ["--kv-grow"],
+      tuning: { source: "strata_auto", answer_class: "exact", mode: "quick", gain_pct: 10.5 },
+    });
+    const legacyRow = submissionToRow(legacySub, undefined, hw);
+    const $legacyEn = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTuningPanel, { row: legacyRow, kind: "submissions", locale: "en" }),
+      ),
+    );
+    expect($legacyEn("[data-tuning-bars='true']")).toHaveLength(0);
+    expect($legacyEn("[data-tuning-legacy-summary='true']")).toHaveLength(1);
+    expect($legacyEn("[data-tuning-panel='true']").text()).toContain("+10.5%");
+    expect($legacyEn("[data-tuning-panel='true']").text()).toContain("Strategy: Quick mode");
+
+    const agg: PublicCommunityAggregate = {
+      artifact_id: "qwen3-32b-strata",
+      hardware_class: "apple-m4-max-64gb",
+      engine: "strata",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      median_tps: 46.0,
+      p25_tps: 44.0,
+      p75_tps: 48.0,
+      median_pass_rate: 0.9,
+      sample_count: 5,
+      contributor_count: 3,
+      updated_at: "2026-12-23T00:00:00Z",
+      median_peak_mem_bytes: 22 * GB,
+      median_peak_gpu_mem_bytes: null,
+      median_latency_p50_ms: 900,
+      recommended_launch_config: {
+        startup_args: ["--kv-grow"],
+        tuning: {
+          source: "strata_auto",
+          answer_class: "exact",
+          gain_pct: 24.6,
+          base_tps: 38.7,
+          tuned_tps: 48.2,
+        },
+      },
+    };
+    const aggRow = aggregateToRow(agg, undefined, hw);
+    const $aggZh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTuningPanel, { row: aggRow, kind: "aggregates", locale: "zh" }),
+      ),
+    );
+    expect($aggZh("[data-tuning-aggregate-note='true']").text()).toContain(
+      "推荐配方与调优对比来自桶内最优调优提交",
+    );
+  });
+
+  it("renders summary tuning strip, toolbar tuning filter chips, active facet chip, and clean EN/ZH i18n copy", () => {
+    const sub = makeStrataSubmission(
+      {
+        tuning: {
+          source: "strata_auto",
+          answer_class: "exact",
+          gain_pct: 24.6,
+          base_tps: 38.7,
+          tuned_tps: 48.2,
+        },
+      },
+      { speed_tps: 48.2 },
+    );
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+    const summaryWithTuning = summarize([], [row]);
+    const summaryPlain = summarize([], []);
+
+    const $plain = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksSummaryBar, { summary: summaryPlain, locale: "zh" }),
+      ),
+    );
+    expect($plain("[data-tuning-summary='true']")).toHaveLength(0);
+
+    const $sumZh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksSummaryBar, {
+          summary: summaryWithTuning,
+          tuningFilter: "all",
+          onSelectTuningFilter: () => {},
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($sumZh("dl").first().children("div")).toHaveLength(6);
+    expect($sumZh("[data-tuning-summary='true']")).toHaveLength(1);
+    expect($sumZh("[data-tuning-summary='true']").text()).toContain("已调优 1 项（无损 1）");
+    expect($sumZh("[data-tuning-summary-gain='true']").text().trim()).toBe("+24.6%");
+    expect($sumZh("[data-tuning-summary='true']").text()).toContain("38.7 → 48.2 tok/s");
+    expect($sumZh("[data-tuning-quick-filter='true']").text().trim()).toBe("只看已调优");
+
+    const $sumEnActive = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksSummaryBar, {
+          summary: summaryWithTuning,
+          tuningFilter: "tuned",
+          onSelectTuningFilter: () => {},
+          locale: "en",
+        }),
+      ),
+    );
+    expect($sumEnActive("[data-tuning-summary='true']").text()).toContain("1 tuned (1 exact)");
+    expect($sumEnActive("[data-tuning-quick-filter='true']").text().trim()).toBe("Show all");
+
+    const $toolbarZh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksToolbar, {
+          state: { ...DEFAULT_VIEW_STATE, tuning: "exact", sort: "tuning_gain" },
+          onChange: () => {},
+          onSort: () => {},
+          hardwareOptions: [],
+          engineOptions: [],
+          quantOptions: [],
+          suiteOptions: [],
+          hasFilters: true,
+          onResetFilters: () => {},
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($toolbarZh("[data-tuning-filter='all']").text().trim()).toBe("全部");
+    expect($toolbarZh("[data-tuning-filter='tuned']").text().trim()).toBe("已调优");
+    expect($toolbarZh("[data-tuning-filter='exact']").attr("aria-pressed")).toBe("true");
+    expect($toolbarZh.root().text()).toContain("调优: 仅无损");
+    expect($toolbarZh.root().text()).toContain("提速幅度");
+
+    const $toolbarEn = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksToolbar, {
+          state: { ...DEFAULT_VIEW_STATE, tuning: "tuned", sort: "tuning_gain" },
+          onChange: () => {},
+          onSort: () => {},
+          hardwareOptions: [],
+          engineOptions: [],
+          quantOptions: [],
+          suiteOptions: [],
+          hasFilters: true,
+          onResetFilters: () => {},
+          locale: "en",
+        }),
+      ),
+    );
+    expect($toolbarEn.root().text()).toContain("Tuning: Tuned");
+    expect($toolbarEn.root().text()).toContain("Tuning gain");
+
+    // Ensure English tuning/summary/toolbar copy contains zero CJK characters.
+    const enMsg = getBenchmarksMessages("en");
+    const cjkRe = /[\u4e00-\u9fff]/;
+    const enStrings = [
+      enMsg.summary.tunedSummaryLabel,
+      enMsg.summary.tunedCountNote(3, 2),
+      enMsg.summary.bestExactGainLabel,
+      enMsg.summary.bestTunedGainLabel,
+      enMsg.summary.filterTunedOnly,
+      enMsg.summary.filterShowAll,
+      enMsg.toolbar.tuningLabel,
+      enMsg.toolbar.tuningAll,
+      enMsg.toolbar.tuningTuned,
+      enMsg.toolbar.tuningExact,
+      enMsg.toolbar.sortLabels.tuning_gain,
+      enMsg.rowDetail.tuningDiffLegend,
+      enMsg.tuning.panelHeading,
+      enMsg.tuning.baselineLabel,
+      enMsg.tuning.tunedLabel,
+      enMsg.tuning.strategyMetaLabel,
+      enMsg.tuning.consistencyMetaLabel,
+      enMsg.tuning.changedCountMeta(4),
+      enMsg.tuning.aggregateComparisonNote,
+    ];
+    for (const str of enStrings) {
+      expect(cjkRe.test(str), `Unexpected CJK in EN message: ${str}`).toBe(false);
+    }
+  });
+
+  it("renders tuning gain badge and baseline comparison when row speed is null", () => {
+    const sub: PublicBenchmarkSubmission = {
+      ...makeStrataSubmission({
+        startup_args: ["-b", "512"],
+        tuning: {
+          source: "llama_cpp_auto",
+          answer_class: "exact",
+          gain_pct: 20,
+          base_tps: 40,
+          tuned_tps: 48,
+          changed_args: ["--batch-size"],
+        },
+      }),
+      engine: "llama-cpp",
+      speed_tps: null,
+      decode_tps: null,
+    };
+    const hw = buildHardwareIndex([], [sub], []);
+    const row = submissionToRow(sub, undefined, hw);
+    for (const locale of ["en", "zh"] as const) {
+      const $ = load(
+        renderToStaticMarkup(
+          createElement(BenchmarkTable, {
+            kind: "submissions",
+            groups: groupRows([row], "none"),
+            groupBy: "none",
+            showRank: false,
+            sort: { key: "tuning_gain", dir: "desc" },
+            onSort: () => {},
+            locale,
+          }),
+        ),
+      );
+      expect($("tbody [data-tuning-gain='exact']").text().trim()).toBe("+20%");
+      expect($("ul [data-tuning-gain='exact']").text().trim()).toBe("+20%");
+      expect($("tbody [data-tuning-speed-compare='true']")).toHaveLength(1);
+      expect($("ul [data-tuning-speed-compare='true']")).toHaveLength(1);
+      expect($("tbody [data-tuning-class='exact']").text().trim()).toBe(
+        locale === "zh" ? "无损" : "Exact",
+      );
     }
   });
 });

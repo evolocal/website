@@ -8,6 +8,7 @@ import type {
   ReasoningFilter,
   SortDir,
   SortKey,
+  TuningFilter,
 } from "@/modules/community/benchmark-rows";
 import {
   DEFAULT_VIEW_STATE,
@@ -38,8 +39,16 @@ import { fetchAllPages } from "@/modules/community/paged-fetch";
 const TABS: readonly BenchmarkTab[] = ["official", "aggregates", "submissions"];
 const PLATFORMS: readonly PlatformFilter[] = ["all", "huggingface", "modelscope"];
 const REASONINGS: readonly ReasoningFilter[] = ["all", "off", "on"];
+const TUNINGS: readonly TuningFilter[] = ["all", "tuned", "exact"];
 const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
-const NON_OS_SORTS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date"];
+const NON_OS_SORTS: readonly SortKey[] = [
+  "pass_rate",
+  "speed",
+  "tuning_gain",
+  "memory",
+  "latency",
+  "date",
+];
 const ALL_SORTS: readonly SortKey[] = [...NON_OS_SORTS, ...OS_OPS_KEYS];
 const DIRS: readonly SortDir[] = ["desc", "asc"];
 
@@ -52,6 +61,7 @@ const arbNormalizedViewState: fc.Arbitrary<BenchmarkViewState> = fc
     hardware: fc.oneof(fc.constant("all"), arbTrimmedToken),
     platform: fc.constantFrom<PlatformFilter>(...PLATFORMS),
     reasoning: fc.constantFrom<ReasoningFilter>(...REASONINGS),
+    tuning: fc.constantFrom<TuningFilter>(...TUNINGS),
     engine: fc.oneof(fc.constant("all"), arbTrimmedToken),
     quant: fc.oneof(fc.constant("all"), arbTrimmedToken),
     suite: fc.oneof(fc.constant("all"), fc.constant(OS_OPS_SUITE), fc.constantFrom("zh-core", "zh-smoke"), arbTrimmedToken),
@@ -237,6 +247,7 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
         hw: fc.option(fc.constantFrom("all", "apple-m4-max-64gb", "  "), { nil: undefined }),
         platform: fc.option(fc.constantFrom(...PLATFORMS, "github"), { nil: undefined }),
         reasoning: fc.option(fc.constantFrom(...REASONINGS, "maybe"), { nil: undefined }),
+        tuning: fc.option(fc.constantFrom(...TUNINGS, "bogus"), { nil: undefined }),
         engine: fc.option(fc.constantFrom("all", "vllm", "llama-cpp"), { nil: undefined }),
         quant: fc.option(fc.constantFrom("all", "q4_k_m"), { nil: undefined }),
         suite: fc.option(

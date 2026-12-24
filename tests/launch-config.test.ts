@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildInferYardDeepLink,
+  countTuningChanges,
+  extractStartupArgFlag,
   formatLaunchCommand,
   formatStartupArgChips,
+  formatStartupArgChipsWithDiff,
+  isCoreParamChanged,
+  isStartupArgChipChanged,
   parseLaunchConfig,
   resolveEngineCommandPrefix,
 } from "@/modules/community/launch-config";
@@ -754,5 +759,190 @@ describe("launch-config helpers & submission validation", () => {
       .toEqual(validBoundary);
     expect(parseStrictLaunchConfig(validBoundary)).toEqual(validBoundary);
     expect(parseLaunchConfig(validBoundary)).toEqual(validBoundary);
+  });
+
+  it("validates and sanitizes tuning base_tps, tuned_tps, and changed_* fields across strict and lenient parsers", () => {
+    const rawRichTuning = {
+      startup_args: ["--kv-grow", "--batch-mtp", "--threads", "12"],
+      env: { STRATA_METAL_FAST_MATMUL: "1" },
+      request_params: { spec_min_p: 0.5 },
+      tuning: {
+        source: "strata_auto",
+        answer_class: "exact",
+        mode: "thorough",
+        gain_pct: 24.6,
+        base_tps: 38.7,
+        tuned_tps: 48.2,
+        changed_args: ["--kv-grow", "--batch-mtp", "--kv-grow", " -t "],
+        changed_env: ["STRATA_METAL_FAST_MATMUL", "STRATA_METAL_FAST_MATMUL"],
+        changed_request_params: ["spec_min_p", "spec_min_p"],
+      },
+    };
+    const expectedRichTuning = {
+      startup_args: ["--kv-grow", "--batch-mtp", "--threads", "12"],
+      env: { STRATA_METAL_FAST_MATMUL: "1" },
+      request_params: { spec_min_p: 0.5 },
+      tuning: {
+        source: "strata_auto" as const,
+        answer_class: "exact" as const,
+        mode: "thorough" as const,
+        gain_pct: 24.6,
+        base_tps: 38.7,
+        tuned_tps: 48.2,
+        changed_args: ["--kv-grow", "--batch-mtp", "-t"],
+        changed_env: ["STRATA_METAL_FAST_MATMUL"],
+        changed_request_params: ["spec_min_p"],
+      },
+    };
+
+    expect(parseLaunchConfig(rawRichTuning)).toEqual(expectedRichTuning);
+    expect(parseStrictLaunchConfig(rawRichTuning)).toEqual(expectedRichTuning);
+    expect(
+      parseCommunitySubmission(baseSubmission({ engine: "strata", launch_config: rawRichTuning }))
+        .launch_config,
+    ).toEqual(expectedRichTuning);
+
+    // Lenient parser drops invalid tuning sub-fields while retaining valid ones.
+    const lenientMixed = parseLaunchConfig({
+      tuning: {
+        source: "llama_cpp_auto",
+        base_tps: 0,
+        tuned_tps: 100001,
+        changed_args: [
+          "--flash-attn",
+          "--api-key",
+          "--port",
+          "--my-secret-flag",
+          "not-a-flag",
+          "--flash-attn",
+          "-ctk",
+        ],
+        changed_env: ["GGML_METAL_FUSION", "OPENAI_API_KEY", "LD_PRELOAD", "bad_lower"],
+        changed_request_params: ["temperature", "auth_token", "pythoninspect", "UPPER"],
+      },
+    });
+    expect(lenientMixed).toEqual({
+      tuning: {
+        source: "llama_cpp_auto",
+        changed_args: ["--flash-attn", "-ctk"],
+        changed_env: ["GGML_METAL_FUSION"],
+        changed_request_params: ["temperature"],
+      },
+    });
+
+    // Strict parsers reject invalid bounds/formats and credentials.
+    const invalidStrict = [
+      { tuning: { source: "strata_auto", base_tps: 0 } },
+      { tuning: { source: "strata_auto", base_tps: -5 } },
+      { tuning: { source: "strata_auto", base_tps: 100000.1 } },
+      { tuning: { source: "strata_auto", tuned_tps: Number.NaN } },
+      { tuning: { source: "strata_auto", changed_args: ["kv-grow"] } },
+      { tuning: { source: "strata_auto", changed_args: ["--port"] } },
+      { tuning: { source: "strata_auto", changed_args: ["--ctx-size"] } },
+      {
+        tuning: {
+          source: "strata_auto",
+          changed_args: Array.from({ length: 17 }, (_, i) => `--flag-${i}`),
+        },
+      },
+      { tuning: { source: "strata_auto", changed_env: ["DYLD_INSERT_LIBRARIES"] } },
+      { tuning: { source: "strata_auto", changed_env: ["lower_var"] } },
+      {
+        tuning: {
+          source: "strata_auto",
+          changed_env: Array.from({ length: 9 }, (_, i) => `OPT_${i}`),
+        },
+      },
+      { tuning: { source: "strata_auto", changed_request_params: ["BAD_UPPER"] } },
+      {
+        tuning: {
+          source: "strata_auto",
+          changed_request_params: Array.from({ length: 9 }, (_, i) => `param_${i}`),
+        },
+      },
+    ];
+    for (const launch_config of invalidStrict) {
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow("invalid_launch_config");
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "invalid_launch_config",
+      );
+    }
+
+    const credentialStrict = [
+      { tuning: { source: "strata_auto", changed_args: ["--api-key"] } },
+      { tuning: { source: "strata_auto", changed_args: ["-k"] } },
+      { tuning: { source: "strata_auto", changed_args: ["--custom-token-opt"] } },
+      { tuning: { source: "strata_auto", changed_env: ["OPENAI_API_KEY"] } },
+      { tuning: { source: "strata_auto", changed_request_params: ["auth_token"] } },
+    ];
+    for (const launch_config of credentialStrict) {
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow(
+        "launch_config_credentials_forbidden",
+      );
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "launch_config_credentials_forbidden",
+      );
+    }
+  });
+
+  it("extracts flags, matches core/arg tuning diffs with aliases, and orders changed chips first", () => {
+    expect(extractStartupArgFlag("--kv-resident 65536")).toBe("--kv-resident");
+    expect(extractStartupArgFlag("--fa=on")).toBe("--fa");
+    expect(extractStartupArgFlag("-fa on")).toBe("-fa");
+    expect(extractStartupArgFlag("positional")).toBeNull();
+
+    expect(isStartupArgChipChanged("-fa on", ["--flash-attn"])).toBe(true);
+    expect(isStartupArgChipChanged("--flash-attn on", ["-fa"])).toBe(true);
+    expect(isStartupArgChipChanged("--cache-type-k q8_0", ["-ctk"])).toBe(true);
+    expect(isStartupArgChipChanged("--kv-grow", ["--batch-mtp"])).toBe(false);
+
+    expect(isCoreParamChanged("gpu_layers", ["-ngl"])).toBe(true);
+    expect(isCoreParamChanged("gpu_layers", ["--n-gpu-layers"])).toBe(true);
+    expect(isCoreParamChanged("gpu_layers", ["--gpu-layers"])).toBe(true);
+    expect(isCoreParamChanged("gpu_layers", ["--threads"])).toBe(false);
+    expect(isCoreParamChanged("threads", ["-t"])).toBe(true);
+    expect(isCoreParamChanged("threads", ["--threads"])).toBe(true);
+    expect(isCoreParamChanged("threads", undefined)).toBe(false);
+
+    expect(
+      countTuningChanges({
+        source: "strata_auto",
+        changed_args: ["--kv-grow", "--batch-mtp"],
+        changed_env: ["STRATA_PIN"],
+        changed_request_params: ["spec_min_p"],
+      }),
+    ).toBe(4);
+    expect(countTuningChanges(undefined)).toBe(0);
+
+    const diffSummary = formatStartupArgChipsWithDiff(
+      [
+        "--unchanged-a",
+        "1",
+        "--unchanged-b",
+        "2",
+        "--kv-grow",
+        "--unchanged-c",
+        "3",
+        "-fa",
+        "on",
+        "--unchanged-d",
+        "4",
+        "--unchanged-e",
+        "5",
+      ],
+      ["--flash-attn", "--kv-grow"],
+      4,
+    );
+    expect(diffSummary).toEqual({
+      visible: [
+        { text: "--kv-grow", changed: true },
+        { text: "-fa on", changed: true },
+        { text: "--unchanged-a 1", changed: false },
+        { text: "--unchanged-b 2", changed: false },
+      ],
+      hiddenCount: 3,
+      hiddenSummary: "--unchanged-c 3 · --unchanged-d 4 · --unchanged-e 5",
+      changedCount: 2,
+    });
   });
 });
