@@ -338,6 +338,11 @@ describe("launch_config env, request_params, and tuning validation parity", () =
           answer_class: "placement",
           mode: "thorough",
           gain_pct: 12.4,
+          base_tps: 40.5,
+          tuned_tps: 45.5,
+          changed_args: ["--kv-resident", "--kv-grow"],
+          changed_env: ["STRATA_PIN_BY_NEED"],
+          changed_request_params: ["spec_min_p"],
         },
       },
     });
@@ -371,6 +376,11 @@ describe("launch_config env, request_params, and tuning validation parity", () =
         answer_class: "placement",
         mode: "thorough",
         gain_pct: 12.4,
+        base_tps: 40.5,
+        tuned_tps: 45.5,
+        changed_args: ["--kv-resident", "--kv-grow"],
+        changed_env: ["STRATA_PIN_BY_NEED"],
+        changed_request_params: ["spec_min_p"],
       },
     });
 
@@ -698,6 +708,13 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       { tuning: { source: "strata_auto", gain_pct: 10000.1 } },
       { tuning: { source: "strata_auto", gain_pct: Number.NaN } },
       { tuning: { source: "strata_auto", gain_pct: "8.4" } },
+      { tuning: { source: "strata_auto", base_tps: 0 } },
+      { tuning: { source: "strata_auto", base_tps: 100001 } },
+      { tuning: { source: "strata_auto", tuned_tps: -1 } },
+      { tuning: { source: "strata_auto", changed_args: ["--port"] } },
+      { tuning: { source: "strata_auto", changed_args: ["kv-grow"] } },
+      { tuning: { source: "strata_auto", changed_env: ["bad_env"] } },
+      { tuning: { source: "strata_auto", changed_request_params: ["BAD_REQ"] } },
     ];
 
     for (const launch_config of invalidConfigs) {

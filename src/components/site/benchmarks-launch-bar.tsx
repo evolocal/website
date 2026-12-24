@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Download, Play, X } from "lucide-react";
 
-import { TuningSummaryChip } from "@/components/site/benchmarks-tuning-badge";
+import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { INFERYARD_DOWNLOAD_URL } from "@/lib/site";
@@ -11,9 +11,45 @@ import { modelLabel, type BenchmarkRow, type BenchmarkTab } from "@/modules/comm
 import {
   buildInferYardDeepLink,
   formatLaunchCommand,
-  formatStartupArgChips,
+  formatStartupArgChipsWithDiff,
+  isCoreParamChanged,
 } from "@/modules/community/launch-config";
 import { useInferYardLaunch } from "@/modules/community/use-inferyard-launch";
+
+function ParamChip({ text, changed = false }: { text: string; changed?: boolean }) {
+  if (!changed) {
+    return (
+      <span className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2">
+        {text}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-tuning-changed="true"
+      className="inline-flex items-center gap-rel-atomic border border-seal bg-seal-tint px-2 py-1 font-mono text-[11px] leading-none text-ink"
+    >
+      <span aria-hidden="true" className="font-semibold text-seal">
+        Δ
+      </span>
+      <span>{text}</span>
+    </span>
+  );
+}
+
+function sortEntriesChangedFirst<T>(
+  record: Record<string, T> | undefined,
+  changedKeys: readonly string[] | undefined,
+): Array<{ key: string; value: T; changed: boolean }> {
+  if (!record) return [];
+  const changedSet = new Set(changedKeys ?? []);
+  return Object.entries(record)
+    .map(([key, value]) => ({ key, value, changed: changedSet.has(key) }))
+    .sort((a, b) => {
+      if (a.changed !== b.changed) return a.changed ? -1 : 1;
+      return a.key.localeCompare(b.key);
+    });
+}
 
 export function BenchmarkQuickLaunchActions({
   row,
@@ -63,7 +99,11 @@ export function BenchmarkQuickLaunchActions({
           aria-label={`${t.copyCommand}: ${modelLabel(row)}`}
           className="inline-flex size-8 cursor-pointer items-center justify-center text-ink-3 transition-colors hover:bg-seal-tint hover:text-seal"
         >
-          {copied ? <Check aria-hidden="true" size={14} strokeWidth={1.75} /> : <Copy aria-hidden="true" size={14} strokeWidth={1.75} />}
+          {copied ? (
+            <Check aria-hidden="true" size={14} strokeWidth={1.75} />
+          ) : (
+            <Copy aria-hidden="true" size={14} strokeWidth={1.75} />
+          )}
         </button>
       )}
       {deepLink && (
@@ -124,6 +164,7 @@ export function BenchmarkLaunchBar({
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
   const cfg = row.launchConfig;
+  const tuning = cfg?.tuning;
   const cmdText = formatLaunchCommand(cfg, {
     engine: row.engine,
     contextSize: row.contextSize,
@@ -136,40 +177,59 @@ export function BenchmarkLaunchBar({
     launchConfig: cfg,
   });
 
-  if (!cmdText && !deepLink) return null;
+  if (!cmdText && !deepLink && !tuning) return null;
 
-  const chips: string[] = [];
+  const rawCoreChips: Array<{ text: string; changed: boolean }> = [];
   const effectiveCtx = cfg?.context_size ?? row.contextSize;
   if (effectiveCtx && effectiveCtx > 0) {
-    chips.push(
-      effectiveCtx >= 1024 && effectiveCtx % 1024 === 0
-        ? `ctx ${effectiveCtx / 1024}K`
-        : `ctx ${effectiveCtx}`,
-    );
+    rawCoreChips.push({
+      text:
+        effectiveCtx >= 1024 && effectiveCtx % 1024 === 0
+          ? `ctx ${effectiveCtx / 1024}K`
+          : `ctx ${effectiveCtx}`,
+      changed: false,
+    });
   }
   if (cfg?.gpu_layers !== undefined && cfg.gpu_layers !== null) {
-    chips.push(`ngl ${cfg.gpu_layers}`);
+    rawCoreChips.push({
+      text: `ngl ${cfg.gpu_layers}`,
+      changed: isCoreParamChanged("gpu_layers", tuning?.changed_args),
+    });
   }
   if (cfg?.threads !== undefined && cfg.threads !== null) {
-    chips.push(`threads ${cfg.threads}`);
+    rawCoreChips.push({
+      text: `threads ${cfg.threads}`,
+      changed: isCoreParamChanged("threads", tuning?.changed_args),
+    });
   }
   if (cfg?.formal) {
-    chips.push("formal");
+    rawCoreChips.push({ text: "formal", changed: false });
   }
+  const coreChips = [
+    ...rawCoreChips.filter((chip) => chip.changed),
+    ...rawCoreChips.filter((chip) => !chip.changed),
+  ];
 
-  const argChips = formatStartupArgChips(
+  const argChips = formatStartupArgChipsWithDiff(
     cfg?.startup_args,
+    tuning?.changed_args,
     argsExpanded ? Number.MAX_SAFE_INTEGER : undefined,
   );
-  const collapsedArgChips = argsExpanded ? formatStartupArgChips(cfg?.startup_args) : argChips;
-  const envEntries = cfg?.env
-    ? Object.entries(cfg.env).sort(([a], [b]) => a.localeCompare(b))
-    : [];
-  const reqParamEntries = cfg?.request_params
-    ? Object.entries(cfg.request_params).sort(([a], [b]) => a.localeCompare(b))
-    : [];
+  const collapsedArgChips = argsExpanded
+    ? formatStartupArgChipsWithDiff(cfg?.startup_args, tuning?.changed_args)
+    : argChips;
+  const envEntries = sortEntriesChangedFirst(cfg?.env, tuning?.changed_env);
+  const reqParamEntries = sortEntriesChangedFirst(
+    cfg?.request_params,
+    tuning?.changed_request_params,
+  );
   const hasExtraParams =
     argChips.visible.length > 0 || envEntries.length > 0 || reqParamEntries.length > 0;
+  const hasHighlightedDiff =
+    coreChips.some((chip) => chip.changed) ||
+    argChips.changedCount > 0 ||
+    envEntries.some((entry) => entry.changed) ||
+    reqParamEntries.some((entry) => entry.changed);
 
   const handleCopy = async () => {
     if (!cmdText) return;
@@ -183,23 +243,23 @@ export function BenchmarkLaunchBar({
   };
 
   const heading =
-    kind === "aggregates" && cfg
-      ? t.recommendedLaunchHeading
-      : t.launchConfigHeading;
+    kind === "aggregates" && cfg ? t.recommendedLaunchHeading : t.launchConfigHeading;
 
-  return (
-    <div className="border-t border-rule pt-rel-cluster space-y-rel-tight">
+  const launchRecipe = (
+    <div className="min-w-0 space-y-rel-tight">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="token-label text-ink-3">{heading}</p>
-          {cfg?.tuning && <TuningSummaryChip tuning={cfg.tuning} locale={locale} />}
-          {chips.map((chip) => (
+          {hasHighlightedDiff && (
             <span
-              key={chip}
-              className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
+              data-tuning-diff-legend="true"
+              className="font-mono text-[11px] leading-none text-seal"
             >
-              {chip}
+              {t.tuningDiffLegend}
             </span>
+          )}
+          {coreChips.map((chip) => (
+            <ParamChip key={chip.text} text={chip.text} changed={chip.changed} />
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -209,7 +269,11 @@ export function BenchmarkLaunchBar({
               onClick={handleCopy}
               className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule bg-surface px-3 font-mono text-xs text-ink transition-colors hover:border-ink"
             >
-              {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+              {copied ? (
+                <Check className="size-3.5" aria-hidden />
+              ) : (
+                <Copy className="size-3.5" aria-hidden />
+              )}
               <span>{copied ? t.copiedCommand : t.copyCommand}</span>
             </button>
           )}
@@ -274,12 +338,7 @@ export function BenchmarkLaunchBar({
             <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono text-[11px] text-ink-3">{t.launchArgsLabel}</span>
               {argChips.visible.map((chip, idx) => (
-                <span
-                  key={`${chip}-${idx}`}
-                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
-                >
-                  {chip}
-                </span>
+                <ParamChip key={`${chip.text}-${idx}`} text={chip.text} changed={chip.changed} />
               ))}
               {!argsExpanded && argChips.hiddenCount > 0 && (
                 <button
@@ -307,13 +366,8 @@ export function BenchmarkLaunchBar({
           {envEntries.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono text-[11px] text-ink-3">{t.launchEnvLabel}</span>
-              {envEntries.map(([key, value]) => (
-                <span
-                  key={key}
-                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
-                >
-                  {key}={value}
-                </span>
+              {envEntries.map(({ key, value, changed }) => (
+                <ParamChip key={key} text={`${key}=${value}`} changed={changed} />
               ))}
             </div>
           )}
@@ -322,13 +376,8 @@ export function BenchmarkLaunchBar({
               <span className="font-mono text-[11px] text-ink-3">
                 {t.launchRequestParamsLabel}
               </span>
-              {reqParamEntries.map(([key, value]) => (
-                <span
-                  key={key}
-                  className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2"
-                >
-                  {key}={String(value)}
-                </span>
+              {reqParamEntries.map(({ key, value, changed }) => (
+                <ParamChip key={key} text={`${key}=${String(value)}`} changed={changed} />
               ))}
             </div>
           )}
@@ -350,4 +399,15 @@ export function BenchmarkLaunchBar({
       )}
     </div>
   );
+
+  if (tuning) {
+    return (
+      <div className="grid grid-cols-1 gap-rel-block border-t border-rule pt-rel-cluster @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <BenchmarkTuningPanel row={row} kind={kind} locale={locale} />
+        {launchRecipe}
+      </div>
+    );
+  }
+
+  return <div className="border-t border-rule pt-rel-cluster">{launchRecipe}</div>;
 }

@@ -108,6 +108,13 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     ramPrefix: "内存",
     vramPrefix: "显存",
     bestLatencyLabel: "最低延迟 P50",
+    tunedSummaryLabel: "调优速览",
+    tunedCountNote: (tuned, exact) =>
+      exact > 0 ? `已调优 ${tuned} 项（无损 ${exact}）` : `已调优 ${tuned} 项`,
+    bestExactGainLabel: "最高无损提速",
+    bestTunedGainLabel: "最高调优提速",
+    filterTunedOnly: "只看已调优",
+    filterShowAll: "查看全部",
   },
   toolbar: {
     searchAria: "搜索实测记录",
@@ -140,10 +147,15 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     reasoningAll: "不限",
     reasoningOff: "关闭",
     reasoningOn: "开启",
+    tuningLabel: "调优",
+    tuningAll: "全部",
+    tuningTuned: "已调优",
+    tuningExact: "仅无损",
     sortLabel: "排序",
     sortLabels: {
       pass_rate: "通过率",
       speed: "速度",
+      tuning_gain: "提速幅度",
       memory: "占用",
       latency: "延迟",
       date: "日期",
@@ -280,6 +292,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     launchArgsLabel: "参数",
     launchEnvLabel: "环境变量",
     launchRequestParamsLabel: "请求参数",
+    tuningDiffLegend: "Δ 为调优改动项",
     launchFallbackNotice:
       "未检测到支持一键启动的 InferYard Studio（未安装或版本过旧）。",
     launchFallbackDownload: "下载 / 更新 Studio",
@@ -326,6 +339,14 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
       quality: "启用了可能影响精度的优化，回答质量可能与标准默认设置有明显差异。",
     },
     formatTooltipMeta: (parts) => `（${parts.join("，")}）`,
+    panelHeading: "调优实测对比",
+    baselineLabel: "调优前",
+    tunedLabel: "调优后",
+    strategyMetaLabel: "策略：",
+    consistencyMetaLabel: "回答一致性：",
+    changedCountMeta: (count) => `改动项：${count} 个`,
+    aggregateComparisonNote:
+      "推荐配方与调优对比来自桶内最优调优提交，表格速度与通过率为全桶中位数。",
   },
   cells: {
     ram: "内存",

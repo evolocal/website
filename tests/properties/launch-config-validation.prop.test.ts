@@ -71,6 +71,25 @@ const arbValidReqParams = fc
   )
   .map((entries) => Object.fromEntries(entries));
 
+const arbSafeChangedArg = fc.constantFrom(
+  "--kv-grow",
+  "--kv-resident",
+  "--batch-mtp",
+  "--flash-attn",
+  "-fa",
+  "--cache-type-k",
+  "--cache-type-v",
+  "--ubatch-size",
+  "--batch-size",
+  "--n-gpu-layers",
+  "-ngl",
+  "--threads",
+  "-t",
+  "--kv-format",
+  "--kv-bits",
+  "--gpu-memory-utilization",
+);
+
 const arbValidTuning = fc
   .record({
     source: fc.constantFrom(
@@ -96,12 +115,37 @@ const arbValidTuning = fc
       fc.double({ min: -100, max: 10000, noNaN: true, noDefaultInfinity: true }),
       { nil: undefined },
     ),
+    base_tps: fc.option(
+      fc.double({ min: 0.01, max: 100000, noNaN: true, noDefaultInfinity: true }),
+      { nil: undefined },
+    ),
+    tuned_tps: fc.option(
+      fc.double({ min: 0.01, max: 100000, noNaN: true, noDefaultInfinity: true }),
+      { nil: undefined },
+    ),
+    changed_args: fc.option(
+      fc.uniqueArray(arbSafeChangedArg, { minLength: 1, maxLength: 6 }),
+      { nil: undefined },
+    ),
+    changed_env: fc.option(
+      fc.uniqueArray(arbSafeEnvKey, { minLength: 1, maxLength: 4 }),
+      { nil: undefined },
+    ),
+    changed_request_params: fc.option(
+      fc.uniqueArray(arbSafeReqKey, { minLength: 1, maxLength: 4 }),
+      { nil: undefined },
+    ),
   })
   .map((t) => {
     const out: Record<string, unknown> = { source: t.source };
     if (t.answer_class !== undefined) out.answer_class = t.answer_class;
     if (t.mode !== undefined) out.mode = t.mode;
     if (t.gain_pct !== undefined) out.gain_pct = t.gain_pct;
+    if (t.base_tps !== undefined) out.base_tps = t.base_tps;
+    if (t.tuned_tps !== undefined) out.tuned_tps = t.tuned_tps;
+    if (t.changed_args !== undefined) out.changed_args = t.changed_args;
+    if (t.changed_env !== undefined) out.changed_env = t.changed_env;
+    if (t.changed_request_params !== undefined) out.changed_request_params = t.changed_request_params;
     return out;
   });
 
@@ -271,6 +315,34 @@ describe("launch_config Web/Edge validation parity properties", () => {
       fc.constant({
         kind: "invalid" as const,
         patch: { request_params: { profile: "测评".repeat(12) } },
+      }),
+      fc.constant({
+        kind: "invalid" as const,
+        patch: { tuning: { source: "strata_auto", base_tps: 0 } },
+      }),
+      fc.constant({
+        kind: "invalid" as const,
+        patch: { tuning: { source: "strata_auto", tuned_tps: 100001 } },
+      }),
+      fc.constant({
+        kind: "invalid" as const,
+        patch: { tuning: { source: "strata_auto", changed_args: ["--port"] } },
+      }),
+      fc.constant({
+        kind: "cred" as const,
+        patch: { tuning: { source: "strata_auto", changed_args: ["--api-key"] } },
+      }),
+      fc.constant({
+        kind: "cred" as const,
+        patch: { tuning: { source: "strata_auto", changed_env: ["OPENAI_API_KEY"] } },
+      }),
+      fc.constant({
+        kind: "cred" as const,
+        patch: { tuning: { source: "strata_auto", changed_request_params: ["auth_token"] } },
+      }),
+      fc.constant({
+        kind: "invalid" as const,
+        patch: { tuning: { source: "strata_auto", changed_env: ["LD_PRELOAD"] } },
       }),
     );
 

@@ -5,6 +5,7 @@ import type {
   ReasoningFilter,
   SortDir,
   SortKey,
+  TuningFilter,
 } from "@/modules/community/benchmark-rows";
 import type { GroupBy } from "@/modules/community/benchmark-dimensions";
 import { OS_OPS_KEYS, OS_OPS_SUITE, isOsOpsSortKey } from "@/modules/community/os-ops";
@@ -22,6 +23,7 @@ export const DEFAULT_VIEW_STATE: BenchmarkViewState = {
   hardware: "all",
   platform: "all",
   reasoning: "all",
+  tuning: "all",
   engine: "all",
   quant: "all",
   suite: "all",
@@ -33,7 +35,16 @@ export const DEFAULT_VIEW_STATE: BenchmarkViewState = {
 const TABS: readonly BenchmarkTab[] = ["official", "aggregates", "submissions"];
 const PLATFORMS: readonly PlatformFilter[] = ["all", "huggingface", "modelscope"];
 const REASONING: readonly ReasoningFilter[] = ["all", "off", "on"];
-const SORT_KEYS: readonly SortKey[] = ["pass_rate", "speed", "memory", "latency", "date", ...OS_OPS_KEYS];
+const TUNINGS: readonly TuningFilter[] = ["all", "tuned", "exact"];
+const SORT_KEYS: readonly SortKey[] = [
+  "pass_rate",
+  "speed",
+  "tuning_gain",
+  "memory",
+  "latency",
+  "date",
+  ...OS_OPS_KEYS,
+];
 const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
 const SORT_DIRS: readonly SortDir[] = ["desc", "asc"];
 
@@ -66,6 +77,7 @@ export function parseViewState(queryString: string, hash?: string): BenchmarkVie
     hardware: params.get("hw")?.trim() || d.hardware,
     platform: pick(params.get("platform"), PLATFORMS, d.platform),
     reasoning: pick(params.get("reasoning"), REASONING, d.reasoning),
+    tuning: pick(params.get("tuning"), TUNINGS, d.tuning),
     engine: params.get("engine")?.trim() || d.engine,
     quant: params.get("quant")?.trim() || d.quant,
     suite,
@@ -83,6 +95,7 @@ export function serializeViewState(state: BenchmarkViewState): string {
   if (state.hardware !== d.hardware) params.set("hw", state.hardware);
   if (state.platform !== d.platform) params.set("platform", state.platform);
   if (state.reasoning !== d.reasoning) params.set("reasoning", state.reasoning);
+  if (state.tuning !== d.tuning) params.set("tuning", state.tuning);
   if (state.engine !== d.engine) params.set("engine", state.engine);
   if (state.quant !== d.quant) params.set("quant", state.quant);
   if (state.suite !== d.suite) params.set("suite", state.suite);
@@ -116,6 +129,7 @@ export function hasActiveFilters(state: BenchmarkViewState): boolean {
     state.hardware !== d.hardware ||
     state.platform !== d.platform ||
     state.reasoning !== d.reasoning ||
+    state.tuning !== d.tuning ||
     state.engine !== d.engine ||
     state.quant !== d.quant ||
     state.suite !== d.suite
@@ -129,6 +143,7 @@ export function clearedFilters(): BenchmarkFilters {
     hardware: d.hardware,
     platform: d.platform,
     reasoning: d.reasoning,
+    tuning: d.tuning,
     engine: d.engine,
     quant: d.quant,
     suite: d.suite,

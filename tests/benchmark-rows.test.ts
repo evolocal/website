@@ -20,6 +20,7 @@ import {
 } from "@/modules/community/benchmark-rows";
 import {
   DEFAULT_VIEW_STATE,
+  clearedFilters,
   hasActiveFilters,
   parseViewState,
   serializeViewState,
@@ -33,6 +34,7 @@ const NO_FILTERS: BenchmarkFilters = {
   hardware: "all",
   platform: "all",
   reasoning: "all",
+  tuning: "all",
   engine: "all",
   quant: "all",
   suite: "all",
@@ -128,6 +130,39 @@ describe("filterRows", () => {
     expect(filterRows(rows, { ...NO_FILTERS, query: "4090" }).map((r) => r.artifactId)).toEqual(["model-c"]);
     expect(filterRows(rows, { ...NO_FILTERS, query: "acme" }).map((r) => r.artifactId)).toEqual(["model-a"]);
   });
+  it("filters by tuning status (all, tuned, exact)", () => {
+    const tunedExact = officialToRow(
+      official({
+        id: "t-exact",
+        artifact_id: "model-exact",
+        launch_config: { tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 24.6 } },
+      }),
+      hw,
+    );
+    const tunedLossy = officialToRow(
+      official({
+        id: "t-lossy",
+        artifact_id: "model-lossy",
+        launch_config: { tuning: { source: "llama_cpp_auto", answer_class: "quality", gain_pct: 31.2 } },
+      }),
+      hw,
+    );
+    const untuned = officialToRow(official({ id: "t-none", artifact_id: "model-plain" }), hw);
+    const list = [tunedExact, tunedLossy, untuned];
+
+    expect(filterRows(list, NO_FILTERS).map((r) => r.artifactId)).toEqual([
+      "model-exact",
+      "model-lossy",
+      "model-plain",
+    ]);
+    expect(filterRows(list, { ...NO_FILTERS, tuning: "tuned" }).map((r) => r.artifactId)).toEqual([
+      "model-exact",
+      "model-lossy",
+    ]);
+    expect(filterRows(list, { ...NO_FILTERS, tuning: "exact" }).map((r) => r.artifactId)).toEqual([
+      "model-exact",
+    ]);
+  });
 });
 
 describe("sortRows", () => {
@@ -144,6 +179,49 @@ describe("sortRows", () => {
     expect(ids(sortRows(rows, { key: "pass_rate", dir: "asc" }))).toEqual(["a", "c", "b"]);
     expect(ids(sortRows(rows, { key: "speed", dir: "desc" }))).toEqual(["a", "c", "b"]);
     expect(ids(sortRows(rows, { key: "speed", dir: "asc" }))).toEqual(["c", "a", "b"]);
+  });
+
+  it("sorts tuning_gain with gain_pct rows first, gainless tuned rows next, and untuned rows last in both directions", () => {
+    const tuningRows = [
+      officialToRow(official({ id: "untuned-high", pass_rate: 0.99, speed_tps: 120 }), hw),
+      officialToRow(
+        official({
+          id: "tuned-no-gain",
+          pass_rate: 0.85,
+          launch_config: { tuning: { source: "strata_auto", answer_class: "exact" } },
+        }),
+        hw,
+      ),
+      officialToRow(
+        official({
+          id: "gain-low",
+          pass_rate: 0.8,
+          launch_config: { tuning: { source: "llama_cpp_auto", answer_class: "exact", gain_pct: 8.5 } },
+        }),
+        hw,
+      ),
+      officialToRow(
+        official({
+          id: "gain-high",
+          pass_rate: 0.75,
+          launch_config: { tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 24.6 } },
+        }),
+        hw,
+      ),
+    ];
+
+    expect(ids(sortRows(tuningRows, { key: "tuning_gain", dir: "desc" }))).toEqual([
+      "gain-high",
+      "gain-low",
+      "tuned-no-gain",
+      "untuned-high",
+    ]);
+    expect(ids(sortRows(tuningRows, { key: "tuning_gain", dir: "asc" }))).toEqual([
+      "gain-low",
+      "gain-high",
+      "tuned-no-gain",
+      "untuned-high",
+    ]);
   });
 });
 
@@ -219,6 +297,69 @@ describe("dimension grouping, facets and resource metrics", () => {
     expect(summary.bestLatency).toMatchObject({ ms: 400, hardware: "RTX 4090 24GB" });
     expect(summary.engineCount).toBe(2);
     expect(summary.quantCount).toBe(1);
+    expect(summary.tunedCount).toBe(0);
+    expect(summary.exactTunedCount).toBe(0);
+    expect(summary.bestTunedGain).toBeNull();
+  });
+
+  it("summarizes tuning counts and prefers highest exact gain before falling back to any tuned gain", () => {
+    const exactRow = officialToRow(
+      official({
+        id: "exact-1",
+        model_title: "Qwen3 32B",
+        hardware_label: "Apple M4 Max 128GB",
+        speed_tps: 48.2,
+        launch_config: {
+          tuning: {
+            source: "strata_auto",
+            answer_class: "exact",
+            gain_pct: 24.6,
+            base_tps: 38.7,
+            tuned_tps: 48.2,
+          },
+        },
+      }),
+      hw,
+    );
+    const lossyHigherRow = officialToRow(
+      official({
+        id: "lossy-1",
+        model_title: "DeepSeek 14B",
+        hardware_label: "RTX 3090 24GB",
+        speed_tps: 91.4,
+        launch_config: {
+          tuning: {
+            source: "llama_cpp_auto",
+            answer_class: "quality",
+            gain_pct: 31.2,
+            base_tps: 69.7,
+            tuned_tps: 91.4,
+          },
+        },
+      }),
+      hw,
+    );
+    const exactPreferred = summarize([exactRow, lossyHigherRow], []);
+    expect(exactPreferred.tunedCount).toBe(2);
+    expect(exactPreferred.exactTunedCount).toBe(1);
+    expect(exactPreferred.bestTunedGain).toEqual({
+      gainPct: 24.6,
+      baseTps: 38.7,
+      tunedTps: 48.2,
+      answerClass: "exact",
+      label: "Qwen3 32B",
+      hardware: "Apple M4 Max 128GB",
+      hardwareKey: "apple-m4-max-128gb",
+    });
+
+    const fallbackToLossy = summarize([lossyHigherRow], []);
+    expect(fallbackToLossy.tunedCount).toBe(1);
+    expect(fallbackToLossy.exactTunedCount).toBe(0);
+    expect(fallbackToLossy.bestTunedGain).toMatchObject({
+      gainPct: 31.2,
+      answerClass: "quality",
+      label: "DeepSeek 14B",
+    });
   });
 
   it("derives decode/output throughput for legacy submissions", () => {
@@ -345,8 +486,25 @@ describe("benchmark URL state", () => {
     expect(hasActiveFilters(state)).toBe(true);
   });
 
+  it("round-trips tuning filter and tuning_gain sort and includes tuning in active/cleared filters", () => {
+    const state = {
+      ...DEFAULT_VIEW_STATE,
+      tuning: "exact" as const,
+      sort: "tuning_gain" as const,
+      dir: "asc" as const,
+    };
+    const qs = serializeViewState(state);
+    expect(qs).toContain("tuning=exact");
+    expect(qs).toContain("sort=tuning_gain");
+    expect(parseViewState(qs)).toEqual(state);
+    expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, tuning: "tuned" })).toBe(true);
+    expect(clearedFilters().tuning).toBe("all");
+  });
+
   it("ignores unknown enum values", () => {
-    expect(parseViewState("tab=nope&sort=x&dir=up&platform=github&group=chip")).toEqual(DEFAULT_VIEW_STATE);
+    expect(parseViewState("tab=nope&sort=x&dir=up&platform=github&tuning=weird&group=chip")).toEqual(
+      DEFAULT_VIEW_STATE,
+    );
   });
 });
 

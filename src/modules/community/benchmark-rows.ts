@@ -11,6 +11,7 @@ import type {
 import {
   parseLaunchConfig,
   type LaunchConfigRecord,
+  type LaunchTuningAnswerClass,
 } from "@/modules/community/launch-config";
 import type {
   CatalogArtifactMeta,
@@ -30,7 +31,15 @@ import {
 export type BenchmarkTab = "official" | "aggregates" | "submissions";
 export type PlatformFilter = "all" | ModelHostPlatform;
 export type ReasoningFilter = "all" | "off" | "on";
-export type SortKey = "pass_rate" | "speed" | "memory" | "latency" | "date" | OsOpsKey;
+export type TuningFilter = "all" | "tuned" | "exact";
+export type SortKey =
+  | "pass_rate"
+  | "speed"
+  | "tuning_gain"
+  | "memory"
+  | "latency"
+  | "date"
+  | OsOpsKey;
 export type SortDir = "desc" | "asc";
 
 export interface BenchmarkFilters {
@@ -38,6 +47,7 @@ export interface BenchmarkFilters {
   hardware: string;
   platform: PlatformFilter;
   reasoning: ReasoningFilter;
+  tuning: TuningFilter;
   engine: string;
   quant: string;
   suite: string;
@@ -380,6 +390,10 @@ export function filterRows(rows: readonly BenchmarkRow[], filters: BenchmarkFilt
   const q = filters.query.trim().toLowerCase();
   return rows.filter((row) => {
     if (filters.reasoning !== "all" && row.reasoningMode !== filters.reasoning) return false;
+    if (filters.tuning === "tuned" && !row.launchConfig?.tuning) return false;
+    if (filters.tuning === "exact" && row.launchConfig?.tuning?.answer_class !== "exact") {
+      return false;
+    }
     if (filters.platform !== "all" && !hasModelPlatform(row.meta?.sources, filters.platform)) {
       return false;
     }
@@ -414,9 +428,19 @@ export function memoryFootprint(row: BenchmarkRow): number | null {
   return (row.peakMemBytes ?? 0) + (row.peakGpuMemBytes ?? 0);
 }
 
+function tuningGainValue(row: BenchmarkRow): number | null {
+  const gain = row.launchConfig?.tuning?.gain_pct;
+  return typeof gain === "number" && Number.isFinite(gain) ? gain : null;
+}
+
+function tuningPresenceRank(row: BenchmarkRow): number {
+  return row.launchConfig?.tuning ? 0 : 1;
+}
+
 function sortValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "pass_rate") return row.passRate;
   if (key === "speed") return row.speed;
+  if (key === "tuning_gain") return tuningGainValue(row);
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
   if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
@@ -428,6 +452,7 @@ export const ASCENDING_FIRST: ReadonlySet<SortKey> = new Set(["memory", "latency
 export function compareRows(sort: BenchmarkSort) {
   return (a: BenchmarkRow, b: BenchmarkRow): number =>
     compareNullsLast(sortValue(a, sort.key), sortValue(b, sort.key), sort.dir) ||
+    (sort.key === "tuning_gain" ? tuningPresenceRank(a) - tuningPresenceRank(b) : 0) ||
     compareNullsLast(a.passRate, b.passRate, "desc") ||
     compareNullsLast(a.speed, b.speed, "desc") ||
     a.key.localeCompare(b.key);
@@ -445,6 +470,16 @@ export type OsBestPass = Record<
   OsOpsKey,
   { rate: number; label: string; hardware: string; hardwareKey?: string } | null
 >;
+
+export interface BenchmarkTuningGainLeader {
+  gainPct: number;
+  baseTps: number | null;
+  tunedTps: number | null;
+  answerClass?: LaunchTuningAnswerClass;
+  label: string;
+  hardware: string;
+  hardwareKey: string;
+}
 
 export interface BenchmarkSummary {
   officialCount: number | null;
@@ -467,6 +502,9 @@ export interface BenchmarkSummary {
     hardwareKey?: string;
   } | null;
   bestLatency: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
+  tunedCount: number;
+  exactTunedCount: number;
+  bestTunedGain: BenchmarkTuningGainLeader | null;
 }
 
 export interface SummarizeOptions {
@@ -493,6 +531,10 @@ export function summarize(
   let bestSpeed: BenchmarkSummary["bestSpeed"] = null;
   let lowestMemory: BenchmarkSummary["lowestMemory"] = null;
   let bestLatency: BenchmarkSummary["bestLatency"] = null;
+  let tunedCount = 0;
+  let exactTunedCount = 0;
+  let bestExactGain: BenchmarkTuningGainLeader | null = null;
+  let bestAnyGain: BenchmarkTuningGainLeader | null = null;
   const engines = new Set<string>();
   const quants = new Set<string>();
   for (const row of [...(official ?? []), ...(community ?? [])]) {
@@ -549,6 +591,33 @@ export function summarize(
         hardwareKey: row.hardwareKey,
       };
     }
+    const tuning = row.launchConfig?.tuning;
+    if (tuning) {
+      tunedCount += 1;
+      if (tuning.answer_class === "exact") {
+        exactTunedCount += 1;
+      }
+      const gain = tuningGainValue(row);
+      if (gain !== null) {
+        const candidate: BenchmarkTuningGainLeader = {
+          gainPct: gain,
+          baseTps: tuning.base_tps ?? null,
+          tunedTps: tuning.tuned_tps ?? row.speed ?? null,
+          ...(tuning.answer_class ? { answerClass: tuning.answer_class } : {}),
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+        if (tuning.answer_class === "exact") {
+          if (!bestExactGain || gain > bestExactGain.gainPct) {
+            bestExactGain = candidate;
+          }
+        }
+        if (!bestAnyGain || gain > bestAnyGain.gainPct) {
+          bestAnyGain = candidate;
+        }
+      }
+    }
   }
   const officialCount = official === null ? null : countRuns(official);
   const communityCount = community === null ? null : countRuns(community);
@@ -577,6 +646,9 @@ export function summarize(
     quantCount: quants.size,
     lowestMemory,
     bestLatency,
+    tunedCount,
+    exactTunedCount,
+    bestTunedGain: bestExactGain ?? bestAnyGain,
   };
 }
 

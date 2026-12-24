@@ -1,6 +1,10 @@
 import Link from "next/link";
 
-import { TuningBadge } from "@/components/site/benchmarks-tuning-badge";
+import {
+  formatTuningGainPct,
+  TuningBadge,
+  TuningGainBadge,
+} from "@/components/site/benchmarks-tuning-badge";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -69,8 +73,22 @@ export function PassRateBlock({
   );
 }
 
-export function SpeedBlock({ row }: { row: BenchmarkRow }) {
+export function SpeedBlock({
+  row,
+  align = "end",
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  align?: "start" | "end";
+  locale?: Locale;
+}) {
   if (row.speed === null) return DASH;
+  const tuning = row.launchConfig?.tuning;
+  const hasGain = formatTuningGainPct(tuning?.gain_pct) !== null;
+  const baseTps = tuning?.base_tps;
+  const targetTps = tuning?.tuned_tps ?? row.speed;
+  const hasComparison = baseTps !== undefined && Number.isFinite(baseTps);
+  const metricLabel = row.speedMetric === "output_tps" ? "output" : "decode";
   const secondary =
     row.speedMetric === "decode_tps" && row.outputTps !== null
       ? `output ${row.outputTps.toFixed(1)}`
@@ -78,15 +96,43 @@ export function SpeedBlock({ row }: { row: BenchmarkRow }) {
         ? `decode ${row.decodeTps.toFixed(1)}`
         : null;
   return (
-    <div className="font-mono tabular-nums">
-      <div className="text-sm text-ink">
-        {row.speed.toFixed(1)}
-        <span className="ms-1 text-[11px] text-ink-3">tok/s</span>
+    <div className={cn("font-mono tabular-nums", align === "end" && "text-end")}>
+      <div
+        className={cn(
+          "flex flex-wrap items-baseline gap-rel-atomic",
+          align === "end" && "justify-end",
+        )}
+      >
+        {tuning && hasGain && <TuningGainBadge tuning={tuning} locale={locale} />}
+        <span className="text-sm text-ink">
+          {row.speed.toFixed(1)}
+          <span className="ms-1 text-[11px] text-ink-3">tok/s</span>
+        </span>
       </div>
-      <div className="mt-rel-atomic text-[11px] text-ink-3">
-        {row.speedMetric === "output_tps" ? "output" : "decode"}
-        {row.speedRange ? ` · ${row.speedRange}` : ""}
-      </div>
+      {hasComparison ? (
+        <div
+          data-tuning-speed-compare="true"
+          className={cn(
+            "mt-rel-atomic flex flex-wrap items-center gap-rel-atomic text-[11px] text-ink-2",
+            align === "end" && "justify-end",
+          )}
+        >
+          <span className="text-ink-3 line-through">{baseTps.toFixed(1)}</span>
+          <span aria-hidden="true" className="text-ink-3">
+            →
+          </span>
+          <span>{targetTps.toFixed(1)}</span>
+          <span className="text-ink-3">
+            · {metricLabel}
+            {row.speedRange ? ` · ${row.speedRange}` : ""}
+          </span>
+        </div>
+      ) : (
+        <div className="mt-rel-atomic text-[11px] text-ink-3">
+          {metricLabel}
+          {row.speedRange ? ` · ${row.speedRange}` : ""}
+        </div>
+      )}
       {secondary && <div className="text-[11px] text-ink-3">{secondary}</div>}
     </div>
   );
@@ -174,7 +220,14 @@ export function HardwareBlock({
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
         {row.launchConfig?.tuning && (
-          <TuningBadge tuning={row.launchConfig.tuning} locale={locale} />
+          <TuningBadge
+            tuning={row.launchConfig.tuning}
+            compact={
+              row.speed !== null &&
+              formatTuningGainPct(row.launchConfig.tuning.gain_pct) !== null
+            }
+            locale={locale}
+          />
         )}
         {showNonCoreSuite && (
           <span className="inline-flex items-center gap-rel-atomic text-[11px] text-ink-3">

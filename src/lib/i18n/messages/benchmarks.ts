@@ -149,6 +149,13 @@ const EN_MESSAGES = {
     ramPrefix: "RAM",
     vramPrefix: "VRAM",
     bestLatencyLabel: "Lowest Latency P50",
+    tunedSummaryLabel: "Auto-Tuning",
+    tunedCountNote: (tuned: number, exact: number) =>
+      exact > 0 ? `${tuned} tuned (${exact} exact)` : `${tuned} tuned`,
+    bestExactGainLabel: "Top exact gain",
+    bestTunedGainLabel: "Top tuned gain",
+    filterTunedOnly: "Tuned only",
+    filterShowAll: "Show all",
   },
   toolbar: {
     searchAria: "Search benchmark runs",
@@ -181,10 +188,15 @@ const EN_MESSAGES = {
     reasoningAll: "Any",
     reasoningOff: "Off",
     reasoningOn: "On",
+    tuningLabel: "Tuning",
+    tuningAll: "All",
+    tuningTuned: "Tuned",
+    tuningExact: "Exact only",
     sortLabel: "Sort",
     sortLabels: {
       pass_rate: "Pass rate",
       speed: "Speed",
+      tuning_gain: "Tuning gain",
       memory: "Memory",
       latency: "Latency",
       date: "Date",
@@ -328,6 +340,7 @@ const EN_MESSAGES = {
     launchArgsLabel: "Args",
     launchEnvLabel: "Env",
     launchRequestParamsLabel: "Request",
+    tuningDiffLegend: "Δ changed by tuning",
     launchFallbackNotice:
       "InferYard Studio didn't open (not installed or an older version without inferyard:// support).",
     launchFallbackDownload: "Download / Update Studio",
@@ -377,6 +390,14 @@ const EN_MESSAGES = {
         "Tuned with quality-trading optimizations; answers may differ noticeably from standard settings.",
     } as Record<LaunchTuningAnswerClass, string>,
     formatTooltipMeta: (parts: readonly string[]) => ` (${parts.join(", ")})`,
+    panelHeading: "Tuning Comparison",
+    baselineLabel: "Baseline",
+    tunedLabel: "Tuned",
+    strategyMetaLabel: "Strategy: ",
+    consistencyMetaLabel: "Answer parity: ",
+    changedCountMeta: (count: number) => `Changed params: ${count}`,
+    aggregateComparisonNote:
+      "Recommended recipe and tuning comparison come from the best tuned submission in this bucket; table speed and pass rate are bucket medians.",
   },
   cells: {
     ram: "RAM",

@@ -61,7 +61,7 @@ function SecondaryMetrics({
     <dl className="mt-rel-group grid grid-cols-2 gap-rel-group @min-[26rem]:grid-cols-3">
       {(
         [
-          [labels.speed, <SpeedBlock key="s" row={row} />],
+          [labels.speed, <SpeedBlock key="s" row={row} align="start" locale={locale} />],
           [labels.memory, <ResourceBlock key="m" row={row} locale={locale} />],
           [labels.latency, <LatencyBlock key="l" row={row} />],
         ] as const

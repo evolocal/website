@@ -1,9 +1,14 @@
 import type { ReactNode } from "react";
 
+import {
+  formatTuningGainPct,
+  tuningGainToneClass,
+} from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksOsOpsMessages } from "@/lib/i18n/messages/benchmarks-os-ops";
-import type { BenchmarkSummary } from "@/modules/community/benchmark-rows";
+import { cn } from "@/lib/utils";
+import type { BenchmarkSummary, TuningFilter } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
@@ -47,7 +52,10 @@ function Stat({
       >
         {value}
       </dd>
-      <p className={`mt-rel-atomic truncate text-ink-2 ${compactMobile ? "text-[11px] sm:text-xs" : "text-xs"}`} title={title}>
+      <p
+        className={`mt-rel-atomic truncate text-ink-2 ${compactMobile ? "text-[11px] sm:text-xs" : "text-xs"}`}
+        title={title}
+      >
         {note}
       </p>
     </div>
@@ -80,11 +88,15 @@ export function BenchmarksSummaryBar({
   summary,
   suite,
   loading = false,
+  tuningFilter = "all",
+  onSelectTuningFilter,
   locale = DEFAULT_LOCALE,
 }: {
   summary: BenchmarkSummary;
   suite?: string;
   loading?: boolean;
+  tuningFilter?: TuningFilter;
+  onSelectTuningFilter?: (next: TuningFilter) => void;
   locale?: Locale;
 }) {
   const t = getBenchmarksMessages(locale).summary;
@@ -124,6 +136,13 @@ export function BenchmarksSummaryBar({
       ? t.loading
       : t.noRecords
     : t.modelsNote(summary.hardwareCount, summary.engineCount, summary.quantCount);
+
+  const bestGain = summary.bestTunedGain;
+  const bestGainPctText = bestGain ? formatTuningGainPct(bestGain.gainPct) : null;
+  const bestGainHardware = bestGain
+    ? formatHardwareDisplay(bestGain.hardwareKey, bestGain.hardware, locale)
+    : "";
+  const tuningFilterActive = tuningFilter !== "all";
 
   return (
     <div>
@@ -204,6 +223,66 @@ export function BenchmarksSummaryBar({
             );
           })}
         </dl>
+      )}
+      {summary.tunedCount > 0 && (
+        <div
+          data-tuning-summary="true"
+          className="flex flex-wrap items-center justify-between gap-x-rel-cluster gap-y-rel-tight border-b border-rule-strong bg-paper px-inset-nested py-inset-row-compact-y sm:px-5"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-rel-group gap-y-rel-atomic font-mono text-xs">
+            <span className="inline-flex items-center gap-rel-tight text-[11px] tracking-[0.12em] text-ink-3">
+              <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-seal" />
+              <span>{t.tunedSummaryLabel}</span>
+            </span>
+            <span className="text-ink tabular-nums">
+              {t.tunedCountNote(summary.tunedCount, summary.exactTunedCount)}
+            </span>
+            {bestGain && bestGainPctText && (
+              <>
+                <span aria-hidden="true" className="hidden h-3 w-px bg-rule sm:inline-block" />
+                <span className="inline-flex min-w-0 flex-wrap items-center gap-rel-tight text-ink-2">
+                  <span className="text-[11px] text-ink-3">
+                    {bestGain.answerClass === "exact"
+                      ? t.bestExactGainLabel
+                      : t.bestTunedGainLabel}
+                  </span>
+                  <span
+                    data-tuning-summary-gain="true"
+                    className={cn(
+                      "inline-flex items-center border px-inset-micro-x py-inset-micro-y text-[11px] leading-none tabular-nums whitespace-nowrap",
+                      tuningGainToneClass(bestGain.answerClass),
+                    )}
+                  >
+                    {bestGainPctText}
+                  </span>
+                  <span className="truncate text-ink">{bestGain.label}</span>
+                  <span className="text-ink-3">· {bestGainHardware}</span>
+                  {bestGain.baseTps !== null && bestGain.tunedTps !== null && (
+                    <span className="tabular-nums text-ink-2">
+                      · {bestGain.baseTps.toFixed(1)} → {bestGain.tunedTps.toFixed(1)} tok/s
+                    </span>
+                  )}
+                </span>
+              </>
+            )}
+          </div>
+          {onSelectTuningFilter && (
+            <button
+              type="button"
+              data-tuning-quick-filter="true"
+              aria-pressed={tuningFilterActive}
+              onClick={() => onSelectTuningFilter(tuningFilterActive ? "all" : "tuned")}
+              className={cn(
+                "shrink-0 cursor-pointer border px-inset-micro-x py-inset-micro-y font-mono text-xs transition-colors duration-150",
+                tuningFilterActive
+                  ? "border-seal bg-seal-tint text-ink"
+                  : "border-rule-strong bg-transparent text-ink-2 hover:border-ink hover:text-ink",
+              )}
+            >
+              {tuningFilterActive ? t.filterShowAll : t.filterTunedOnly}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
