@@ -57,7 +57,7 @@ const NAMED_CHAR_REFS: Record<string, string> = {
   OElig: "\u0152", oelig: "\u0153", Scaron: "\u0160", scaron: "\u0161", Yuml: "\u0178",
   // Common HTML5 aliases, comparison/math symbols, arrows, bullets, and checkmarks
   leq: "\u2264", geq: "\u2265", neq: "\u2260", pm: "\u00b1", mp: "\u2213", div: "\u00f7",
-  cdot: "\u00b7", centerdot: "\u00b7", CenterDot: "\u00b7", ll: "\u226a", gg: "\u226b",
+  cdot: "\u010b", centerdot: "\u00b7", CenterDot: "\u00b7", ll: "\u226a", gg: "\u226b",
   simeq: "\u2243", prop: "\u221d", propto: "\u221d", ang: "\u2220", angle: "\u2220",
   there4: "\u2234", therefore: "\u2234", becaus: "\u2235", because: "\u2235",
   check: "\u2713", checkmark: "\u2713", cross: "\u2717", bullet: "\u2022",
@@ -66,7 +66,7 @@ const NAMED_CHAR_REFS: Record<string, string> = {
   endash: "\u2013", emdash: "\u2014", dash: "\u2010", hyphen: "\u2010",
   mldr: "\u2026", vellip: "\u22ee", ctdot: "\u22ef", oline: "\u203e", frasl: "\u2044",
   NonBreakingSpace: "\u00a0", ZeroWidthSpace: "\u200b",
-  lsquor: "\u201a", rsquor: "\u2018", ldquor: "\u201e", rdquor: "\u201c",
+  lsquor: "\u201a", rsquor: "\u2019", ldquor: "\u201e", rdquor: "\u201d",
   OpenCurlyQuote: "\u2018", CloseCurlyQuote: "\u2019",
   OpenCurlyDoubleQuote: "\u201c", CloseCurlyDoubleQuote: "\u201d",
   LeftArrow: "\u2190", RightArrow: "\u2192", UpArrow: "\u2191", DownArrow: "\u2193",
