@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type {
+  AgentMetricsRecord,
   BindingConfidence,
   CategoryScoresRecord,
   ReasoningMode,
@@ -292,6 +293,8 @@ export const benchmarkSubmissions = pgTable(
     contextSize: integer("context_size"),
     categoryScores: jsonb("category_scores").$type<CategoryScoresRecord | null>(),
     launchConfig: jsonb("launch_config").$type<LaunchConfigRecord | null>(),
+    agentId: text("agent_id"),
+    agentMetrics: jsonb("agent_metrics").$type<AgentMetricsRecord | null>(),
     hardwareLabel: text("hardware_label").notNull(),
     hardwareClass: text("hardware_class").notNull(),
     sourceManifestSha256: text("source_manifest_sha256").notNull(),
@@ -335,6 +338,7 @@ export const benchmarkSubmissions = pgTable(
         t.scorerVersion,
         t.reasoningMode,
         t.speedMetric,
+        t.agentId,
       )
       .where(
         sql`${t.status} = 'approved' and ${t.bindingConfidence} = 'catalog_matched' and ${t.speedTps} is not null and lower(btrim(${t.hardwareClass})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware') and lower(btrim(${t.hardwareLabel})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')`,
@@ -369,6 +373,14 @@ export const benchmarkSubmissions = pgTable(
       "benchmark_submissions_launch_config_object_check",
       sql`${t.launchConfig} is null or jsonb_typeof(${t.launchConfig}) = 'object'`,
     ),
+    check(
+      "benchmark_submissions_agent_id_check",
+      sql`${t.agentId} is null or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`,
+    ),
+    check(
+      "benchmark_submissions_agent_metrics_object_check",
+      sql`${t.agentMetrics} is null or jsonb_typeof(${t.agentMetrics}) = 'object'`,
+    ),
   ],
 ).enableRLS();
 
@@ -384,6 +396,7 @@ export const communityAggregatesCache = pgTable(
     scorerVersion: text("scorer_version").notNull(),
     reasoningMode: text("reasoning_mode").$type<ReasoningMode>().notNull(),
     speedMetric: text("speed_metric").$type<SpeedMetric>().notNull(),
+    agentId: text("agent_id").notNull().default(""),
     medianTps: doublePrecision("median_tps").notNull(),
     p25Tps: doublePrecision("p25_tps").notNull(),
     p75Tps: doublePrecision("p75_tps").notNull(),
@@ -396,6 +409,7 @@ export const communityAggregatesCache = pgTable(
     medianLatencyP50Ms: doublePrecision("median_latency_p50_ms"),
     medianCategoryPassRates: jsonb("median_category_pass_rates").$type<Record<string, number> | null>(),
     recommendedLaunchConfig: jsonb("recommended_launch_config").$type<LaunchConfigRecord | null>(),
+    medianAgentMetrics: jsonb("median_agent_metrics").$type<AgentMetricsRecord | null>(),
   },
   (t) => [
     primaryKey({
@@ -410,6 +424,7 @@ export const communityAggregatesCache = pgTable(
         t.scorerVersion,
         t.reasoningMode,
         t.speedMetric,
+        t.agentId,
       ],
     }),
     index("community_aggregates_cache_order_idx").on(
@@ -422,6 +437,15 @@ export const communityAggregatesCache = pgTable(
       t.bundleVersion,
       t.reasoningMode,
       t.speedMetric,
+      t.agentId,
+    ),
+    check(
+      "community_aggregates_cache_agent_id_check",
+      sql`${t.agentId} = '' or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`,
+    ),
+    check(
+      "community_aggregates_cache_median_agent_metrics_check",
+      sql`${t.medianAgentMetrics} is null or jsonb_typeof(${t.medianAgentMetrics}) = 'object'`,
     ),
   ],
 ).enableRLS();

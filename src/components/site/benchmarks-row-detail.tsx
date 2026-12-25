@@ -1,3 +1,4 @@
+import { AgentRowDetailSection } from "@/components/site/agent-interaction-detail";
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import {
   BaseModelOriginInline,
@@ -293,6 +294,10 @@ export function BenchmarkRowDetail({
           listClassName="@min-[52rem]:grid-cols-4"
         />
       </div>
+
+      {row.agentMetrics && (
+        <AgentRowDetailSection metrics={row.agentMetrics} locale={locale} />
+      )}
 
       {categories.length > 0 && (
         <div className="border-t border-rule pt-rel-cluster">

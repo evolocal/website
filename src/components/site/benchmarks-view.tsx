@@ -23,6 +23,11 @@ import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import {
+  AGENT_INTERACTION_SUITE,
+  agentFacetOptions,
+  contextTierFacetOptions,
+} from "@/modules/community/agent-interaction";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   ASCENDING_FIRST,
@@ -181,34 +186,30 @@ export function BenchmarksView({
     [official, community, meta, hw],
   );
 
+  const { hardware, platform, reasoning, tuning, engine, quant, suite, agent, contextTier, group, sort: sortKey, dir } = state;
   const options = useMemo(() => {
     const all = [...rows.official, ...rows.submissions, ...rows.aggregates];
+    const includeAgentDefaults = suite === AGENT_INTERACTION_SUITE;
     return {
       hardware: hardwareOptions([...rows.official, ...rows.submissions], hw, rows.aggregates),
       engine: facetOptions(all, "engine"),
       quant: facetOptions(all, "quant"),
       suite: facetOptions(all, "suite"),
+      agent: agentFacetOptions(all, includeAgentDefaults),
+      contextTier: contextTierFacetOptions(all, includeAgentDefaults),
     };
-  }, [rows, hw]);
+  }, [rows, hw, suite]);
 
-  const { hardware, platform, reasoning, tuning, engine, quant, suite, group, sort: sortKey, dir } = state;
   const hasFilters = hasActiveFilters(state);
   const hasDeferredFilters = hasActiveFilters({ ...state, query });
   const groupBy = resolveGroupBy(group, tab);
 
   const activeFiltered = useMemo(() => {
     const filters: BenchmarkFilters = {
-      query,
-      hardware,
-      platform,
-      reasoning,
-      tuning,
-      engine,
-      quant,
-      suite,
+      query, hardware, platform, reasoning, tuning, engine, quant, suite, agent, contextTier,
     };
     return filterRows(rows[tab], filters);
-  }, [rows, tab, query, hardware, platform, reasoning, tuning, engine, quant, suite]);
+  }, [rows, tab, query, hardware, platform, reasoning, tuning, engine, quant, suite, agent, contextTier]);
 
   const activeSorted = useMemo(
     () => sortRows(activeFiltered, { key: sortKey, dir }),
@@ -263,7 +264,7 @@ export function BenchmarksView({
   const loadedTotal = tab === "aggregates" ? community.aggregateTotal : community.submissionTotal;
   const loadedCount = tab === "aggregates" ? community.aggregates.length : community.submissions.length;
 
-  const tableKey = [tab, query, hardware, platform, reasoning, tuning, engine, quant, suite, group, sortKey, dir].join("|");
+  const tableKey = [tab, query, hardware, platform, reasoning, tuning, engine, quant, suite, agent, contextTier, group, sortKey, dir].join("|");
 
   const panelRef = useRef<HTMLElement>(null);
   const pageScrollbarActions = usePageScrollbarActions();
@@ -411,6 +412,8 @@ export function BenchmarksView({
           engineOptions={options.engine}
           quantOptions={options.quant}
           suiteOptions={options.suite}
+          agentOptions={options.agent}
+          contextTierOptions={options.contextTier}
           hasFilters={hasFilters}
           onResetFilters={resetFilters}
           locale={locale}

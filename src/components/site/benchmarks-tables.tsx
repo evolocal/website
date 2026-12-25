@@ -4,6 +4,10 @@ import { ChevronDown } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 
 import {
+  AgentDesktopHeaders,
+  AgentDesktopRowCells,
+} from "@/components/site/agent-interaction-table";
+import {
   HardwareBlock,
   LatencyBlock,
   PassRateBlock,
@@ -36,6 +40,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import {
   modelLabel,
   type BenchmarkGroup,
@@ -79,6 +84,7 @@ function DesktopTable({
   sort,
   onSort,
   osOpsMode,
+  agentMode,
   activeMatchKey,
   expanded,
   onToggle,
@@ -88,6 +94,7 @@ function DesktopTable({
   locale,
 }: Omit<BenchmarkTableProps, "unit" | "locale" | "suite" | "initialOpenDetails"> & {
   osOpsMode: boolean;
+  agentMode: boolean;
   expanded: Set<string>;
   onToggle: (key: string) => void;
   openDetails: Set<string>;
@@ -100,7 +107,7 @@ function DesktopTable({
   const labels = getColumnLabels(kind, locale);
   const rankColumn = showRank || groupBy === "hardware";
   const dimension = isDimensionGroup(groupBy);
-  const columnCount = (rankColumn ? 1 : 0) + (osOpsMode ? 11 : 8);
+  const columnCount = (rankColumn ? 1 : 0) + (osOpsMode ? 11 : agentMode ? 10 : 8);
   return (
     <ScrollArea axis="x" stickyHorizontal className="hidden @min-[64rem]:block">
       <table className="w-full border-collapse border-y border-ink text-start text-sm">
@@ -119,50 +126,61 @@ function DesktopTable({
             <th className="whitespace-nowrap py-inset-row-y pe-4 text-start font-normal">
               {t.hardwareEngine}
             </th>
-            <SortHeader
-              label={labels.pass}
-              sortKey="pass_rate"
-              sort={sort}
-              onSort={onSort}
-              align="end"
-              className="w-32 pe-4"
-            />
-            {osOpsMode &&
-              OS_OPS_PLATFORMS.map((platform) => (
+            {agentMode ? (
+              <AgentDesktopHeaders
+                memoryLabel={labels.memory}
+                sort={sort}
+                onSort={onSort}
+                locale={locale}
+              />
+            ) : (
+              <>
                 <SortHeader
-                  key={platform.key}
-                  label={platform.label}
-                  sortKey={platform.key}
+                  label={labels.pass}
+                  sortKey="pass_rate"
+                  sort={sort}
+                  onSort={onSort}
+                  align="end"
+                  className="w-32 pe-4"
+                />
+                {osOpsMode &&
+                  OS_OPS_PLATFORMS.map((platform) => (
+                    <SortHeader
+                      key={platform.key}
+                      label={platform.label}
+                      sortKey={platform.key}
+                      sort={sort}
+                      onSort={onSort}
+                      align="end"
+                      className="w-28 pe-4"
+                    />
+                  ))}
+                <SortHeader
+                  label={labels.speed}
+                  sortKey="speed"
+                  sort={sort}
+                  onSort={onSort}
+                  align="end"
+                  className="min-w-36 pe-4"
+                />
+                <SortHeader
+                  label={labels.memory}
+                  sortKey="memory"
                   sort={sort}
                   onSort={onSort}
                   align="end"
                   className="w-28 pe-4"
                 />
-              ))}
-            <SortHeader
-              label={labels.speed}
-              sortKey="speed"
-              sort={sort}
-              onSort={onSort}
-              align="end"
-              className="min-w-36 pe-4"
-            />
-            <SortHeader
-              label={labels.memory}
-              sortKey="memory"
-              sort={sort}
-              onSort={onSort}
-              align="end"
-              className="w-28 pe-4"
-            />
-            <SortHeader
-              label={labels.latency}
-              sortKey="latency"
-              sort={sort}
-              onSort={onSort}
-              align="end"
-              className="w-28 pe-4"
-            />
+                <SortHeader
+                  label={labels.latency}
+                  sortKey="latency"
+                  sort={sort}
+                  onSort={onSort}
+                  align="end"
+                  className="w-28 pe-4"
+                />
+              </>
+            )}
             <SortHeader
               label={labels.trailing}
               sortKey="date"
@@ -245,32 +263,38 @@ function DesktopTable({
                           )}
                         </td>
                         <td className="min-w-[180px] py-inset-nested pe-4 text-start align-top">
-                          <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
+                          <HardwareBlock row={row} showSuiteTag={!osOpsMode && !agentMode} locale={locale} />
                         </td>
-                        <td className="w-32 py-inset-nested pe-4 text-end align-top">
-                          <PassRateBlock row={row} showOsBreakdown={!osOpsMode} align="end" />
-                        </td>
-                        {osOpsMode &&
-                          OS_OPS_PLATFORMS.map((platform) => (
-                            <td
-                              key={platform.key}
-                              className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top"
-                            >
-                              <OsScoreCell
-                                score={row.categoryScores?.[platform.key]}
-                                align="end"
-                              />
+                        {agentMode ? (
+                          <AgentDesktopRowCells row={row} locale={locale} />
+                        ) : (
+                          <>
+                            <td className="w-32 py-inset-nested pe-4 text-end align-top">
+                              <PassRateBlock row={row} showOsBreakdown={!osOpsMode} align="end" />
                             </td>
-                          ))}
-                        <td className="min-w-36 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
-                          <SpeedBlock row={row} align="end" locale={locale} />
-                        </td>
-                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
-                          <ResourceBlock row={row} locale={locale} />
-                        </td>
-                        <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
-                          <LatencyBlock row={row} />
-                        </td>
+                            {osOpsMode &&
+                              OS_OPS_PLATFORMS.map((platform) => (
+                                <td
+                                  key={platform.key}
+                                  className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top"
+                                >
+                                  <OsScoreCell
+                                    score={row.categoryScores?.[platform.key]}
+                                    align="end"
+                                  />
+                                </td>
+                              ))}
+                            <td className="min-w-36 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                              <SpeedBlock row={row} align="end" locale={locale} />
+                            </td>
+                            <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                              <ResourceBlock row={row} locale={locale} />
+                            </td>
+                            <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                              <LatencyBlock row={row} />
+                            </td>
+                          </>
+                        )}
                         <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
@@ -344,6 +368,7 @@ export function BenchmarkTable({
   const locale = explicitLocale ?? contextLocale;
   const t = getBenchmarksMessages(locale).table;
   const osOpsMode = suite === OS_OPS_SUITE;
+  const agentMode = suite === AGENT_INTERACTION_SUITE;
   const tableId = useId();
   const [visible, setVisible] = useState(BENCHMARK_PAGE_SIZE);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -381,6 +406,7 @@ export function BenchmarkTable({
         sort={sort}
         onSort={onSort}
         osOpsMode={osOpsMode}
+        agentMode={agentMode}
         activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}
@@ -395,6 +421,7 @@ export function BenchmarkTable({
         groupBy={groupBy}
         showRank={showRank}
         osOpsMode={osOpsMode}
+        agentMode={agentMode}
         activeMatchKey={activeMatchKey}
         expanded={expanded}
         onToggle={onToggle}

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 
+import { AgentMobileGrid } from "@/components/site/agent-interaction-cells";
 import {
   HardwareBlock,
   LatencyBlock,
@@ -35,6 +36,7 @@ import {
   type BenchmarkRow,
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -81,6 +83,7 @@ export function MobileCards({
   groupBy,
   showRank,
   osOpsMode = false,
+  agentMode = false,
   activeMatchKey,
   expanded,
   onToggle,
@@ -94,6 +97,7 @@ export function MobileCards({
   groupBy: ResolvedGroupBy;
   showRank: boolean;
   osOpsMode?: boolean;
+  agentMode?: boolean;
   activeMatchKey?: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
@@ -174,10 +178,19 @@ export function MobileCards({
                         scores={row.categoryScores}
                         showEmpty={row.suite === OS_OPS_SUITE}
                       />
+                      <AgentMobileGrid
+                        row={row}
+                        showEmpty={row.suite === AGENT_INTERACTION_SUITE}
+                        locale={locale}
+                      />
 
                       <div className="mt-rel-group space-y-rel-tight border-t border-rule pt-rel-tight">
                         <div className="min-w-0">
-                          <HardwareBlock row={row} showSuiteTag={!osOpsMode} locale={locale} />
+                          <HardwareBlock
+                            row={row}
+                            showSuiteTag={!osOpsMode && !agentMode}
+                            locale={locale}
+                          />
                         </div>
                         <div className="flex items-center justify-between gap-rel-tight">
                           <div className="min-w-0">

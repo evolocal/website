@@ -38,6 +38,8 @@ const NO_FILTERS: BenchmarkFilters = {
   engine: "all",
   quant: "all",
   suite: "all",
+  agent: "all",
+  contextTier: "all",
 };
 
 describe("榜单的桌面表格与手机列表", () => {

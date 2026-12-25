@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
 import {
   formatTuningGainPct,
   TuningBadge,
@@ -229,6 +230,13 @@ export function HardwareBlock({
       <div className="mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>
+        {row.agentId && (
+          <AgentIdentityBadges
+            agentId={row.agentId}
+            protocolMode={row.agentMetrics?.protocol_mode}
+            locale={locale}
+          />
+        )}
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
         {row.launchConfig?.tuning && (

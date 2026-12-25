@@ -2,6 +2,12 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  AGENT_SORT_KEYS,
+  agentSortMetricValue,
+  isAgentSortKey,
+  type AgentMetricsRecord,
+} from "@/modules/community/agent-interaction";
+import {
   aggregateToRow, buildHardwareIndex, compareRows, filterAggregateRows, hardwareOptions,
   isUnknownHardware, memoryFootprint, normalizeHardwareKey, officialToRow, resolveSubmissionMeta,
   sortRows, submissionToRow, summarize, type BenchmarkRow, type BenchmarkSort, type SortDir,
@@ -30,6 +36,7 @@ const SORT_KEYS: readonly SortKey[] = [
   "latency",
   "date",
   ...OS_OPS_KEYS,
+  ...AGENT_SORT_KEYS,
 ];
 const EMPTY_HW = buildHardwareIndex([], [], []);
 
@@ -72,6 +79,44 @@ function arbBenchmarkRow(key: string, sampleCountArb: fc.Arbitrary<number | null
       latencyP50Ms: fc.option(arbLatency, { nil: null }),
       date: fc.oneof(fc.constant(""), arbIsoDate),
       categoryScores: arbCategoryScoresDisplay,
+      agentMetrics: fc.option(
+        fc.record({
+          cold_prefill_tps: fc.option(arbSpeed, { nil: null }),
+          warm_ttft_p50_ms: fc.option(arbLatency, { nil: null }),
+          cache_hit_rate: fc.option(arbRate, { nil: null }),
+          valid_tool_call_rate: fc.option(arbRate, { nil: null }),
+        }).map((m): AgentMetricsRecord => ({
+          agent_id: "dima",
+          agent_version: "0.4.1",
+          protocol_mode: "native_chat",
+          scenario_id: "repo-fix-128k",
+          context_tier: 131072,
+          actual_context_min_tokens: 98304,
+          actual_context_median_tokens: 131072,
+          actual_context_max_tokens: 163840,
+          sweet_spot_reached: true,
+          cold_prefill_tps: m.cold_prefill_tps,
+          cold_ttft_s: null,
+          prefill_source: "engine",
+          warm_ttft_p50_ms: m.warm_ttft_p50_ms,
+          warm_ttft_p95_ms: m.warm_ttft_p50_ms,
+          incremental_prefill_tps: null,
+          cache_hit_rate: m.cache_hit_rate,
+          agent_prefix_stability: null,
+          decode_tps_median: null,
+          decode_curve: [],
+          primary_turns: 4,
+          total_tool_calls: 6,
+          valid_tool_call_rate: m.valid_tool_call_rate,
+          protocol_errors: 0,
+          compaction_count: 0,
+          completion_status: "completed",
+          wall_time_s: null,
+          model_time_s: null,
+          agent_overhead_s: null,
+        })),
+        { nil: null },
+      ),
       sampleCount: sampleCountArb,
       tuning: fc.option(
         fc.record({
@@ -99,6 +144,8 @@ function arbBenchmarkRow(key: string, sampleCountArb: fc.Arbitrary<number | null
         ? { title: `Title ${r.artifactId}`, quantization: r.quant, model_publisher: "Org", artifact_publisher: "", sources: [] }
         : undefined,
       categoryScores: r.categoryScores,
+      agentId: r.agentMetrics?.agent_id ?? null,
+      agentMetrics: r.agentMetrics,
       sampleCount: r.sampleCount,
       launchConfig: r.tuning ? { tuning: r.tuning } : null,
     }));
@@ -117,6 +164,7 @@ function primaryMetricValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
   if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
+  if (isAgentSortKey(key)) return agentSortMetricValue(row.agentMetrics, key);
   if (!row.date) return null;
   const ms = Date.parse(row.date);
   return Number.isNaN(ms) ? null : ms;

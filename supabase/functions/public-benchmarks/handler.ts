@@ -30,6 +30,7 @@ const LEGACY_AGGREGATE_COLUMNS =
   "artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, median_tps, p25_tps, p75_tps, median_pass_rate, sample_count, contributor_count, updated_at";
 const AGGREGATE_COLUMNS = `${LEGACY_AGGREGATE_COLUMNS}, median_peak_mem_bytes, median_peak_gpu_mem_bytes, median_latency_p50_ms`;
 export const AGGREGATE_PROJECTIONS = [
+  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics`,
   `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config`,
   `${AGGREGATE_COLUMNS}, median_category_pass_rates`,
   AGGREGATE_COLUMNS,
@@ -40,6 +41,7 @@ const LEGACY_SUBMISSION_COLUMNS =
   "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, visibility, submitter_login, submitter_avatar_url, verified_at, created_at";
 const SUBMISSION_COLUMNS = `${LEGACY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
 export const PUBLIC_SUBMISSION_PROJECTIONS = [
+  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher`,

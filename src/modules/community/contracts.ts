@@ -2,6 +2,16 @@ import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import {
+  AGENT_ID_RE,
+  AGENT_INTERACTION_SUITE,
+  parseStrictAgentMetrics,
+  type AgentCompletionStatus,
+  type AgentDecodeCurvePoint,
+  type AgentMetricsRecord,
+  type AgentPrefillSource,
+  type AgentProtocolMode,
+} from "@/modules/community/agent-interaction";
+import {
   parseStrictLaunchConfig,
   type LaunchConfigRecord,
   type LaunchTuningAnswerClass,
@@ -21,6 +31,8 @@ import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
+  AGENT_ID_RE,
+  AGENT_INTERACTION_SUITE,
   CATEGORY_SCORE_KEY_RE,
   isAcceptableSvg,
   MAX_CATEGORY_SCORES,
@@ -28,6 +40,11 @@ export {
   OS_OPS_SUITE,
   SUPPORTED_SUITE_MAJORS,
   SVG_SUITE,
+  type AgentCompletionStatus,
+  type AgentDecodeCurvePoint,
+  type AgentMetricsRecord,
+  type AgentPrefillSource,
+  type AgentProtocolMode,
   type CategoryScoreRecord,
   type CategoryScoresRecord,
   type LaunchConfigRecord,
@@ -194,6 +211,32 @@ export const communitySubmissionInputSchema = z
           return z.NEVER;
         }
       }),
+    agent_id: z
+      .unknown()
+      .optional()
+      .transform((val, ctx): string | null => {
+        if (val === undefined || val === null) return null;
+        if (typeof val !== "string" || !AGENT_ID_RE.test(val)) {
+          ctx.addIssue({ code: "custom", message: "invalid_agent_id" });
+          return z.NEVER;
+        }
+        return val;
+      }),
+    agent_metrics: z
+      .unknown()
+      .optional()
+      .transform((val, ctx): AgentMetricsRecord | null => {
+        if (val === undefined || val === null) return null;
+        try {
+          return parseStrictAgentMetrics(val);
+        } catch (err) {
+          ctx.addIssue({
+            code: "custom",
+            message: err instanceof Error ? err.message : "invalid_agent_metrics",
+          });
+          return z.NEVER;
+        }
+      }),
   })
   .superRefine((val, ctx) => {
     const wantMajor = SUPPORTED_SUITE_MAJORS[val.suite];
@@ -238,6 +281,31 @@ export const communitySubmissionInputSchema = z
     }
     if (new Set(val.svg_outputs.map((o) => o.case_id)).size !== val.svg_outputs.length) {
       ctx.addIssue({ code: "custom", path: ["svg_outputs"], message: "invalid_svg_outputs" });
+    }
+    if (val.suite === AGENT_INTERACTION_SUITE) {
+      if (val.agent_id === null) {
+        ctx.addIssue({ code: "custom", path: ["agent_id"], message: "missing_agent_id" });
+      }
+      if (val.agent_metrics === null) {
+        ctx.addIssue({ code: "custom", path: ["agent_metrics"], message: "missing_agent_metrics" });
+      }
+      if (
+        val.agent_id !== null &&
+        val.agent_metrics !== null &&
+        val.agent_metrics.agent_id !== val.agent_id
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["agent_metrics", "agent_id"],
+          message: "inconsistent_agent_id",
+        });
+      }
+    } else if (val.agent_id !== null || val.agent_metrics !== null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["agent_metrics"],
+        message: "agent_metrics_not_allowed",
+      });
     }
   });
 
@@ -300,6 +368,8 @@ export interface MyBenchmarkSubmission extends ReportMetrics {
   created_at: string;
   category_scores?: CategoryScoresRecord | null;
   launch_config?: LaunchConfigRecord | null;
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
 }
 
 export interface PublicBenchmarkSubmission extends ReportMetrics {
@@ -328,6 +398,8 @@ export interface PublicBenchmarkSubmission extends ReportMetrics {
   model_publisher?: string | null;
   category_scores?: CategoryScoresRecord | null;
   launch_config?: LaunchConfigRecord | null;
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
 }
 
 export interface PublicCommunityAggregate {
@@ -352,6 +424,8 @@ export interface PublicCommunityAggregate {
   median_latency_p50_ms: number | null;
   median_category_pass_rates?: Record<string, number> | null;
   recommended_launch_config?: LaunchConfigRecord | null;
+  agent_id?: string;
+  median_agent_metrics?: AgentMetricsRecord | null;
 }
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {

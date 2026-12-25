@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 
+import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import {
   type SubmissionVisibility,
 } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
@@ -224,6 +226,19 @@ export function SubmissionCard({
               <OsInlineBreakdown
                 scores={item.category_scores}
                 showEmpty={item.suite === OS_OPS_SUITE}
+              />
+            }
+          />
+        )}
+        {(item.suite === AGENT_INTERACTION_SUITE || Boolean(item.agent_metrics)) && (
+          <FactItem
+            label={t.agentSummaryLabel}
+            fullWidth
+            value={
+              <AgentInlineSummary
+                agentId={item.agent_id}
+                metrics={item.agent_metrics}
+                locale={locale}
               />
             }
           />

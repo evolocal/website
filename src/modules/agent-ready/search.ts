@@ -45,6 +45,8 @@ export function matchBenchmarks(
         row.engine,
         row.backend,
         row.suite,
+        row.agentId ?? "",
+        row.agentMetrics?.scenario_id ?? "",
       ].join(" "),
     );
     if (raw && haystack.includes(raw)) return true;

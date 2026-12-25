@@ -6,8 +6,10 @@ import {
 } from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import { getBenchmarksOsOpsMessages } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { cn } from "@/lib/utils";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import type { BenchmarkSummary, TuningFilter } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
@@ -101,7 +103,9 @@ export function BenchmarksSummaryBar({
 }) {
   const t = getBenchmarksMessages(locale).summary;
   const osOpsT = getBenchmarksOsOpsMessages(locale);
+  const agentT = getBenchmarksAgentInteractionMessages(locale);
   const showOsOps = suite === OS_OPS_SUITE;
+  const showAgent = suite === AGENT_INTERACTION_SUITE;
   const pass = leaderNote(summary.bestPass, t.noRecords, locale);
   const speed = leaderNote(summary.bestSpeed, t.noRecords, locale);
   const memory = leaderNote(summary.lowestMemory, t.noRecords, locale);
@@ -222,6 +226,70 @@ export function BenchmarksSummaryBar({
               />
             );
           })}
+        </dl>
+      )}
+      {showAgent && (
+        <dl
+          data-agent-summary="true"
+          className="grid grid-cols-2 gap-px border-b border-rule-strong bg-rule sm:grid-cols-4"
+        >
+          {(() => {
+            const best = summary.bestAgentMetrics;
+            const prefillNote = leaderNote(best.coldPrefill, t.noRecords, locale);
+            const warmNote = leaderNote(best.warmTtft, t.noRecords, locale);
+            const cacheNote = leaderNote(best.cacheHit, t.noRecords, locale);
+            const toolNote = leaderNote(best.toolValid, t.noRecords, locale);
+            const [warmVal, warmUnit] = best.warmTtft
+              ? formatLatency(best.warmTtft.ms).split(" ")
+              : ["—", ""];
+            return (
+              <>
+                <Stat
+                  label={agentT.summaryTopLabels.coldPrefill}
+                  accent={Boolean(best.coldPrefill)}
+                  compactMobile
+                  value={
+                    best.coldPrefill ? (
+                      <>
+                        {best.coldPrefill.tps.toFixed(0)}
+                        <Unit>tok/s</Unit>
+                      </>
+                    ) : (
+                      "—"
+                    )
+                  }
+                  note={prefillNote.note}
+                  title={prefillNote.title}
+                />
+                <Stat
+                  label={agentT.summaryTopLabels.warmTtft}
+                  compactMobile
+                  value={
+                    <>
+                      {warmVal}
+                      {warmUnit && <Unit>{warmUnit}</Unit>}
+                    </>
+                  }
+                  note={warmNote.note}
+                  title={warmNote.title}
+                />
+                <Stat
+                  label={agentT.summaryTopLabels.cacheHit}
+                  compactMobile
+                  value={best.cacheHit ? `${(best.cacheHit.rate * 100).toFixed(1)}%` : "—"}
+                  note={cacheNote.note}
+                  title={cacheNote.title}
+                />
+                <Stat
+                  label={agentT.summaryTopLabels.toolValid}
+                  compactMobile
+                  value={best.toolValid ? `${(best.toolValid.rate * 100).toFixed(1)}%` : "—"}
+                  note={toolNote.note}
+                  title={toolNote.title}
+                />
+              </>
+            );
+          })()}
         </dl>
       )}
       {summary.tunedCount > 0 && (
