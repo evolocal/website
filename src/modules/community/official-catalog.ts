@@ -1,4 +1,4 @@
-import { createLogger, serializeError } from "@/lib/logger";
+import { createLogger, safeUrlForLog, serializeError } from "@/lib/logger";
 import {
   asCatalogRecord,
   parseOfficialCatalogData,
@@ -75,6 +75,7 @@ export async function fetchOfficialCatalogSha256(options?: {
     : resolveCatalogMetaUrl();
   const url = options && "metaUrl" in options ? options.metaUrl : defaultMetaUrl;
   if (!url) return null;
+  const logUrl = safeUrlForLog(url);
   const fetchFn = options?.fetchImpl ?? fetch;
   const startedAt = monotonicNow();
   const browser = Boolean(options?.browser);
@@ -99,7 +100,7 @@ export async function fetchOfficialCatalogSha256(options?: {
     const res = await fetchFn(url, init);
     if (!res.ok) {
       logger.warn("official_catalog_meta_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         browser,
@@ -111,7 +112,7 @@ export async function fetchOfficialCatalogSha256(options?: {
       return data.sha256.toLowerCase();
     }
     logger.warn("official_catalog_meta_fetch_failed", {
-      url,
+      url: logUrl,
       status: res.status,
       elapsed_ms: elapsedSince(startedAt),
       reason: "invalid_sha256",
@@ -120,7 +121,7 @@ export async function fetchOfficialCatalogSha256(options?: {
     return null;
   } catch (err) {
     logger.warn("official_catalog_meta_fetch_failed", {
-      url,
+      url: logUrl,
       elapsed_ms: elapsedSince(startedAt),
       browser,
       error: serializeError(err),
@@ -136,15 +137,25 @@ export async function fetchOfficialCatalogData(options?: {
   fetchImpl?: typeof fetch;
   strict?: boolean;
 }): Promise<OfficialCatalogData> {
+  const rawEnvUrl = process.env.INFERYARD_CATALOG_BUNDLE_URL?.trim();
   const url = (
-    options?.bundleUrl ??
-    process.env.INFERYARD_CATALOG_BUNDLE_URL ??
-    DEFAULT_CATALOG_BUNDLE_URL
+    options?.bundleUrl !== undefined
+      ? options.bundleUrl
+      : rawEnvUrl || DEFAULT_CATALOG_BUNDLE_URL
   ).trim();
-  if (!url || url === "off" || url === "disabled") {
+  const strict = Boolean(options?.strict);
+  if (url === "off" || url === "disabled") {
     return { benchmarks: [], artifactMeta: {}, sha256: null };
   }
-  const strict = Boolean(options?.strict);
+  if (!url) {
+    if (strict) {
+      throw new Error(
+        "Official catalog URL is empty while strict mode is enabled. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.",
+      );
+    }
+    return { benchmarks: [], artifactMeta: {}, sha256: null };
+  }
+  const logUrl = safeUrlForLog(url);
   const fetchFn = options?.fetchImpl ?? fetch;
   const startedAt = monotonicNow();
   const controller = new AbortController();
@@ -162,14 +173,14 @@ export async function fetchOfficialCatalogData(options?: {
     if (!res.ok) {
       alreadyLogged = true;
       logger.error("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         strict,
       });
       if (strict) {
         throw new Error(
-          `Official catalog fetch failed (HTTP ${res.status}) for ${url}. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.`,
+          `Official catalog fetch failed (HTTP ${res.status}) for ${logUrl}. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.`,
         );
       }
       return { benchmarks: [], artifactMeta: {}, sha256: null };
@@ -178,9 +189,9 @@ export async function fetchOfficialCatalogData(options?: {
     const parsed = JSON.parse(new TextDecoder().decode(rawBytes)) as unknown;
     if (!asCatalogRecord(parsed)) {
       alreadyLogged = true;
-      const shapeErr = new Error(`Official catalog payload is not a JSON object from ${url}`);
+      const shapeErr = new Error(`Official catalog payload is not a JSON object from ${logUrl}`);
       logger.error("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         strict,
@@ -195,10 +206,10 @@ export async function fetchOfficialCatalogData(options?: {
     if (strict && catalogData.benchmarks.length === 0) {
       alreadyLogged = true;
       const emptyErr = new Error(
-        `Official catalog returned 0 benchmarks from ${url}. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.`,
+        `Official catalog returned 0 benchmarks from ${logUrl}. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.`,
       );
       logger.error("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         strict,
@@ -211,7 +222,7 @@ export async function fetchOfficialCatalogData(options?: {
   } catch (err) {
     if (!alreadyLogged) {
       logger.error("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         elapsed_ms: elapsedSince(startedAt),
         strict,
         error: serializeError(err),
@@ -220,7 +231,7 @@ export async function fetchOfficialCatalogData(options?: {
     if (strict) {
       if (alreadyLogged) throw err;
       throw new Error(
-        `Official catalog fetch failed for ${url}: ${err instanceof Error ? err.message : String(err)}`,
+        `Official catalog fetch failed for ${logUrl}: ${err instanceof Error ? err.message : String(err)}`,
         { cause: err },
       );
     }
@@ -234,14 +245,16 @@ export async function fetchOfficialCatalogBrowser(options?: {
   bundleUrl?: string;
   fetchImpl?: typeof fetch;
 }): Promise<OfficialCatalogData | null> {
+  const rawEnvUrl = process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL?.trim();
   const url = (
-    options?.bundleUrl ??
-    process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL ??
-    DEFAULT_CATALOG_BUNDLE_URL
+    options?.bundleUrl !== undefined
+      ? options.bundleUrl
+      : rawEnvUrl || DEFAULT_CATALOG_BUNDLE_URL
   ).trim();
   if (!url || url === "off" || url === "disabled") {
     return null;
   }
+  const logUrl = safeUrlForLog(url);
   const fetchFn = options?.fetchImpl ?? fetch;
   const startedAt = monotonicNow();
   const controller = new AbortController();
@@ -255,7 +268,7 @@ export async function fetchOfficialCatalogBrowser(options?: {
     });
     if (!res.ok) {
       logger.warn("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         browser: true,
@@ -265,7 +278,7 @@ export async function fetchOfficialCatalogBrowser(options?: {
     const { benchmarks, artifactMeta } = parseOfficialCatalogData(await res.json());
     if (benchmarks.length === 0 && Object.keys(artifactMeta).length === 0) {
       logger.warn("official_catalog_fetch_failed", {
-        url,
+        url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
         reason: "empty_payload",
@@ -276,7 +289,7 @@ export async function fetchOfficialCatalogBrowser(options?: {
     return { benchmarks, artifactMeta };
   } catch (err) {
     logger.warn("official_catalog_fetch_failed", {
-      url,
+      url: logUrl,
       elapsed_ms: elapsedSince(startedAt),
       browser: true,
       error: serializeError(err),
@@ -294,10 +307,11 @@ export async function fetchOfficialCatalogIfChanged(options?: {
   metaUrl?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<OfficialCatalogData | null> {
+  const rawEnvUrl = process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL?.trim();
   const bundleUrl = (
-    options?.bundleUrl ??
-    process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL ??
-    DEFAULT_CATALOG_BUNDLE_URL
+    options?.bundleUrl !== undefined
+      ? options.bundleUrl
+      : rawEnvUrl || DEFAULT_CATALOG_BUNDLE_URL
   ).trim();
   if (!bundleUrl || bundleUrl === "off" || bundleUrl === "disabled") {
     return null;

@@ -82,6 +82,15 @@ function isSecretKey(key: string): boolean {
   return parts[parts.length - 1] === "token";
 }
 
+export function safeUrlForLog(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return redactString(rawUrl.split(/[?#]/, 1)[0] ?? "");
+  }
+}
+
 export function redactString(input: string): string {
   return input
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{4,}/gi, `$1${REDACTED}`)

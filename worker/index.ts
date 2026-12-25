@@ -321,6 +321,8 @@ export async function handleWorkerFetch(
           headers: {
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "X-Request-Id",
             "X-Request-Id": requestId,
           },
         },
@@ -357,6 +359,8 @@ const worker = {
           headers: {
             "Content-Type": "application/json; charset=utf-8",
             "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Expose-Headers": "X-Request-Id",
             "X-Request-Id": requestId,
           },
         },

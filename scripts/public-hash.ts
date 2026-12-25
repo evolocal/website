@@ -4,7 +4,7 @@ import { appendFile } from "node:fs/promises";
 import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
-import { createLogger, serializeError } from "../src/lib/logger";
+import { createLogger, safeUrlForLog, serializeError } from "../src/lib/logger";
 import { resolveCatalogMetaUrl } from "../src/modules/community/official-catalog";
 import { computePublicContentHash } from "../src/modules/static/public-hash";
 
@@ -22,6 +22,7 @@ export async function fetchRemoteHash(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
   const startedAt = Date.now();
+  const logUrl = safeUrlForLog(url);
   try {
     const response = await fetchImpl(url, {
       headers: { accept: "application/json", "cache-control": "no-cache" },
@@ -29,7 +30,7 @@ export async function fetchRemoteHash(
     });
     if (!response.ok) {
       logger.warn("public_hash_remote_fetch_failed", {
-        url,
+        url: logUrl,
         status: response.status,
         elapsed_ms: Date.now() - startedAt,
       });
@@ -40,7 +41,7 @@ export async function fetchRemoteHash(
       return data.contentHash.toLowerCase();
     }
     logger.warn("public_hash_remote_fetch_failed", {
-      url,
+      url: logUrl,
       status: response.status,
       elapsed_ms: Date.now() - startedAt,
       reason: "invalid_content_hash",
@@ -48,7 +49,7 @@ export async function fetchRemoteHash(
     return null;
   } catch (error) {
     logger.warn("public_hash_remote_fetch_failed", {
-      url,
+      url: logUrl,
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(error),
     });
@@ -65,7 +66,7 @@ async function main() {
   const metaUrl = resolveCatalogMetaUrl();
   if (!fingerprint.officialCatalogSha256 && metaUrl) {
     logger.warn("public_hash_official_catalog_sha_missing", {
-      meta_url: metaUrl,
+      meta_url: safeUrlForLog(metaUrl),
     });
   }
   const remoteHash = compareUrl ? await fetchRemoteHash(compareUrl) : null;

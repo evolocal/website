@@ -152,4 +152,39 @@ describe("official catalog strict guard & R2 failure diagnostics", () => {
       error: { message: "ECONNRESET" },
     });
   });
+
+  it("falls back to default URL when env var is empty in strict mode and strips presigned query strings from logs/errors", async () => {
+    const prevEnv = process.env.INFERYARD_CATALOG_BUNDLE_URL;
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      process.env.INFERYARD_CATALOG_BUNDLE_URL = "";
+      const fetch503 = vi.fn(async () => new Response("unavailable", { status: 503 }));
+      await expect(
+        fetchOfficialCatalogData({
+          strict: true,
+          fetchImpl: fetch503 as unknown as typeof fetch,
+        }),
+      ).rejects.toThrow(/HTTP 503/);
+      expect(fetch503).toHaveBeenCalledWith(DEFAULT_CATALOG_BUNDLE_URL, expect.anything());
+
+      const signedUrl = "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json?X-Amz-Signature=top-secret-sig-123";
+      let thrown: unknown;
+      try {
+        await fetchOfficialCatalogData({
+          bundleUrl: signedUrl,
+          strict: true,
+          fetchImpl: fetch503 as unknown as typeof fetch,
+        });
+      } catch (err) {
+        thrown = err;
+      }
+      expect(String(thrown)).toContain("https://updates.evolocal.ai/catalog/v1/catalog.bundle.json");
+      expect(String(thrown)).not.toContain("top-secret-sig-123");
+      const allLogs = errSpy.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(allLogs).not.toContain("top-secret-sig-123");
+    } finally {
+      if (prevEnv === undefined) delete process.env.INFERYARD_CATALOG_BUNDLE_URL;
+      else process.env.INFERYARD_CATALOG_BUNDLE_URL = prevEnv;
+    }
+  });
 });
