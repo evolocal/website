@@ -209,8 +209,9 @@ describe("deploy scope detection and CLI args", () => {
       "functions",
       "deploy",
       "admin-api",
-      "--project-ref",
-      "projref1234567890123",
+      "--remote=projref1234567890123",
+      "--use-api",
+      "--yes",
       "--no-verify-jwt",
     ]);
   });

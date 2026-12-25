@@ -247,7 +247,16 @@ export function buildSupabaseDeployArgs(
   entry: EdgeFunctionRegistryEntry,
   projectRef: string,
 ): string[] {
-  const args = ["--yes", "supabase", "functions", "deploy", entry.slug, "--project-ref", projectRef];
+  const args = [
+    "--yes",
+    "supabase",
+    "functions",
+    "deploy",
+    entry.slug,
+    `--remote=${projectRef}`,
+    "--use-api",
+    "--yes",
+  ];
   if (!entry.verifyJwt) {
     args.push("--no-verify-jwt");
   }
