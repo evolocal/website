@@ -75,6 +75,9 @@ describe("model publishing org logos and derived-from resolution", () => {
     expect(googleLogo?.src).toBe("/images/orgs/google-color.svg");
     expect(gemmaBase?.src).toBe("/images/orgs/gemma-color.svg");
     expect(resolveOrgLogo("Gemma-4-31B")).toBeNull();
+    expect(
+      resolveBaseModelLogo({ modelName: "Inkling-2-Mini", publisher: "Thinking Machines Lab" }),
+    ).toBeNull();
   });
 
   it("resolves community derivative org from artifact publisher and keeps explicit base model", () => {
@@ -87,6 +90,17 @@ describe("model publishing org logos and derived-from resolution", () => {
     expect(id.org).toBe("AtomicChat");
     expect(formatOrgMonogram(id.org)).toBe("AC");
     expect(id.derived?.modelName).toBe("Qwen4-35B-A3B");
+  });
+
+  it("normalizes lowercase unsloth publisher or repo owner to Unsloth", () => {
+    const id = resolveModelPublishingIdentity({
+      title: "Inkling-2-Mini",
+      modelPublisher: "Thinking Machines Lab",
+      artifactPublisher: "unsloth",
+      sources: [{ platform: "huggingface", repo: "unsloth/Inkling-2-Mini-GGUF", url: "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF" }],
+    });
+    expect(id.org).toBe("Unsloth");
+    expect(id.derived).toEqual({ modelName: "Inkling-2-Mini", publisher: "Thinking Machines Lab" });
   });
 
   it("generates crisp monograms for multi-word and CamelCase orgs", () => {

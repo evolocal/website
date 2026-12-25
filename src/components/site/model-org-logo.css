@@ -28,6 +28,11 @@
   filter: invert(1);
 }
 
+.dark .model-org-logo[data-deep-color="true"] .model-org-logo__img,
+.dark .model-base-icon[data-deep-color="true"] {
+  filter: brightness(1.6) saturate(1.15);
+}
+
 .model-org-logo__monogram {
   font-family: var(--font-mono);
   font-weight: 600;

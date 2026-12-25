@@ -81,6 +81,7 @@ export function ModelOrgLogo({
       <span
         className={`model-org-logo ${box} ${className}`.trim()}
         data-mono={asset.monochrome ? "true" : "false"}
+        data-deep-color={asset.deepColor ? "true" : "false"}
         data-inline={inline ? "true" : "false"}
         title={org || undefined}
         aria-hidden="true"
@@ -155,6 +156,7 @@ export function BaseModelOriginInline({
           height={12}
           decoding="async"
           data-mono={asset.monochrome ? "true" : "false"}
+          data-deep-color={asset.deepColor ? "true" : "false"}
           className="model-base-icon h-3 w-3"
         />
       ) : fallbackMonogram ? (
@@ -238,9 +240,7 @@ export function ModelIdentity({
     sources,
   });
   const visibleSources = showLinks ? sources : [];
-  const showMetaRow = Boolean(
-    identity.org || identity.derived || hasTitle || visibleSources.length > 0,
-  );
+  const showAuthorRow = Boolean(identity.org || hasTitle || visibleSources.length > 0);
   const titleClass = hasTitle
     ? compact
       ? "break-words text-sm leading-snug text-ink"
@@ -250,7 +250,7 @@ export function ModelIdentity({
       : "break-words font-mono text-sm leading-snug text-ink";
 
   return (
-    <div className={`flex min-w-0 items-start ${compact ? "gap-rel-tight" : "gap-rel-group"}`}>
+    <div className="flex min-w-0 items-start gap-rel-tight">
       <ModelOrgLogo org={identity.org} size={compact ? "sm" : "md"} />
       <div className="min-w-0 flex-1">
         <div
@@ -265,9 +265,9 @@ export function ModelIdentity({
             </span>
           ) : null}
         </div>
-        {showMetaRow ? (
+        {showAuthorRow ? (
           <div
-            className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3`}
+            className="mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3"
             title={artifactId}
           >
             {identity.org ? (
@@ -279,14 +279,16 @@ export function ModelIdentity({
             ) : hasTitle ? (
               <span className="break-all">{artifactId}</span>
             ) : null}
-            {identity.derived ? (
-              <BaseModelOriginInline
-                origin={identity.derived}
-                locale={locale}
-                compact={compact}
-              />
-            ) : null}
             {showLinks && <PlatformLinks sources={sources} locale={locale} />}
+          </div>
+        ) : null}
+        {identity.derived ? (
+          <div className="mt-rel-atomic flex min-w-0 items-center font-mono text-[11px]">
+            <BaseModelOriginInline
+              origin={identity.derived}
+              locale={locale}
+              compact={compact}
+            />
           </div>
         ) : null}
       </div>

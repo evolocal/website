@@ -3,6 +3,7 @@ import type { ModelHostLink } from "@/modules/community/catalog-sources";
 export interface ModelOrgLogoAsset {
   readonly src: string;
   readonly monochrome?: boolean;
+  readonly deepColor?: boolean;
 }
 
 export interface ModelBaseOrigin {
@@ -21,9 +22,15 @@ interface BrandRule {
   readonly tokens: readonly string[];
 }
 
-function rule(file: string, monochrome: boolean, subs: string, tokens = ""): BrandRule {
+function rule(
+  file: string,
+  monochrome: boolean,
+  subs: string,
+  tokens = "",
+  deepColor = false,
+): BrandRule {
   return {
-    asset: { src: `/images/orgs/${file}`, monochrome },
+    asset: { src: `/images/orgs/${file}`, monochrome, ...(deepColor ? { deepColor: true } : {}) },
     subs: subs ? subs.split("|") : [],
     tokens: tokens ? tokens.split("|") : [],
   };
@@ -34,7 +41,7 @@ function rule(file: string, monochrome: boolean, subs: string, tokens = ""): Bra
 const ORG_LOGO_RULES: readonly BrandRule[] = [
   rule("unsloth-color.svg", false, "unsloth"),
   rule("google-color.svg", false, "google"),
-  rule("qwen-color.svg", false, "qwen|alibaba|tongyi"),
+  rule("qwen-color.svg", false, "qwen|alibaba|tongyi", "", true),
   rule("meta-color.svg", false, "meta-models|meta-llama|facebook", "meta"),
   rule("openai.svg", true, "openai"),
   rule("zai.svg", true, "zhipu|zai-org|z.ai", "zai"),
@@ -93,9 +100,9 @@ const BASE_MODEL_LOGO_RULES: readonly BrandRule[] = [
   rule("tii-color.svg", false, "falcon|tiiuae"),
   rule("xiaomimimo.svg", true, "mimo|xiaomi"),
   rule("longcat-color.svg", false, "longcat|meituan"),
-  rule("ling-color.svg", false, "bailing|inclusionai|ling-|ring-", "ling"),
+  rule("ling-color.svg", false, "bailing|inclusionai", "ling|ring"),
   rule("yi-color.svg", false, "01-ai", "yi"),
-  rule("qwen-color.svg", false, "qwen|qwq|tongyi|marco-o1"),
+  rule("qwen-color.svg", false, "qwen|qwq|tongyi|marco-o1", "", true),
   rule("huggingface-color.svg", false, "smollm|smolvlm|starcoder|zephyr|huggingface"),
   rule("meta-color.svg", false, "muse-glimmer|muse|meta"),
   rule("anthropic.svg", true, "claude"),
@@ -186,6 +193,12 @@ export function formatOrgMonogram(org: string): string {
   return chars.slice(0, 2).join("").toUpperCase();
 }
 
+function canonicalOrgDisplayName(org: string): string {
+  const trimmed = org.trim();
+  if (trimmed.toLowerCase() === "unsloth") return "Unsloth";
+  return trimmed;
+}
+
 export function resolveModelPublishingIdentity(params: {
   title?: string;
   modelPublisher?: string;
@@ -209,6 +222,7 @@ export function resolveModelPublishingIdentity(params: {
   } else {
     org = ap || mp;
   }
+  org = canonicalOrgDisplayName(org);
 
   let derived: ModelBaseOrigin | null = null;
   if (bm) {
