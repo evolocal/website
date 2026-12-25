@@ -1,4 +1,9 @@
-import { getSiteMeta, INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
+import {
+  getSiteMeta,
+  INFERYARD_DOWNLOAD_URL,
+  INFERYARD_REPO_URL,
+  SITE_SOCIAL_LINKS,
+} from "@/lib/site";
 import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
 
@@ -116,6 +121,12 @@ export function renderLlmsTxt(snapshot: AgentSiteSnapshot, siteUrl: string): str
   lines.push("## InferYard Ecosystem");
   lines.push(`- [InferYard Repository](${INFERYARD_REPO_URL}): Local LLM benchmarking CLI and Studio`);
   lines.push(`- [InferYard Latest Release](${INFERYARD_DOWNLOAD_URL}): Download Studio and CLI binaries`);
+  lines.push("");
+
+  lines.push("## Community & Social Channels");
+  for (const item of SITE_SOCIAL_LINKS) {
+    lines.push(`- [${item.label} (${item.handle})](${item.href})`);
+  }
   lines.push("");
 
   return lines.join("\n");

@@ -5,11 +5,12 @@ import "./site-chrome.css";
 import { FooterWordmark } from "@/components/site/footer-wordmark";
 import { InferYardDownloadLink } from "@/components/site/inferyard-download";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { SocialPlatformIcon } from "@/components/ui/social-icons";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL, SITE } from "@/lib/site";
+import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL, SITE, SITE_SOCIAL_LINKS } from "@/lib/site";
 
 export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getCommonMessages(locale).footer;
@@ -56,6 +57,22 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
               <BrandLogo className="v-footer__brand-logo" eager={false} />
             </Link>
             <p className="v-footer__bio">{t.bio}</p>
+            <ul className="v-footer__socials" aria-label={t.socialAria}>
+              {SITE_SOCIAL_LINKS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="v-footer__icon-btn"
+                    aria-label={`${item.label}${t.opensInNewTab}`}
+                    title={`${item.label} (${item.handle})`}
+                  >
+                    <SocialPlatformIcon platform={item.id} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="v-footer__cols">

@@ -11,13 +11,20 @@ import { QualitySignalShowcase } from "@/components/about/signal-filter-canvas";
 import { PartnerCommunitiesStrip } from "@/components/site/partner-communities";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { JsonLd } from "@/components/ui/json-ld";
+import { SocialPlatformIcon } from "@/components/ui/social-icons";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getAboutMessages } from "@/lib/i18n/messages/about";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { getPartnerCommunitiesCopy } from "@/lib/partners";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
+import {
+  getSiteMeta,
+  shareCardImages,
+  SITE_SAME_AS_URLS,
+  SITE_SOCIAL_LINKS,
+  SITE_URL,
+} from "@/lib/site";
 
 export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getAboutMessages(locale);
@@ -84,7 +91,7 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
     name: site.name,
     description: site.description,
     url: SITE_URL,
-    sameAs: [site.communityUrl, site.repoUrl],
+    sameAs: [...SITE_SAME_AS_URLS],
   };
 
   return (
@@ -206,6 +213,24 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
               {t.followHeading}
             </h2>
             <p className="ab-close__sub">{t.followSub}</p>
+            <ul className="ab-close__socials" aria-label={t.socialAria}>
+              {SITE_SOCIAL_LINKS.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ab-close__social-link"
+                    title={`${item.label} (${item.handle})`}
+                  >
+                    <SocialPlatformIcon platform={item.id} size={14} className="ab-close__social-icon" />
+                    <span>{item.label}</span>
+                    <ArrowUpRight size={12} strokeWidth={1.5} aria-hidden="true" className="ab-close__social-ext" />
+                    <span className="sr-only">{common.opensInNewTabSr}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <ul className="ab-close__list">

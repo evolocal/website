@@ -1,5 +1,10 @@
 import type { Locale } from "@/lib/i18n/config";
-import { getSiteMeta, INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
+import {
+  getSiteMeta,
+  INFERYARD_DOWNLOAD_URL,
+  INFERYARD_REPO_URL,
+  SITE_SOCIAL_LINKS,
+} from "@/lib/site";
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
 
 import { AGENT_SEARCH_META_TAGS, normalizeSiteUrl } from "./constants";
@@ -353,6 +358,8 @@ export function renderAboutMarkdown(siteUrl: string, locale: Locale): string {
       ? "EvoLocal Lab 收录标准、核实边界、InferYard 实测说明与社区原则。"
       : "Inclusion criteria, verification boundary, InferYard benchmarking workflow, and open community principles of EvoLocal Lab.";
 
+  const socialList = SITE_SOCIAL_LINKS.map((item) => `- [${item.label} (${item.handle})](${item.href})`).join("\n");
+
   const fm = renderFrontmatter({ title, description, url, locale, siteUrl: base });
   if (locale === "zh") {
     return `${fm}# 关于 EvoLocal Lab
@@ -365,6 +372,10 @@ EvoLocal Lab 是面向中文与英文读者的 Local AI（本地人工智能）�
 - **导览而非搬运**：提供结构化说明、参数对比与中文导读，始终保留并链接回官方出处。
 - **明确核实边界**：“已核实 + 日期”表示对照官方渠道核对过事实并标明日期。
 - **隐私友好的实测分享**：用户可在 [InferYard](${INFERYARD_REPO_URL}) 本地跑完模型评测后，自愿分享测评摘要，完整报告保留在本机。
+
+## 社区与社交媒体
+
+${socialList}
 `;
   }
 
@@ -378,6 +389,10 @@ EvoLocal Lab is a bilingual vertical community focused on running AI models loca
 - **Guide, Not Mirror**: Concise structured comparisons and metadata always link back to official websites, repositories, and original articles.
 - **Explicit Verification Dates**: Verified status indicates facts were cross-checked against official sources on the recorded date.
 - **Reproducible Local Benchmarks**: [InferYard](${INFERYARD_REPO_URL}) runs evaluations locally; users may optionally share summary benchmark metrics while keeping full reports private.
+
+## Community & Social Channels
+
+${socialList}
 `;
 }
 

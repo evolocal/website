@@ -9,6 +9,55 @@ export const INFERYARD_RELEASE_MANIFEST_URL = "https://updates.evolocal.ai/lates
 export const INFERYARD_GITHUB_RELEASE_API_URL =
   "https://api.github.com/repos/evolocal/inferyard/releases/latest";
 
+export type SiteSocialPlatform = "x" | "github" | "youtube" | "huggingface" | "modelscope";
+
+export interface SiteSocialLink {
+  id: SiteSocialPlatform;
+  label: string;
+  href: string;
+  handle: string;
+}
+
+export const SITE_X_HANDLE = "@EvoLocalLab";
+
+export const SITE_SOCIAL_LINKS: readonly SiteSocialLink[] = [
+  {
+    id: "x",
+    label: "X",
+    href: "https://x.com/EvoLocalLab",
+    handle: SITE_X_HANDLE,
+  },
+  {
+    id: "github",
+    label: "GitHub",
+    href: "https://github.com/evolocal",
+    handle: "evolocal",
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    href: "https://www.youtube.com/@evolocal-ai",
+    handle: "@evolocal-ai",
+  },
+  {
+    id: "huggingface",
+    label: "Hugging Face",
+    href: "https://huggingface.co/evolocal",
+    handle: "evolocal",
+  },
+  {
+    id: "modelscope",
+    label: "ModelScope",
+    href: "https://www.modelscope.cn/organization/EvoLocal",
+    handle: "EvoLocal",
+  },
+] as const;
+
+export const SITE_SAME_AS_URLS: readonly string[] = [
+  ...SITE_SOCIAL_LINKS.map((item) => item.href),
+  "https://github.com/evolocal/website",
+];
+
 export interface SiteMetaCopy {
   name: string;
   title: string;
