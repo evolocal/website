@@ -5,6 +5,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promi
 import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
+import { createLogger, serializeError } from "../src/lib/logger";
 import { SITE_URL } from "../src/lib/site";
 import { exportStaticArtifacts } from "../src/modules/static/export-data";
 
@@ -136,7 +137,20 @@ async function cloneNodeModules(stageDir: string): Promise<void> {
   await cp(src, dest, { recursive: true });
 }
 
-function runNextBuild(stageDir: string, hasEmptyDynamicRoutes: boolean): Promise<void> {
+export function shouldEnforceOfficialCatalog(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.ALLOW_EMPTY_OFFICIAL_CATALOG === "1") return false;
+  const bundleUrl = (env.INFERYARD_CATALOG_BUNDLE_URL ?? "").trim().toLowerCase();
+  if (bundleUrl === "off" || bundleUrl === "disabled") return false;
+  return true;
+}
+
+function runNextBuild(
+  stageDir: string,
+  hasEmptyDynamicRoutes: boolean,
+  strictOfficialCatalog: boolean,
+): Promise<void> {
   const nextBin = path.join(stageDir, "node_modules/next/dist/bin/next");
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [nextBin, "build"], {
@@ -145,6 +159,7 @@ function runNextBuild(stageDir: string, hasEmptyDynamicRoutes: boolean): Promise
       env: {
         ...process.env,
         STATIC_EXPORT: "1",
+        ...(strictOfficialCatalog ? { STRICT_OFFICIAL_CATALOG: "1" } : {}),
         ...(hasEmptyDynamicRoutes ? { STATIC_EMPTY_DYNAMIC_ROUTES: "1" } : {}),
       },
     });
@@ -187,16 +202,33 @@ async function prepareStageDir(): Promise<void> {
 
 async function main() {
   const startedAt = Date.now();
+  const runId = process.env.GITHUB_RUN_ID?.trim() || crypto.randomUUID();
+  const strictOfficialCatalog = shouldEnforceOfficialCatalog(process.env);
+  const log = createLogger("script:build-static", { run_id: runId });
+  log.info("build_static_started", { strict_official_catalog: strictOfficialCatalog });
   const db = getDatabase();
 
   try {
+    let stageStart = Date.now();
     await prepareStageDir();
+    log.info("build_static_stage_completed", { stage: "prepare_stage", elapsed_ms: Date.now() - stageStart });
+
+    stageStart = Date.now();
     const { meta, toolSlugs, blogSlugs } = await exportStaticArtifacts(
       db,
       path.join(STAGE_DIR, "public"),
       SITE_URL,
+      { strictOfficialCatalog },
     );
     await closeDatabase();
+    log.info("build_static_stage_completed", {
+      stage: "export_artifacts",
+      elapsed_ms: Date.now() - stageStart,
+      tools: meta.counts.tools,
+      posts: meta.counts.posts,
+      feed_items: meta.counts.feedItems,
+      official_catalog_sha256: meta.officialCatalogSha256,
+    });
 
     const [enToolsEmpty, zhToolsEmpty] = await Promise.all([
       configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/tools/[slug]", toolSlugs),
@@ -218,12 +250,15 @@ async function main() {
       await restoreStaticNextCache(STAGE_DIR, staticNextCacheDir);
     }
 
-    await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty);
+    stageStart = Date.now();
+    await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty, strictOfficialCatalog);
+    log.info("build_static_stage_completed", { stage: "next_build", elapsed_ms: Date.now() - stageStart });
 
     if (staticNextCacheDir) {
       await persistStaticNextCache(STAGE_DIR, staticNextCacheDir);
     }
 
+    stageStart = Date.now();
     const stageOut = path.join(STAGE_DIR, "out");
     await patchChineseHtmlLang(path.join(stageOut, "zh"));
     const zhRootHtml = path.join(stageOut, "zh.html");
@@ -238,8 +273,18 @@ async function main() {
     await rm(OUT_DIR, { recursive: true, force: true });
     await cp(stageOut, OUT_DIR, { recursive: true });
     await buildCloudflareOutput({ root: ROOT, assetsDir: OUT_DIR });
+    log.info("build_static_stage_completed", { stage: "cloudflare_output", elapsed_ms: Date.now() - stageStart });
 
-    const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+    const elapsedMs = Date.now() - startedAt;
+    const seconds = (elapsedMs / 1000).toFixed(1);
+    log.info("build_static_completed", {
+      elapsed_ms: elapsedMs,
+      content_hash: meta.contentHash,
+      official_catalog_sha256: meta.officialCatalogSha256,
+      tools: meta.counts.tools,
+      posts: meta.counts.posts,
+      feed_items: meta.counts.feedItems,
+    });
     console.log(
       [
         `静态导出与 Cloudflare Worker 构建完成，用时 ${seconds}s → out/ & .cloudflare/output/v1/`,
@@ -247,6 +292,12 @@ async function main() {
         `公开指纹：${meta.contentHash}`,
       ].join("\n"),
     );
+  } catch (error) {
+    log.error("build_static_failed", {
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(error),
+    });
+    throw error;
   } finally {
     await closeDatabase();
     if (process.env.KEEP_STATIC_STAGE !== "1") {
@@ -255,7 +306,12 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+const isDirectExecution =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+
+if (isDirectExecution) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

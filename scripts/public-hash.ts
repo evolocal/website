@@ -1,11 +1,15 @@
 import "./load-env";
 
 import { appendFile } from "node:fs/promises";
+import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
+import { createLogger, serializeError } from "../src/lib/logger";
+import { resolveCatalogMetaUrl } from "../src/modules/community/official-catalog";
 import { computePublicContentHash } from "../src/modules/static/public-hash";
 
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
+const logger = createLogger("script:public-hash");
 
 function argValue(flag: string): string | null {
   const index = process.argv.indexOf(flag);
@@ -13,18 +17,41 @@ function argValue(flag: string): string | null {
   return process.argv[index + 1] ?? null;
 }
 
-async function fetchRemoteHash(url: string): Promise<string | null> {
+export async function fetchRemoteHash(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const startedAt = Date.now();
   try {
-    const response = await fetch(url, {
+    const response = await fetchImpl(url, {
       headers: { accept: "application/json", "cache-control": "no-cache" },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      logger.warn("public_hash_remote_fetch_failed", {
+        url,
+        status: response.status,
+        elapsed_ms: Date.now() - startedAt,
+      });
+      return null;
+    }
     const data = (await response.json()) as { contentHash?: unknown };
-    return typeof data.contentHash === "string" && SHA256_HEX.test(data.contentHash)
-      ? data.contentHash.toLowerCase()
-      : null;
-  } catch {
+    if (typeof data.contentHash === "string" && SHA256_HEX.test(data.contentHash)) {
+      return data.contentHash.toLowerCase();
+    }
+    logger.warn("public_hash_remote_fetch_failed", {
+      url,
+      status: response.status,
+      elapsed_ms: Date.now() - startedAt,
+      reason: "invalid_content_hash",
+    });
+    return null;
+  } catch (error) {
+    logger.warn("public_hash_remote_fetch_failed", {
+      url,
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(error),
+    });
     return null;
   }
 }
@@ -35,6 +62,12 @@ async function main() {
   const writeGithubOutput = process.argv.includes("--github-output");
 
   const fingerprint = await computePublicContentHash(getDatabase());
+  const metaUrl = resolveCatalogMetaUrl();
+  if (!fingerprint.officialCatalogSha256 && metaUrl) {
+    logger.warn("public_hash_official_catalog_sha_missing", {
+      meta_url: metaUrl,
+    });
+  }
   const remoteHash = compareUrl ? await fetchRemoteHash(compareUrl) : null;
   const changed = compareUrl ? remoteHash !== fingerprint.hash : true;
 
@@ -74,9 +107,15 @@ async function main() {
   }
 }
 
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => closeDatabase());
+const isDirectExecution =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+
+if (isDirectExecution) {
+  main()
+    .catch((error) => {
+      logger.error("public_hash_failed", { error: serializeError(error) });
+      console.error(error);
+      process.exitCode = 1;
+    })
+    .finally(() => closeDatabase());
+}

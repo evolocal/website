@@ -231,12 +231,16 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
       const submitErrRes = await handleSubmitRequest(
         new Request("https://example.com/functions/v1/inferyard-submit", {
           method: "POST",
-          headers: { Authorization: "Bearer valid-jwt" },
+          headers: {
+            Authorization: "Bearer valid-jwt",
+            "x-request-id": "sub-err-1",
+          },
           body: JSON.stringify(VALID_SUBMISSION),
         }),
         { adminClient: submitClient },
       );
       expect(submitErrRes.status).toBe(500);
+      expect(submitErrRes.headers.get("X-Request-Id")).toBe("sub-err-1");
       const submitErrBody = await submitErrRes.json();
       expect(submitErrBody).toEqual({ error: "ingest_failed" });
       expect(JSON.stringify(submitErrBody)).not.toContain("benchmark_submissions_pkey");
@@ -247,6 +251,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
           headers: {
             Authorization: "Bearer valid-jwt",
             "Content-Type": "application/json",
+            "cf-ray": "ray-fb-err-1",
           },
           body: JSON.stringify({
             schema_version: "feedback-ticket.v1",
@@ -264,19 +269,33 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
         },
       );
       expect(feedbackErrRes.status).toBe(500);
+      expect(feedbackErrRes.headers.get("X-Request-Id")).toBe("ray-fb-err-1");
       const feedbackErrBody = await feedbackErrRes.json();
       expect(feedbackErrBody).toEqual({ error: "ingest_failed" });
       expect(JSON.stringify(feedbackErrBody)).not.toContain("secret_internal_table");
 
       expect(errSpy).toHaveBeenCalledTimes(2);
-      expect(errSpy).toHaveBeenNthCalledWith(1, "inferyard_submit_ingest_failed", {
+      const submitLog = JSON.parse(String(errSpy.mock.calls[0]![0]));
+      expect(submitLog).toMatchObject({
+        level: "error",
+        component: "edge:inferyard-submit",
+        event: "inferyard_submit_ingest_failed",
+        request_id: "sub-err-1",
         userId: USER_ID,
-        error: dbErrorMsg,
+        error: { message: dbErrorMsg },
       });
-      expect(errSpy).toHaveBeenNthCalledWith(2, "inferyard_feedback_ingest_failed", {
+      expect(typeof submitLog.elapsed_ms).toBe("number");
+
+      const feedbackLog = JSON.parse(String(errSpy.mock.calls[1]![0]));
+      expect(feedbackLog).toMatchObject({
+        level: "error",
+        component: "edge:inferyard-feedback",
+        event: "inferyard_feedback_ingest_failed",
+        request_id: "ray-fb-err-1",
         userId: USER_ID,
-        error: "relation secret_internal_table does not exist",
+        error: { message: "relation secret_internal_table does not exist" },
       });
+      expect(typeof feedbackLog.elapsed_ms).toBe("number");
     } finally {
       errSpy.mockRestore();
     }

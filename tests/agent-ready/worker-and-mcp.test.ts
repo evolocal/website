@@ -1,11 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { readBuildOutput } from "@cloudflare/build-output-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { registerWebMcpTools } from "@/components/site/webmcp-registrar";
 import { CONTENT_SIGNAL_DIRECTIVE, DISCOVERY_LINK_HEADER } from "@/modules/agent-ready/constants";
 import { renderAllPageMarkdownMirrors } from "@/modules/agent-ready/markdown";
-import type { AgentSiteSnapshot } from "@/modules/agent-ready/types";
-import { handleWorkerFetch, type AssetsFetcher } from "../../worker/index";
-import { resolveIsPreviewBuild } from "../../scripts/build-cf-worker";
+import { handleMcpRequest, MCP_TOOLS as MCP_REEXPORTED_TOOLS } from "@/modules/agent-ready/mcp";
+import { MCP_TOOLS } from "@/modules/agent-ready/mcp-tools";
+import type { AgentDataProvider, AgentSiteSnapshot } from "@/modules/agent-ready/types";
+import worker, { handleWorkerFetch, type AssetsFetcher } from "../../worker/index";
+import { buildCloudflareOutput, resolveIsPreviewBuild } from "../../scripts/build-cf-worker";
 
 const ORIGIN = "https://evolocal.ai";
 
@@ -326,5 +332,257 @@ describe("Cloudflare Edge Worker AgentReady endpoints", () => {
     expect(resolveIsPreviewBuild(undefined, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feat/agent-ready" })).toBe(true);
     expect(resolveIsPreviewBuild(undefined, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main" })).toBe(false);
     expect(resolveIsPreviewBuild(false, { WORKERS_CI: "1", WORKERS_CI_BRANCH: "feat/agent-ready" })).toBe(false);
+  });
+
+  describe("worker traceability, asset diagnostics, and sourcemaps", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("propagates cf-ray or x-request-id as X-Request-Id header on responses", async () => {
+      const assets = createMockAssets();
+      const cfRayRes = await handleWorkerFetch(
+        new Request(`${ORIGIN}/`, { headers: { "cf-ray": "9abc-SJC", "x-request-id": "ignored" } }),
+        { ASSETS: assets },
+      );
+      expect(cfRayRes.headers.get("X-Request-Id")).toBe("9abc-SJC");
+
+      const xReqRes = await handleWorkerFetch(
+        new Request(`${ORIGIN}/mcp/server-card`, { headers: { "x-request-id": "trace-worker-1" } }),
+        { ASSETS: assets },
+      );
+      expect(xReqRes.headers.get("X-Request-Id")).toBe("trace-worker-1");
+    });
+
+    it("returns 503 with X-Request-Id and structured logs when /data/*.json returns 5xx or corrupt JSON", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const broken502Assets: AssetsFetcher = {
+        async fetch() {
+          return new Response("upstream failure", { status: 502 });
+        },
+      };
+      const res502 = await handleWorkerFetch(
+        new Request(`${ORIGIN}/.well-known/search?q=ollama`, { headers: { "x-request-id": "req-502" } }),
+        { ASSETS: broken502Assets },
+      );
+      expect(res502.status).toBe(503);
+      expect(res502.headers.get("X-Request-Id")).toBe("req-502");
+      expect(await res502.json()).toEqual({
+        error: "Service Unavailable",
+        code: "asset_unavailable",
+        requestId: "req-502",
+      });
+
+      const corruptJsonAssets: AssetsFetcher = {
+        async fetch() {
+          return new Response("{corrupt-json", { status: 200, headers: { "Content-Type": "application/json" } });
+        },
+      };
+      const resCorrupt = await handleWorkerFetch(
+        new Request(`${ORIGIN}/.well-known/search?q=ollama`, { headers: { "cf-ray": "ray-corrupt" } }),
+        { ASSETS: corruptJsonAssets },
+      );
+      expect(resCorrupt.status).toBe(503);
+      expect(resCorrupt.headers.get("X-Request-Id")).toBe("ray-corrupt");
+
+      const events = errSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(events.some((e) => e.event === "worker_asset_load_failed" && e.status === 502 && e.request_id === "req-502")).toBe(true);
+      expect(events.some((e) => e.event === "worker_asset_load_failed" && e.reason === "invalid_json" && e.request_id === "ray-corrupt")).toBe(true);
+    });
+
+    it("logs worker_unhandled_error and returns 500 with requestId and X-Request-Id", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const throwingAssets: AssetsFetcher = {
+        async fetch() {
+          throw new Error("boom token=sk-12345678");
+        },
+      };
+
+      const res = await worker.fetch(
+        new Request(`${ORIGIN}/`, { headers: { "cf-ray": "ray-crash-1" } }),
+        { ASSETS: throwingAssets },
+      );
+      expect(res.status).toBe(500);
+      expect(res.headers.get("X-Request-Id")).toBe("ray-crash-1");
+      expect(await res.json()).toEqual({
+        error: "Internal Server Error",
+        requestId: "ray-crash-1",
+      });
+
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      const parsed = JSON.parse(String(errSpy.mock.calls[0]![0]));
+      expect(parsed).toMatchObject({
+        level: "error",
+        component: "worker:edge",
+        event: "worker_unhandled_error",
+        request_id: "ray-crash-1",
+        method: "GET",
+        path: "/",
+      });
+      expect(parsed.error.message).toBe("boom token=[REDACTED]");
+    });
+
+    it("logs worker_slow_request when elapsed_ms exceeds threshold", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const assets = createMockAssets();
+      const res = await handleWorkerFetch(
+        new Request(`${ORIGIN}/mcp/server-card`, { headers: { "x-request-id": "req-slow" } }),
+        { ASSETS: assets },
+        { slowThresholdMs: 0 },
+      );
+      expect(res.status).toBe(200);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(warnSpy.mock.calls[0]![0]))).toMatchObject({
+        level: "warn",
+        event: "worker_slow_request",
+        request_id: "req-slow",
+        path: "/mcp/server-card",
+      });
+    });
+
+    it("emits linked index.js.map sourcemap recognized by Cloudflare Build Output v1", async () => {
+      const tmpRoot = mkdtempSync(path.join(tmpdir(), "evolocal-worker-output-"));
+      const tmpAssets = path.join(tmpRoot, "out");
+      try {
+        mkdirSync(tmpAssets, { recursive: true });
+        writeFileSync(path.join(tmpAssets, "index.html"), "<!doctype html><html></html>", "utf8");
+        await buildCloudflareOutput({
+          root: process.cwd(),
+          outputRoot: tmpRoot,
+          assetsDir: tmpAssets,
+          isPreview: false,
+        });
+        const output = await readBuildOutput(tmpRoot);
+        const bundleDir = output.workers.default.bundleDir!;
+        expect(statSync(path.join(bundleDir, "index.js")).size).toBeGreaterThan(0);
+        expect(statSync(path.join(bundleDir, "index.js.map")).size).toBeGreaterThan(0);
+        expect(output.workers.default.config.manifest?.modules).toMatchObject({
+          "index.js": { type: "esm" },
+          "index.js.map": { type: "sourcemap" },
+        });
+      } finally {
+        rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    });
+
+    it("logs structured mcp_tool_failed and mcp_jsonrpc_invalid_request while preserving JSON-RPC payloads", async () => {
+      expect(MCP_REEXPORTED_TOOLS).toBe(MCP_TOOLS);
+
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const failingProvider: AgentDataProvider = {
+        async getTools() {
+          throw new Error("db timeout api_key=sk-live-secret999");
+        },
+        async getToolDetails() {
+          return [];
+        },
+        async getToolDetail() {
+          return null;
+        },
+        async getBlogPosts() {
+          return [];
+        },
+        async getFeed() {
+          return [];
+        },
+        async getBenchmarks() {
+          return [];
+        },
+      };
+
+      const toolFailRes = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "list_local_ai_tools", arguments: {} },
+          }),
+        }),
+        failingProvider,
+        ORIGIN,
+      );
+      expect(toolFailRes.status).toBe(500);
+      expect(await toolFailRes.json()).toEqual({
+        jsonrpc: "2.0",
+        id: 9,
+        error: { code: -32603, message: "Internal error" },
+      });
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      const toolErrLog = JSON.parse(String(errSpy.mock.calls[0]![0])) as Record<string, unknown>;
+      expect(toolErrLog).toMatchObject({
+        level: "error",
+        component: "agent-ready:mcp",
+        event: "mcp_tool_failed",
+        method: "tools/call",
+        tool: "list_local_ai_tools",
+      });
+      expect(typeof toolErrLog.elapsed_ms).toBe("number");
+      expect(JSON.stringify(toolErrLog)).not.toContain("sk-live-secret999");
+
+      const parseErrRes = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{bad-json",
+        }),
+        failingProvider,
+        ORIGIN,
+      );
+      expect(parseErrRes.status).toBe(400);
+      expect(await parseErrRes.json()).toEqual({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32700, message: "Parse error: invalid JSON payload" },
+      });
+
+      const invalidReqRes = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "1.0", method: "ping" }),
+        }),
+        failingProvider,
+        ORIGIN,
+      );
+      expect(invalidReqRes.status).toBe(400);
+      expect(await invalidReqRes.json()).toEqual({
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" },
+      });
+
+      const badParamsRes = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/call", params: {} }),
+        }),
+        failingProvider,
+        ORIGIN,
+      );
+      expect(badParamsRes.status).toBe(200);
+      expect(await badParamsRes.json()).toEqual({
+        jsonrpc: "2.0",
+        id: 10,
+        error: { code: -32602, message: "Invalid params: tool name is required" },
+      });
+
+      const warnLogs = warnSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(warnLogs.map((entry) => entry.reason)).toEqual([
+        "invalid_json",
+        "invalid_jsonrpc",
+        "invalid_tool_params",
+      ]);
+      for (const entry of warnLogs) {
+        expect(entry.component).toBe("agent-ready:mcp");
+        expect(entry.event).toBe("mcp_jsonrpc_invalid_request");
+        expect(typeof entry.elapsed_ms).toBe("number");
+      }
+    });
   });
 });

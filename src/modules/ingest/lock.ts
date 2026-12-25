@@ -1,8 +1,12 @@
 import { Client } from "pg";
 
+import { createLogger, serializeError } from "@/lib/logger";
+
 // Next.js 会分开打包 Server Action 与 Route Handler，进程内标志挂在 globalThis 上共享；跨进程靠 Postgres 会话级 advisory lock 互斥。
 const LOCK_KEY = Symbol.for("local-ai-hub.ingest-lock");
 const INGEST_ADVISORY_LOCK_KEY = 7_312_577_412;
+const LOCK_STATEMENT_TIMEOUT_MS = 30_000;
+const logger = createLogger("ingest:lock");
 
 interface IngestLockState {
   locked: boolean;
@@ -15,6 +19,21 @@ function state(): IngestLockState {
 
 export type IngestLockResult<T> = { acquired: true; value: T } | { acquired: false };
 
+export function assertSessionPoolerConnectionString(connectionString: string): void {
+  let port = "";
+  try {
+    port = new URL(connectionString).port;
+  } catch {
+    const match = /:(\d+)(?:\/|\?|$)/.exec(connectionString);
+    port = match?.[1] ?? "";
+  }
+  if (port === "6543") {
+    throw new Error(
+      "DATABASE_URL uses port 6543 (Supabase Transaction Pooler), which is incompatible with Postgres session-level advisory locks. Switch DATABASE_URL to the Session Pooler on port 5432.",
+    );
+  }
+}
+
 export async function withIngestLock<T>(
   work: () => Promise<T>,
   connectionString = process.env.DATABASE_URL,
@@ -24,15 +43,17 @@ export async function withIngestLock<T>(
   if (!connectionString) {
     throw new Error("缺少 DATABASE_URL。本地开发先运行 `npm run db:start`，配置说明见 .env.example。");
   }
+  assertSessionPoolerConnectionString(connectionString);
 
   current.locked = true;
   const client = new Client({
     connectionString,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: LOCK_STATEMENT_TIMEOUT_MS,
     keepAlive: true,
   });
   client.on("error", (error) => {
-    console.error("[ingest-lock] 连接出错", error);
+    logger.error("ingest_lock_client_error", { error: serializeError(error) });
   });
 
   let dbLocked = false;
@@ -48,10 +69,17 @@ export async function withIngestLock<T>(
   } finally {
     try {
       if (dbLocked) {
-        await client.query("SELECT pg_advisory_unlock($1)", [INGEST_ADVISORY_LOCK_KEY]).catch(() => {});
+        await client.query("SELECT pg_advisory_unlock($1)", [INGEST_ADVISORY_LOCK_KEY]).catch((error) => {
+          logger.error("ingest_lock_unlock_failed", {
+            lock_key: INGEST_ADVISORY_LOCK_KEY,
+            error: serializeError(error),
+          });
+        });
       }
     } finally {
-      await client.end().catch(() => {});
+      await client.end().catch((error) => {
+        logger.warn("ingest_lock_client_end_failed", { error: serializeError(error) });
+      });
       current.locked = false;
     }
   }

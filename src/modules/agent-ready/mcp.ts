@@ -1,13 +1,7 @@
 import { z } from "zod";
 
 import type { Locale } from "@/lib/i18n/config";
-import {
-  FEED_ITEM_TYPES,
-  HARDWARE_TIERS,
-  PLATFORMS,
-  PRICING_MODELS,
-  TOOL_CATEGORY_IDS,
-} from "@/modules/content/contracts";
+import { createLogger, serializeError } from "@/lib/logger";
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
 import { queryStaticFeed, queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
 
@@ -18,8 +12,20 @@ import {
   MCP_SUPPORTED_PROTOCOLS,
   normalizeSiteUrl,
 } from "./constants";
+import {
+  listBenchmarksArgsSchema,
+  listFeedArgsSchema,
+  listToolsArgsSchema,
+  MCP_TOOLS,
+  searchArgsSchema,
+  toolDetailArgsSchema,
+} from "./mcp-tools";
 import { matchBenchmarks } from "./search";
 import type { AgentDataProvider } from "./types";
+
+export { MCP_TOOLS };
+
+const logger = createLogger("agent-ready:mcp");
 
 const jsonRpcRequestSchema = z.object({
   jsonrpc: z.literal("2.0"),
@@ -38,136 +44,6 @@ const callToolParamsSchema = z.object({
   name: z.string().min(1),
   arguments: z.record(z.string(), z.unknown()).optional(),
 });
-
-const searchArgsSchema = z.object({
-  query: z.string().trim().min(1).max(200),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(20).default(8),
-});
-
-const listToolsArgsSchema = z.object({
-  q: z.string().trim().max(120).optional(),
-  category: z.enum(TOOL_CATEGORY_IDS).optional(),
-  platform: z.enum(PLATFORMS).optional(),
-  hardware: z.enum(HARDWARE_TIERS).optional(),
-  pricing: z.enum(PRICING_MODELS).optional(),
-  open: z.boolean().optional(),
-  sort: z.enum(["recommended", "popular", "newest"]).default("recommended"),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(50).default(15),
-});
-
-const toolDetailArgsSchema = z.object({
-  slug: z.string().trim().min(1).max(120),
-  locale: z.enum(["en", "zh"]).default("en"),
-});
-
-const listBenchmarksArgsSchema = z.object({
-  query: z.string().trim().max(120).optional(),
-  hardware: z.string().trim().max(80).optional(),
-  engine: z.string().trim().max(40).optional(),
-  suite: z.string().trim().max(40).optional(),
-  limit: z.number().int().min(1).max(50).default(15),
-});
-
-const listFeedArgsSchema = z.object({
-  type: z.enum(FEED_ITEM_TYPES).optional(),
-  sort: z.enum(["latest", "score"]).default("latest"),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(50).default(15),
-});
-
-const MCP_TOOLS = [
-  {
-    name: "search_evolocal",
-    title: "Search EvoLocal Lab",
-    description:
-      "Search across EvoLocal Lab's verified local AI tools, InferYard benchmarks, technical blog articles, and curated open-source feed updates.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Keywords or natural-language search query." },
-        locale: { type: "string", enum: ["en", "zh"], default: "en" },
-        limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
-      },
-      required: ["query"],
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
-  },
-  {
-    name: "list_local_ai_tools",
-    title: "List Local AI Tools",
-    description:
-      "Filter verified local and self-hosted AI tools by category, OS platform, hardware tier, pricing model, open-source status, or keyword.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        q: { type: "string", description: "Optional keyword query." },
-        category: {
-          type: "string",
-          enum: [...TOOL_CATEGORY_IDS],
-          description: "Tool category slug.",
-        },
-        platform: { type: "string", enum: [...PLATFORMS] },
-        hardware: { type: "string", enum: [...HARDWARE_TIERS] },
-        pricing: { type: "string", enum: [...PRICING_MODELS] },
-        open: { type: "boolean", description: "Filter to open-source tools only." },
-        sort: { type: "string", enum: ["recommended", "popular", "newest"], default: "recommended" },
-        locale: { type: "string", enum: ["en", "zh"], default: "en" },
-        limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
-      },
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
-  },
-  {
-    name: "get_tool_detail",
-    title: "Get Local AI Tool Detail",
-    description:
-      "Retrieve complete verified metadata for a specific local AI tool by slug (summary, highlights, hardware note, license, official links, verified date).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        slug: { type: "string", description: "Tool slug, e.g. ollama or llama-cpp." },
-        locale: { type: "string", enum: ["en", "zh"], default: "en" },
-      },
-      required: ["slug"],
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
-  },
-  {
-    name: "list_benchmarks",
-    title: "List InferYard Local Model Benchmarks",
-    description:
-      "Query InferYard official local AI model benchmarks across hardware and inference engines (pass rate, decode/output TPS, peak memory).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Optional model or artifact search term." },
-        hardware: { type: "string", description: "Optional hardware substring filter (e.g. M4, RTX 4090)." },
-        engine: { type: "string", description: "Optional inference engine filter (e.g. llama.cpp, mlx, ollama)." },
-        suite: { type: "string", description: "Optional benchmark suite filter (e.g. zh-core)." },
-        limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
-      },
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
-  },
-  {
-    name: "list_latest_feed",
-    title: "List Curated Local AI Feed",
-    description:
-      "List recent curated open-source local AI releases, papers, and articles from whitelisted sources.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: [...FEED_ITEM_TYPES] },
-        sort: { type: "string", enum: ["latest", "score"], default: "latest" },
-        locale: { type: "string", enum: ["en", "zh"], default: "en" },
-        limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
-      },
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
-  },
-] as const;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -412,15 +288,32 @@ export async function handleMcpRequest(
     );
   }
 
+  const startedAt = Date.now();
   let body: unknown;
   try {
     body = await request.json();
-  } catch {
+  } catch (err) {
+    logger.warn("mcp_jsonrpc_invalid_request", {
+      method: request.method,
+      reason: "invalid_json",
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(err),
+    });
     return jsonRpcError(null, -32700, "Parse error: invalid JSON payload", 400);
   }
 
   const parsed = jsonRpcRequestSchema.safeParse(body);
   if (!parsed.success) {
+    const rawMethod =
+      body && typeof body === "object" && !Array.isArray(body) && typeof (body as Record<string, unknown>).method === "string"
+        ? ((body as Record<string, unknown>).method as string)
+        : undefined;
+    logger.warn("mcp_jsonrpc_invalid_request", {
+      method: rawMethod,
+      reason: "invalid_jsonrpc",
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(parsed.error),
+    });
     return jsonRpcError(null, -32600, "Invalid JSON-RPC 2.0 request", 400);
   }
 
@@ -465,18 +358,37 @@ export async function handleMcpRequest(
     case "tools/call": {
       const callParsed = callToolParamsSchema.safeParse(params);
       if (!callParsed.success) {
+        logger.warn("mcp_jsonrpc_invalid_request", {
+          method,
+          reason: "invalid_tool_params",
+          elapsed_ms: Date.now() - startedAt,
+          error: serializeError(callParsed.error),
+        });
         return jsonRpcError(id, -32602, "Invalid params: tool name is required");
       }
-      const outcome = await executeTool(
-        callParsed.data.name,
-        callParsed.data.arguments ?? {},
-        provider,
-        siteUrl,
-      );
-      if (!outcome) {
-        return jsonRpcError(id, -32602, `Unknown tool: ${callParsed.data.name}`);
+      try {
+        const outcome = await executeTool(
+          callParsed.data.name,
+          callParsed.data.arguments ?? {},
+          provider,
+          siteUrl,
+        );
+        if (!outcome) {
+          return jsonRpcError(id, -32602, `Unknown tool: ${callParsed.data.name}`);
+        }
+        return jsonRpcOk(id, outcome);
+      } catch (err) {
+        logger.error("mcp_tool_failed", {
+          method,
+          tool: callParsed.data.name,
+          elapsed_ms: Date.now() - startedAt,
+          error: serializeError(err),
+        });
+        if (err instanceof Error && err.name === "WorkerAssetLoadError") {
+          throw err;
+        }
+        return jsonRpcError(id, -32603, "Internal error", 500);
       }
-      return jsonRpcOk(id, outcome);
     }
 
     default:

@@ -1,11 +1,14 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { createLogger, serializeError } from "@/lib/logger";
+
 import * as schema from "./schema";
 
 export type Database = NodePgDatabase<typeof schema>;
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
+const poolLogger = createLogger("db:pool");
 
 export function isUniqueViolation(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
@@ -44,7 +47,7 @@ function createDatabase(): Database {
   });
   pool.on("error", (error) => {
     // pg 空闲连接被服务端断开时会触发 error，无监听会导致进程崩溃。
-    console.error("[db] 空闲连接出错", error);
+    poolLogger.error("db_pool_error", { error: serializeError(error) });
   });
   globalThis.__localAiHubPool = pool;
   return drizzle({ client: pool, schema });

@@ -2,7 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadSeedBundle } from "@/modules/content/seed-runner";
 
@@ -31,7 +31,7 @@ import {
   type SeedBundleComparable,
   type SeedToolComparable,
 } from "../scripts/lib/supabase-sync";
-import { parseVerifyProdSyncArgs } from "../scripts/verify-prod-sync";
+import { checkLiveEdgeHttpSmoke, parseVerifyProdSyncArgs } from "../scripts/verify-prod-sync";
 import {
   AGGREGATE_PROJECTIONS,
   PUBLIC_SUBMISSION_PROJECTIONS,
@@ -412,4 +412,42 @@ describe("verify-prod-sync CLI and workflow contracts", () => {
     expect(dailyYml).toContain("fetch-depth: 0");
     expect(dailyYml).toContain("npm run verify:prod-sync -- --live");
   });
+
+  it("applies explicit AbortSignal timeouts and structured failure diagnostics on live HTTP smoke checks", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const seenSignals: Array<AbortSignal | null | undefined> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      seenSignals.push(init?.signal);
+      const url = String(input);
+      if (url.includes("/functions/v1/public-benchmarks")) {
+        return new Response("upstream error", { status: 502 });
+      }
+      return new Response(JSON.stringify({ error: "unexpected_error" }), { status: 401 });
+    };
+
+    const failures: string[] = [];
+    await checkLiveEdgeHttpSmoke(failures, {
+      supabaseUrl: "https://demo-proj.supabase.co",
+      fetchImpl: mockFetch,
+    });
+
+    expect(seenSignals).toHaveLength(2);
+    for (const signal of seenSignals) {
+      expect(signal).toBeInstanceOf(AbortSignal);
+    }
+    expect(failures).toHaveLength(2);
+    const logs = errSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+    expect(logs.map((entry) => entry.event)).toEqual([
+      "verify_smoke_benchmarks_failed",
+      "verify_smoke_submit_unexpected_error_code",
+    ]);
+    for (const entry of logs) {
+      expect(entry.component).toBe("script:verify-prod-sync");
+      expect(typeof entry.elapsed_ms).toBe("number");
+    }
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

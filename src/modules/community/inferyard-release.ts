@@ -1,3 +1,4 @@
+import { createLogger, serializeError, type SerializedError } from "@/lib/logger";
 import {
   INFERYARD_GITHUB_RELEASE_API_URL,
   INFERYARD_RELEASE_MANIFEST_URL,
@@ -46,6 +47,7 @@ const MACOS_RE = /(?:^|[^a-z])(?:mac(?:intosh|os|intel|arm64|ppc|68k)?|darwin)(?
 const WINDOWS_RE = /(?:^|[^a-z])win(?:dows|32|64|nt)?(?:$|[^a-z])/i;
 const LINUX_RE = /(?:^|[^a-z])linux(?:$|[^a-z])/i;
 const DEFAULT_TIMEOUT_MS = 8000;
+const logger = createLogger("community:inferyard-release");
 
 const resolvedCache = new Map<string, InferYardReleaseInfo>();
 const inFlightCache = new Map<string, Promise<InferYardReleaseInfo | null>>();
@@ -186,13 +188,21 @@ export function getCachedInferYardRelease(options?: {
   return resolvedCache.get(makeCacheKey(manifestUrl, githubApiUrl)) ?? null;
 }
 
+interface ReleaseFetchResult {
+  info: InferYardReleaseInfo | null;
+  status?: number;
+  error?: SerializedError | string;
+}
+
 async function fetchReleaseFromUrl(
   url: string,
   fetchFn: typeof fetch,
   timeoutMs: number,
-): Promise<InferYardReleaseInfo | null> {
+): Promise<ReleaseFetchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  let status: number | undefined;
   try {
     // Keep as a CORS simple request (no custom headers) so R2 serves latest.json without OPTIONS preflight.
     const res = await fetchFn(url, {
@@ -200,10 +210,36 @@ async function fetchReleaseFromUrl(
       credentials: "omit",
       signal: controller.signal,
     });
-    if (!res.ok) return null;
-    return parseInferYardReleaseManifest(await res.json());
-  } catch {
-    return null;
+    status = res.status;
+    if (!res.ok) {
+      logger.warn("inferyard_release_fetch_failed", {
+        url,
+        status,
+        elapsed_ms: Date.now() - startedAt,
+        error: `HTTP ${status}`,
+      });
+      return { info: null, status, error: `HTTP ${status}` };
+    }
+    const info = parseInferYardReleaseManifest(await res.json());
+    if (!info) {
+      logger.warn("inferyard_release_fetch_failed", {
+        url,
+        status,
+        elapsed_ms: Date.now() - startedAt,
+        error: "invalid_manifest",
+      });
+      return { info: null, status, error: "invalid_manifest" };
+    }
+    return { info, status };
+  } catch (error) {
+    const serialized = serializeError(error);
+    logger.warn("inferyard_release_fetch_failed", {
+      url,
+      status,
+      elapsed_ms: Date.now() - startedAt,
+      error: serialized,
+    });
+    return { info: null, status, error: serialized };
   } finally {
     clearTimeout(timer);
   }
@@ -237,20 +273,31 @@ export async function fetchInferYardReleaseBrowser(
 
   const fetchFn = options?.fetchImpl ?? fetch;
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const startedAt = Date.now();
 
   const request = (async (): Promise<InferYardReleaseInfo | null> => {
+    let primaryResult: ReleaseFetchResult | null = null;
     if (manifestUrl) {
-      const primary = await fetchReleaseFromUrl(manifestUrl, fetchFn, timeoutMs);
-      if (primary) {
-        if (useCache) resolvedCache.set(cacheKey, primary);
-        return primary;
+      primaryResult = await fetchReleaseFromUrl(manifestUrl, fetchFn, timeoutMs);
+      if (primaryResult.info) {
+        if (useCache) resolvedCache.set(cacheKey, primaryResult.info);
+        return primaryResult.info;
       }
     }
     if (githubApiUrl && githubApiUrl !== manifestUrl) {
+      if (manifestUrl) {
+        logger.warn("inferyard_release_fallback", {
+          url: manifestUrl,
+          fallback_url: githubApiUrl,
+          status: primaryResult?.status,
+          elapsed_ms: Date.now() - startedAt,
+          error: primaryResult?.error,
+        });
+      }
       const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, timeoutMs);
-      if (fallback) {
-        if (useCache) resolvedCache.set(cacheKey, fallback);
-        return fallback;
+      if (fallback.info) {
+        if (useCache) resolvedCache.set(cacheKey, fallback.info);
+        return fallback.info;
       }
     }
     return null;

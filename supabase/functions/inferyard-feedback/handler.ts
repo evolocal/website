@@ -4,6 +4,12 @@ import {
   type GitHubAuthClient,
 } from "../_shared/edge-auth.ts";
 import {
+  createLogger,
+  resolveRequestId,
+  serializeError,
+  type Logger,
+} from "../_shared/logger.ts";
+import {
   FEEDBACK_ATTACHMENTS_BUCKET,
   MAX_FEEDBACK_MULTIPART_BYTES,
   type ScreenshotFileLike,
@@ -19,9 +25,12 @@ export const DEFAULT_SITE_URL = "https://evolocal.ai";
 
 export const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
+  "Access-Control-Expose-Headers": "X-Request-Id",
   "Access-Control-Allow-Methods": "POST, DELETE, OPTIONS",
 };
+
+const logger = createLogger("edge:inferyard-feedback");
 
 interface QueryResult<T = unknown> {
   data: T | null;
@@ -62,20 +71,48 @@ export interface FeedbackHandlerDeps {
   randomUUID?: () => string;
 }
 
-export function jsonResponse(body: Record<string, unknown>, status = 200): Response {
+interface RequestContext {
+  requestId: string;
+  startedAt: number;
+  log: Logger;
+}
+
+export function jsonResponse(
+  body: Record<string, unknown>,
+  status = 200,
+  requestId?: string,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
+      ...(requestId ? { "X-Request-Id": requestId } : {}),
     },
   });
+}
+
+function rejectWithLog(
+  ctx: RequestContext,
+  event: string,
+  status: number,
+  body: Record<string, unknown>,
+  extra?: Record<string, unknown>,
+): Response {
+  ctx.log.warn(event, {
+    status,
+    error: body.error,
+    elapsed_ms: Date.now() - ctx.startedAt,
+    ...extra,
+  });
+  return jsonResponse(body, status, ctx.requestId);
 }
 
 function parseTicketJson(
   rawText: string,
   parseTicket: (raw: unknown) => unknown,
+  ctx: RequestContext,
 ): { ticket: unknown } | { response: Response } {
   try {
     return { ticket: parseTicket(JSON.parse(rawText)) };
@@ -86,58 +123,56 @@ function parseTicketJson(
         : err instanceof Error
           ? err.message
           : "invalid_payload";
-    return { response: jsonResponse({ error: msg }, 400) };
+    return { response: rejectWithLog(ctx, "inferyard_feedback_invalid_payload", 400, { error: msg }) };
   }
 }
 
 async function parsePostSubmission(
   req: Request,
   deps: FeedbackHandlerDeps,
+  ctx: RequestContext,
 ): Promise<{ ticket: unknown; screenshots: ValidatedScreenshot[] } | { response: Response }> {
   const rawContentType = req.headers.get("content-type") ?? "";
   const mediaType = rawContentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const fail = (event: string, status: number, body: Record<string, unknown>, extra?: Record<string, unknown>) => ({
+    response: rejectWithLog(ctx, event, status, body, extra),
+  });
 
   if (mediaType === "multipart/form-data") {
     const rawBytes = await readBoundedBytes(req, MAX_FEEDBACK_MULTIPART_BYTES);
     if (rawBytes === null) {
-      return {
-        response: jsonResponse(
-          { error: "payload_too_large", max_bytes: MAX_FEEDBACK_MULTIPART_BYTES },
-          413,
-        ),
-      };
+      return fail("inferyard_feedback_payload_too_large", 413, {
+        error: "payload_too_large",
+        max_bytes: MAX_FEEDBACK_MULTIPART_BYTES,
+      });
     }
 
     let formData: FormData;
     try {
-      formData = await new Response(rawBytes, {
-        headers: { "content-type": rawContentType },
-      }).formData();
+      formData = await new Response(rawBytes, { headers: { "content-type": rawContentType } }).formData();
     } catch {
-      return { response: jsonResponse({ error: "invalid_multipart_payload" }, 400) };
+      return fail("inferyard_feedback_invalid_multipart", 400, { error: "invalid_multipart_payload" });
     }
 
     const payloadEntry = formData.get("payload");
     if (typeof payloadEntry !== "string") {
-      return { response: jsonResponse({ error: "invalid_multipart_payload" }, 400) };
+      return fail("inferyard_feedback_invalid_multipart", 400, { error: "invalid_multipart_payload" }, { reason: "missing_payload_field" });
     }
     const payloadBytes = new TextEncoder().encode(payloadEntry);
     if (payloadBytes.byteLength > MAX_BODY_BYTES) {
-      return {
-        response: jsonResponse({ error: "payload_too_large", max_bytes: MAX_BODY_BYTES }, 413),
-      };
+      return fail("inferyard_feedback_payload_too_large", 413, { error: "payload_too_large", max_bytes: MAX_BODY_BYTES });
     }
     if (payloadBytes.byteLength === 0) {
-      return { response: jsonResponse({ error: "empty_payload" }, 400) };
+      return fail("inferyard_feedback_empty_payload", 400, { error: "empty_payload" });
     }
 
-    const parsedTicket = parseTicketJson(payloadEntry, deps.parseTicket);
+    const parsedTicket = parseTicketJson(payloadEntry, deps.parseTicket, ctx);
     if ("response" in parsedTicket) return parsedTicket;
 
     const files: ScreenshotFileLike[] = [];
     for (const entry of formData.getAll("screenshots")) {
       if (typeof entry === "string") {
-        return { response: jsonResponse({ error: "invalid_multipart_payload" }, 400) };
+        return fail("inferyard_feedback_invalid_multipart", 400, { error: "invalid_multipart_payload" }, { reason: "non_file_screenshot" });
       }
       files.push(entry);
     }
@@ -147,7 +182,7 @@ async function parsePostSubmission(
       const errBody: Record<string, unknown> = { error: validated.error };
       if (validated.max_bytes !== undefined) errBody.max_bytes = validated.max_bytes;
       if (validated.max_count !== undefined) errBody.max_count = validated.max_count;
-      return { response: jsonResponse(errBody, validated.status) };
+      return fail("inferyard_feedback_invalid_screenshots", validated.status, errBody);
     }
 
     return { ticket: parsedTicket.ticket, screenshots: validated.screenshots };
@@ -155,15 +190,13 @@ async function parsePostSubmission(
 
   const rawBytes = await readBoundedBytes(req, MAX_BODY_BYTES);
   if (rawBytes === null) {
-    return {
-      response: jsonResponse({ error: "payload_too_large", max_bytes: MAX_BODY_BYTES }, 413),
-    };
+    return fail("inferyard_feedback_payload_too_large", 413, { error: "payload_too_large", max_bytes: MAX_BODY_BYTES });
   }
   if (rawBytes.byteLength === 0) {
-    return { response: jsonResponse({ error: "empty_payload" }, 400) };
+    return fail("inferyard_feedback_empty_payload", 400, { error: "empty_payload" });
   }
 
-  const parsedTicket = parseTicketJson(new TextDecoder().decode(rawBytes), deps.parseTicket);
+  const parsedTicket = parseTicketJson(new TextDecoder().decode(rawBytes), deps.parseTicket, ctx);
   if ("response" in parsedTicket) return parsedTicket;
 
   return { ticket: parsedTicket.ticket, screenshots: [] };
@@ -205,16 +238,23 @@ async function handlePostFeedback(
   req: Request,
   userId: string,
   deps: FeedbackHandlerDeps,
+  ctx: RequestContext,
 ): Promise<Response> {
   const { adminClient } = deps;
-  const parsed = await parsePostSubmission(req, deps);
+  const parsed = await parsePostSubmission(req, deps, ctx);
   if ("response" in parsed) return parsed.response;
 
   const { error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
     p_user_id: userId,
   });
   if (syncErr) {
-    return jsonResponse({ error: "github_profile_sync_failed" }, 403);
+    ctx.log.warn("inferyard_feedback_profile_sync_failed", {
+      userId,
+      status: 403,
+      elapsed_ms: Date.now() - ctx.startedAt,
+      error: serializeError(syncErr),
+    });
+    return jsonResponse({ error: "github_profile_sync_failed" }, 403, ctx.requestId);
   }
 
   const { data: result, error: ingestErr } = await adminClient.rpc("ingest_feedback_ticket", {
@@ -223,11 +263,13 @@ async function handlePostFeedback(
     p_hourly_limit: MAX_TICKETS_PER_HOUR,
   });
   if (ingestErr || !result || typeof result !== "object") {
-    console.error("inferyard_feedback_ingest_failed", {
+    ctx.log.error("inferyard_feedback_ingest_failed", {
       userId,
-      error: ingestErr?.message ?? "invalid_rpc_result",
+      status: 500,
+      elapsed_ms: Date.now() - ctx.startedAt,
+      error: serializeError(ingestErr ?? new Error("invalid_rpc_result")),
     });
-    return jsonResponse({ error: "ingest_failed" }, 500);
+    return jsonResponse({ error: "ingest_failed" }, 500, ctx.requestId);
   }
 
   const record = result as Record<string, unknown>;
@@ -237,7 +279,16 @@ async function handlePostFeedback(
 
   const ticketId = Number(publicBody.ticket_id);
   if (publicBody.outcome !== "created" || !Number.isSafeInteger(ticketId) || ticketId <= 0) {
-    return jsonResponse(publicBody, httpStatus);
+    if (httpStatus >= 400) {
+      ctx.log.warn("inferyard_feedback_rejected", {
+        userId,
+        status: httpStatus,
+        outcome: publicBody.outcome,
+        error: publicBody.error,
+        elapsed_ms: Date.now() - ctx.startedAt,
+      });
+    }
+    return jsonResponse(publicBody, httpStatus, ctx.requestId);
   }
 
   const attemptedPaths: string[] = [];
@@ -274,7 +325,7 @@ async function handlePostFeedback(
       if (updateRes.error || !Array.isArray(updateRes.data) || updateRes.data.length === 0) {
         throw new Error(updateRes.error?.message ?? "ticket_attachment_update_failed");
       }
-    } catch {
+    } catch (uploadErr) {
       const { storageCleaned, ticketRolledBack } = await rollbackTicketAndUploads(
         adminClient,
         userId,
@@ -282,12 +333,23 @@ async function handlePostFeedback(
         attemptedPaths,
       );
       if (ticketRolledBack && storageCleaned) {
-        return jsonResponse({ error: "screenshot_upload_failed", rolled_back: true }, 500);
+        ctx.log.warn("inferyard_feedback_upload_rolled_back", {
+          userId,
+          ticketId,
+          status: 500,
+          elapsed_ms: Date.now() - ctx.startedAt,
+          error: serializeError(uploadErr),
+        });
+        return jsonResponse({ error: "screenshot_upload_failed", rolled_back: true }, 500, ctx.requestId);
       }
-      console.error("inferyard_feedback_rollback_incomplete", {
+      ctx.log.error("inferyard_feedback_rollback_incomplete", {
+        userId,
         ticketId,
         ticketRolledBack,
         storageCleaned,
+        status: 500,
+        elapsed_ms: Date.now() - ctx.startedAt,
+        error: serializeError(uploadErr),
       });
       return jsonResponse(
         {
@@ -296,6 +358,7 @@ async function handlePostFeedback(
           rolled_back: ticketRolledBack,
         },
         500,
+        ctx.requestId,
       );
     }
   }
@@ -310,6 +373,7 @@ async function handlePostFeedback(
       attachments_count: storedAttachments.length,
     },
     httpStatus,
+    ctx.requestId,
   );
 }
 
@@ -323,10 +387,25 @@ async function handleDeleteFeedback(
   req: Request,
   userId: string,
   deps: FeedbackHandlerDeps,
+  ctx: RequestContext,
 ): Promise<Response> {
   const { adminClient } = deps;
   const ticketId = parseDeleteTicketId(new URL(req.url).searchParams.get("id"));
-  if (!ticketId) return jsonResponse({ error: "invalid_ticket_id" }, 400);
+  if (!ticketId) {
+    return rejectWithLog(ctx, "inferyard_feedback_invalid_ticket_id", 400, { error: "invalid_ticket_id" }, { userId });
+  }
+
+  const failDelete = (stage: string, status: number, errorCode: string, err: unknown) => {
+    ctx.log.error("inferyard_feedback_delete_failed", {
+      userId,
+      ticketId,
+      stage,
+      status,
+      elapsed_ms: Date.now() - ctx.startedAt,
+      error: serializeError(err),
+    });
+    return jsonResponse({ error: errorCode }, status, ctx.requestId);
+  };
 
   const lookupRes = await (adminClient.from("feedback_tickets") as FeedbackTableChain)
     .select("id, user_id, attachments")
@@ -334,9 +413,9 @@ async function handleDeleteFeedback(
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (lookupRes.error) return jsonResponse({ error: "ticket_lookup_failed" }, 500);
+  if (lookupRes.error) return failDelete("lookup", 500, "ticket_lookup_failed", lookupRes.error);
   if (!lookupRes.data || typeof lookupRes.data !== "object") {
-    return jsonResponse({ error: "ticket_not_found" }, 404);
+    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId);
   }
 
   const ticketRow = lookupRes.data as { attachments?: unknown };
@@ -345,7 +424,7 @@ async function handleDeleteFeedback(
     const { error: removeErr } = await adminClient.storage
       .from(FEEDBACK_ATTACHMENTS_BUCKET)
       .remove(ownedPaths);
-    if (removeErr) return jsonResponse({ error: "attachment_cleanup_failed" }, 502);
+    if (removeErr) return failDelete("attachment_cleanup", 502, "attachment_cleanup_failed", removeErr);
   }
 
   const deleteChain = (adminClient.from("feedback_tickets") as FeedbackTableChain)
@@ -354,31 +433,51 @@ async function handleDeleteFeedback(
     .eq("user_id", userId)
     .select("id");
   const deleteRes = await (deleteChain as unknown as PromiseLike<QueryResult<unknown[]>>);
-  if (deleteRes.error) return jsonResponse({ error: "ticket_delete_failed" }, 500);
+  if (deleteRes.error) return failDelete("delete", 500, "ticket_delete_failed", deleteRes.error);
   if (!Array.isArray(deleteRes.data) || deleteRes.data.length === 0) {
-    return jsonResponse({ error: "ticket_not_found" }, 404);
+    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId);
   }
 
-  return jsonResponse({ outcome: "deleted", ticket_id: ticketId }, 200);
+  return jsonResponse({ outcome: "deleted", ticket_id: ticketId }, 200, ctx.requestId);
 }
 
 export async function handleFeedbackRequest(
   req: Request,
   deps: FeedbackHandlerDeps,
 ): Promise<Response> {
+  const requestId = resolveRequestId(req.headers);
+  const startedAt = Date.now();
+  const ctx: RequestContext = {
+    requestId,
+    startedAt,
+    log: logger.child({ request_id: requestId }),
+  };
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+    return new Response("ok", { headers: { ...CORS_HEADERS, "X-Request-Id": requestId } });
   }
   if (req.method !== "POST" && req.method !== "DELETE") {
-    return jsonResponse({ error: "method_not_allowed" }, 405);
+    ctx.log.warn("inferyard_feedback_method_not_allowed", {
+      method: req.method,
+      status: 405,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
   }
 
   // Verify Bearer JWT before allocating request body memory.
   const auth = await authenticateGitHubUser(req, deps.adminClient);
-  if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status);
+  if (!auth.ok) {
+    ctx.log.warn("inferyard_feedback_auth_failed", {
+      error: auth.error,
+      status: auth.status,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return jsonResponse({ error: auth.error }, auth.status, requestId);
+  }
 
   if (req.method === "DELETE") {
-    return handleDeleteFeedback(req, auth.userId, deps);
+    return handleDeleteFeedback(req, auth.userId, deps, ctx);
   }
-  return handlePostFeedback(req, auth.userId, deps);
+  return handlePostFeedback(req, auth.userId, deps, ctx);
 }

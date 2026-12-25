@@ -33,7 +33,11 @@ export function buildPelicanMetadata(locale: Locale = DEFAULT_LOCALE): Metadata 
 
 export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getBenchmarksMessages(locale).pelicanPage;
-  const { artifactMeta, sha256: officialCatalogSha256 } = await fetchOfficialCatalogData();
+  const strictCatalog =
+    process.env.STATIC_EXPORT === "1" && process.env.STRICT_OFFICIAL_CATALOG === "1";
+  const { artifactMeta, sha256: officialCatalogSha256 } = await fetchOfficialCatalogData({
+    strict: strictCatalog,
+  });
 
   return (
     <section className="page-container py-10 lg:py-14">

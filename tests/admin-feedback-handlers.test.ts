@@ -2,11 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { buildAdminFeedbackPatch } from "@/modules/community/feedback-contracts";
 import {
+  ALLOWED_GITHUB_REPOS as FORMAT_ALLOWED_GITHUB_REPOS,
+  buildGitHubIssueFallbackUrl as formatBuildFallbackUrl,
+  fitWithinUrlCap,
+  formatGitHubIssueMarkdown as formatIssueMarkdown,
+  isAllowedGitHubRepo as formatIsAllowedRepo,
+  parseGitHubIssueUrl as formatParseIssueUrl,
+  redactPrivateAttachmentUrls as formatRedactUrls,
+} from "../supabase/functions/admin-api/feedback-format";
+import {
+  ALLOWED_GITHUB_REPOS,
   buildGitHubIssueFallbackUrl,
   createGitHubIssueForTicket,
   formatGitHubIssueMarkdown,
   handleFeedbackAction,
   isAllowedGitHubRepo,
+  parseGitHubIssueUrl,
+  redactPrivateAttachmentUrls,
   validateFeedbackUpdate,
   type FeedbackTicketRow,
   type HydratedFeedbackTicket,
@@ -493,5 +505,18 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(outcome).toMatchObject({ ok: true, created: true, issueNumber: 55 });
     expect(sent!.title).toBe("[Bug 反馈] Crash [私有截图链接已隐藏]");
     expect(sent!.body).not.toMatch(/eyJSECRET|feedback-attachments\//);
+  });
+
+  it("maintains exact export parity between feedback-format.ts and handlers-feedback.ts", () => {
+    expect(ALLOWED_GITHUB_REPOS).toBe(FORMAT_ALLOWED_GITHUB_REPOS);
+    expect(isAllowedGitHubRepo).toBe(formatIsAllowedRepo);
+    expect(parseGitHubIssueUrl).toBe(formatParseIssueUrl);
+    expect(redactPrivateAttachmentUrls).toBe(formatRedactUrls);
+    expect(formatGitHubIssueMarkdown).toBe(formatIssueMarkdown);
+    expect(buildGitHubIssueFallbackUrl).toBe(formatBuildFallbackUrl);
+
+    const capped = fitWithinUrlCap(10_000, (n) => `https://github.com/a/b/issues/new?body=${"x".repeat(n)}`);
+    expect(capped.length).toBeLessThanOrEqual(6000);
+    expect(capped.length).toBeGreaterThan(5900);
   });
 });

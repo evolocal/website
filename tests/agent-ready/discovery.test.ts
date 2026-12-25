@@ -15,6 +15,7 @@ import {
   buildOpenApiDocument,
   renderRobotsTxt,
 } from "@/modules/agent-ready/discovery";
+import { buildOpenApiDocument as buildOpenApiDocumentDirect } from "@/modules/agent-ready/discovery-openapi";
 import {
   renderAllPageMarkdownMirrors,
   renderLlmsFullTxt,
@@ -197,9 +198,24 @@ describe("AgentReady discovery specs", () => {
     ).toBe(true);
 
     const openapi = buildOpenApiDocument(SITE);
+    expect(buildOpenApiDocument).toBe(buildOpenApiDocumentDirect);
+    expect(openapi).toEqual(buildOpenApiDocumentDirect(SITE));
     expect(openapi.openapi).toBe("3.1.0");
     expect(openapi.paths["/.well-known/search"]).toBeDefined();
     expect(openapi.paths["/mcp"]).toBeDefined();
+    expect(Object.keys(openapi.paths)).toEqual([
+      "/.well-known/search",
+      "/mcp",
+      "/data/tools.json",
+      "/data/tools-full.json",
+      "/data/benchmarks.json",
+      "/data/blog.json",
+      "/data/blog.zh.json",
+      "/data/feed.json",
+      "/data/meta.json",
+      "/llms.txt",
+      "/llms-full.txt",
+    ]);
   });
 
   it("builds Agent Skills v0.2.0 index with exact SHA-256 digests", () => {

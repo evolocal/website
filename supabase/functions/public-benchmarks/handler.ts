@@ -3,9 +3,18 @@
 // - Queries ONLY public_community_aggregates and public_benchmark_submissions via SUPABASE_ANON_KEY.
 // - Never reads Authorization or Cookie request headers so CDN/shared caches are safe for all visitors.
 
+import {
+  createLogger,
+  resolveRequestId,
+  serializeError,
+  type Logger,
+} from "../_shared/logger.ts";
+
 const SVG_SUITE = "zh-svg-pelican";
 const PUBLIC_PAGE_SIZE = 1000;
 const PUBLIC_BENCHMARK_ROW_CAP = 5000;
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
+const logger = createLogger("edge:public-benchmarks");
 
 export const ALLOW_METHODS = "GET, HEAD, OPTIONS";
 export const PUBLIC_CACHE_CONTROL =
@@ -61,6 +70,7 @@ export interface PublicBenchmarksHandlerDeps {
   fetchImpl?: typeof fetch;
   pageSize?: number;
   rowCap?: number;
+  timeoutMs?: number;
 }
 
 interface PageResult {
@@ -70,11 +80,12 @@ interface PageResult {
 
 class UpstreamQueryError extends Error {
   readonly isMissingColumn: boolean;
-
-  constructor(message: string, options?: { isMissingColumn?: boolean }) {
-    super(message);
+  readonly status?: number;
+  constructor(message: string, options?: { isMissingColumn?: boolean; status?: number; cause?: unknown }) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = "UpstreamQueryError";
     this.isMissingColumn = Boolean(options?.isMissingColumn);
+    this.status = options?.status;
   }
 }
 
@@ -183,7 +194,7 @@ export function matchesIfNoneMatch(headerValue: string | null, currentEtag: stri
 function errorResponse(
   status: number,
   error: string,
-  options?: { headOnly?: boolean; extraHeaders?: Record<string, string> },
+  options?: { headOnly?: boolean; requestId?: string; extraHeaders?: Record<string, string> },
 ): Response {
   const body = options?.headOnly ? null : JSON.stringify({ error });
   return new Response(body, {
@@ -192,6 +203,7 @@ function errorResponse(
       ...CORS_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": NO_STORE_CACHE_CONTROL,
+      ...(options?.requestId ? { "X-Request-Id": options.requestId } : {}),
       ...options?.extraHeaders,
     },
   });
@@ -207,6 +219,7 @@ async function fetchPostgrestPage(params: {
   to: number;
   withCount: boolean;
   fetchImpl: typeof fetch;
+  timeoutMs: number;
 }): Promise<PageResult> {
   const url = new URL(`${params.baseUrl}/rest/v1/${params.view}`);
   url.searchParams.set("select", params.columns.replace(/\s+/g, ""));
@@ -231,10 +244,15 @@ async function fetchPostgrestPage(params: {
     res = await params.fetchImpl(url.toString(), {
       method: "GET",
       headers,
+      signal: AbortSignal.timeout(params.timeoutMs),
     });
   } catch (err) {
+    const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
     const detail = err instanceof Error ? err.message : String(err);
-    throw new UpstreamQueryError(`fetch_failed:${params.view}:${detail}`);
+    throw new UpstreamQueryError(
+      isTimeout ? `timeout:${params.view}:${params.timeoutMs}ms` : `fetch_failed:${params.view}:${detail}`,
+      { cause: err },
+    );
   }
 
   const rawText = await res.text();
@@ -255,17 +273,18 @@ async function fetchPostgrestPage(params: {
     }
     throw new UpstreamQueryError(message, {
       isMissingColumn: isMissingColumnErrorPayload(code, message),
+      status: res.status,
     });
   }
 
   let parsedBody: unknown;
   try {
     parsedBody = JSON.parse(rawText);
-  } catch {
-    throw new UpstreamQueryError(`invalid_json:${params.view}`);
+  } catch (err) {
+    throw new UpstreamQueryError(`invalid_json:${params.view}`, { status: res.status, cause: err });
   }
   if (!Array.isArray(parsedBody)) {
-    throw new UpstreamQueryError(`unexpected_shape:${params.view}`);
+    throw new UpstreamQueryError(`unexpected_shape:${params.view}`, { status: res.status });
   }
 
   return {
@@ -283,6 +302,8 @@ async function fetchAllViewPages(params: {
   fetchImpl: typeof fetch;
   pageSize: number;
   rowCap: number;
+  timeoutMs: number;
+  log: Logger;
 }): Promise<{ rows: unknown[]; total: number }> {
   const rows: unknown[] = [];
   let total: number | null = null;
@@ -299,17 +320,29 @@ async function fetchAllViewPages(params: {
       to,
       withCount: from === 0,
       fetchImpl: params.fetchImpl,
+      timeoutMs: params.timeoutMs,
     });
     if (from === 0) total = page.count;
     rows.push(...page.rows);
     if (page.rows.length === 0) break;
     if (total !== null ? rows.length >= total : page.rows.length < to - from + 1) break;
   }
-  return { rows, total: Math.max(total ?? rows.length, rows.length) };
+  const computedTotal = Math.max(total ?? rows.length, rows.length);
+  if (rows.length >= params.rowCap && computedTotal > rows.length) {
+    params.log.warn("public_benchmarks_row_cap_reached", {
+      view: params.view,
+      returned: rows.length,
+      total: computedTotal,
+      row_cap: params.rowCap,
+    });
+  }
+  return { rows, total: computedTotal };
 }
 
 async function withColumnFallbacks<T>(
+  view: PublicBenchmarkView,
   projections: readonly string[],
+  log: Logger,
   run: (columns: string) => Promise<T>,
 ): Promise<T> {
   for (let i = 0; ; i++) {
@@ -318,6 +351,12 @@ async function withColumnFallbacks<T>(
     } catch (err) {
       const canFallback = err instanceof UpstreamQueryError && err.isMissingColumn;
       if (i >= projections.length - 1 || !canFallback) throw err;
+      log.warn("public_benchmarks_column_fallback", {
+        view,
+        from_index: i,
+        to_index: i + 1,
+        error: serializeError(err),
+      });
     }
   }
 }
@@ -326,15 +365,23 @@ export async function handlePublicBenchmarksRequest(
   req: Request,
   deps: PublicBenchmarksHandlerDeps,
 ): Promise<Response> {
+  const requestId = resolveRequestId(req.headers);
+  const startedAt = Date.now();
+  const log = logger.child({ request_id: requestId });
+
   if (req.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
-      headers: CORS_PREFLIGHT_HEADERS,
+      headers: {
+        ...CORS_PREFLIGHT_HEADERS,
+        "X-Request-Id": requestId,
+      },
     });
   }
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     return errorResponse(405, "method_not_allowed", {
+      requestId,
       extraHeaders: { Allow: ALLOW_METHODS },
     });
   }
@@ -343,60 +390,41 @@ export async function handlePublicBenchmarksRequest(
   const rawUrl = deps.supabaseUrl?.trim() ?? "";
   const anonKey = deps.supabaseAnonKey?.trim() ?? "";
   if (!rawUrl || !anonKey) {
-    return errorResponse(503, "service_unavailable", { headOnly });
+    log.error("public_benchmarks_not_configured", { elapsed_ms: Date.now() - startedAt });
+    return errorResponse(503, "service_unavailable", { headOnly, requestId });
   }
 
   let baseUrl: string;
   try {
     baseUrl = new URL(rawUrl).toString().replace(/\/+$/, "");
   } catch {
-    return errorResponse(503, "service_unavailable", { headOnly });
+    log.error("public_benchmarks_invalid_url", { elapsed_ms: Date.now() - startedAt });
+    return errorResponse(503, "service_unavailable", { headOnly, requestId });
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
-  const pageSize =
-    typeof deps.pageSize === "number" && deps.pageSize > 0
-      ? Math.floor(deps.pageSize)
-      : PUBLIC_PAGE_SIZE;
-  const rowCap =
-    typeof deps.rowCap === "number" && deps.rowCap > 0
-      ? Math.floor(deps.rowCap)
-      : PUBLIC_BENCHMARK_ROW_CAP;
+  const pageSize = typeof deps.pageSize === "number" && deps.pageSize > 0 ? Math.floor(deps.pageSize) : PUBLIC_PAGE_SIZE;
+  const rowCap = typeof deps.rowCap === "number" && deps.rowCap > 0 ? Math.floor(deps.rowCap) : PUBLIC_BENCHMARK_ROW_CAP;
+  const timeoutMs =
+    typeof deps.timeoutMs === "number" && deps.timeoutMs > 0 ? Math.floor(deps.timeoutMs) : DEFAULT_UPSTREAM_TIMEOUT_MS;
 
   let aggregates: { rows: unknown[]; total: number };
   let submissions: { rows: unknown[]; total: number };
   try {
+    const fetchView = (view: PublicBenchmarkView, projections: readonly string[], order: string) =>
+      withColumnFallbacks(view, projections, log, (columns) =>
+        fetchAllViewPages({ baseUrl, anonKey, view, columns, order, fetchImpl, pageSize, rowCap, timeoutMs, log }),
+      );
     [aggregates, submissions] = await Promise.all([
-      withColumnFallbacks(AGGREGATE_PROJECTIONS, (columns) =>
-        fetchAllViewPages({
-          baseUrl,
-          anonKey,
-          view: "public_community_aggregates",
-          columns,
-          order: AGGREGATE_ORDER,
-          fetchImpl,
-          pageSize,
-          rowCap,
-        }),
-      ),
-      withColumnFallbacks(PUBLIC_SUBMISSION_PROJECTIONS, (columns) =>
-        fetchAllViewPages({
-          baseUrl,
-          anonKey,
-          view: "public_benchmark_submissions",
-          columns,
-          order: SUBMISSION_ORDER,
-          fetchImpl,
-          pageSize,
-          rowCap,
-        }),
-      ),
+      fetchView("public_community_aggregates", AGGREGATE_PROJECTIONS, AGGREGATE_ORDER),
+      fetchView("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, SUBMISSION_ORDER),
     ]);
   } catch (err) {
-    console.error("public_benchmarks_upstream_failed", {
-      error: err instanceof Error ? err.message : String(err),
+    log.error("public_benchmarks_upstream_failed", {
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(err),
     });
-    return errorResponse(502, "upstream_unavailable", { headOnly });
+    return errorResponse(502, "upstream_unavailable", { headOnly, requestId });
   }
 
   const bodyText = JSON.stringify({
@@ -418,6 +446,7 @@ export async function handlePublicBenchmarksRequest(
         ETag: etag,
         "Cache-Control": PUBLIC_CACHE_CONTROL,
         Vary: "Accept-Encoding",
+        "X-Request-Id": requestId,
       },
     });
   }
@@ -430,6 +459,7 @@ export async function handlePublicBenchmarksRequest(
       "Cache-Control": PUBLIC_CACHE_CONTROL,
       ETag: etag,
       Vary: "Accept-Encoding",
+      "X-Request-Id": requestId,
     },
   });
 }

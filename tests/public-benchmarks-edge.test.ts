@@ -351,7 +351,9 @@ describe("public-benchmarks Edge Function handler", () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const dbErrRes = await handlePublicBenchmarksRequest(
-        new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          headers: { "x-request-id": "pb-err-1" },
+        }),
         {
           supabaseUrl: SUPABASE_URL,
           supabaseAnonKey: SUPABASE_ANON_KEY,
@@ -364,13 +366,25 @@ describe("public-benchmarks Edge Function handler", () => {
       );
       expect(dbErrRes.status).toBe(502);
       expect(dbErrRes.headers.get("Cache-Control")).toBe("no-store");
+      expect(dbErrRes.headers.get("X-Request-Id")).toBe("pb-err-1");
       const body = await dbErrRes.json();
       expect(body).toEqual({ error: "upstream_unavailable" });
       expect(JSON.stringify(body)).not.toContain("internal_secret_table");
       expect(JSON.stringify(body)).not.toContain("pg-10.0.0.9");
-      expect(errSpy).toHaveBeenCalledWith("public_benchmarks_upstream_failed", {
-        error: secretDbError,
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      const dbErrLog = JSON.parse(String(errSpy.mock.calls[0]![0]));
+      expect(dbErrLog).toMatchObject({
+        level: "error",
+        component: "edge:public-benchmarks",
+        event: "public_benchmarks_upstream_failed",
+        request_id: "pb-err-1",
+        error: {
+          name: "UpstreamQueryError",
+          message: secretDbError,
+          status: 403,
+        },
       });
+      expect(typeof dbErrLog.elapsed_ms).toBe("number");
 
       const netErrRes = await handlePublicBenchmarksRequest(
         new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
@@ -464,7 +478,9 @@ describe("public-benchmarks Edge Function handler", () => {
     });
 
     const res = await handlePublicBenchmarksRequest(
-      new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
+      new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+        headers: { "cf-ray": "ray-pb-cap" },
+      }),
       {
         supabaseUrl: SUPABASE_URL,
         supabaseAnonKey: SUPABASE_ANON_KEY,
@@ -475,10 +491,95 @@ describe("public-benchmarks Edge Function handler", () => {
     );
 
     expect(res.status).toBe(200);
+    expect(res.headers.get("X-Request-Id")).toBe("ray-pb-cap");
     const payload = await res.json();
     expect(offsets).toEqual([0, 2]);
     expect(payload.submissions).toHaveLength(4);
     expect(payload.submissionTotal).toBe(5);
+  });
+
+  it("enforces upstream fetch timeoutMs and logs structured warnings on column fallback and row cap truncation", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // 1. Column fallback + row cap warnings
+      const subs = Array.from({ length: 3 }, (_, idx) => ({ ...SAMPLE_SUBMISSION, id: 100 - idx }));
+      const res = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          headers: { "x-request-id": "pb-warn-1" },
+        }),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          pageSize: 2,
+          rowCap: 2,
+          fetchImpl: createUpstreamPostgrestMock({
+            aggregates: [SAMPLE_AGGREGATE],
+            submissions: subs,
+            onRequest(url) {
+              if ((url.searchParams.get("select") ?? "").includes("median_agent_metrics")) {
+                return Response.json(
+                  { code: "42703", message: "column public_community_aggregates.median_agent_metrics does not exist" },
+                  { status: 400 },
+                );
+              }
+              return undefined;
+            },
+          }),
+        },
+      );
+      expect(res.status).toBe(200);
+      const warns = warnSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(
+        warns.some(
+          (w) =>
+            w.event === "public_benchmarks_column_fallback" &&
+            w.view === "public_community_aggregates" &&
+            w.from_index === 0 &&
+            w.to_index === 1 &&
+            w.request_id === "pb-warn-1",
+        ),
+      ).toBe(true);
+      expect(
+        warns.some(
+          (w) =>
+            w.event === "public_benchmarks_row_cap_reached" &&
+            w.view === "public_benchmark_submissions" &&
+            w.returned === 2 &&
+            w.total === 3 &&
+            w.row_cap === 2,
+        ),
+      ).toBe(true);
+
+      // 2. Deterministic upstream timeout via AbortSignal.timeout(timeoutMs)
+      const slowFetch: typeof fetch = (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(init.signal?.reason ?? new DOMException("Timed out", "TimeoutError"));
+          });
+        });
+
+      const timeoutRes = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          headers: { "x-request-id": "pb-timeout-1" },
+        }),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          timeoutMs: 25,
+          fetchImpl: slowFetch,
+        },
+      );
+      expect(timeoutRes.status).toBe(502);
+      expect(timeoutRes.headers.get("X-Request-Id")).toBe("pb-timeout-1");
+      const errLog = JSON.parse(String(errSpy.mock.calls.at(-1)![0]));
+      expect(errLog.event).toBe("public_benchmarks_upstream_failed");
+      expect(errLog.request_id).toBe("pb-timeout-1");
+      expect(errLog.error.message).toContain("timeout:");
+    } finally {
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+    }
   });
 });
 

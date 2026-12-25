@@ -2,9 +2,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 
 import { getDatabase } from "@/db";
+import { createLogger, resolveRequestId, serializeError, withRequestId } from "@/lib/logger";
 import { CONTENT_TAG, FEED_TAG } from "@/modules/content/queries";
 import { withIngestLock } from "@/modules/ingest/lock";
 import { runIngest } from "@/modules/ingest/run";
+
+const logger = createLogger("web:cron-ingest");
 
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -17,10 +20,16 @@ function authorized(request: Request): boolean {
 }
 
 export async function POST(request: Request) {
+  const requestId = resolveRequestId(request.headers);
+  const startedAt = Date.now();
+  const log = logger.child({ request_id: requestId });
+
   if (!authorized(request)) {
-    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    log.warn("cron_ingest_unauthorized", { status: 401, elapsed_ms: Date.now() - startedAt });
+    return withRequestId(Response.json({ ok: false, error: "unauthorized" }, { status: 401 }), requestId);
   }
 
+  log.info("cron_ingest_started");
   try {
     const locked = await withIngestLock(() =>
       runIngest(getDatabase(), {
@@ -29,7 +38,8 @@ export async function POST(request: Request) {
       }),
     );
     if (!locked.acquired) {
-      return Response.json({ ok: true, skipped: "already running" }, { status: 202 });
+      log.info("cron_ingest_skipped_locked", { status: 202, elapsed_ms: Date.now() - startedAt });
+      return withRequestId(Response.json({ ok: true, skipped: "already running" }, { status: 202 }), requestId);
     }
 
     const summary = locked.value;
@@ -37,20 +47,52 @@ export async function POST(request: Request) {
       revalidateTag(FEED_TAG, { expire: 0 });
       revalidateTag(CONTENT_TAG, { expire: 0 });
     }
-    return Response.json({
-      ok: true,
-      sources: { ok: summary.sourcesOk, total: summary.sourceCount },
+
+    const elapsedMs = Date.now() - startedAt;
+    const hasPartialFailures = summary.errors.length > 0 || summary.sourcesOk < summary.sourceCount;
+    const summaryFields = {
+      run_id: summary.runId,
+      sources_ok: summary.sourcesOk,
+      source_count: summary.sourceCount,
       fetched: summary.fetched,
       inserted: summary.inserted,
       duplicates: summary.duplicates,
       pending: summary.pending,
-      autoApproved: summary.autoApproved,
+      auto_approved: summary.autoApproved,
       rejected: summary.rejected,
-      starsRefreshed: summary.starsRefreshed,
-      errors: summary.errors,
-    });
+      stars_refreshed: summary.starsRefreshed,
+      error_count: summary.errors.length,
+      failed_sources: summary.errors.map((e) => e.source),
+      elapsed_ms: elapsedMs,
+    };
+    if (hasPartialFailures) {
+      log.warn("cron_ingest_completed_partial", summaryFields);
+    } else {
+      log.info("cron_ingest_completed", summaryFields);
+    }
+
+    return withRequestId(
+      Response.json({
+        ok: true,
+        sources: { ok: summary.sourcesOk, total: summary.sourceCount },
+        fetched: summary.fetched,
+        inserted: summary.inserted,
+        duplicates: summary.duplicates,
+        pending: summary.pending,
+        autoApproved: summary.autoApproved,
+        rejected: summary.rejected,
+        starsRefreshed: summary.starsRefreshed,
+        errors: summary.errors,
+      }),
+      requestId,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return Response.json({ ok: false, error: message }, { status: 500 });
+    log.error("cron_ingest_failed", {
+      status: 500,
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(error),
+    });
+    return withRequestId(Response.json({ ok: false, error: message }, { status: 500 }), requestId);
   }
 }

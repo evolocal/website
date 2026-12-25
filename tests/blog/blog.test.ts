@@ -1,8 +1,9 @@
-import { access } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
 import { ArticleMarkdown } from "@/components/ui/markdown";
@@ -276,4 +277,47 @@ ${"正文内容测试。".repeat(25)}
     expect(html).toContain("@guoxudong_");
     expect(html).toContain(authorEn.bio);
   });
+
+  it("损坏或缺失博客 Markdown 文件时记录结构化 blog_post_parse_failed 日志", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const tempRoot = await mkdtemp(path.join(tmpdir(), "blog-store-test-"));
+    const tempBlogDir = path.join(tempRoot, "content", "blog");
+    const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(tempRoot);
+    try {
+      const emptySlugDir = path.join(tempBlogDir, "empty-post");
+      await mkdir(emptySlugDir, { recursive: true });
+      const emptyPosts = await readAllBlogPosts("en");
+      expect(emptyPosts).toEqual([]);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(warnSpy.mock.calls[0]![0]))).toMatchObject({
+        level: "warn",
+        component: "blog:store",
+        event: "blog_post_parse_failed",
+        slug: "empty-post",
+        error: "missing_markdown_file",
+      });
+
+      const corruptDir = path.join(tempBlogDir, "corrupt-post");
+      await mkdir(corruptDir, { recursive: true });
+      await writeFile(path.join(corruptDir, "index.en.md"), "not valid front matter", "utf8");
+      await expect(readAllBlogPosts("en")).rejects.toThrow(/缺少 front matter/);
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(errSpy.mock.calls[0]![0]))).toMatchObject({
+        level: "error",
+        component: "blog:store",
+        event: "blog_post_parse_failed",
+        slug: "corrupt-post",
+      });
+    } finally {
+      cwdSpy.mockRestore();
+      errSpy.mockRestore();
+      warnSpy.mockRestore();
+      await rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

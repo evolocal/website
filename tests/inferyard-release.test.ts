@@ -1,7 +1,7 @@
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LandingInferYard } from "@/components/landing/landing-inferyard";
 import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
@@ -298,6 +298,10 @@ describe("fetchInferYardReleaseBrowser", () => {
     resetInferYardReleaseCache();
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("resolves manifest URL overrides and disabled flags", () => {
     expect(resolveInferYardManifestUrl(undefined)).toBe(INFERYARD_RELEASE_MANIFEST_URL);
     expect(resolveInferYardManifestUrl("https://cdn.example.com/latest.json")).toBe(
@@ -409,6 +413,45 @@ describe("fetchInferYardReleaseBrowser", () => {
     expect(cached?.version).toBe("0.10.2");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(getCachedInferYardRelease()?.version).toBe("0.10.2");
+  });
+
+  it("emits structured inferyard_release_fetch_failed and inferyard_release_fallback warnings on R2 failure", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url) === INFERYARD_RELEASE_MANIFEST_URL) {
+        return new Response("Bad Gateway", { status: 502 });
+      }
+      return new Response(JSON.stringify(makeGitHubRelease("v0.10.3")), { status: 200 });
+    });
+
+    const release = await fetchInferYardReleaseBrowser({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(release?.version).toBe("0.10.3");
+    const warnings = warnSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          level: "warn",
+          component: "community:inferyard-release",
+          event: "inferyard_release_fetch_failed",
+          url: INFERYARD_RELEASE_MANIFEST_URL,
+          status: 502,
+        }),
+        expect.objectContaining({
+          level: "warn",
+          component: "community:inferyard-release",
+          event: "inferyard_release_fallback",
+          url: INFERYARD_RELEASE_MANIFEST_URL,
+          fallback_url: INFERYARD_GITHUB_RELEASE_API_URL,
+          status: 502,
+        }),
+      ]),
+    );
+    for (const w of warnings) {
+      expect(typeof w.elapsed_ms).toBe("number");
+    }
   });
 });
 
