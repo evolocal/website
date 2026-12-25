@@ -23,10 +23,13 @@ export const PLATFORM_LOGO_SRC: Record<ModelHostPlatform, string> = {
 
 export type ModelOrgLogoSize = "xs" | "sm" | "md";
 
-const ORG_LOGO_SIZES: Record<ModelOrgLogoSize, { box: string; imgSize: number; text: string }> = {
-  xs: { box: "h-4 w-4 p-0", imgSize: 14, text: "text-[9px]" },
-  sm: { box: "h-6 w-6 p-1", imgSize: 16, text: "text-[10px]" },
-  md: { box: "h-7 w-7 p-1", imgSize: 20, text: "text-[11px]" },
+const ORG_LOGO_SIZES: Record<
+  ModelOrgLogoSize,
+  { box: string; avatarBox: string; imgSize: number; text: string }
+> = {
+  xs: { box: "h-4 w-4 p-0", avatarBox: "h-4 w-4 p-0", imgSize: 14, text: "text-[9px]" },
+  sm: { box: "h-6 w-6 p-1", avatarBox: "h-6 w-6 p-0", imgSize: 16, text: "text-[10px]" },
+  md: { box: "h-7 w-7 p-1", avatarBox: "h-7 w-7 p-0", imgSize: 20, text: "text-[11px]" },
 };
 
 function getPlatformLabels(platform: ModelHostPlatform): { short: string; full: string } {
@@ -73,15 +76,16 @@ export function ModelOrgLogo({
   className?: string;
 }) {
   const asset = resolveOrgLogo(org);
-  const { box, imgSize, text } = ORG_LOGO_SIZES[size];
+  const { box, avatarBox, imgSize, text } = ORG_LOGO_SIZES[size];
   const inline = size === "xs";
 
   if (asset) {
     return (
       <span
-        className={`model-org-logo ${box} ${className}`.trim()}
+        className={`model-org-logo ${asset.avatar ? avatarBox : box} ${className}`.trim()}
         data-mono={asset.monochrome ? "true" : "false"}
         data-deep-color={asset.deepColor ? "true" : "false"}
+        data-avatar={asset.avatar ? "true" : "false"}
         data-inline={inline ? "true" : "false"}
         title={org || undefined}
         aria-hidden="true"
@@ -157,7 +161,8 @@ export function BaseModelOriginInline({
           decoding="async"
           data-mono={asset.monochrome ? "true" : "false"}
           data-deep-color={asset.deepColor ? "true" : "false"}
-          className="model-base-icon h-3 w-3"
+          data-avatar={asset.avatar ? "true" : "false"}
+          className={`model-base-icon ${asset.avatar ? "h-4 w-4 border border-rule" : "h-3 w-3"}`}
         />
       ) : fallbackMonogram ? (
         <span

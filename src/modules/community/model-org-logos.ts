@@ -1,9 +1,11 @@
 import type { ModelHostLink } from "@/modules/community/catalog-sources";
+import orgAvatarsManifest from "@/modules/community/org-avatars-manifest.json";
 
 export interface ModelOrgLogoAsset {
   readonly src: string;
   readonly monochrome?: boolean;
   readonly deepColor?: boolean;
+  readonly avatar?: boolean;
 }
 
 export interface ModelBaseOrigin {
@@ -92,6 +94,15 @@ const ORG_LOGO_BY_ALIAS: ReadonlyMap<string, ModelOrgLogoAsset> = (() => {
   addOrgAliases(map, "anthropic.svg", true, "anthropic");
   addOrgAliases(map, "xai.svg", true, "xai|xai-org|x.ai");
   addOrgAliases(map, "ollama.svg", true, "ollama");
+  for (const [alias, file] of Object.entries(orgAvatarsManifest.aliases)) {
+    const key = alias.trim().toLowerCase();
+    if (!key || !file || map.has(key)) continue;
+    map.set(key, {
+      src: `/images/orgs/avatars/${file}`,
+      monochrome: false,
+      avatar: true,
+    });
+  }
   return map;
 })();
 

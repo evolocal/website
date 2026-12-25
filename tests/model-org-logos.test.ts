@@ -17,6 +17,7 @@ import {
   resolveModelPublishingIdentity,
   resolveOrgLogo,
 } from "@/modules/community/model-org-logos";
+import orgAvatarsManifest from "@/modules/community/org-avatars-manifest.json";
 import {
   matchesArtifactSearch,
   parseOfficialCatalogBundle,
@@ -57,6 +58,20 @@ describe("model publishing org logos and derived-from resolution", () => {
 
   it("shows derivative publisher monogram instead of base model logo", () => {
     const id = resolveModelPublishingIdentity({
+      title: "GLM-5.3-Flash-152E",
+      modelPublisher: "lapadatbogdan",
+      artifactPublisher: "lapadatbogdan",
+      baseModel: "GLM-5.3-Flash",
+    });
+    expect(id.org).toBe("lapadatbogdan");
+    expect(id.derived).toEqual({ modelName: "GLM-5.3-Flash", publisher: "" });
+    expect(resolveOrgLogo(id.org)).toBeNull();
+    expect(formatOrgMonogram(id.org)).toBe("LA");
+    expect(resolveBaseModelLogo(id.derived!)?.src).toBe("/images/orgs/zai.svg");
+  });
+
+  it("shows synced static org avatars for derivative publishers while preserving base icon", () => {
+    const id = resolveModelPublishingIdentity({
       title: "Qwen4-27B-A3B-Heretic-REAP",
       modelPublisher: "Yanauto",
       artifactPublisher: "Yanauto",
@@ -64,8 +79,11 @@ describe("model publishing org logos and derived-from resolution", () => {
     });
     expect(id.org).toBe("Yanauto");
     expect(id.derived).toEqual({ modelName: "Qwen4-35B-A3B", publisher: "" });
-    expect(resolveOrgLogo(id.org)).toBeNull();
-    expect(formatOrgMonogram(id.org)).toBe("YA");
+    expect(resolveOrgLogo(id.org)).toEqual({
+      src: "/images/orgs/avatars/yanauto.png",
+      monochrome: false,
+      avatar: true,
+    });
     expect(resolveBaseModelLogo(id.derived!)?.src).toBe("/images/orgs/qwen-color.svg");
   });
 
@@ -75,9 +93,10 @@ describe("model publishing org logos and derived-from resolution", () => {
     expect(googleLogo?.src).toBe("/images/orgs/google-color.svg");
     expect(gemmaBase?.src).toBe("/images/orgs/gemma-color.svg");
     expect(resolveOrgLogo("Gemma-4-31B")).toBeNull();
+    expect(resolveBaseModelLogo({ modelName: "Inkling-2-Mini", publisher: "" })).toBeNull();
     expect(
-      resolveBaseModelLogo({ modelName: "Inkling-2-Mini", publisher: "Thinking Machines Lab" }),
-    ).toBeNull();
+      resolveBaseModelLogo({ modelName: "Inkling-2-Mini", publisher: "Thinking Machines Lab" })?.src,
+    ).toBe("/images/orgs/avatars/thinking-machines-lab.png");
   });
 
   it("resolves community derivative org from artifact publisher and keeps explicit base model", () => {
@@ -150,6 +169,13 @@ describe("model publishing org logos and derived-from resolution", () => {
     }
     const gemmaAbs = path.join(process.cwd(), "public/images/orgs/gemma-color.svg");
     expect(existsSync(gemmaAbs)).toBe(true);
+    for (const [alias, file] of Object.entries(orgAvatarsManifest.aliases)) {
+      const asset = resolveOrgLogo(alias);
+      expect(asset?.avatar, `expected avatar flag for ${alias}`).toBe(true);
+      expect(asset?.src).toBe(`/images/orgs/avatars/${file}`);
+      const abs = path.join(process.cwd(), "public/images/orgs/avatars", file);
+      expect(existsSync(abs), `missing avatar file ${abs}`).toBe(true);
+    }
   });
 
   it("parses and searches base_model from official catalog bundles", () => {
@@ -206,9 +232,23 @@ describe("model publishing org logos and derived-from resolution", () => {
       }),
     );
     const $ = load(html);
-    expect($(".model-org-logo__monogram").text()).toBe("YA");
+    expect($(".model-org-logo").attr("data-avatar")).toBe("true");
+    expect($(".model-org-logo img").attr("src")).toBe("/images/orgs/avatars/yanauto.png");
     expect(html).toContain("基于 Qwen4-35B-A3B");
     expect($("img.model-base-icon").attr("src")).toBe("/images/orgs/qwen-color.svg");
+
+    const monogramHtml = renderToStaticMarkup(
+      createElement(ModelIdentity, {
+        artifactId: "model-glm-53-flash-152e",
+        title: "GLM-5.3-Flash-152E",
+        quantization: "IQ2_XXS",
+        modelPublisher: "lapadatbogdan",
+        artifactPublisher: "lapadatbogdan",
+        baseModel: "GLM-5.3-Flash",
+        locale: "zh",
+      }),
+    );
+    expect(load(monogramHtml)(".model-org-logo__monogram").text()).toBe("LA");
 
     const officialEntry: OfficialBenchmarkEntry = {
       id: "o-unsloth-1",

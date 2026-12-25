@@ -48,3 +48,8 @@
   object-fit: contain;
   user-select: none;
 }
+
+.model-org-logo[data-avatar="true"] .model-org-logo__img,
+.model-base-icon[data-avatar="true"] {
+  object-fit: cover;
+}
