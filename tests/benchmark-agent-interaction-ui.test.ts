@@ -215,7 +215,7 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(row0Text).not.toContain("200K ctx");
     expect(row0Text).toContain("128K → 192K");
     expect(row0Text).toContain("200K");
-    expect(row0Text).toContain("Sweet spot");
+    expect(row0Text).toContain("On target");
     expect(row0Text).toContain("1 compact");
     expect(row0Text).toContain("485");
     expect(row0Text).toContain("26.8s");
@@ -312,7 +312,7 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     );
     expect($zhGrouped("tbody").text()).toContain("另有 1 个实测配置");
     expect($zhGrouped("tbody").text()).not.toContain("硬件 / 引擎配置");
-    expect($zhGrouped("tbody").text()).toContain("甜点达标");
+    expect($zhGrouped("tbody").text()).toContain("深度达标");
     expect($zhGrouped("tbody").text()).toContain("-25.0% 较 128K");
 
     const $zhFlat = load(
@@ -332,7 +332,7 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($zhFlat("tbody").text()).toContain("Codex");
     expect($zhFlat("tbody").text()).toContain("桥接");
     expect($zhFlat("tbody").text()).not.toContain("bridge");
-    expect($zhFlat("tbody").text()).toContain("未达甜点");
+    expect($zhFlat("tbody").text()).toContain("未达标");
     expect($zhFlat("tbody").text()).toContain("压缩 1");
     expect($zhFlat("tbody").text()).toContain("协议错 2");
     expect($zhFlat("tbody span.whitespace-nowrap").filter((_, el) => $zhFlat(el).text().trim() === "协议错 2").length).toBe(1);
