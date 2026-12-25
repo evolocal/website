@@ -3,14 +3,16 @@ DROP INDEX "community_aggregates_cache_order_idx";--> statement-breakpoint
 ALTER TABLE "benchmark_submissions" ADD COLUMN "agent_id" text;--> statement-breakpoint
 ALTER TABLE "benchmark_submissions" ADD COLUMN "agent_metrics" jsonb;--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" ADD COLUMN "agent_id" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "community_aggregates_cache" ADD COLUMN "context_tier" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" ADD COLUMN "median_agent_metrics" jsonb;--> statement-breakpoint
 CREATE INDEX "benchmark_submissions_agg_bucket_idx" ON "benchmark_submissions" USING btree ("artifact_id","hardware_class","engine","backend","suite","bundle_version","scorer_version","reasoning_mode","speed_metric","agent_id") WHERE "benchmark_submissions"."status" = 'approved' and "benchmark_submissions"."binding_confidence" = 'catalog_matched' and "benchmark_submissions"."speed_tps" is not null and lower(btrim("benchmark_submissions"."hardware_class")) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware') and lower(btrim("benchmark_submissions"."hardware_label")) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware');--> statement-breakpoint
-CREATE INDEX "community_aggregates_cache_order_idx" ON "community_aggregates_cache" USING btree ("sample_count" DESC NULLS FIRST,"artifact_id","hardware_class","engine","backend","suite","bundle_version","reasoning_mode","speed_metric","agent_id");--> statement-breakpoint
+CREATE INDEX "community_aggregates_cache_order_idx" ON "community_aggregates_cache" USING btree ("sample_count" DESC NULLS FIRST,"artifact_id","hardware_class","engine","backend","suite","bundle_version","reasoning_mode","speed_metric","agent_id","context_tier");--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" DROP CONSTRAINT "community_aggregates_cache_pkey";--> statement-breakpoint
-ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_pkey" PRIMARY KEY("artifact_id","hardware_class","engine","backend","suite","bundle_version","scorer_version","reasoning_mode","speed_metric","agent_id");--> statement-breakpoint
+ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_pkey" PRIMARY KEY("artifact_id","hardware_class","engine","backend","suite","bundle_version","scorer_version","reasoning_mode","speed_metric","agent_id","context_tier");--> statement-breakpoint
 ALTER TABLE "benchmark_submissions" ADD CONSTRAINT "benchmark_submissions_agent_id_check" CHECK ("benchmark_submissions"."agent_id" is null or "benchmark_submissions"."agent_id" ~ '^[a-z0-9][a-z0-9._-]{0,31}$');--> statement-breakpoint
 ALTER TABLE "benchmark_submissions" ADD CONSTRAINT "benchmark_submissions_agent_metrics_object_check" CHECK ("benchmark_submissions"."agent_metrics" is null or jsonb_typeof("benchmark_submissions"."agent_metrics") = 'object');--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_agent_id_check" CHECK ("community_aggregates_cache"."agent_id" = '' or "community_aggregates_cache"."agent_id" ~ '^[a-z0-9][a-z0-9._-]{0,31}$');--> statement-breakpoint
+ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_context_tier_check" CHECK ("community_aggregates_cache"."context_tier" >= 0 and ("community_aggregates_cache"."suite" = 'agent-interaction' or "community_aggregates_cache"."context_tier" = 0));--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_median_agent_metrics_check" CHECK ("community_aggregates_cache"."median_agent_metrics" is null or jsonb_typeof("community_aggregates_cache"."median_agent_metrics") = 'object');--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."fill_submission_report_metrics"()
 RETURNS trigger
@@ -134,7 +136,29 @@ AS $$
     ELSE NULL
   END;
 $$;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "public"."community_aggregate_context_tier"(
+  p_suite text,
+  p_agent_metrics jsonb,
+  p_context_size integer
+)
+RETURNS integer
+LANGUAGE sql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $$
+  SELECT CASE
+    WHEN p_suite IS DISTINCT FROM 'agent-interaction' THEN 0
+    WHEN pg_catalog.jsonb_typeof(p_agent_metrics->'context_tier') = 'number'
+      AND (p_agent_metrics->>'context_tier') ~ '^[0-9]+$'
+      AND (p_agent_metrics->>'context_tier')::bigint BETWEEN 0 AND 2147483647
+    THEN (p_agent_metrics->>'context_tier')::integer
+    WHEN p_context_size IS NOT NULL AND p_context_size >= 0
+    THEN p_context_size
+    ELSE 0
+  END;
+$$;--> statement-breakpoint
 DROP FUNCTION IF EXISTS "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text);--> statement-breakpoint
+DROP FUNCTION IF EXISTS "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text);--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."community_aggregate_bucket_lock_key"(
   p_artifact_id text,
   p_hardware_class text,
@@ -145,7 +169,8 @@ CREATE OR REPLACE FUNCTION "public"."community_aggregate_bucket_lock_key"(
   p_scorer_version text,
   p_reasoning_mode text,
   p_speed_metric text,
-  p_agent_id text DEFAULT ''
+  p_agent_id text DEFAULT '',
+  p_context_tier integer DEFAULT 0
 )
 RETURNS integer
 LANGUAGE sql
@@ -165,11 +190,13 @@ AS $$
       p_scorer_version,
       p_reasoning_mode,
       p_speed_metric,
-      p_agent_id
+      p_agent_id,
+      p_context_tier::text
     )
   );
 $$;--> statement-breakpoint
 DROP FUNCTION IF EXISTS "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text);--> statement-breakpoint
+DROP FUNCTION IF EXISTS "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text);--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."refresh_community_aggregate_bucket"(
   p_artifact_id text,
   p_hardware_class text,
@@ -180,7 +207,8 @@ CREATE OR REPLACE FUNCTION "public"."refresh_community_aggregate_bucket"(
   p_scorer_version text,
   p_reasoning_mode text,
   p_speed_metric text,
-  p_agent_id text DEFAULT ''
+  p_agent_id text DEFAULT '',
+  p_context_tier integer DEFAULT 0
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -198,6 +226,7 @@ BEGIN
     OR p_reasoning_mode IS NULL
     OR p_speed_metric IS NULL
     OR p_agent_id IS NULL
+    OR p_context_tier IS NULL
   THEN
     RETURN;
   END IF;
@@ -214,7 +243,8 @@ BEGIN
       p_scorer_version,
       p_reasoning_mode,
       p_speed_metric,
-      p_agent_id
+      p_agent_id,
+      p_context_tier
     )
   );
 
@@ -238,6 +268,13 @@ BEGIN
       AND s."reasoning_mode" = p_reasoning_mode
       AND s."speed_metric" = p_speed_metric
       AND ((p_agent_id = '' AND s."agent_id" IS NULL) OR s."agent_id" = p_agent_id)
+      AND (
+        (p_suite <> 'agent-interaction' AND p_context_tier = 0)
+        OR (
+          p_suite = 'agent-interaction'
+          AND "public"."community_aggregate_context_tier"(s."suite", s."agent_metrics", s."context_size") = p_context_tier
+        )
+      )
   ),
   rep_launch AS (
     SELECT e."launch_config"
@@ -306,7 +343,15 @@ BEGIN
           'agent_version', ra."agent_metrics"->>'agent_version',
           'protocol_mode', ra."agent_metrics"->>'protocol_mode',
           'scenario_id', ra."agent_metrics"->>'scenario_id',
-          'context_tier', (ra."agent_metrics"->>'context_tier')::int,
+          'context_tier', COALESCE(
+            NULLIF(p_context_tier, 0),
+            CASE
+              WHEN jsonb_typeof(ra."agent_metrics"->'context_tier') = 'number'
+                AND (ra."agent_metrics"->>'context_tier') ~ '^[0-9]+$'
+              THEN (ra."agent_metrics"->>'context_tier')::int
+              ELSE NULL
+            END
+          ),
           'actual_context_min_tokens', agg.ctx_min,
           'actual_context_median_tokens', agg.ctx_med,
           'actual_context_max_tokens', CASE
@@ -403,6 +448,7 @@ BEGIN
     "reasoning_mode",
     "speed_metric",
     "agent_id",
+    "context_tier",
     "median_tps",
     "p25_tps",
     "p75_tps",
@@ -428,6 +474,7 @@ BEGIN
     s."reasoning_mode",
     s."speed_metric",
     COALESCE(s."agent_id", '') AS "agent_id",
+    "public"."community_aggregate_context_tier"(s."suite", s."agent_metrics", s."context_size") AS "context_tier",
     percentile_cont(0.5) WITHIN GROUP (ORDER BY s."speed_tps") AS "median_tps",
     percentile_cont(0.25) WITHIN GROUP (ORDER BY s."speed_tps") AS "p25_tps",
     percentile_cont(0.75) WITHIN GROUP (ORDER BY s."speed_tps") AS "p75_tps",
@@ -485,7 +532,8 @@ BEGIN
     s."scorer_version",
     s."reasoning_mode",
     s."speed_metric",
-    COALESCE(s."agent_id", '')
+    COALESCE(s."agent_id", ''),
+    "public"."community_aggregate_context_tier"(s."suite", s."agent_metrics", s."context_size")
   ON CONFLICT (
     "artifact_id",
     "hardware_class",
@@ -496,7 +544,8 @@ BEGIN
     "scorer_version",
     "reasoning_mode",
     "speed_metric",
-    "agent_id"
+    "agent_id",
+    "context_tier"
   ) DO UPDATE SET
     "median_tps" = EXCLUDED."median_tps",
     "p25_tps" = EXCLUDED."p25_tps",
@@ -523,7 +572,8 @@ BEGIN
       AND "scorer_version" = p_scorer_version
       AND "reasoning_mode" = p_reasoning_mode
       AND "speed_metric" = p_speed_metric
-      AND "agent_id" = p_agent_id;
+      AND "agent_id" = p_agent_id
+      AND "context_tier" = p_context_tier;
   END IF;
 END;
 $$;--> statement-breakpoint
@@ -547,12 +597,14 @@ BEGIN
       b."scorer_version",
       b."reasoning_mode",
       b."speed_metric",
-      b."agent_id"
+      b."agent_id",
+      b."context_tier"
     FROM (
       SELECT
         s."artifact_id", s."hardware_class", s."engine", s."backend",
         s."suite", s."bundle_version", s."scorer_version", s."reasoning_mode", s."speed_metric",
-        COALESCE(s."agent_id", '') AS "agent_id"
+        COALESCE(s."agent_id", '') AS "agent_id",
+        "public"."community_aggregate_context_tier"(s."suite", s."agent_metrics", s."context_size") AS "context_tier"
       FROM "public"."benchmark_submissions" s
       JOIN "public"."user_profiles" p ON p."user_id" = s."user_id"
       WHERE s."status" = 'approved'
@@ -565,12 +617,13 @@ BEGIN
       SELECT
         c."artifact_id", c."hardware_class", c."engine", c."backend",
         c."suite", c."bundle_version", c."scorer_version", c."reasoning_mode", c."speed_metric",
-        c."agent_id"
+        c."agent_id",
+        c."context_tier"
       FROM "public"."community_aggregates_cache" c
     ) b
     ORDER BY
       b."artifact_id", b."hardware_class", b."engine", b."backend",
-      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
   LOOP
     PERFORM "public"."refresh_community_aggregate_bucket"(
       v_bucket."artifact_id",
@@ -582,7 +635,8 @@ BEGIN
       v_bucket."scorer_version",
       v_bucket."reasoning_mode",
       v_bucket."speed_metric",
-      v_bucket."agent_id"
+      v_bucket."agent_id",
+      v_bucket."context_tier"
     );
   END LOOP;
 END;
@@ -621,7 +675,8 @@ BEGIN
       b."scorer_version",
       b."reasoning_mode",
       b."speed_metric",
-      b."agent_id"
+      b."agent_id",
+      b."context_tier"
     FROM (
       SELECT DISTINCT
         n."artifact_id",
@@ -633,7 +688,8 @@ BEGIN
         n."scorer_version",
         n."reasoning_mode",
         n."speed_metric",
-        COALESCE(n."agent_id", '') AS "agent_id"
+        COALESCE(n."agent_id", '') AS "agent_id",
+        "public"."community_aggregate_context_tier"(n."suite", n."agent_metrics", n."context_size") AS "context_tier"
       FROM new_rows n
       WHERE n."status" = 'approved'
         AND n."binding_confidence" = 'catalog_matched'
@@ -644,10 +700,10 @@ BEGIN
     ORDER BY
       "public"."community_aggregate_bucket_lock_key"(
         b."artifact_id", b."hardware_class", b."engine", b."backend",
-        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
       ),
       b."artifact_id", b."hardware_class", b."engine", b."backend",
-      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
   LOOP
     PERFORM "public"."refresh_community_aggregate_bucket"(
       v_bucket."artifact_id",
@@ -659,7 +715,8 @@ BEGIN
       v_bucket."scorer_version",
       v_bucket."reasoning_mode",
       v_bucket."speed_metric",
-      v_bucket."agent_id"
+      v_bucket."agent_id",
+      v_bucket."context_tier"
     );
   END LOOP;
   RETURN NULL;
@@ -697,6 +754,7 @@ BEGIN
         OR o."reasoning_mode" IS DISTINCT FROM n."reasoning_mode"
         OR o."speed_metric" IS DISTINCT FROM n."speed_metric"
         OR o."agent_id" IS DISTINCT FROM n."agent_id"
+        OR o."context_size" IS DISTINCT FROM n."context_size"
         OR o."status" IS DISTINCT FROM n."status"
         OR o."binding_confidence" IS DISTINCT FROM n."binding_confidence"
         OR o."user_id" IS DISTINCT FROM n."user_id"
@@ -728,6 +786,7 @@ BEGIN
         o."reasoning_mode" AS old_reasoning_mode,
         o."speed_metric" AS old_speed_metric,
         COALESCE(o."agent_id", '') AS old_agent_id,
+        "public"."community_aggregate_context_tier"(o."suite", o."agent_metrics", o."context_size") AS old_context_tier,
         n."artifact_id" AS new_artifact_id,
         n."hardware_class" AS new_hardware_class,
         n."engine" AS new_engine,
@@ -738,6 +797,7 @@ BEGIN
         n."reasoning_mode" AS new_reasoning_mode,
         n."speed_metric" AS new_speed_metric,
         COALESCE(n."agent_id", '') AS new_agent_id,
+        "public"."community_aggregate_context_tier"(n."suite", n."agent_metrics", n."context_size") AS new_context_tier,
         (
           o."status" = 'approved'
           AND o."binding_confidence" = 'catalog_matched'
@@ -764,6 +824,7 @@ BEGIN
           OR o."reasoning_mode" IS DISTINCT FROM n."reasoning_mode"
           OR o."speed_metric" IS DISTINCT FROM n."speed_metric"
           OR o."agent_id" IS DISTINCT FROM n."agent_id"
+          OR o."context_size" IS DISTINCT FROM n."context_size"
           OR o."status" IS DISTINCT FROM n."status"
           OR o."binding_confidence" IS DISTINCT FROM n."binding_confidence"
           OR o."user_id" IS DISTINCT FROM n."user_id"
@@ -792,7 +853,8 @@ BEGIN
         old_scorer_version AS "scorer_version",
         old_reasoning_mode AS "reasoning_mode",
         old_speed_metric AS "speed_metric",
-        old_agent_id AS "agent_id"
+        old_agent_id AS "agent_id",
+        old_context_tier AS "context_tier"
       FROM changed
       WHERE affects_agg AND old_eligible
       UNION
@@ -806,7 +868,8 @@ BEGIN
         new_scorer_version,
         new_reasoning_mode,
         new_speed_metric,
-        new_agent_id
+        new_agent_id,
+        new_context_tier
       FROM changed
       WHERE affects_agg AND new_eligible
     )
@@ -820,15 +883,16 @@ BEGIN
       b."scorer_version",
       b."reasoning_mode",
       b."speed_metric",
-      b."agent_id"
+      b."agent_id",
+      b."context_tier"
     FROM affected_buckets b
     ORDER BY
       "public"."community_aggregate_bucket_lock_key"(
         b."artifact_id", b."hardware_class", b."engine", b."backend",
-        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
       ),
       b."artifact_id", b."hardware_class", b."engine", b."backend",
-      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
   LOOP
     PERFORM "public"."refresh_community_aggregate_bucket"(
       v_bucket."artifact_id",
@@ -840,7 +904,8 @@ BEGIN
       v_bucket."scorer_version",
       v_bucket."reasoning_mode",
       v_bucket."speed_metric",
-      v_bucket."agent_id"
+      v_bucket."agent_id",
+      v_bucket."context_tier"
     );
   END LOOP;
   RETURN NULL;
@@ -866,7 +931,8 @@ BEGIN
       b."scorer_version",
       b."reasoning_mode",
       b."speed_metric",
-      b."agent_id"
+      b."agent_id",
+      b."context_tier"
     FROM (
       SELECT DISTINCT
         o."artifact_id",
@@ -878,7 +944,8 @@ BEGIN
         o."scorer_version",
         o."reasoning_mode",
         o."speed_metric",
-        COALESCE(o."agent_id", '') AS "agent_id"
+        COALESCE(o."agent_id", '') AS "agent_id",
+        "public"."community_aggregate_context_tier"(o."suite", o."agent_metrics", o."context_size") AS "context_tier"
       FROM old_rows o
       WHERE o."status" = 'approved'
         AND o."binding_confidence" = 'catalog_matched'
@@ -889,10 +956,10 @@ BEGIN
     ORDER BY
       "public"."community_aggregate_bucket_lock_key"(
         b."artifact_id", b."hardware_class", b."engine", b."backend",
-        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
       ),
       b."artifact_id", b."hardware_class", b."engine", b."backend",
-      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
   LOOP
     PERFORM "public"."refresh_community_aggregate_bucket"(
       v_bucket."artifact_id",
@@ -904,7 +971,8 @@ BEGIN
       v_bucket."scorer_version",
       v_bucket."reasoning_mode",
       v_bucket."speed_metric",
-      v_bucket."agent_id"
+      v_bucket."agent_id",
+      v_bucket."context_tier"
     );
   END LOOP;
   RETURN NULL;
@@ -930,7 +998,8 @@ BEGIN
       b."scorer_version",
       b."reasoning_mode",
       b."speed_metric",
-      b."agent_id"
+      b."agent_id",
+      b."context_tier"
     FROM (
       SELECT DISTINCT
         s."artifact_id",
@@ -942,7 +1011,8 @@ BEGIN
         s."scorer_version",
         s."reasoning_mode",
         s."speed_metric",
-        COALESCE(s."agent_id", '') AS "agent_id"
+        COALESCE(s."agent_id", '') AS "agent_id",
+        "public"."community_aggregate_context_tier"(s."suite", s."agent_metrics", s."context_size") AS "context_tier"
       FROM "public"."benchmark_submissions" s
       WHERE s."user_id" = NEW."user_id"
         AND s."status" = 'approved'
@@ -954,10 +1024,10 @@ BEGIN
     ORDER BY
       "public"."community_aggregate_bucket_lock_key"(
         b."artifact_id", b."hardware_class", b."engine", b."backend",
-        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+        b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
       ),
       b."artifact_id", b."hardware_class", b."engine", b."backend",
-      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id"
+      b."suite", b."bundle_version", b."scorer_version", b."reasoning_mode", b."speed_metric", b."agent_id", b."context_tier"
   LOOP
     PERFORM "public"."refresh_community_aggregate_bucket"(
       v_bucket."artifact_id",
@@ -969,7 +1039,8 @@ BEGIN
       v_bucket."scorer_version",
       v_bucket."reasoning_mode",
       v_bucket."speed_metric",
-      v_bucket."agent_id"
+      v_bucket."agent_id",
+      v_bucket."context_tier"
     );
   END LOOP;
   RETURN NULL;
@@ -1056,8 +1127,9 @@ DO $$
 BEGIN
   REVOKE ALL ON FUNCTION "public"."fill_submission_report_metrics"() FROM PUBLIC;
   REVOKE ALL ON FUNCTION "public"."extract_agent_metric_num"(jsonb, text) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION "public"."community_aggregate_context_tier"(text, jsonb, integer) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text, integer) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text, integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION "public"."refresh_community_aggregates"() FROM PUBLIC;
   REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_insert"() FROM PUBLIC;
   REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_update"() FROM PUBLIC;
@@ -1068,8 +1140,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
     REVOKE ALL ON FUNCTION "public"."fill_submission_report_metrics"() FROM anon;
     REVOKE ALL ON FUNCTION "public"."extract_agent_metric_num"(jsonb, text) FROM anon;
-    REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text) FROM anon;
-    REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text) FROM anon;
+    REVOKE ALL ON FUNCTION "public"."community_aggregate_context_tier"(text, jsonb, integer) FROM anon;
+    REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text, integer) FROM anon;
+    REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text, integer) FROM anon;
     REVOKE ALL ON FUNCTION "public"."refresh_community_aggregates"() FROM anon;
     REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_insert"() FROM anon;
     REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_update"() FROM anon;
@@ -1082,8 +1155,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     REVOKE ALL ON FUNCTION "public"."fill_submission_report_metrics"() FROM authenticated;
     REVOKE ALL ON FUNCTION "public"."extract_agent_metric_num"(jsonb, text) FROM authenticated;
-    REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text) FROM authenticated;
-    REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text) FROM authenticated;
+    REVOKE ALL ON FUNCTION "public"."community_aggregate_context_tier"(text, jsonb, integer) FROM authenticated;
+    REVOKE ALL ON FUNCTION "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text, integer) FROM authenticated;
+    REVOKE ALL ON FUNCTION "public"."refresh_community_aggregate_bucket"(text, text, text, text, text, text, text, text, text, text, integer) FROM authenticated;
     REVOKE ALL ON FUNCTION "public"."refresh_community_aggregates"() FROM authenticated;
     REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_insert"() FROM authenticated;
     REVOKE ALL ON FUNCTION "public"."sync_community_aggregates_on_submission_update"() FROM authenticated;

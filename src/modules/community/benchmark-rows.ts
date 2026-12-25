@@ -1,4 +1,5 @@
 import {
+  AGENT_INTERACTION_SUITE,
   agentSortMetricValue,
   isAgentSortKey,
   parseAgentId,
@@ -273,6 +274,9 @@ export function aggregateToRow(
   const hardwareKey = hw.resolve(row.hardware_class);
   const agentMetrics = parseAgentMetrics(row.median_agent_metrics);
   const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  const contextTier =
+    agentMetrics?.context_tier ??
+    (row.suite === AGENT_INTERACTION_SUITE ? (row.recommended_launch_config?.context_size ?? null) : null);
   const speedRange =
     row.sample_count > 1 && row.p25_tps !== null && row.p75_tps !== null
       ? `${row.p25_tps.toFixed(0)}–${row.p75_tps.toFixed(0)}`
@@ -290,6 +294,7 @@ export function aggregateToRow(
       row.reasoning_mode,
       row.speed_metric,
       ...(agentId ? [agentId] : []),
+      ...(contextTier != null ? [String(contextTier)] : []),
     ].join("|"),
     artifactId: row.artifact_id,
     meta,

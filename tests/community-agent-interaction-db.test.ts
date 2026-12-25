@@ -10,6 +10,8 @@ import {
   AGENT_INTERACTION_SUITE,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
+import { buildHardwareIndex, filterAggregateRows } from "@/modules/community/benchmark-rows";
+import type { PublicCommunityAggregate } from "@/modules/community/contracts";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -152,6 +154,7 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         metrics: AgentMetricsRecord,
         speedTps: number,
         passRate: number,
+        overrides: Record<string, unknown> = {},
       ) =>
         JSON.stringify({
           schema_version: "community-submission.v1",
@@ -170,12 +173,13 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
           total: 10,
           pass_rate: passRate,
           peak_mem_bytes: 28_000_000_000,
-          context_size: 204800,
+          context_size: metrics.context_tier,
           hardware_label: "Apple M4 Max 128GB",
           hardware_class: "apple-m4-max-128g",
           visibility: "public",
           agent_id: agentId,
           agent_metrics: metrics,
+          ...overrides,
         });
 
       const dima1 = makeMetrics("dima", {
@@ -302,6 +306,117 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
       );
       expect(aggsAfterRefresh.rows).toEqual(aggs.rows);
 
+      // Separate context tiers (128K vs 256K) for the same model/hardware/engine/agent MUST produce
+      // isolated aggregate buckets with distinct row keys and exact per-tier speeds/medians.
+      const dima128k = makeMetrics("dima", {
+        context_tier: 131072,
+        actual_context_min_tokens: 98304,
+        actual_context_median_tokens: 114688,
+        actual_context_max_tokens: 122880,
+        cold_prefill_tps: 420,
+        decode_tps_median: 40,
+      });
+      const dima256k = makeMetrics("dima", {
+        context_tier: 262144,
+        actual_context_min_tokens: 196608,
+        actual_context_median_tokens: 219136,
+        actual_context_max_tokens: 245760,
+        cold_prefill_tps: 260,
+        decode_tps_median: 20,
+      });
+      const tierArtifact = "qwen3-coder-tier-split-q4";
+      await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20)", [
+        USER_A,
+        makePayload("4", "dima", dima128k, 40, 1.0, { artifact_id: tierArtifact, decode_tps: 40 }),
+      ]);
+      const tier256Res = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20) AS r", [
+        USER_B,
+        makePayload("5", "dima", dima256k, 20, 1.0, { artifact_id: tierArtifact, decode_tps: 20 }),
+      ]);
+      const tier256Id = tier256Res.rows[0].r.submission_id as number;
+
+      const queryTierAggs = () =>
+        runAs("anon", null, (c) =>
+          c.query(
+            `SELECT * FROM public.public_community_aggregates
+             WHERE artifact_id = $1
+             ORDER BY (median_agent_metrics->>'context_tier')::int ASC`,
+            [tierArtifact],
+          ),
+        );
+      const tierAggs = await queryTierAggs();
+      expect(
+        tierAggs.rows.map((r) => ({
+          tier: r.median_agent_metrics.context_tier,
+          sample_count: r.sample_count,
+          median_tps: r.median_tps,
+          decode_tps_median: r.median_agent_metrics.decode_tps_median,
+          cold_prefill_tps: r.median_agent_metrics.cold_prefill_tps,
+        })),
+      ).toEqual([
+        { tier: 131072, sample_count: 1, median_tps: 40, decode_tps_median: 40, cold_prefill_tps: 420 },
+        { tier: 262144, sample_count: 1, median_tps: 20, decode_tps_median: 20, cold_prefill_tps: 260 },
+      ]);
+
+      const tierRows = filterAggregateRows(
+        tierAggs.rows as PublicCommunityAggregate[],
+        {},
+        buildHardwareIndex([], [], tierAggs.rows as PublicCommunityAggregate[]),
+      );
+      expect(new Set(tierRows.map((r) => r.key)).size).toBe(2);
+
+      // Updating a submission's context_tier cleans up the old bucket and updates the new bucket
+      await admin.query(
+        `UPDATE public.benchmark_submissions
+         SET context_size = 131072, agent_metrics = jsonb_set(agent_metrics, '{context_tier}', '131072'::jsonb)
+         WHERE id = $1`,
+        [tier256Id],
+      );
+      expect(
+        (await queryTierAggs()).rows.map((r) => [r.sample_count, r.median_tps, r.median_agent_metrics.context_tier]),
+      ).toEqual([[2, 30, 131072]]);
+
+      // Restore 256K tier and confirm full refresh preserves exact per-tier separation
+      await admin.query(
+        `UPDATE public.benchmark_submissions
+         SET context_size = 262144, agent_metrics = jsonb_set(agent_metrics, '{context_tier}', '262144'::jsonb)
+         WHERE id = $1`,
+        [tier256Id],
+      );
+      await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
+      expect(
+        (await queryTierAggs()).rows.map((r) => [r.sample_count, r.median_tps, r.median_agent_metrics.context_tier]),
+      ).toEqual([
+        [1, 40, 131072],
+        [1, 20, 262144],
+      ]);
+
+      // Non-agent suites with different context_size values still aggregate under context_tier = 0
+      for (const [shaChar, ctxSize, speedTps, userId] of [
+        ["6", 8192, 60, USER_A],
+        ["7", 32768, 80, USER_B],
+      ] as const) {
+        await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20)", [
+          userId,
+          makePayload(shaChar, "dima", dima128k, speedTps, 0.9, {
+            artifact_id: "qwen3-non-agent-ctx-q4",
+            suite: "zh-core",
+            bundle_version: "3.1.0",
+            context_size: ctxSize,
+            agent_id: null,
+            agent_metrics: null,
+          }),
+        ]);
+      }
+      const nonAgentCache = await admin.query(
+        `SELECT context_tier, sample_count, contributor_count, median_tps
+         FROM public.community_aggregates_cache
+         WHERE artifact_id = 'qwen3-non-agent-ctx-q4'`,
+      );
+      expect(nonAgentCache.rows).toEqual([
+        { context_tier: 0, sample_count: 2, contributor_count: 2, median_tps: 70 },
+      ]);
+
       // Admin RPC includes agent_id and agent_metrics
       const adminList = await admin.query(
         "SELECT public.admin_list_benchmark_submissions('approved', 20) AS rows",
@@ -340,13 +455,37 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         ),
       ).rejects.toThrow(/benchmark_submissions_agent_metrics_object_check/);
 
-      // RLS & privilege hygiene on internal helper
+      // DB CHECK constraint rejects non-zero context_tier for non-agent suites
+      await expect(
+        admin.query(
+          `INSERT INTO public.community_aggregates_cache (
+            artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version,
+            reasoning_mode, speed_metric, agent_id, context_tier, median_tps, p25_tps, p75_tps,
+            sample_count, contributor_count, updated_at
+          ) VALUES (
+            'bad-tier', 'm4', 'llama-cpp', 'metal', 'zh-core', '3.1.0', 'phase2.v3',
+            'off', 'decode_tps', '', 131072, 40, 40, 40, 1, 1, now()
+          )`,
+        ),
+      ).rejects.toThrow(/community_aggregates_cache_context_tier_check/);
+
+      // RLS & privilege hygiene on internal helpers
       await expect(
         runAs("anon", null, (c) => c.query("SELECT public.extract_agent_metric_num('{}'::jsonb, 'cold_prefill_tps')")),
       ).rejects.toThrow(/permission denied/);
       await expect(
         runAs("authenticated", USER_A, (c) =>
           c.query("SELECT public.extract_agent_metric_num('{}'::jsonb, 'cold_prefill_tps')"),
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        runAs("anon", null, (c) =>
+          c.query("SELECT public.community_aggregate_context_tier('agent-interaction', '{}'::jsonb, 131072)"),
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        runAs("authenticated", USER_A, (c) =>
+          c.query("SELECT public.community_aggregate_context_tier('agent-interaction', '{}'::jsonb, 131072)"),
         ),
       ).rejects.toThrow(/permission denied/);
     } finally {

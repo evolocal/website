@@ -397,6 +397,7 @@ export const communityAggregatesCache = pgTable(
     reasoningMode: text("reasoning_mode").$type<ReasoningMode>().notNull(),
     speedMetric: text("speed_metric").$type<SpeedMetric>().notNull(),
     agentId: text("agent_id").notNull().default(""),
+    contextTier: integer("context_tier").notNull().default(0),
     medianTps: doublePrecision("median_tps").notNull(),
     p25Tps: doublePrecision("p25_tps").notNull(),
     p75Tps: doublePrecision("p75_tps").notNull(),
@@ -425,6 +426,7 @@ export const communityAggregatesCache = pgTable(
         t.reasoningMode,
         t.speedMetric,
         t.agentId,
+        t.contextTier,
       ],
     }),
     index("community_aggregates_cache_order_idx").on(
@@ -438,10 +440,15 @@ export const communityAggregatesCache = pgTable(
       t.reasoningMode,
       t.speedMetric,
       t.agentId,
+      t.contextTier,
     ),
     check(
       "community_aggregates_cache_agent_id_check",
       sql`${t.agentId} = '' or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`,
+    ),
+    check(
+      "community_aggregates_cache_context_tier_check",
+      sql`${t.contextTier} >= 0 and (${t.suite} = 'agent-interaction' or ${t.contextTier} = 0)`,
     ),
     check(
       "community_aggregates_cache_median_agent_metrics_check",

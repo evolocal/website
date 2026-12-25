@@ -772,6 +772,13 @@
           "notNull": true,
           "default": "''"
         },
+        "context_tier": {
+          "name": "context_tier",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "median_tps": {
           "name": "median_tps",
           "type": "double precision",
@@ -914,6 +921,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "context_tier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,
@@ -936,7 +949,8 @@
             "scorer_version",
             "reasoning_mode",
             "speed_metric",
-            "agent_id"
+            "agent_id",
+            "context_tier"
           ]
         }
       },
@@ -946,6 +960,10 @@
         "community_aggregates_cache_agent_id_check": {
           "name": "community_aggregates_cache_agent_id_check",
           "value": "\"community_aggregates_cache\".\"agent_id\" = '' or \"community_aggregates_cache\".\"agent_id\" ~ '^[a-z0-9][a-z0-9._-]{0,31}$'"
+        },
+        "community_aggregates_cache_context_tier_check": {
+          "name": "community_aggregates_cache_context_tier_check",
+          "value": "\"community_aggregates_cache\".\"context_tier\" >= 0 and (\"community_aggregates_cache\".\"suite\" = 'agent-interaction' or \"community_aggregates_cache\".\"context_tier\" = 0)"
         },
         "community_aggregates_cache_median_agent_metrics_check": {
           "name": "community_aggregates_cache_median_agent_metrics_check",
