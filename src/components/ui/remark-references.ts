@@ -1,5 +1,6 @@
 import type { Heading, Link, List, ListItem, Paragraph, PhrasingContent, Root } from "mdast";
-import { visit } from "unist-util-visit";
+
+import { visitMdast } from "@/components/ui/mdast-visit";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -94,7 +95,7 @@ function linkifyInlineCitations(tree: Root, refNums: Set<string>, locale: Locale
   if (refNums.size === 0) return;
   const referenceAria = getCommonMessages(locale).markdown.referenceAria;
 
-  visit(tree, "paragraph", (paragraph) => {
+  visitMdast(tree, "paragraph", (paragraph) => {
     const classes = paragraph.data?.hProperties?.className;
     if (Array.isArray(classes) && classes.includes("article-refs-heading")) return;
 

@@ -2,13 +2,12 @@ import Link from "next/link";
 import type { Route } from "next";
 import type { UrlObject } from "node:url";
 import type { ComponentProps } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { cn } from "@/lib/utils";
+import { createVariants, type VariantProps } from "@/lib/variants";
 
-const iconButtonVariants = cva(
+const iconButtonVariants = createVariants(
   "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-none transition-colors duration-100 " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-seal disabled:pointer-events-none disabled:opacity-50",
   {

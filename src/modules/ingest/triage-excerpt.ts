@@ -1,5 +1,4 @@
-import { load } from "cheerio";
-
+import { extractHtmlPageExcerpt } from "./html";
 import { htmlToText, truncate } from "./normalize";
 
 const SUPPLEMENT_LIMIT = 500;
@@ -74,21 +73,14 @@ export async function fetchSupplementExcerpt(
     if (!contentType.includes("text/html")) return "";
 
     const html = (await res.text()).slice(0, 200_000);
-    const $ = load(html);
-    const pageTitle = $("title").first().text().trim().toLowerCase();
+    const { title, metaDescription, paragraphs } = extractHtmlPageExcerpt(html, {
+      maxParagraphs: 2,
+      minParagraphLength: 50,
+    });
+    const pageTitle = title.toLowerCase();
     if (CHALLENGE_TITLES.some((marker) => pageTitle.includes(marker))) return "";
 
-    const metaDesc =
-      $('meta[name="description"]').attr("content")?.trim() ||
-      $('meta[property="og:description"]').attr("content")?.trim() ||
-      "";
-    const paragraphs: string[] = [];
-    $("article p, main p, p").each((_, el) => {
-      if (paragraphs.length >= 2) return false;
-      const text = $(el).text().replace(/\s+/g, " ").trim();
-      if (text.length >= 50) paragraphs.push(text);
-    });
-    const combined = [metaDesc, ...paragraphs].filter(Boolean).join(" ");
+    const combined = [metaDescription, ...paragraphs].filter(Boolean).join(" ");
     return truncate(combined, SUPPLEMENT_LIMIT);
   } catch {
     return "";

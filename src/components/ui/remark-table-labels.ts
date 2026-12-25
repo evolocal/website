@@ -1,5 +1,6 @@
-import { visit } from "unist-util-visit";
 import type { Nodes, Root, Table } from "mdast";
+
+import { visitMdast } from "@/components/ui/mdast-visit";
 
 function nodeText(node: Nodes): string {
   switch (node.type) {
@@ -19,7 +20,7 @@ function nodeText(node: Nodes): string {
 
 export function remarkTableLabels() {
   return (tree: Root) => {
-    visit(tree, "table", (table: Table) => {
+    visitMdast(tree, "table", (table: Table) => {
       const [head, ...body] = table.children;
       if (!head) return;
       const labels = head.children.map(nodeText);

@@ -1,6 +1,5 @@
-import { XMLParser } from "fast-xml-parser";
-
 import { fetchText } from "../http";
+import { elementText, findChild, findChildren, parseXml, type XmlElement } from "../xml";
 
 export interface ParsedFeedEntry {
   externalId: string;
@@ -11,50 +10,47 @@ export interface ParsedFeedEntry {
   author: string | null;
 }
 
-type XmlNode = unknown;
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@_",
-  removeNSPrefix: true,
-  parseTagValue: false,
-  trimValues: false,
-});
-
-const asArray = <T>(value: T | T[] | undefined): T[] =>
-  value === undefined || value === null ? [] : Array.isArray(value) ? value : [value];
-
-// fast-xml-parser 会把带属性或 CDATA 节点的文本放在 #text、#_ 或 _ 字段下。
-function textOf(value: XmlNode): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(textOf).join("");
-  if (typeof value === "object") {
-    const node = value as Record<string, unknown>;
-    for (const key of ["#text", "#_", "_"]) {
-      const inner = node[key];
-      if (inner !== undefined) return textOf(inner);
+function childText(parent: XmlElement, localName: string): string {
+  for (const child of parent.children) {
+    if (child.name === localName) {
+      const text = elementText(child);
+      if (text) return text;
     }
   }
   return "";
 }
 
-function pickAtomLink(links: XmlNode): string {
-  for (const link of asArray(links)) {
-    if (typeof link === "string") return link;
-    const node = link as Record<string, unknown>;
-    const href = textOf(node["@_href"]);
-    const rel = textOf(node["@_rel"]);
+function pickAtomLink(links: readonly XmlElement[]): string {
+  for (const link of links) {
+    const href = link.attrs.href ?? "";
+    const rel = link.attrs.rel ?? "";
     if (href && (rel === "alternate" || rel === "")) return href;
+    if (!href && !rel && link.text.trim()) return link.text.trim();
   }
   return "";
 }
 
-function authorName(author: XmlNode): string | null {
-  const first = asArray(author)[0];
-  if (typeof first === "string") return first.trim() || null;
-  const name = textOf((first as Record<string, unknown> | undefined)?.name);
-  return name.trim() || null;
+function extractAuthor(parent: XmlElement, localName: string): string | null {
+  for (const el of findChildren(parent, localName)) {
+    const nameEl = findChild(el, "name");
+    const value = (nameEl ? elementText(nameEl) : el.text).trim();
+    if (value) return value;
+  }
+  return null;
+}
+
+function mapRssItems(items: readonly XmlElement[]): ParsedFeedEntry[] {
+  return items.map((item): ParsedFeedEntry => {
+    const content = childText(item, "encoded") || childText(item, "description") || childText(item, "summary");
+    return {
+      externalId: childText(item, "guid") || childText(item, "link") || childText(item, "title"),
+      title: childText(item, "title").trim(),
+      url: childText(item, "link").trim(),
+      publishedAt: parseDate(childText(item, "pubDate")) ?? parseDate(childText(item, "date")),
+      content,
+      author: extractAuthor(item, "creator") ?? extractAuthor(item, "author"),
+    };
+  });
 }
 
 export function parseDate(value: string | null | undefined): Date | null {
@@ -64,47 +60,41 @@ export function parseDate(value: string | null | undefined): Date | null {
 }
 
 export function parseFeed(xml: string): { title: string; entries: ParsedFeedEntry[] } | null {
-  let doc: Record<string, unknown>;
-  try {
-    doc = parser.parse(xml) as Record<string, unknown>;
-  } catch {
-    return null;
+  const root = parseXml(xml);
+  if (!root) return null;
+
+  if (root.name === "rss") {
+    const channel = findChild(root, "channel");
+    if (!channel) return null;
+    return {
+      title: childText(channel, "title").trim(),
+      entries: mapRssItems(findChildren(channel, "item")),
+    };
   }
 
-  const rssChannel = (doc.rss as Record<string, unknown> | undefined)?.channel as
-    | Record<string, unknown>
-    | undefined;
-  if (rssChannel) {
-    const entries = asArray(rssChannel.item).map((item): ParsedFeedEntry => {
-      const node = item as Record<string, unknown>;
-      const content = textOf(node.encoded) || textOf(node.description) || textOf(node.summary);
+  if (root.name === "feed") {
+    const entries = findChildren(root, "entry").map((entry): ParsedFeedEntry => {
+      const content = childText(entry, "content") || childText(entry, "summary");
       return {
-        externalId: textOf(node.guid) || textOf(node.link) || textOf(node.title),
-        title: textOf(node.title).trim(),
-        url: textOf(node.link).trim(),
-        publishedAt: parseDate(textOf(node.pubDate)),
+        externalId: childText(entry, "id"),
+        title: childText(entry, "title").trim(),
+        url: pickAtomLink(findChildren(entry, "link")),
+        publishedAt: parseDate(childText(entry, "published")) ?? parseDate(childText(entry, "updated")),
         content,
-        author: authorName(node.creator) ?? authorName(node.author),
+        author: extractAuthor(entry, "author"),
       };
     });
-    return { title: textOf(rssChannel.title).trim(), entries };
+    return { title: childText(root, "title").trim(), entries };
   }
 
-  if (doc.feed && typeof doc.feed === "object") {
-    const feed = doc.feed as Record<string, unknown>;
-    const entries = asArray(feed.entry).map((item): ParsedFeedEntry => {
-      const node = item as Record<string, unknown>;
-      const content = textOf(node.content) || textOf(node.summary);
-      return {
-        externalId: textOf(node.id),
-        title: textOf(node.title).trim(),
-        url: pickAtomLink(node.link),
-        publishedAt: parseDate(textOf(node.published)) ?? parseDate(textOf(node.updated)),
-        content,
-        author: authorName(node.author),
-      };
-    });
-    return { title: textOf(feed.title).trim(), entries };
+  if (root.name === "RDF") {
+    const channel = findChild(root, "channel");
+    if (!channel) return null;
+    const items = findChildren(root, "item");
+    return {
+      title: childText(channel, "title").trim(),
+      entries: mapRssItems(items.length > 0 ? items : findChildren(channel, "item")),
+    };
   }
 
   return null;

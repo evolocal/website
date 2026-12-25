@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { load } from "cheerio";
-import { decodeHTML } from "entities";
+import { htmlToText } from "./html";
 
 const TRACKING_PARAMS = new Set([
   "fbclid",
@@ -105,21 +104,7 @@ export const titleKeyFor = (title: string) => {
   return normalized.length >= 12 ? sha1(normalized) : null;
 };
 
-export function htmlToText(html: string): string {
-  if (!html) return "";
-  let text: string;
-  if (/<[a-z!/][^>]*>/i.test(html)) {
-    // cheerio 的 .text() 会粘连相邻元素，先在块级标签处插换行。
-    const withBreaks = html.replace(/<\/?(?:p|div|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre|section|article|aside|header|footer|figure|figcaption|dd|dt|dl)\b[^>]*>|<br\s*\/?>/gi, "\n");
-    const $ = load(withBreaks, null, false);
-    $("script, style, noscript").remove();
-    text = $.root().text();
-  } else {
-    // 无标签时跳过 HTML 解析，避免纯文本中的 "<" 被吞掉。
-    text = decodeHTML(html);
-  }
-  return text.replace(/\s+/g, " ").trim();
-}
+export { htmlToText };
 
 export function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
