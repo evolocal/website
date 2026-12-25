@@ -1,3 +1,4 @@
+import { AgentLogo } from "@/components/site/agent-interaction-cells";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -38,7 +39,12 @@ export function AgentRowDetailSection({
     {
       key: "agent",
       label: d.agentVersionLabel,
-      value: `${formatAgentName(metrics.agent_id)} · ${metrics.agent_version}`,
+      value: (
+        <span className="inline-flex items-center gap-rel-atomic">
+          <AgentLogo agentId={metrics.agent_id} className="h-3.5 w-3.5" />
+          <span>{`${formatAgentName(metrics.agent_id)} · ${metrics.agent_version}`}</span>
+        </span>
+      ),
       mono: true,
     },
     {
