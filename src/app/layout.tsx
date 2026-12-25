@@ -8,7 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { PageScrollbar, PageScrollbarProvider } from "@/components/ui/scroll-area";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { LOCALE_ENTRY_SCRIPT } from "@/lib/i18n/entry-script";
-import { getSiteMeta } from "@/lib/site";
+import { getSiteMeta, SITE_X_HANDLE } from "@/lib/site";
 import {
   SEARCH_FOR_AGENTS_DOCS_URL,
   SEARCH_FOR_AGENTS_INSTRUCTIONS,
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   applicationName: DEFAULT_SITE.name,
   robots: { index: true, follow: true },
   // 分享图是 1:1 标志，用小卡片避免被裁成 2:1。
-  twitter: { card: "summary" },
+  twitter: { card: "summary", site: SITE_X_HANDLE },
   other: {
     "agent:instructions": SEARCH_FOR_AGENTS_INSTRUCTIONS,
     "agent:endpoint": AGENT_SEARCH_ENDPOINT,

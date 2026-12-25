@@ -28,6 +28,8 @@ export interface CommonMessages {
   footer: {
     homeAria: string;
     bio: string;
+    socialAria: string;
+    opensInNewTab: string;
     navHeading: string;
     inferyardHeading: string;
     aboutHeading: string;
@@ -137,6 +139,8 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     footer: {
       homeAria: "EvoLocal Lab Home",
       bio: "Run AI on your own hardware.",
+      socialAria: "EvoLocal Lab social links",
+      opensInNewTab: " (opens in a new tab)",
       navHeading: "Navigate",
       inferyardHeading: "InferYard",
       aboutHeading: "About",
@@ -246,6 +250,8 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
     footer: {
       homeAria: "EvoLocal Lab 首页",
       bio: "把 AI 跑在自己的设备上。",
+      socialAria: "EvoLocal Lab 社交媒体链接",
+      opensInNewTab: "（在新标签页打开）",
       navHeading: "导航",
       inferyardHeading: "InferYard",
       aboutHeading: "关于",

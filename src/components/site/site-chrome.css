@@ -276,6 +276,16 @@
   color: var(--vc-ink-2);
 }
 
+.v-footer__socials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-rel-tight);
+  list-style: none;
+  margin: var(--space-rel-atomic) 0 0;
+  padding: 0;
+}
+
 .v-footer__cols {
   display: grid;
   grid-template-columns: repeat(3, minmax(96px, 132px));

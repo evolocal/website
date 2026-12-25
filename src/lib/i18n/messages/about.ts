@@ -34,6 +34,7 @@ export interface AboutMessages {
   refusals: ReadonlyArray<{ index: string; title: string; desc: string }>;
   followHeading: string;
   followSub: string;
+  socialAria: string;
   channels: {
     feedbackName: string;
     feedbackDesc: string;
@@ -162,7 +163,8 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     ],
     followHeading: "Stay in the loop — feedback welcome.",
     followSub:
-      "Follow updates via RSS, or submit corrections and tool suggestions on GitHub or through the feedback form.",
+      "Follow updates via RSS or our social channels, or submit corrections and tool suggestions on GitHub or through the feedback form.",
+    socialAria: "EvoLocal Lab social channels",
     channels: {
       feedbackName: "Site Feedback",
       feedbackDesc: "Sign in to submit bug reports, feature ideas, or model requests and track status",
@@ -287,7 +289,8 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
       },
     ],
     followHeading: "保持关注，欢迎反馈。",
-    followSub: "可以通过 RSS 持续跟进更新，或在 GitHub 提交条目勘误和工具收录建议。",
+    followSub: "可以通过 RSS 或社交媒体持续跟进更新，也可以在 GitHub 或站内反馈提交条目勘误与工具收录建议。",
+    socialAria: "EvoLocal Lab 社交媒体渠道",
     channels: {
       feedbackName: "站内反馈",
       feedbackDesc: "登录后提交问题反馈、功能建议或模型需求并跟踪处理进展",
