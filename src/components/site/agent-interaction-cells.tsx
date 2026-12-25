@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
@@ -48,7 +50,7 @@ export function AgentIdentityBadges({
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-rel-atomic", className)}>
       <span className="inline-flex items-center border border-rule-strong bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink">
-        {agentId}
+        {formatAgentName(agentId)}
       </span>
       {bridge && (
         <span
@@ -86,18 +88,20 @@ export function AgentTaskStabilityCell({
       />
       <div
         className={cn(
-          "mt-rel-atomic font-mono text-[11px] tabular-nums text-ink-3",
-          align === "end" && "text-end",
+          "mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] tabular-nums text-ink-3",
+          align === "end" && "justify-end",
         )}
       >
-        <span>
+        <span className="whitespace-nowrap">
           {t.cells.toolPrefix}{" "}
           <span className={m?.valid_tool_call_rate !== null && m ? "text-ink-2" : "text-ink-3"}>
             {formatPercent(m?.valid_tool_call_rate)}
           </span>
         </span>
         {m && m.protocol_errors > 0 && (
-          <span className="ms-1 text-amber">· {t.cells.protocolErrors(m.protocol_errors)}</span>
+          <span className="whitespace-nowrap text-amber">
+            {t.cells.protocolErrors(m.protocol_errors)}
+          </span>
         )}
       </div>
       {statusFailed && (
@@ -130,31 +134,29 @@ export function AgentContextDepthCell({
   const tier = formatContextTier(m.context_tier);
   return (
     <div className={cn("font-mono tabular-nums", align === "end" && "text-end")}>
-      <div className="text-sm text-ink">{range ?? "—"}</div>
+      <div className="whitespace-nowrap text-sm text-ink">{range ?? "—"}</div>
       <div
         className={cn(
-          "mt-rel-atomic flex flex-wrap items-center gap-rel-atomic text-[11px] text-ink-3",
+          "mt-rel-atomic flex flex-wrap items-center gap-rel-atomic text-[11px] leading-4 text-ink-3",
           align === "end" && "justify-end",
         )}
       >
         {tier && (
-          <span className="inline-flex items-center border border-rule-strong px-inset-micro-tight-x py-0 font-mono text-[11px] leading-4 text-ink-2">
+          <span className="inline-flex shrink-0 items-center border border-rule-strong px-inset-micro-tight-x py-0 font-mono text-[11px] leading-4 whitespace-nowrap text-ink-2">
             {tier}
           </span>
         )}
         <span
-          title={m.sweet_spot_reached ? t.sweetSpotReached : t.sweetSpotMissed}
-          className="inline-flex items-center gap-rel-atomic"
+          title={m.sweet_spot_reached ? t.sweetSpotReachedTitle : t.sweetSpotMissedTitle}
+          className={cn("whitespace-nowrap", m.sweet_spot_reached ? "text-seal" : "text-ink-3")}
         >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "h-[7px] w-[7px] shrink-0 rounded-full",
-              m.sweet_spot_reached ? "bg-seal" : "bg-rule-strong",
-            )}
-          />
-          {m.compaction_count > 0 && <span>{t.compactions(m.compaction_count)}</span>}
+          {m.sweet_spot_reached ? t.sweetSpotReached : t.sweetSpotMissed}
         </span>
+        {m.compaction_count > 0 && (
+          <span className="inline-flex shrink-0 items-center border border-rule px-inset-micro-tight-x py-0 whitespace-nowrap text-ink-3">
+            {t.compactions(m.compaction_count)}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -251,7 +253,7 @@ export function AgentLongCtxDecodeCell({
             decay.pct <= -20 ? "text-amber" : "text-ink-3",
           )}
         >
-          {t.decayVs(formatDecayPct(decay.pct), decay.firstBucket)}
+          {t.decayVs(formatDecayPct(decay.pct), decay.firstBucket.toUpperCase())}
         </div>
       )}
     </div>
@@ -320,21 +322,52 @@ export function AgentInlineSummary({
   );
 }
 
+function AgentMobileToolStability({
+  row,
+  locale = DEFAULT_LOCALE,
+}: {
+  row: BenchmarkRow;
+  locale?: Locale;
+}) {
+  const m = row.agentMetrics;
+  if (!m) return DASH;
+  const t = getBenchmarksAgentInteractionMessages(locale);
+  const statusFailed = m.completion_status !== "completed";
+  return (
+    <div className="font-mono tabular-nums">
+      <div className="text-sm text-ink">{formatPercent(m.valid_tool_call_rate)}</div>
+      {m.protocol_errors > 0 && (
+        <div className="mt-rel-atomic whitespace-nowrap text-[11px] text-amber">
+          {t.cells.protocolErrors(m.protocol_errors)}
+        </div>
+      )}
+      {statusFailed && (
+        <div className="mt-rel-atomic text-[11px] text-red">
+          {t.completionStatuses[m.completion_status]}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AgentMobileGrid({
   row,
   showEmpty = false,
+  memoryLabel,
+  memoryNode,
   locale = DEFAULT_LOCALE,
   className,
 }: {
   row: BenchmarkRow;
   showEmpty?: boolean;
+  memoryLabel?: string;
+  memoryNode?: ReactNode;
   locale?: Locale;
   className?: string;
 }) {
   if (!showEmpty && !row.agentMetrics) return null;
   const labels = getBenchmarksAgentInteractionMessages(locale).mobileLabels;
-  const m = row.agentMetrics;
-  const items = [
+  const items: Array<{ key: string; label: string; node: ReactNode }> = [
     {
       key: "ctx",
       label: labels.contextDepth,
@@ -357,19 +390,22 @@ export function AgentMobileGrid({
     },
     {
       key: "tool",
-      label: labels.toolValid,
-      node: (
-        <span className="font-mono text-sm tabular-nums text-ink">
-          {formatPercent(m?.valid_tool_call_rate)}
-        </span>
-      ),
+      label: labels.toolStability,
+      node: <AgentMobileToolStability row={row} locale={locale} />,
     },
   ];
+  if (memoryNode !== undefined) {
+    items.push({
+      key: "memory",
+      label: memoryLabel ?? (locale === "zh" ? "内存 / 显存" : "RAM / VRAM"),
+      node: memoryNode,
+    });
+  }
   return (
     <dl
       data-agent-mobile-grid="true"
       className={cn(
-        "mt-rel-group grid grid-cols-2 gap-rel-group border-t border-rule pt-rel-group @min-[26rem]:grid-cols-3",
+        "mt-rel-group grid grid-cols-2 gap-rel-group @min-[26rem]:grid-cols-3",
         className,
       )}
     >

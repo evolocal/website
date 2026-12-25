@@ -277,6 +277,7 @@ const EN_MESSAGES = {
       if (groupBy === "quant") return `${count} more with this quant`;
       return pluralEn(count, "more run");
     },
+    expandMoreAgentModel: (count: number) => pluralEn(count, "more config"),
     groupHeadingPrefix: { hardware: "Hardware", engine: "Engine", quant: "Quant" } as Record<
       Exclude<ResolvedGroupBy, "model" | "none">,
       string

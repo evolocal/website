@@ -518,6 +518,7 @@ export type OsBestPass = Record<
 export interface AgentBestMetrics {
   coldPrefill: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
   warmTtft: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
+  longCtxDecode: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
   cacheHit: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
   toolValid: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
 }
@@ -583,6 +584,7 @@ export function summarize(
   const bestAgentMetrics: AgentBestMetrics = {
     coldPrefill: null,
     warmTtft: null,
+    longCtxDecode: null,
     cacheHit: null,
     toolValid: null,
   };
@@ -660,6 +662,18 @@ export function summarize(
       ) {
         bestAgentMetrics.warmTtft = {
           ms: am.warm_ttft_p50_ms,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+      const decodeTps = am.decode_tps_median ?? row.decodeTps ?? row.speed;
+      if (
+        decodeTps !== null &&
+        (!bestAgentMetrics.longCtxDecode || decodeTps > bestAgentMetrics.longCtxDecode.tps)
+      ) {
+        bestAgentMetrics.longCtxDecode = {
+          tps: decodeTps,
           label,
           hardware: row.hardwareLabel,
           hardwareKey: row.hardwareKey,

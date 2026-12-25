@@ -234,6 +234,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
       if (groupBy === "quant") return `另有 ${count} 个同量化记录`;
       return `另有 ${count} 个记录`;
     },
+    expandMoreAgentModel: (count) => `另有 ${count} 个实测配置`,
     groupHeadingPrefix: { hardware: "硬件", engine: "引擎", quant: "量化" },
     groupHeadingCount: (count) => `${count} 条`,
     formatRowCount: (tab, count) => `${count} ${zhRowUnit(tab)}`,

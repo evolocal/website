@@ -339,15 +339,24 @@ describe("agent-interaction official catalog parsing & summary bar", () => {
     );
     expect(CJK_RE.test(enHtml)).toBe(false);
     const $en = load(enHtml);
+    expect($en("dl").length).toBe(1);
     expect($en("[data-agent-summary='true']").length).toBe(1);
-    expect($en("dt").text()).toContain("Top Cold Prefill");
-    expect($en("dt").text()).toContain("Lowest Warm TTFT");
-    expect($en("dt").text()).toContain("Top KV Cache Hit");
-    expect($en("dt").text()).toContain("Top Tool Valid");
+    expect($en("dt").length).toBe(6);
+    const enLabels = $en("dt")
+      .map((_, el) => $en(el).text().trim())
+      .get();
+    expect(enLabels).toEqual([
+      "Total Runs",
+      "Models",
+      "Top Cold Prefill",
+      "Lowest Warm TTFT",
+      "Top Long-Ctx Decode",
+      "Top KV Cache Hit",
+    ]);
     expect($en.text()).toContain("485");
     expect($en.text()).toContain("820");
+    expect($en.text()).toContain("42.3");
     expect($en.text()).toContain("92.4%");
-    expect($en.text()).toContain("95.5%");
 
     const $zh = load(
       renderToStaticMarkup(
@@ -358,9 +367,18 @@ describe("agent-interaction official catalog parsing & summary bar", () => {
         }),
       ),
     );
-    expect($zh("dt").text()).toContain("最高冷预填充");
-    expect($zh("dt").text()).toContain("最低热首字延迟");
-    expect($zh("dt").text()).toContain("最高 KV 缓存命中");
-    expect($zh("dt").text()).toContain("最高工具合法率");
+    expect($zh("dl").length).toBe(1);
+    expect($zh("dt").length).toBe(6);
+    const zhLabels = $zh("dt")
+      .map((_, el) => $zh(el).text().trim())
+      .get();
+    expect(zhLabels).toEqual([
+      "收录实测",
+      "覆盖模型",
+      "最高冷预填充",
+      "最低热首字延迟",
+      "最高长上下文解码",
+      "最高 KV 缓存命中",
+    ]);
   });
 });

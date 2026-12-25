@@ -1,9 +1,8 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-import {
-  AGENT_INTERACTION_SUITE,
-  type AgentCompletionStatus,
-  type AgentPrefillSource,
-  type AgentProtocolMode,
+import type {
+  AgentCompletionStatus,
+  AgentPrefillSource,
+  AgentProtocolMode,
 } from "@/modules/community/agent-interaction";
 
 export interface BenchmarksAgentInteractionMessages {
@@ -18,6 +17,7 @@ export interface BenchmarksAgentInteractionMessages {
   summaryTopLabels: {
     coldPrefill: string;
     warmTtft: string;
+    longCtxDecode: string;
     cacheHit: string;
     toolValid: string;
   };
@@ -26,7 +26,7 @@ export interface BenchmarksAgentInteractionMessages {
     coldPrefill: string;
     warmFeel: string;
     longCtxDecode: string;
-    toolValid: string;
+    toolStability: string;
   };
   cells: {
     toolPrefix: string;
@@ -36,6 +36,8 @@ export interface BenchmarksAgentInteractionMessages {
     bridgeTitle: string;
     sweetSpotReached: string;
     sweetSpotMissed: string;
+    sweetSpotReachedTitle: string;
+    sweetSpotMissedTitle: string;
     compactions: (count: number) => string;
     protocolErrors: (count: number) => string;
     decayVs: (pct: string, bucket: string) => string;
@@ -68,7 +70,7 @@ export interface BenchmarksAgentInteractionMessages {
 }
 
 const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
-  suiteLabel: `${AGENT_INTERACTION_SUITE} · Agent Interaction`,
+  suiteLabel: "Agent Interaction",
   columns: {
     taskStability: "Task / Tools",
     contextDepth: "Context Depth",
@@ -79,6 +81,7 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
   summaryTopLabels: {
     coldPrefill: "Top Cold Prefill",
     warmTtft: "Lowest Warm TTFT",
+    longCtxDecode: "Top Long-Ctx Decode",
     cacheHit: "Top KV Cache Hit",
     toolValid: "Top Tool Valid",
   },
@@ -87,16 +90,18 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
     coldPrefill: "Cold Prefill",
     warmFeel: "Warm Feel",
     longCtxDecode: "Long-Ctx Decode",
-    toolValid: "Tool Valid",
+    toolStability: "Tool Stability",
   },
   cells: {
     toolPrefix: "Tool",
     cachePrefix: "Cache",
     ttftPrefix: "TTFT",
-    bridgeBadge: "bridge",
+    bridgeBadge: "Bridge",
     bridgeTitle: "Responses-to-Chat bridge protocol (responses_to_chat_bridge)",
     sweetSpotReached: "Sweet spot",
-    sweetSpotMissed: "Below target",
+    sweetSpotMissed: "< target",
+    sweetSpotReachedTitle: "Reached 128K–200K sweet spot",
+    sweetSpotMissedTitle: "Below target sweet-spot context",
     compactions: (count) => `${count} compact`,
     protocolErrors: (count) => `${count} err`,
     decayVs: (pct, bucket) => `${pct} vs ${bucket}`,
@@ -134,7 +139,7 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
       `${turns} turns · ${calls} calls${errors > 0 ? ` · ${errors} proto err` : ""}`,
     timeSplitValue: (wall, model, overhead) =>
       `Wall ${wall} · Model ${model} · Agent ${overhead}`,
-    curveHeading: "128K–200K Context Depth Curve",
+    curveHeading: "Context Depth Curve",
     curveColumns: {
       bucket: "Bucket",
       tokenRange: "Token Range",
@@ -146,7 +151,7 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
 };
 
 const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
-  suiteLabel: `${AGENT_INTERACTION_SUITE} · Agent 交互`,
+  suiteLabel: "Agent 交互",
   columns: {
     taskStability: "任务 / 工具稳定",
     contextDepth: "上下文深度",
@@ -157,6 +162,7 @@ const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
   summaryTopLabels: {
     coldPrefill: "最高冷预填充",
     warmTtft: "最低热首字延迟",
+    longCtxDecode: "最高长上下文解码",
     cacheHit: "最高 KV 缓存命中",
     toolValid: "最高工具合法率",
   },
@@ -165,16 +171,18 @@ const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
     coldPrefill: "冷预填充",
     warmFeel: "热交互体感",
     longCtxDecode: "长上下文解码",
-    toolValid: "工具合法率",
+    toolStability: "工具稳定",
   },
   cells: {
     toolPrefix: "工具",
     cachePrefix: "缓存",
     ttftPrefix: "首字",
-    bridgeBadge: "bridge",
+    bridgeBadge: "桥接",
     bridgeTitle: "Responses 转 Chat 桥接协议（responses_to_chat_bridge）",
-    sweetSpotReached: "达标深度",
-    sweetSpotMissed: "未达目标",
+    sweetSpotReached: "甜点达标",
+    sweetSpotMissed: "未达甜点",
+    sweetSpotReachedTitle: "到达 128K–200K 甜点上下文",
+    sweetSpotMissedTitle: "未达到目标甜点上下文",
     compactions: (count) => `压缩 ${count}`,
     protocolErrors: (count) => `协议错 ${count}`,
     decayVs: (pct, bucket) => `${pct} 较 ${bucket}`,
@@ -212,7 +220,7 @@ const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
       `${turns} 轮 · ${calls} 次调用${errors > 0 ? ` · ${errors} 协议错` : ""}`,
     timeSplitValue: (wall, model, overhead) =>
       `总 ${wall} · 模型 ${model} · Agent ${overhead}`,
-    curveHeading: "128K–200K 上下文深度衰减曲线",
+    curveHeading: "上下文深度曲线",
     curveColumns: {
       bucket: "深度分桶",
       tokenRange: "Token 区间",

@@ -35,9 +35,10 @@ export function AgentDesktopHeaders({
         sort={sort}
         onSort={onSort}
         align="end"
-        className="w-32 pe-4"
+        compact
+        className="w-28 pe-3"
       />
-      <th className="w-28 whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
+      <th className="w-28 whitespace-nowrap py-inset-row-y pe-3 text-end font-normal tracking-[0.06em]">
         {cols.contextDepth}
       </th>
       <SortHeader
@@ -46,7 +47,8 @@ export function AgentDesktopHeaders({
         sort={sort}
         onSort={onSort}
         align="end"
-        className="w-28 pe-4"
+        compact
+        className="w-24 pe-3"
       />
       <SortHeader
         label={cols.warmFeel}
@@ -54,7 +56,8 @@ export function AgentDesktopHeaders({
         sort={sort}
         onSort={onSort}
         align="end"
-        className="w-28 pe-4"
+        compact
+        className="w-24 pe-3"
       />
       <SortHeader
         label={cols.longCtxDecode}
@@ -62,7 +65,8 @@ export function AgentDesktopHeaders({
         sort={sort}
         onSort={onSort}
         align="end"
-        className="min-w-32 pe-4"
+        compact
+        className="min-w-28 pe-3"
       />
       <SortHeader
         label={memoryLabel}
@@ -70,7 +74,8 @@ export function AgentDesktopHeaders({
         sort={sort}
         onSort={onSort}
         align="end"
-        className="w-28 pe-4"
+        compact
+        className="w-24 pe-3"
       />
     </>
   );
@@ -85,22 +90,22 @@ export function AgentDesktopRowCells({
 }) {
   return (
     <>
-      <td className="w-32 py-inset-nested pe-4 text-end align-top">
+      <td className="w-28 py-inset-nested pe-3 text-end align-top">
         <AgentTaskStabilityCell row={row} align="end" locale={locale} />
       </td>
-      <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+      <td className="w-28 py-inset-nested pe-3 text-end align-top">
         <AgentContextDepthCell row={row} align="end" locale={locale} />
       </td>
-      <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+      <td className="w-24 whitespace-nowrap py-inset-nested pe-3 text-end align-top">
         <AgentColdPrefillCell row={row} align="end" locale={locale} />
       </td>
-      <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+      <td className="w-24 whitespace-nowrap py-inset-nested pe-3 text-end align-top">
         <AgentWarmFeelCell row={row} align="end" locale={locale} />
       </td>
-      <td className="min-w-32 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+      <td className="min-w-28 whitespace-nowrap py-inset-nested pe-3 text-end align-top">
         <AgentLongCtxDecodeCell row={row} align="end" locale={locale} />
       </td>
-      <td className="w-28 whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+      <td className="w-24 whitespace-nowrap py-inset-nested pe-3 text-end align-top">
         <ResourceBlock row={row} locale={locale} />
       </td>
     </>

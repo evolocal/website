@@ -209,21 +209,27 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(headers).toContain("Long-Ctx Decode");
 
     const row0Text = $("tbody tr").eq(0).text();
-    expect(row0Text).toContain("dima");
-    expect(row0Text).not.toContain("bridge");
+    expect(row0Text).toContain("Dima");
+    expect(row0Text).not.toContain("Bridge");
     expect(row0Text).not.toContain("agent-interaction");
+    expect(row0Text).not.toContain("200K ctx");
     expect(row0Text).toContain("128K → 192K");
     expect(row0Text).toContain("200K");
+    expect(row0Text).toContain("Sweet spot");
+    expect(row0Text).toContain("1 compact");
     expect(row0Text).toContain("485");
     expect(row0Text).toContain("26.8s");
     expect(row0Text).toContain("820 ms");
     expect(row0Text).toContain("92.4%");
     expect(row0Text).toContain("95.5%");
-    expect(row0Text).toContain("-25.0% vs 128k");
+    expect(row0Text).toContain("-25.0% vs 128K");
+    // Context Depth cell uses text status cue instead of unlabeled 7px circular dot
+    expect($("tbody tr").eq(0).find("td").eq(3).find(".rounded-full").length).toBe(0);
 
     const row1Text = $("tbody tr").eq(1).text();
-    expect(row1Text).toContain("codex");
-    expect(row1Text).toContain("bridge");
+    expect(row1Text).toContain("Codex");
+    expect(row1Text).toContain("Bridge");
+    expect(row1Text).not.toContain("128K ctx");
     expect(row1Text).toContain("96K → 128K");
     expect(row1Text).toContain("128K");
 
@@ -231,8 +237,26 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(row2Text).toContain("Tool —");
     expect(row2Text).not.toMatch(/(?:Tool|Cache)\s*0/);
 
-    // Mobile cards render AgentMobileGrid
-    expect($("[data-agent-mobile-grid='true']").length).toBe(3);
+    // Mobile cards replace the generic 3-item grid with a single 6-item AgentMobileGrid (zero duplication)
+    const mobileGrids = $("[data-agent-mobile-grid='true']");
+    expect(mobileGrids.length).toBe(3);
+    expect($("ul dl").length).toBe(3);
+    const mobile0Labels = mobileGrids
+      .eq(0)
+      .find("dt")
+      .map((_, el) => $(el).text().trim())
+      .get();
+    expect(mobile0Labels).toEqual([
+      "Context Depth",
+      "Cold Prefill",
+      "Warm Feel",
+      "Long-Ctx Decode",
+      "Tool Stability",
+      "RAM / VRAM",
+    ]);
+    const mobile0Text = mobileGrids.eq(0).text();
+    expect(mobile0Text.match(/820 ms/g)?.length).toBe(1);
+    expect(mobile0Text.match(/42\.3/g)?.length).toBe(1);
 
     // All-suites mode keeps standard headers while displaying agent badges & suite tag
     const $all = load(
@@ -250,12 +274,72 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       ),
     );
     expect($all("thead th").map((_, el) => $all(el).text().trim()).get()).not.toContain("Cold Prefill");
-    expect($all("tbody").text()).toContain("codex");
-    expect($all("tbody").text()).toContain("bridge");
+    expect($all("tbody").text()).toContain("Codex");
+    expect($all("tbody").text()).toContain("Bridge");
     expect($all("tbody").text()).toContain("agent-interaction");
+    expect($all("tbody").text()).not.toContain("128K ctx");
+
+    // Chinese locale: localized Bridge badge, sweet-spot cue, uppercase decay, atomic protocol error & model group copy
+    const codexSameModel = officialToRow(
+      makeOfficial({
+        id: "ag-codex-same",
+        artifact_id: "model-dima",
+        model_title: "Model Agent 1",
+        agent_id: "codex",
+        agent_metrics: makeMetrics({
+          agent_id: "codex",
+          protocol_mode: "responses_to_chat_bridge",
+          sweet_spot_reached: false,
+          protocol_errors: 2,
+          compaction_count: 1,
+        }),
+      }),
+      hw,
+    );
+    const $zhGrouped = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([dimaRow, codexSameModel], "model"),
+          groupBy: "model",
+          showRank: true,
+          sort: { key: "cold_prefill", dir: "desc" },
+          onSort: () => {},
+          suite: AGENT_INTERACTION_SUITE,
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($zhGrouped("tbody").text()).toContain("另有 1 个实测配置");
+    expect($zhGrouped("tbody").text()).not.toContain("硬件 / 引擎配置");
+    expect($zhGrouped("tbody").text()).toContain("甜点达标");
+    expect($zhGrouped("tbody").text()).toContain("-25.0% 较 128K");
+
+    const $zhFlat = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([codexSameModel], "none"),
+          groupBy: "none",
+          showRank: false,
+          sort: { key: "cold_prefill", dir: "desc" },
+          onSort: () => {},
+          suite: AGENT_INTERACTION_SUITE,
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($zhFlat("tbody").text()).toContain("Codex");
+    expect($zhFlat("tbody").text()).toContain("桥接");
+    expect($zhFlat("tbody").text()).not.toContain("bridge");
+    expect($zhFlat("tbody").text()).toContain("未达甜点");
+    expect($zhFlat("tbody").text()).toContain("压缩 1");
+    expect($zhFlat("tbody").text()).toContain("协议错 2");
+    expect($zhFlat("tbody span.whitespace-nowrap").filter((_, el) => $zhFlat(el).text().trim() === "协议错 2").length).toBe(1);
+    expect($zhFlat("[data-agent-mobile-grid='true']").text()).toContain("协议错 2");
   });
 
-  it("renders Agent telemetry & 128K-200K Context Depth Curve table in Row Detail (EN & ZH)", () => {
+  it("renders Agent telemetry & Context Depth Curve table in Row Detail (EN & ZH)", () => {
     const enDetailHtml = renderToStaticMarkup(
       createElement(BenchmarkRowDetail, {
         row: dimaRow,
@@ -268,13 +352,17 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     const $en = load(enDetailHtml);
     expect($en("[data-agent-row-detail='true']").length).toBe(1);
     expect($en("[data-agent-decode-curve='true']").length).toBe(1);
-    expect($en.text()).toContain("Dima (dima) · 0.4.2");
+    expect($en.text()).toContain("Dima · 0.4.2");
+    expect($en.text()).not.toContain("Dima (dima)");
     expect($en.text()).toContain("Native Chat");
     expect($en.text()).toContain("97.1%");
     expect($en.text()).toContain("Wall 156s · Model 132s · Agent 24.3s");
+    expect($en.text()).toContain("Context Depth Curve");
+    expect($en.text()).not.toContain("128K–200K Context Depth Curve");
     expect($en("[data-agent-decode-curve='true'] tbody tr").length).toBe(2);
-    expect($en("[data-agent-decode-curve='true']").text()).toContain("128k");
-    expect($en("[data-agent-decode-curve='true']").text()).toContain("160k");
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("128K");
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("160K");
+    expect($en("[data-agent-decode-curve='true']").text()).not.toContain("128k");
     expect($en("[data-agent-decode-curve='true']").text()).toContain("48.0");
     expect($en("[data-agent-decode-curve='true']").text()).toContain("36.0");
 
@@ -289,8 +377,12 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       ),
     );
     expect($zh.text()).toContain("Agent 交互指标明细");
+    expect($zh.text()).toContain("Codex · 0.9.0");
+    expect($zh.text()).not.toContain("Codex (codex)");
     expect($zh.text()).toContain("Responses→Chat 桥接");
-    expect($zh.text()).toContain("128K–200K 上下文深度衰减曲线");
+    expect($zh.text()).toContain("上下文深度曲线");
+    expect($zh.text()).not.toContain("128K–200K 上下文深度衰减曲线");
+    expect($zh("[data-agent-decode-curve='true']").text()).toContain("96K");
   });
 
   it("filters by agent and contextTier, sorts by all agent sort keys with nulls last, and roundtrips URL state", () => {
@@ -366,8 +458,35 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       }),
     );
     expect(CJK_RE.test(toolbarHtml)).toBe(false);
+    expect(toolbarHtml).toContain("Agent Interaction");
+    expect(toolbarHtml).not.toContain("agent-interaction · Agent Interaction");
     expect(toolbarHtml).toContain("Agent: Codex");
     expect(toolbarHtml).toContain("Context: 128K");
+
+    const zhToolbarHtml = renderToStaticMarkup(
+      createElement(BenchmarksToolbar, {
+        state: {
+          ...DEFAULT_VIEW_STATE,
+          suite: AGENT_INTERACTION_SUITE,
+          agent: "codex",
+          contextTier: "131072",
+          sort: "cold_prefill",
+        },
+        onChange: () => {},
+        onSort: () => {},
+        hardwareOptions: [],
+        engineOptions: [],
+        quantOptions: [],
+        suiteOptions: [{ key: AGENT_INTERACTION_SUITE, label: AGENT_INTERACTION_SUITE, count: 3 }],
+        agentOptions: agentFacetOptions(all, true),
+        contextTierOptions: contextTierFacetOptions(all, true),
+        hasFilters: true,
+        onResetFilters: () => {},
+        locale: "zh",
+      }),
+    );
+    expect(zhToolbarHtml).toContain("Agent 交互");
+    expect(zhToolbarHtml).not.toContain("agent-interaction · Agent 交互");
   });
 
   it("renders AgentInlineSummary on SubmissionCard in My Space", () => {
@@ -415,7 +534,7 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     );
     expect(CJK_RE.test(cardHtml)).toBe(false);
     expect(cardHtml).toContain("Agent Interaction");
-    expect(cardHtml).toContain("dima");
+    expect(cardHtml).toContain("Dima");
     expect(cardHtml).toContain("200K");
     expect(cardHtml).toContain("92.4%");
   });

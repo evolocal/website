@@ -38,7 +38,7 @@ export function AgentRowDetailSection({
     {
       key: "agent",
       label: d.agentVersionLabel,
-      value: `${formatAgentName(metrics.agent_id)} (${metrics.agent_id}) · ${metrics.agent_version}`,
+      value: `${formatAgentName(metrics.agent_id)} · ${metrics.agent_version}`,
       mono: true,
     },
     {
@@ -53,7 +53,9 @@ export function AgentRowDetailSection({
       key: "scenario",
       label: d.scenarioTierLabel,
       value: `${metrics.scenario_id} · ${tier}`,
-      hint: metrics.sweet_spot_reached ? t.cells.sweetSpotReached : t.cells.sweetSpotMissed,
+      hint: metrics.sweet_spot_reached
+        ? t.cells.sweetSpotReachedTitle
+        : t.cells.sweetSpotMissedTitle,
       mono: true,
     },
     {
@@ -156,7 +158,7 @@ export function AgentRowDetailSection({
                 {metrics.decode_curve.map((point) => (
                   <tr key={`${point.bucket}-${point.min_tokens}`} className="border-b border-rule last:border-b-0">
                     <td className="whitespace-nowrap py-inset-row-compact-y ps-1 pe-4 text-ink">
-                      {point.bucket}
+                      {point.bucket.toUpperCase()}
                     </td>
                     <td className="whitespace-nowrap py-inset-row-compact-y pe-4 text-ink-2">
                       {formatCompactTokens(point.min_tokens)}–{formatCompactTokens(point.max_tokens)}

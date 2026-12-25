@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import { AGENT_INTERACTION_SUITE } from "@/modules/community/suites";
 import { OS_OPS_SUITE, type OsOpsKey } from "@/modules/community/os-ops";
 
@@ -11,7 +12,7 @@ export interface BenchmarksOsOpsMessages {
 const EN_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
   suiteLabels: {
     [OS_OPS_SUITE]: "zh-os-ops · OS Ops",
-    [AGENT_INTERACTION_SUITE]: "agent-interaction · Agent Interaction",
+    [AGENT_INTERACTION_SUITE]: getBenchmarksAgentInteractionMessages("en").suiteLabel,
   },
   summaryTopLabels: {
     os_windows: "Top Windows",
@@ -24,7 +25,7 @@ const EN_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
 const ZH_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
   suiteLabels: {
     [OS_OPS_SUITE]: "zh-os-ops · 系统运维",
-    [AGENT_INTERACTION_SUITE]: "agent-interaction · Agent 交互",
+    [AGENT_INTERACTION_SUITE]: getBenchmarksAgentInteractionMessages("zh").suiteLabel,
   },
   summaryTopLabels: {
     os_windows: "Windows 最高通过率",

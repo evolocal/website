@@ -13,6 +13,7 @@ import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import {
   isUnknownHardware,
   type BenchmarkRow,
@@ -205,7 +206,10 @@ export function HardwareBlock({
   showSuiteTag?: boolean;
   locale?: Locale;
 }) {
-  const context = formatContext(row.contextSize);
+  const context =
+    row.suite === AGENT_INTERACTION_SUITE && row.agentMetrics
+      ? null
+      : formatContext(row.contextSize);
   const messages = getBenchmarksMessages(locale);
   const t = messages.cells;
   const unknownHardware = isUnknownHardware(row.hardwareKey, row.hardwareLabel);

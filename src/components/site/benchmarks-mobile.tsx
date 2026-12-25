@@ -18,6 +18,7 @@ import {
   formatGroupHeadingLabel,
   formatRank,
   getColumnLabels,
+  hasAgentVariants,
   hiddenCount,
   isDimensionGroup,
   rankClass,
@@ -108,6 +109,7 @@ export function MobileCards({
 }) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.table;
+  const labels = getColumnLabels(kind, locale);
   const dimension = isDimensionGroup(groupBy);
   return (
     <ul className="border-y border-ink @min-[64rem]:hidden">
@@ -132,6 +134,9 @@ export function MobileCards({
                 const sameModel = groupBy === "model" && rowIdx > 0;
                 const detailOpen = openDetails?.has(row.key) ?? false;
                 const detailId = `${tableId ?? "mobile"}-m-${groupIdx}-${rowIdx}`;
+                const useAgentMobileGrid =
+                  Boolean(row.agentMetrics) &&
+                  (agentMode || row.suite === AGENT_INTERACTION_SUITE);
                 return (
                   <li
                     key={row.key}
@@ -173,16 +178,22 @@ export function MobileCards({
                         </div>
                       </div>
 
-                      <SecondaryMetrics row={row} kind={kind} locale={locale} />
-                      <OsMobileGrid
-                        scores={row.categoryScores}
-                        showEmpty={row.suite === OS_OPS_SUITE}
-                      />
-                      <AgentMobileGrid
-                        row={row}
-                        showEmpty={row.suite === AGENT_INTERACTION_SUITE}
-                        locale={locale}
-                      />
+                      {useAgentMobileGrid ? (
+                        <AgentMobileGrid
+                          row={row}
+                          memoryLabel={labels.memory}
+                          memoryNode={<ResourceBlock row={row} locale={locale} />}
+                          locale={locale}
+                        />
+                      ) : (
+                        <>
+                          <SecondaryMetrics row={row} kind={kind} locale={locale} />
+                          <OsMobileGrid
+                            scores={row.categoryScores}
+                            showEmpty={row.suite === OS_OPS_SUITE}
+                          />
+                        </>
+                      )}
 
                       <div className="mt-rel-group space-y-rel-tight border-t border-rule pt-rel-tight">
                         <div className="min-w-0">
@@ -245,6 +256,7 @@ export function MobileCards({
                 count={hidden}
                 expanded={open}
                 groupBy={groupBy}
+                agentVariant={hasAgentVariants(group, agentMode)}
                 onToggle={() => onToggle(group.key)}
                 locale={locale}
               />

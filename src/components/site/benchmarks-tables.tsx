@@ -27,6 +27,7 @@ import {
   formatGroupHeadingLabel,
   formatRank,
   getColumnLabels,
+  hasAgentVariants,
   hiddenCount,
   isDimensionGroup,
   rankClass,
@@ -114,16 +115,24 @@ function DesktopTable({
         <thead>
           <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.12em] text-ink-3">
             {rankColumn && (
-              <th className="w-10 whitespace-nowrap py-inset-row-y ps-1 pe-3 text-end font-normal">
+              <th
+                className={
+                  agentMode
+                    ? "w-8 whitespace-nowrap py-inset-row-y ps-1 pe-2 text-end font-normal"
+                    : "w-10 whitespace-nowrap py-inset-row-y ps-1 pe-3 text-end font-normal"
+                }
+              >
                 #
               </th>
             )}
             <th
-              className={`whitespace-nowrap py-inset-row-y pe-4 text-start font-normal ${rankColumn ? "" : "ps-1"}`}
+              className={`whitespace-nowrap py-inset-row-y ${agentMode ? "pe-3 tracking-[0.06em]" : "pe-4"} text-start font-normal ${rankColumn ? "" : "ps-1"}`}
             >
               {t.modelAuthor}
             </th>
-            <th className="whitespace-nowrap py-inset-row-y pe-4 text-start font-normal">
+            <th
+              className={`whitespace-nowrap py-inset-row-y ${agentMode ? "pe-3 tracking-[0.06em]" : "pe-4"} text-start font-normal`}
+            >
               {t.hardwareEngine}
             </th>
             {agentMode ? (
@@ -187,9 +196,24 @@ function DesktopTable({
               sort={sort}
               onSort={onSort}
               align="end"
-              className={kind === "submissions" ? "w-44 pe-4" : "w-28 pe-4"}
+              compact={agentMode}
+              className={
+                agentMode
+                  ? kind === "submissions"
+                    ? "w-36 pe-2"
+                    : "w-24 pe-2"
+                  : kind === "submissions"
+                    ? "w-44 pe-4"
+                    : "w-28 pe-4"
+              }
             />
-            <th className="w-10 whitespace-nowrap py-inset-row-y ps-1 pe-1 text-end font-normal">
+            <th
+              className={
+                agentMode
+                  ? "w-24 whitespace-nowrap py-inset-row-y ps-1 pe-0 text-end font-normal"
+                  : "w-10 whitespace-nowrap py-inset-row-y ps-1 pe-1 text-end font-normal"
+              }
+            >
               <span className="sr-only">{t.detailsColumn}</span>
             </th>
           </tr>
@@ -235,7 +259,7 @@ function DesktopTable({
                       >
                         {rankColumn && (
                           <td
-                            className={`whitespace-nowrap py-inset-nested ps-1 pe-3 text-end align-top font-mono text-xs tabular-nums ${
+                            className={`whitespace-nowrap py-inset-nested ps-1 ${agentMode ? "pe-2" : "pe-3"} text-end align-top font-mono text-xs tabular-nums ${
                               rank !== null ? rankClass(rank) : ""
                             }`}
                           >
@@ -243,7 +267,7 @@ function DesktopTable({
                           </td>
                         )}
                         <td
-                          className={`min-w-[220px] py-inset-nested pe-4 text-start align-top ${rankColumn ? "" : "ps-1"}`}
+                          className={`${agentMode ? "min-w-[176px] pe-3" : "min-w-[220px] pe-4"} py-inset-nested text-start align-top ${rankColumn ? "" : "ps-1"}`}
                         >
                           {sameModel ? (
                             <span className="ps-4 font-mono text-[11px] text-ink-3">
@@ -257,12 +281,15 @@ function DesktopTable({
                               count={hidden}
                               expanded={open}
                               groupBy={groupBy}
+                              agentVariant={hasAgentVariants(group, agentMode)}
                               onToggle={() => onToggle(group.key)}
                               locale={locale}
                             />
                           )}
                         </td>
-                        <td className="min-w-[180px] py-inset-nested pe-4 text-start align-top">
+                        <td
+                          className={`${agentMode ? "min-w-[152px] pe-3" : "min-w-[180px] pe-4"} py-inset-nested text-start align-top`}
+                        >
                           <HardwareBlock row={row} showSuiteTag={!osOpsMode && !agentMode} locale={locale} />
                         </td>
                         {agentMode ? (
@@ -295,10 +322,14 @@ function DesktopTable({
                             </td>
                           </>
                         )}
-                        <td className="whitespace-nowrap py-inset-nested pe-4 text-end align-top">
+                        <td
+                          className={`whitespace-nowrap py-inset-nested ${agentMode ? "pe-2" : "pe-4"} text-end align-top`}
+                        >
                           <TrailingBlock row={row} kind={kind} align="end" locale={locale} />
                         </td>
-                        <td className="w-28 whitespace-nowrap py-inset-nested ps-1 pe-1 text-end align-top">
+                        <td
+                          className={`${agentMode ? "w-24 ps-1 pe-0" : "w-28 ps-1 pe-1"} whitespace-nowrap py-inset-nested text-end align-top`}
+                        >
                           <div className="inline-flex items-center justify-end gap-1">
                             <BenchmarkQuickLaunchActions row={row} locale={locale} />
                             <IconButton
