@@ -21,6 +21,8 @@ const DASH = <span className="font-mono text-xs text-ink-3">—</span>;
 export const AGENT_LOGO_SRC: Readonly<Record<string, string>> = {
   dima: "/images/agents/dima.svg",
   codex: "/images/agents/codex.svg",
+  pi: "/images/agents/pi.svg",
+  dsh: "/images/agents/dsh.svg",
 };
 
 export function resolveAgentLogoSrc(agentId: string | null | undefined): string | null {

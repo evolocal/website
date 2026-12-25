@@ -568,15 +568,21 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($card('img[src="/images/agents/dima.svg"][aria-hidden="true"]').length).toBe(1);
   });
 
-  it("resolves display-only official logos for Dima and Codex without interactive links", () => {
+  it("resolves display-only official logos for Dima, Codex, Pi, and DSH without interactive links", () => {
     expect(AGENT_LOGO_SRC).toEqual({
       dima: "/images/agents/dima.svg",
       codex: "/images/agents/codex.svg",
+      pi: "/images/agents/pi.svg",
+      dsh: "/images/agents/dsh.svg",
     });
     expect(resolveAgentLogoSrc("dima")).toBe("/images/agents/dima.svg");
     expect(resolveAgentLogoSrc("codex")).toBe("/images/agents/codex.svg");
+    expect(resolveAgentLogoSrc("pi")).toBe("/images/agents/pi.svg");
+    expect(resolveAgentLogoSrc("dsh")).toBe("/images/agents/dsh.svg");
     expect(resolveAgentLogoSrc(" Dima ")).toBe("/images/agents/dima.svg");
     expect(resolveAgentLogoSrc("CODEX")).toBe("/images/agents/codex.svg");
+    expect(resolveAgentLogoSrc(" PI ")).toBe("/images/agents/pi.svg");
+    expect(resolveAgentLogoSrc("Dsh")).toBe("/images/agents/dsh.svg");
     expect(resolveAgentLogoSrc("unknown")).toBeNull();
     expect(resolveAgentLogoSrc("")).toBeNull();
     expect(resolveAgentLogoSrc(null)).toBeNull();
@@ -664,7 +670,9 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(formatAgentName("   ")).toBe("");
     expect(formatAgentName("toString")).toBe("toString");
 
-    for (const id of ["pi", "dsh", "ext-agent", "acme.agent_v2"]) {
+    expect(resolveAgentLogoSrc("pi")).toBe("/images/agents/pi.svg");
+    expect(resolveAgentLogoSrc("dsh")).toBe("/images/agents/dsh.svg");
+    for (const id of ["ext-agent", "acme.agent_v2"]) {
       expect(resolveAgentLogoSrc(id)).toBeNull();
       expect(renderToStaticMarkup(createElement(AgentLogo, { agentId: id }))).toBe("");
     }
@@ -672,10 +680,10 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       renderToStaticMarkup(createElement(AgentIdentityBadges, { agentId: "   ", locale: "en" })),
     ).toBe("");
 
-    for (const [id, label] of [
-      ["pi", "Pi"],
-      ["dsh", "DSH"],
-      ["ext-agent", "ext-agent"],
+    for (const [id, label, expectedLogo] of [
+      ["pi", "Pi", "/images/agents/pi.svg"],
+      ["dsh", "DSH", "/images/agents/dsh.svg"],
+      ["ext-agent", "ext-agent", null],
     ] as const) {
       const $badge = load(
         renderToStaticMarkup(
@@ -686,7 +694,11 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
           }),
         ),
       );
-      expect($badge("img").length).toBe(0);
+      if (expectedLogo) {
+        expect($badge(`img[src="${expectedLogo}"][aria-hidden="true"]`).length).toBe(1);
+      } else {
+        expect($badge("img").length).toBe(0);
+      }
       expect($badge("a, button").length).toBe(0);
       expect($badge.text()).toContain(label);
       if (id === "ext-agent") {
@@ -703,7 +715,11 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
           }),
         ),
       );
-      expect($detail("img").length).toBe(0);
+      if (expectedLogo) {
+        expect($detail(`img[src="${expectedLogo}"][aria-hidden="true"]`).length).toBe(1);
+      } else {
+        expect($detail("img").length).toBe(0);
+      }
       expect($detail("a").length).toBe(0);
       expect($detail.text()).toContain(`${label} · 1.2.3`);
     }
@@ -763,7 +779,9 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($table("tbody").text()).toContain("Pi");
     expect($table("tbody").text()).toContain("DSH");
     expect($table("tbody").text()).toContain("ext-agent");
-    expect($table("tbody img").length).toBe(0);
+    expect($table('tbody img[src="/images/agents/pi.svg"]').length).toBe(1);
+    expect($table('tbody img[src="/images/agents/dsh.svg"]').length).toBe(1);
+    expect($table("tbody img").length).toBe(2);
 
     const presentOnly = agentFacetOptions([...dynRows, { agentId: null }, { agentId: "   " }], false);
     expect(presentOnly).toEqual([
