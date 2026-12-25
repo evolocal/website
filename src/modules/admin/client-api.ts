@@ -1,5 +1,6 @@
 "use client";
 
+import { createLogger, serializeError } from "@/lib/logger";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type { SubmissionStatus, UserTrustLevel } from "@/modules/community/contracts";
 import type { FeedItemStatus } from "@/modules/content/contracts";
@@ -16,6 +17,8 @@ import type {
   DashboardResponse,
   SourceRef,
 } from "./client-types";
+
+const logger = createLogger("admin:client-api");
 
 export class AdminApiError extends Error {
   status: number;
@@ -101,7 +104,10 @@ export async function checkAmIAdmin(): Promise<boolean> {
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData.session) return false;
   const { data, error } = await client.rpc("am_i_admin");
-  if (error) return false;
+  if (error) {
+    logger.error("admin_check_rpc_failed", { error: serializeError(error) });
+    return false;
+  }
   return data === true;
 }
 

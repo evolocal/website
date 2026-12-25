@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 
 import { feedItems, ingestRuns, sources, type Database } from "@/db";
+import { createLogger, serializeError } from "@/lib/logger";
 import type { FeedItemStatus } from "@/modules/content/contracts";
 import { toSearchField } from "@/modules/search/tokenize";
 
@@ -27,6 +28,7 @@ const EXCERPT_LENGTH = 400;
 const DEFAULT_CONCURRENCY = 4;
 const INSERT_BATCH_SIZE = 200;
 const FIRST_RUN_LOOKBACK_DAYS = 10;
+const logger = createLogger("ingest:run");
 
 function lookbackDaysFor(source: SourceRow, now: Date): number {
   if (!source.lastFetchedAt) return FIRST_RUN_LOOKBACK_DAYS;
@@ -267,11 +269,13 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
     summary.starsRefreshed = stars.refreshed;
     if (stars.error) summary.errors.push({ source: "GitHub 星标刷新", message: stars.error });
 
+    const finishedAt = new Date();
+    const status = summary.sourcesOk > 0 ? "ok" : "error";
     await db
       .update(ingestRuns)
       .set({
-        status: summary.sourcesOk > 0 ? "ok" : "error",
-        finishedAt: new Date(),
+        status,
+        finishedAt,
         error: summary.errors.length > 0 ? summary.errors.map((e) => `${e.source}: ${e.message}`).join("\n") : null,
         stats: {
           sourceCount: summary.sourceCount,
@@ -286,7 +290,37 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
         },
       })
       .where(eq(ingestRuns.id, run.id));
+
+    const elapsedMs = finishedAt.getTime() - startedAt.getTime();
+    const failedSources = summary.errors.map((e) => e.source);
+    const runFields = {
+      run_id: run.id,
+      trigger: options.trigger,
+      sources_ok: summary.sourcesOk,
+      source_count: summary.sourceCount,
+      failed_sources: failedSources,
+      fetched: summary.fetched,
+      inserted: summary.inserted,
+      stars_refreshed: summary.starsRefreshed,
+      elapsed_ms: elapsedMs,
+    };
+    if (status === "error") {
+      logger.error("ingest_run_failed", runFields);
+    } else if (summary.errors.length > 0 || summary.sourcesOk < summary.sourceCount) {
+      logger.warn("ingest_run_partial_failure", runFields);
+    } else {
+      logger.info("ingest_run_completed", runFields);
+    }
   } catch (error) {
+    logger.error("ingest_run_failed", {
+      run_id: run.id,
+      trigger: options.trigger,
+      sources_ok: summary.sourcesOk,
+      source_count: summary.sourceCount,
+      failed_sources: summary.errors.map((e) => e.source),
+      elapsed_ms: Date.now() - startedAt.getTime(),
+      error: serializeError(error),
+    });
     await db
       .update(ingestRuns)
       .set({ status: "error", finishedAt: new Date(), error: errorMessage(error) })

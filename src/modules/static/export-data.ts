@@ -166,7 +166,11 @@ export async function exportStaticArtifacts(
   db: Database,
   publicDir: string,
   siteUrl = SITE_URL,
-  options: { noindex?: boolean; benchmarks?: AgentBenchmarkRecord[] } = {},
+  options: {
+    noindex?: boolean;
+    benchmarks?: AgentBenchmarkRecord[];
+    strictOfficialCatalog?: boolean;
+  } = {},
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
   const [toolRows, blogPostsEn, blogPostsZh, feedRows, fingerprint, officialCatalog] = await Promise.all([
@@ -224,7 +228,9 @@ export async function exportStaticArtifacts(
       .where(approvedItem)
       .orderBy(...newestFirst),
     computePublicContentHash(db),
-    options.benchmarks ? Promise.resolve(null) : fetchOfficialCatalogData(),
+    options.benchmarks
+      ? Promise.resolve(null)
+      : fetchOfficialCatalogData({ strict: options.strictOfficialCatalog }),
   ]);
 
   const toolFacets: ToolFacets = {

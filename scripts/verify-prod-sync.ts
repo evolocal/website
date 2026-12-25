@@ -3,8 +3,8 @@ import "./load-env";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { Client } from "pg";
-import { z } from "zod";
 
+import { createLogger, serializeError } from "../src/lib/logger";
 import { loadSeedBundle } from "../src/modules/content/seed-runner";
 import {
   AGGREGATE_PROJECTIONS,
@@ -21,64 +21,24 @@ import {
   verifyDrizzleJournalParity,
   verifyEdgeFunctionManifest,
   type DrizzleMigrationRecord,
-  type RemoteEdgeFunction,
-  type SeedSourceComparable,
-  type SeedToolComparable,
 } from "./lib/supabase-sync";
+import {
+  dbMigrationRowSchema,
+  parseDbSourceRow,
+  parseDbToolRow,
+  parseRemoteEdgeFunctions,
+} from "./lib/verify-prod-sync-schemas";
 
 const HTTP_TIMEOUT_MS = 15_000;
 const DB_CONNECTION_TIMEOUT_MS = 10_000;
 const DB_STATEMENT_TIMEOUT_MS = 15_000;
+const logger = createLogger("script:verify-prod-sync");
 
 export interface VerifyProdSyncOptions {
   readonly checkManifest: boolean;
   readonly live: boolean;
   readonly requireSupabaseToken: boolean;
 }
-
-const remoteEdgeFunctionSchema = z.object({
-  slug: z.string().min(1),
-  status: z.string(),
-  verify_jwt: z.boolean(),
-  updated_at: z.union([z.number(), z.string()]),
-  version: z.number().optional(),
-});
-
-const remoteEdgeFunctionsSchema = z.array(remoteEdgeFunctionSchema);
-
-const dbMigrationRowSchema = z.object({
-  hash: z.string(),
-});
-
-const dbToolRowSchema = z.object({
-  slug: z.string(),
-  name: z.string(),
-  tagline: z.string(),
-  summary: z.string(),
-  best_for: z.string(),
-  highlights: z.array(z.string()).nullable().optional(),
-  category: z.string(),
-  platforms: z.array(z.string()).nullable().optional(),
-  license: z.string(),
-  is_open_source: z.boolean(),
-  pricing: z.string(),
-  hardware: z.string(),
-  hardware_note: z.string().nullable(),
-  website_url: z.string(),
-  repo_url: z.string().nullable(),
-  repo_full_name: z.string().nullable(),
-  docs_url: z.string().nullable(),
-  featured: z.boolean(),
-  published: z.boolean(),
-  verified_at: z.union([z.date(), z.string(), z.null()]),
-});
-
-const dbSourceRowSchema = z.object({
-  name: z.string().optional(),
-  type: z.string(),
-  url: z.string().nullable(),
-  query: z.string().nullable(),
-});
 
 export function parseVerifyProdSyncArgs(argv: readonly string[]): VerifyProdSyncOptions {
   let checkManifest = false;
@@ -106,25 +66,16 @@ export function parseVerifyProdSyncArgs(argv: readonly string[]): VerifyProdSync
   return { checkManifest, live, requireSupabaseToken };
 }
 
-function normalizeRemoteTimestampMs(raw: number | string): number {
-  if (typeof raw === "number") return raw;
-  const parsed = Date.parse(raw);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-}
-
-function parseRemoteEdgeFunctions(raw: unknown): RemoteEdgeFunction[] {
-  const parsed = remoteEdgeFunctionsSchema.safeParse(raw);
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new Error(`Unexpected Supabase Management API response shape: ${detail}`);
-  }
-  return parsed.data.map((fn) => ({
-    slug: fn.slug,
-    status: fn.status,
-    verify_jwt: fn.verify_jwt,
-    updated_at: normalizeRemoteTimestampMs(fn.updated_at),
-    version: fn.version,
-  }));
+function fetchWithTimeout(
+  url: string,
+  init: Omit<RequestInit, "signal">,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = HTTP_TIMEOUT_MS,
+): Promise<Response> {
+  return fetchImpl(url, {
+    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | undefined {
@@ -134,7 +85,8 @@ function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | unde
       cwd: rootDir,
       encoding: "utf8",
     }).trim();
-  } catch {
+  } catch (error) {
+    logger.warn("verify_git_metadata_unavailable", { error: serializeError(error) });
     console.log(
       "::warning title=Git metadata unavailable::Unable to inspect git history; skipping Edge Function commit-timestamp comparison.",
     );
@@ -142,6 +94,7 @@ function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | unde
   }
 
   if (isShallow !== "false") {
+    logger.warn("verify_git_shallow_repository");
     console.log(
       "::warning title=Shallow git repository::Skipping Edge Function commit-timestamp comparison (use fetch-depth: 0 to enable); existence, ACTIVE status, and verify_jwt are still checked.",
     );
@@ -167,8 +120,11 @@ function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | unde
       if (Number.isFinite(seconds) && seconds > 0) {
         timestamps[entry.slug] = seconds * 1000;
       }
-    } catch {
-      // Skip timestamp check for this function if git log cannot resolve its path.
+    } catch (error) {
+      logger.warn("verify_git_commit_lookup_failed", {
+        slug: entry.slug,
+        error: serializeError(error),
+      });
     }
   }
   return timestamps;
@@ -181,6 +137,7 @@ async function checkDatabaseParity(
 ): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
+    logger.error("verify_db_missing_url");
     failures.push("Missing DATABASE_URL for live database drift check");
     return;
   }
@@ -207,6 +164,11 @@ async function checkDatabaseParity(
       const appliedHashes = migRes.rows.map((row) => dbMigrationRowSchema.parse(row).hash);
       const migrationReport = evaluateMigrationDrift(expectedMigrations, appliedHashes);
       if (!migrationReport.ok) {
+        logger.error("verify_db_migrations_drift", {
+          applied_count: migrationReport.appliedCount,
+          expected_count: migrationReport.expectedCount,
+          missing_tags: migrationReport.missingTags,
+        });
         failures.push(
           `Database migrations out of date (applied=${migrationReport.appliedCount}, expected=${migrationReport.expectedCount}, missing: ${migrationReport.missingTags.join(", ")})`,
         );
@@ -216,35 +178,8 @@ async function checkDatabaseParity(
         );
       }
 
-      const dbTools: SeedToolComparable[] = toolsRes.rows.map((row) => {
-        const parsed = dbToolRowSchema.parse(row);
-        return {
-          slug: parsed.slug,
-          name: parsed.name,
-          tagline: parsed.tagline,
-          summary: parsed.summary,
-          bestFor: parsed.best_for,
-          highlights: parsed.highlights ?? [],
-          category: parsed.category,
-          platforms: parsed.platforms ?? [],
-          license: parsed.license,
-          isOpenSource: parsed.is_open_source,
-          pricing: parsed.pricing,
-          hardware: parsed.hardware,
-          hardwareNote: parsed.hardware_note,
-          websiteUrl: parsed.website_url,
-          repoUrl: parsed.repo_url,
-          repoFullName: parsed.repo_full_name,
-          docsUrl: parsed.docs_url,
-          featured: parsed.featured,
-          published: parsed.published,
-          verifiedAt: parsed.verified_at,
-        };
-      });
-
-      const dbSources: SeedSourceComparable[] = sourcesRes.rows.map((row) =>
-        dbSourceRowSchema.parse(row),
-      );
+      const dbTools = toolsRes.rows.map(parseDbToolRow);
+      const dbSources = sourcesRes.rows.map(parseDbSourceRow);
       const seedReport = evaluateSeedDrift(localSeed, dbTools, dbSources);
 
       if (seedReport.extraDbToolSlugs.length > 0) {
@@ -253,6 +188,11 @@ async function checkDatabaseParity(
         );
       }
       if (!seedReport.ok) {
+        logger.error("verify_db_seed_drift", {
+          missing_tool_slugs: seedReport.missingToolSlugs,
+          drifted_tools: seedReport.driftedTools,
+          missing_source_keys: seedReport.missingSourceKeys,
+        });
         if (seedReport.missingToolSlugs.length > 0) {
           failures.push(`Missing seed tools in DB: ${seedReport.missingToolSlugs.join(", ")}`);
         }
@@ -271,7 +211,9 @@ async function checkDatabaseParity(
         );
       }
     } finally {
-      await client.query("ROLLBACK").catch(() => undefined);
+      await client.query("ROLLBACK").catch((error) => {
+        logger.warn("verify_db_rollback_failed", { error: serializeError(error) });
+      });
     }
   } finally {
     await client.end();
@@ -286,8 +228,10 @@ async function checkEdgeFunctionManagementParity(
   const token = process.env.SUPABASE_ACCESS_TOKEN?.trim() ?? "";
   if (!token) {
     if (requireSupabaseToken) {
+      logger.error("verify_management_token_missing", { required: true });
       failures.push("Missing SUPABASE_ACCESS_TOKEN (--require-supabase-token is enabled)");
     } else {
+      logger.warn("verify_management_token_missing", { required: false });
       console.log(
         "::warning title=SUPABASE_ACCESS_TOKEN missing::Skipping Supabase Management API Edge Function parity check; DB, seed, and live HTTP smoke checks still run.",
       );
@@ -300,14 +244,19 @@ async function checkEdgeFunctionManagementParity(
     process.env.SUPABASE_PROJECT_REF,
   );
   const url = `https://api.supabase.com/v1/projects/${projectRef}/functions`;
-  const response = await fetch(url, {
+  const startedAt = Date.now();
+  const response = await fetchWithTimeout(url, {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
     },
-    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
   });
   if (!response.ok) {
+    logger.error("verify_management_api_failed", {
+      url,
+      status: response.status,
+      elapsed_ms: Date.now() - startedAt,
+    });
     failures.push(`Supabase Management API returned HTTP ${response.status} for ${url}`);
     return;
   }
@@ -321,6 +270,10 @@ async function checkEdgeFunctionManagementParity(
   );
 
   if (!report.ok) {
+    logger.error("verify_edge_function_drift", {
+      checked_count: report.checkedCount,
+      issues: report.issues,
+    });
     for (const issue of report.issues) {
       failures.push(`Edge Function "${issue.slug}" (${issue.reason}): ${issue.detail}`);
     }
@@ -332,24 +285,34 @@ async function checkEdgeFunctionManagementParity(
   }
 }
 
-async function checkLiveEdgeHttpSmoke(failures: string[]): Promise<void> {
-  const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+export async function checkLiveEdgeHttpSmoke(
+  failures: string[],
+  options?: { supabaseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number },
+): Promise<void> {
+  const rawSupabaseUrl = (options?.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim() ?? "";
   if (!rawSupabaseUrl) {
+    logger.error("verify_smoke_missing_supabase_url");
     failures.push("Missing NEXT_PUBLIC_SUPABASE_URL for live Edge Function HTTP smoke check");
     return;
   }
+  const fetchImpl = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? HTTP_TIMEOUT_MS;
   const baseUrl = new URL(rawSupabaseUrl).toString().replace(/\/+$/, "");
 
   const benchmarksUrl = `${baseUrl}/functions/v1/public-benchmarks?_sync_check=${Date.now()}`;
-  const benchmarksRes = await fetch(benchmarksUrl, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      "Cache-Control": "no-cache",
-    },
-    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-  });
+  const benchStart = Date.now();
+  const benchmarksRes = await fetchWithTimeout(
+    benchmarksUrl,
+    { method: "GET", headers: { Accept: "application/json", "Cache-Control": "no-cache" } },
+    fetchImpl,
+    timeoutMs,
+  );
   if (benchmarksRes.status !== 200) {
+    logger.error("verify_smoke_benchmarks_failed", {
+      url: benchmarksUrl,
+      status: benchmarksRes.status,
+      elapsed_ms: Date.now() - benchStart,
+    });
     failures.push(`Live public-benchmarks smoke returned HTTP ${benchmarksRes.status} (expected 200)`);
   } else {
     const payload: unknown = await benchmarksRes.json();
@@ -357,6 +320,12 @@ async function checkLiveEdgeHttpSmoke(failures: string[]): Promise<void> {
     const expectedSubCols = parseProjectionColumns(PUBLIC_SUBMISSION_PROJECTIONS[0]);
     const smoke = evaluatePublicBenchmarksSmoke(payload, expectedAggCols, expectedSubCols);
     if (!smoke.ok) {
+      logger.error("verify_smoke_benchmarks_schema_failed", {
+        url: benchmarksUrl,
+        status: benchmarksRes.status,
+        elapsed_ms: Date.now() - benchStart,
+        errors: smoke.errors,
+      });
       failures.push(...smoke.errors);
     } else {
       console.log(
@@ -366,26 +335,43 @@ async function checkLiveEdgeHttpSmoke(failures: string[]): Promise<void> {
   }
 
   const submitUrl = `${baseUrl}/functions/v1/inferyard-submit`;
-  const submitRes = await fetch(submitUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: "{}",
-    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-  });
+  const submitStart = Date.now();
+  const submitRes = await fetchWithTimeout(
+    submitUrl,
+    { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" },
+    fetchImpl,
+    timeoutMs,
+  );
   if (submitRes.status !== 401) {
+    logger.error("verify_smoke_submit_failed", {
+      url: submitUrl,
+      status: submitRes.status,
+      elapsed_ms: Date.now() - submitStart,
+    });
     failures.push(
       `Live inferyard-submit unauthenticated smoke returned HTTP ${submitRes.status} (expected 401)`,
     );
   } else {
-    const body: unknown = await submitRes.json().catch(() => null);
+    const body: unknown = await submitRes.json().catch((error) => {
+      logger.warn("verify_smoke_submit_invalid_json", {
+        url: submitUrl,
+        status: submitRes.status,
+        elapsed_ms: Date.now() - submitStart,
+        error: serializeError(error),
+      });
+      return null;
+    });
     const errorCode =
       typeof body === "object" && body !== null && !Array.isArray(body)
         ? (body as Record<string, unknown>).error
         : null;
     if (errorCode !== "missing_bearer_token") {
+      logger.error("verify_smoke_submit_unexpected_error_code", {
+        url: submitUrl,
+        status: submitRes.status,
+        error_code: errorCode,
+        elapsed_ms: Date.now() - submitStart,
+      });
       failures.push(
         `Live inferyard-submit smoke returned error="${String(errorCode)}" (expected "missing_bearer_token")`,
       );
@@ -398,6 +384,7 @@ async function checkLiveEdgeHttpSmoke(failures: string[]): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  const startedAt = Date.now();
   const options = parseVerifyProdSyncArgs(process.argv.slice(2));
   const rootDir = process.cwd();
 
@@ -417,20 +404,28 @@ async function main(): Promise<void> {
 
   const failures: string[] = [];
   await checkDatabaseParity(rootDir, migrations, failures).catch((error) => {
+    logger.error("verify_check_error", { check: "database_parity", error: serializeError(error) });
     failures.push(`Database check error: ${error instanceof Error ? error.message : String(error)}`);
   });
   await checkEdgeFunctionManagementParity(rootDir, options.requireSupabaseToken, failures).catch(
     (error) => {
+      logger.error("verify_check_error", { check: "management_api", error: serializeError(error) });
       failures.push(
         `Management API check error: ${error instanceof Error ? error.message : String(error)}`,
       );
     },
   );
   await checkLiveEdgeHttpSmoke(failures).catch((error) => {
+    logger.error("verify_check_error", { check: "live_http_smoke", error: serializeError(error) });
     failures.push(`Live HTTP smoke error: ${error instanceof Error ? error.message : String(error)}`);
   });
 
   if (failures.length > 0) {
+    logger.error("verify_prod_sync_failed", {
+      failure_count: failures.length,
+      failures,
+      elapsed_ms: Date.now() - startedAt,
+    });
     for (const failure of failures) {
       console.error(`[verify:prod-sync] FAIL ${failure}`);
     }
@@ -443,6 +438,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   main().catch((error) => {
+    logger.error("verify_prod_sync_fatal", { error: serializeError(error) });
     console.error(`[verify:prod-sync] FAIL ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   });

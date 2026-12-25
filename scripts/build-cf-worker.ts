@@ -46,10 +46,12 @@ export function resolveIsPreviewBuild(
 
 export async function buildCloudflareOutput(options?: {
   root?: string;
+  outputRoot?: string;
   assetsDir?: string;
   isPreview?: boolean;
 }): Promise<void> {
   const root = options?.root ?? ROOT;
+  const outputRoot = options?.outputRoot ?? root;
   const assetsDir = options?.assetsDir ?? path.join(root, "out");
   const isPreview = resolveIsPreviewBuild(options?.isPreview);
 
@@ -67,9 +69,9 @@ export async function buildCloudflareOutput(options?: {
   const entrypointRel = config.worker.entrypoint ?? "./worker/index.ts";
   const entrypointAbs = path.resolve(root, entrypointRel);
 
-  await cleanBuildOutputDir(root);
+  await cleanBuildOutputDir(outputRoot);
 
-  const bundleDir = getWorkerBundleDir(root);
+  const bundleDir = getWorkerBundleDir(outputRoot);
   await mkdir(bundleDir, { recursive: true });
 
   await esbuild({
@@ -83,7 +85,7 @@ export async function buildCloudflareOutput(options?: {
     conditions: ["workerd", "worker", "browser"],
     tsconfig: path.join(root, "tsconfig.json"),
     minify: true,
-    sourcemap: false,
+    sourcemap: "linked",
     logLevel: "warning",
   });
 
@@ -91,30 +93,31 @@ export async function buildCloudflareOutput(options?: {
   const { entrypoint: _entrypoint, ...workerConfigWithoutEntrypoint } = config.worker;
 
   await writeRootConfig({
-    root,
+    root: outputRoot,
     settings,
     buildContext: { isPreview, mode: undefined },
     producer: { name: "evolocal-static-worker", version: "1.0.0" },
   });
 
   await writeWorkerConfig({
-    root,
+    root: outputRoot,
     config: workerConfigWithoutEntrypoint,
     manifest: {
       type: "complete",
       mainModule: "index.js",
       modules: {
         "index.js": { type: "esm" },
+        "index.js.map": { type: "sourcemap" },
       },
     },
   });
 
   await writeAssets({
-    root,
+    root: outputRoot,
     sourceDirectory: assetsDir,
   });
 
-  await readBuildOutput(root);
+  await readBuildOutput(outputRoot);
 }
 
 const isDirectExecution =

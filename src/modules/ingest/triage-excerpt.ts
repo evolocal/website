@@ -1,9 +1,12 @@
+import { createLogger, serializeError } from "@/lib/logger";
+
 import { extractHtmlPageExcerpt } from "./html";
 import { htmlToText, truncate } from "./normalize";
 
 const SUPPLEMENT_LIMIT = 500;
 const SNIPPET_TIMEOUT_MS = 8_000;
 const CHALLENGE_TITLES = ["just a moment", "attention required", "access denied", "verify you are human"];
+const logger = createLogger("ingest:triage-excerpt");
 
 function githubHeaders(githubToken?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
@@ -28,6 +31,7 @@ export async function fetchSupplementExcerpt(
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
 
+  const startedAt = Date.now();
   try {
     const releaseMatch =
       parsed.hostname === "github.com"
@@ -39,7 +43,15 @@ export async function fetchSupplementExcerpt(
         headers: githubHeaders(options.githubToken),
         signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
       });
-      if (!res.ok) return "";
+      if (!res.ok) {
+        logger.warn("triage_excerpt_fetch_failed", {
+          url: apiUrl,
+          source_url: url,
+          status: res.status,
+          elapsed_ms: Date.now() - startedAt,
+        });
+        return "";
+      }
       const data = (await res.json()) as { body?: unknown };
       return typeof data.body === "string" ? truncate(htmlToText(data.body), SUPPLEMENT_LIMIT) : "";
     }
@@ -51,7 +63,15 @@ export async function fetchSupplementExcerpt(
         headers: githubHeaders(options.githubToken),
         signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
       });
-      if (!res.ok) return "";
+      if (!res.ok) {
+        logger.warn("triage_excerpt_fetch_failed", {
+          url: apiUrl,
+          source_url: url,
+          status: res.status,
+          elapsed_ms: Date.now() - startedAt,
+        });
+        return "";
+      }
       const data = (await res.json()) as { description?: unknown; language?: unknown; stargazers_count?: unknown };
       const parts = [
         typeof data.description === "string" ? data.description.trim() : "",
@@ -68,7 +88,14 @@ export async function fetchSupplementExcerpt(
       },
       signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
     });
-    if (!res.ok) return "";
+    if (!res.ok) {
+      logger.warn("triage_excerpt_fetch_failed", {
+        url,
+        status: res.status,
+        elapsed_ms: Date.now() - startedAt,
+      });
+      return "";
+    }
     const contentType = res.headers.get("content-type") ?? "";
     if (!contentType.includes("text/html")) return "";
 
@@ -82,7 +109,12 @@ export async function fetchSupplementExcerpt(
 
     const combined = [metaDescription, ...paragraphs].filter(Boolean).join(" ");
     return truncate(combined, SUPPLEMENT_LIMIT);
-  } catch {
+  } catch (error) {
+    logger.warn("triage_excerpt_fetch_failed", {
+      url,
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(error),
+    });
     return "";
   }
 }

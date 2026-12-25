@@ -1,12 +1,14 @@
 import { and, asc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { feedItems, tools, type Database } from "@/db";
+import { createLogger, serializeError } from "@/lib/logger";
 
 import { fetchJson } from "./http";
 
 const DAY_MS = 86_400_000;
 const TITLE_WINDOW_DAYS = 14;
 const TITLE_LOOKUP_CHUNK = 500;
+const logger = createLogger("ingest:stars");
 
 export async function findRecentTitleKeys(
   db: Database,
@@ -54,8 +56,10 @@ export async function refreshStars(
     .orderBy(sql`${tools.starsFetchedAt} asc nulls first`, asc(tools.id))
     .limit(limit);
 
+  const startedAt = Date.now();
   const updates: Array<{ id: number; stars: number }> = [];
   let rateError: string | null = null;
+  let failedCount = 0;
   for (const row of rows) {
     const fullName = row.repoFullName as string;
     try {
@@ -66,8 +70,20 @@ export async function refreshStars(
       const status = (error as { status?: number }).status;
       if (status === 403 || status === 429 || status === 401) {
         rateError = `GitHub 接口返回 ${status}，可能是请求额度用完了`;
+        logger.warn("github_stars_rate_limited", {
+          repo: fullName,
+          status,
+          refreshed_so_far: updates.length,
+          total_queued: rows.length,
+        });
         break;
       }
+      failedCount += 1;
+      logger.warn("github_stars_repo_fetch_failed", {
+        repo: fullName,
+        status: status ?? null,
+        error: serializeError(error),
+      });
     }
   }
 
@@ -82,6 +98,21 @@ export async function refreshStars(
       from (values ${valuesSql}) as v(id, stars)
       where t.id = v.id
     `);
+  }
+
+  if (rows.length > 0) {
+    const summaryFields = {
+      queued: rows.length,
+      refreshed: updates.length,
+      failed: failedCount,
+      rate_limited: Boolean(rateError),
+      elapsed_ms: Date.now() - startedAt,
+    };
+    if (failedCount > 0 || rateError) {
+      logger.warn("github_stars_refresh_summary", summaryFields);
+    } else {
+      logger.info("github_stars_refresh_summary", summaryFields);
+    }
   }
 
   return { refreshed: updates.length, error: rateError };

@@ -1,9 +1,28 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { ErrorContent } from "@/components/site/error-content";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
+import { createLogger, serializeError } from "@/lib/logger";
 
-export default function ZhSiteError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+const logger = createLogger("ui:error-boundary", { boundary: "site-zh" });
+
+export default function ZhSiteError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => {
+    logger.error("error_boundary_triggered", {
+      locale: "zh",
+      digest: error.digest ?? null,
+      error: serializeError(error),
+    });
+  }, [error]);
+
   return (
     <div className="page-container">
       <ErrorContent message={getCommonMessages("zh").error.defaultServerMessage} onRetry={reset} locale="zh" />

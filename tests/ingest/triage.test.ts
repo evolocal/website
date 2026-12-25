@@ -1,12 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Database } from "@/db";
 import {
   callLlmTriage,
   fetchSupplementExcerpt,
   readLlmTriageConfig,
   resolveTriageOutcome,
+  runTriage,
 } from "@/modules/ingest/triage";
 import { extractJsonObject, parseTriage } from "@/modules/ingest/triage-schema";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("readLlmTriageConfig", () => {
   it("未配置 LLM_API_KEY 时返回 null，默认启用 auto 模式并支持模式与上限配置", () => {
@@ -123,6 +129,115 @@ describe("callLlmTriage", () => {
       titleZh: "ggml-org 发布 AMD 的 llama.cpp 基准面板",
       summaryZh: "支持按硬件与构建版本对比 AMD 平台本地量化推理速度。",
     });
+  });
+
+  it("非 JSON HTTP 200 代理响应时抛出脱敏可读错误并记录 triage_llm_invalid_json", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const config = readLlmTriageConfig({ LLM_API_KEY: "sk-test" })!;
+    const mockFetch: typeof fetch = async () =>
+      new Response(
+        "<html><title>502 Bad Gateway</title><body>Authorization: Bearer sk-secret-proxy-token-999</body></html>",
+        { status: 200, headers: { "content-type": "text/html" } },
+      );
+
+    await expect(
+      callLlmTriage(
+        {
+          id: 99,
+          title: "llama.cpp release",
+          excerpt: "New backend",
+          url: "https://github.com/ggml-org/llama.cpp/releases/tag/b5000",
+          sourceName: "llama.cpp",
+          sourceTrust: "official",
+          itemType: "release",
+          score: 8,
+        },
+        [],
+        config,
+        mockFetch,
+      ),
+    ).rejects.toThrow(/LLM 返回非 JSON 响应（HTTP 200）/);
+
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    const log = JSON.parse(String(errSpy.mock.calls[0]![0])) as Record<string, unknown>;
+    expect(log).toMatchObject({
+      level: "error",
+      component: "ingest:triage",
+      event: "triage_llm_invalid_json",
+      candidate_id: 99,
+      status: 200,
+    });
+    expect(typeof log.elapsed_ms).toBe("number");
+    expect(String(log.body_snippet)).toContain("502 Bad Gateway");
+    expect(String(log.body_snippet)).not.toContain("sk-secret-proxy-token-999");
+  });
+});
+
+describe("runTriage structured observability", () => {
+  it("记录 triage_run_started、triage_item_failed 与 triage_run_completed 结构化日志", async () => {
+    const infoSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    let selectCall = 0;
+    const fakeDb = {
+      select() {
+        const idx = selectCall++;
+        const rows =
+          idx === 0
+            ? [
+                {
+                  id: 7,
+                  title: "Broken proxy candidate",
+                  titleZh: null,
+                  excerpt: "A sufficiently long local AI excerpt so no supplement fetch is needed for this test case.",
+                  summaryZh: null,
+                  url: "https://example.com/item-7",
+                  itemType: "release",
+                  score: 7,
+                  raw: {},
+                  sourceName: "Ollama",
+                  sourceTrust: "official",
+                },
+              ]
+            : [];
+        const query = {
+          from: () => query,
+          innerJoin: () => query,
+          where: () => query,
+          orderBy: () => query,
+          limit: async () => rows,
+        };
+        return query;
+      },
+      update() {
+        return { set: () => ({ where: async () => [] }) };
+      },
+    } as unknown as Database;
+
+    const config = readLlmTriageConfig({ LLM_API_KEY: "sk-test" })!;
+    const summary = await runTriage(fakeDb, {
+      config,
+      enrichApprovedLimit: 0,
+      fetchImpl: async () => new Response("<html>upstream proxy error</html>", { status: 200 }),
+    });
+
+    expect(summary.processed).toBe(0);
+    expect(summary.errors).toHaveLength(1);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+
+    const infoEvents = infoSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+    const warnEvents = warnSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+    const started = infoEvents.find((e) => e.event === "triage_run_started");
+    const completed = infoEvents.find((e) => e.event === "triage_run_completed");
+    const failed = warnEvents.find((e) => e.event === "triage_item_failed");
+
+    expect(started).toMatchObject({ component: "ingest:triage", pending_count: 1 });
+    expect(failed).toMatchObject({ component: "ingest:triage", item_id: 7, stage: "pending" });
+    expect(completed).toMatchObject({ component: "ingest:triage", processed: 0, error_count: 1 });
+    expect(typeof completed?.elapsed_ms).toBe("number");
+    expect(started?.run_id).toBe(failed?.run_id);
+    expect(started?.run_id).toBe(completed?.run_id);
   });
 });
 

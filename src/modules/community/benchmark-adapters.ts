@@ -1,0 +1,222 @@
+import {
+  AGENT_INTERACTION_SUITE,
+  parseAgentId,
+  parseAgentMetrics,
+} from "@/modules/community/agent-interaction";
+import { isUnknownHardware } from "@/modules/community/benchmark-hardware";
+import type {
+  BenchmarkRow,
+  HardwareIndex,
+  SubmittedModelIdentity,
+} from "@/modules/community/benchmark-types";
+import type {
+  PublicBenchmarkSubmission,
+  PublicCommunityAggregate,
+} from "@/modules/community/contracts";
+import { parseLaunchConfig } from "@/modules/community/launch-config";
+import type {
+  CatalogArtifactMeta,
+  OfficialBenchmarkEntry,
+} from "@/modules/community/official-catalog";
+import {
+  parseCategoryScores,
+  parseMedianCategoryPassRates,
+  toCategoryScoresDisplay,
+} from "@/modules/community/os-ops";
+
+export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): BenchmarkRow {
+  const hardwareKey = hw.resolve(row.hardware_label);
+  const agentMetrics = parseAgentMetrics(row.agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  return {
+    key: `official:${row.id}`,
+    artifactId: row.artifact_id,
+    meta: {
+      title: row.model_title,
+      quantization: row.quantization,
+      model_publisher: row.model_publisher,
+      artifact_publisher: row.artifact_publisher,
+      ...(row.base_model ? { base_model: row.base_model } : {}),
+      sources: row.sources ?? [],
+    },
+    hardwareKey,
+    hardwareLabel: row.hardware_label || hw.label(hardwareKey),
+    engine: row.engine,
+    backend: row.backend,
+    suite: row.suite,
+    bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
+    reasoningMode: row.reasoning_mode,
+    passRate: row.pass_rate,
+    passed: row.passed,
+    total: row.total,
+    categoryScores: toCategoryScoresDisplay(parseCategoryScores(row.category_scores)),
+    speed: row.speed_tps,
+    speedMetric: row.speed_metric,
+    speedRange: null,
+    decodeTps: row.decode_tps,
+    outputTps: row.output_tps,
+    peakMemBytes: row.peak_mem_bytes,
+    peakGpuMemBytes: row.peak_gpu_mem_bytes,
+    latencyP50Ms: row.latency_p50_ms,
+    latencyP95Ms: row.latency_p95_ms,
+    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
+    launchConfig: parseLaunchConfig(row.launch_config),
+    agentId,
+    agentMetrics,
+    date: row.measured_at,
+    submitter: null,
+    submitterAvatarUrl: null,
+    sampleCount: null,
+    contributorCount: null,
+  };
+}
+
+export function aggregateToRow(
+  row: PublicCommunityAggregate,
+  meta: CatalogArtifactMeta | undefined,
+  hw: HardwareIndex,
+): BenchmarkRow {
+  const hardwareKey = hw.resolve(row.hardware_class);
+  const agentMetrics = parseAgentMetrics(row.median_agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  const contextTier =
+    agentMetrics?.context_tier ??
+    (row.suite === AGENT_INTERACTION_SUITE ? (row.recommended_launch_config?.context_size ?? null) : null);
+  const speedRange =
+    row.sample_count > 1 && row.p25_tps !== null && row.p75_tps !== null
+      ? `${row.p25_tps.toFixed(0)}–${row.p75_tps.toFixed(0)}`
+      : null;
+  return {
+    key: [
+      "aggregate",
+      row.artifact_id,
+      row.hardware_class,
+      row.engine,
+      row.backend,
+      row.suite,
+      row.bundle_version,
+      row.scorer_version,
+      row.reasoning_mode,
+      row.speed_metric,
+      ...(agentId ? [agentId] : []),
+      ...(contextTier != null ? [String(contextTier)] : []),
+    ].join("|"),
+    artifactId: row.artifact_id,
+    meta,
+    hardwareKey,
+    hardwareLabel: hw.label(hardwareKey),
+    engine: row.engine,
+    backend: row.backend,
+    suite: row.suite,
+    bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
+    reasoningMode: row.reasoning_mode,
+    passRate: row.median_pass_rate,
+    passed: null,
+    total: null,
+    categoryScores: parseMedianCategoryPassRates(row.median_category_pass_rates),
+    speed: row.median_tps,
+    speedMetric: row.speed_metric,
+    speedRange,
+    decodeTps: row.speed_metric === "decode_tps" ? row.median_tps : null,
+    outputTps: row.speed_metric === "output_tps" ? row.median_tps : null,
+    peakMemBytes: row.median_peak_mem_bytes ?? null,
+    peakGpuMemBytes: row.median_peak_gpu_mem_bytes ?? null,
+    latencyP50Ms: row.median_latency_p50_ms ?? null,
+    latencyP95Ms: null,
+    contextSize: row.recommended_launch_config?.context_size ?? agentMetrics?.context_tier ?? null,
+    launchConfig: parseLaunchConfig(row.recommended_launch_config),
+    agentId,
+    agentMetrics,
+    date: row.updated_at,
+    submitter: null,
+    submitterAvatarUrl: null,
+    sampleCount: row.sample_count,
+    contributorCount: row.contributor_count,
+  };
+}
+
+export function filterAggregateRows(
+  aggregates: readonly PublicCommunityAggregate[],
+  meta: Readonly<Record<string, CatalogArtifactMeta | undefined>>,
+  hw: HardwareIndex,
+): BenchmarkRow[] {
+  return aggregates
+    .filter((row) => !isUnknownHardware(row.hardware_class))
+    .map((row) => aggregateToRow(row, meta[row.artifact_id], hw))
+    .filter((row) => !isUnknownHardware(row.hardwareKey, row.hardwareLabel));
+}
+
+export function resolveSubmissionMeta(
+  row: SubmittedModelIdentity,
+  catalogMeta?: CatalogArtifactMeta,
+): CatalogArtifactMeta | undefined {
+  if (catalogMeta) return catalogMeta;
+  const title = row.model_title?.trim() ?? "";
+  const quantization = row.model_quantization?.trim() ?? "";
+  const publisher = row.model_publisher?.trim() ?? "";
+  if (!title && !quantization && !publisher) return undefined;
+  return {
+    title: title || row.artifact_id,
+    quantization,
+    model_publisher: publisher,
+    artifact_publisher: "",
+    sources: [],
+  };
+}
+
+export function submissionToRow(
+  row: PublicBenchmarkSubmission,
+  meta: CatalogArtifactMeta | undefined,
+  hw: HardwareIndex,
+): BenchmarkRow {
+  const unknown = isUnknownHardware(row.hardware_class, row.hardware_label);
+  const hardwareKey = unknown
+    ? "unknown-hardware"
+    : hw.resolve(row.hardware_label || row.hardware_class);
+  const hardwareLabel = unknown
+    ? "Unknown Hardware"
+    : row.hardware_label || hw.label(hardwareKey);
+  const agentMetrics = parseAgentMetrics(row.agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  return {
+    key: `submission:${row.id}`,
+    artifactId: row.artifact_id,
+    meta: resolveSubmissionMeta(row, meta),
+    hardwareKey,
+    hardwareLabel,
+    engine: row.engine,
+    backend: row.backend,
+    suite: row.suite,
+    bundleVersion: row.bundle_version,
+    scorerVersion: row.scorer_version?.trim() || null,
+    reasoningMode: row.reasoning_mode,
+    passRate: row.pass_rate,
+    passed: row.passed,
+    total: row.total,
+    categoryScores: toCategoryScoresDisplay(parseCategoryScores(row.category_scores)),
+    speed: row.speed_tps,
+    speedMetric: row.speed_metric,
+    speedRange: null,
+    decodeTps: row.decode_tps ?? (row.speed_metric === "decode_tps" ? row.speed_tps : null),
+    outputTps: row.output_tps ?? (row.speed_metric === "output_tps" ? row.speed_tps : null),
+    peakMemBytes: row.peak_mem_bytes ?? null,
+    peakGpuMemBytes: row.peak_gpu_mem_bytes ?? null,
+    latencyP50Ms: row.latency_p50_ms ?? null,
+    latencyP95Ms: row.latency_p95_ms ?? null,
+    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
+    launchConfig: parseLaunchConfig(row.launch_config),
+    agentId,
+    agentMetrics,
+    date: row.verified_at || row.created_at,
+    submitter: row.submitter_login,
+    submitterAvatarUrl: row.submitter_avatar_url,
+    sampleCount: null,
+    contributorCount: null,
+  };
+}
+
+export function modelLabel(row: BenchmarkRow): string {
+  return row.meta?.title || row.artifactId;
+}

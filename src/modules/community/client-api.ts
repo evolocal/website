@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { detectLocaleFromPathname, localizePath } from "@/lib/i18n/routing";
+import { createLogger, serializeError } from "@/lib/logger";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type {
   MyBenchmarkSubmission,
@@ -17,6 +18,8 @@ import type {
 } from "@/modules/community/contracts";
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 import { SVG_SUITE } from "@/modules/community/suites";
+
+const logger = createLogger("community:client-api");
 
 function requireClient(locale: Locale = DEFAULT_LOCALE) {
   const client = getSupabaseBrowserClient();
@@ -139,6 +142,7 @@ function isMissingColumnError(err: unknown): boolean {
 // scores); static deploys can land before they are applied, so fall back to older projections
 // instead of blanking community tabs.
 async function withColumnFallbacks<T>(
+  source: string,
   projections: readonly string[],
   run: (columns: string) => Promise<T>,
 ): Promise<T> {
@@ -147,6 +151,12 @@ async function withColumnFallbacks<T>(
       return await run(projections[i]);
     } catch (err) {
       if (i >= projections.length - 1 || !isMissingColumnError(err)) throw err;
+      logger.warn("community_column_fallback", {
+        source,
+        from_index: i,
+        to_index: i + 1,
+        error: serializeError(err),
+      });
     }
   }
 }
@@ -155,7 +165,7 @@ export async function fetchMySubmissions(
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<MyBenchmarkSubmission[]> {
   const client = requireClient(locale);
-  return withColumnFallbacks(MY_SUBMISSION_PROJECTIONS, async (columns) => {
+  return withColumnFallbacks("benchmark_submissions", MY_SUBMISSION_PROJECTIONS, async (columns) => {
     const { data, error } = await client
       .from("benchmark_submissions")
       .select(columns)
@@ -221,7 +231,10 @@ export async function fetchPublicUserProfile(login: string): Promise<PublicUserP
 export async function fetchPublicUserSubmissions(login: string): Promise<PublicBenchmarkSubmission[]> {
   const client = getSupabaseBrowserClient();
   if (!client || !login.trim()) return [];
-  return withColumnFallbacks(PUBLIC_SUBMISSION_PROJECTIONS, async (columns) => {
+  return withColumnFallbacks(
+    "public_benchmark_submissions",
+    PUBLIC_SUBMISSION_PROJECTIONS,
+    async (columns) => {
     const { data, error } = await client
       .from("public_benchmark_submissions")
       .select(columns)
@@ -279,6 +292,7 @@ function parsePublicBenchmarksPayload(raw: unknown): PublicBenchmarksResult | nu
 async function fetchPublicBenchmarksFromEdge(
   endpoint: string,
 ): Promise<PublicBenchmarksResult | null> {
+  const startedAt = Date.now();
   const cached = cachedBenchmarks && cachedBenchmarks.url === endpoint ? cachedBenchmarks : null;
   const init: RequestInit = {
     mode: "cors",
@@ -291,12 +305,26 @@ async function fetchPublicBenchmarksFromEdge(
   let response: Response;
   try {
     response = await fetch(endpoint, init);
-  } catch {
+  } catch (err) {
+    logger.warn("public_benchmarks_edge_fallback", {
+      endpoint,
+      reason: "network_error",
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(err),
+    });
     return null;
   }
 
   if (response.status === 304) {
-    if (!cached) return null;
+    if (!cached) {
+      logger.warn("public_benchmarks_edge_fallback", {
+        endpoint,
+        status: 304,
+        reason: "unexpected_304_without_cache",
+        elapsed_ms: Date.now() - startedAt,
+      });
+      return null;
+    }
     const updatedEtag = response.headers.get("etag")?.trim();
     if (updatedEtag) {
       cachedBenchmarks = { url: endpoint, etag: updatedEtag, data: cached.data };
@@ -305,18 +333,37 @@ async function fetchPublicBenchmarksFromEdge(
   }
 
   if (response.status !== 200) {
+    logger.warn("public_benchmarks_edge_fallback", {
+      endpoint,
+      status: response.status,
+      reason: "non_200_status",
+      elapsed_ms: Date.now() - startedAt,
+    });
     return null;
   }
 
   let raw: unknown;
   try {
     raw = await response.json();
-  } catch {
+  } catch (err) {
+    logger.warn("public_benchmarks_edge_fallback", {
+      endpoint,
+      status: response.status,
+      reason: "invalid_json",
+      elapsed_ms: Date.now() - startedAt,
+      error: serializeError(err),
+    });
     return null;
   }
 
   const parsed = parsePublicBenchmarksPayload(raw);
   if (!parsed) {
+    logger.warn("public_benchmarks_edge_fallback", {
+      endpoint,
+      status: response.status,
+      reason: "invalid_payload_shape",
+      elapsed_ms: Date.now() - startedAt,
+    });
     return null;
   }
 
@@ -342,7 +389,7 @@ export async function fetchPublicBenchmarks(): Promise<PublicBenchmarksResult> {
   const client = getSupabaseBrowserClient();
   if (!client) return { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 0 };
   const [aggregates, submissions] = await Promise.all([
-    withColumnFallbacks(AGGREGATE_PROJECTIONS, (columns) =>
+    withColumnFallbacks("public_community_aggregates", AGGREGATE_PROJECTIONS, (columns) =>
       fetchAllPages<PublicCommunityAggregate>(async (from, to, withCount) => {
         const res = await client
           .from("public_community_aggregates")
@@ -361,7 +408,7 @@ export async function fetchPublicBenchmarks(): Promise<PublicBenchmarksResult> {
         return { data: res.data as PublicCommunityAggregate[] | null, error: res.error, count: res.count };
       }),
     ),
-    withColumnFallbacks(PUBLIC_SUBMISSION_PROJECTIONS, (columns) =>
+    withColumnFallbacks("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, (columns) =>
       fetchAllPages<PublicBenchmarkSubmission>(async (from, to, withCount) => {
         const res = await client
           .from("public_benchmark_submissions")
@@ -395,7 +442,7 @@ export async function fetchPublicBenchmarkSvgs(
 ): Promise<{ rows: PublicBenchmarkSvg[]; total: number | null }> {
   const client = getSupabaseBrowserClient();
   if (!client) return { rows: [], total: 0 };
-  return withColumnFallbacks(SVG_GALLERY_PROJECTIONS, async (columns) => {
+  return withColumnFallbacks("public_benchmark_svgs", SVG_GALLERY_PROJECTIONS, async (columns) => {
     const { data, error, count } = await client
       .from("public_benchmark_svgs")
       .select(columns, from === 0 ? { count: "exact" } : undefined)

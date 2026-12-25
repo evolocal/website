@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { feedItems, sources, type Database } from "@/db";
+import { createLogger, redactString, serializeError } from "@/lib/logger";
 import { feedItemSearchValues } from "@/modules/content/content-values";
 import type { FeedItemType, SourceTrust } from "@/modules/content/contracts";
 
@@ -9,23 +10,14 @@ import { fetchSupplementExcerpt } from "./triage-excerpt";
 import {
   extractJsonObject,
   llmTriagePayloadSchema,
-  TRIAGE_MODES,
+  readLlmTriageConfig,
+  resolveTriageOutcome,
+  type LlmTriageConfig,
   type LlmTriagePayload,
-  type TriageMode,
   type TriageSuggestion,
-  type TriageVerdict,
 } from "./triage-schema";
 
-export { fetchSupplementExcerpt };
-
-export interface LlmTriageConfig {
-  apiKey: string;
-  baseUrl: string;
-  model: string;
-  mode: TriageMode;
-  maxItems: number;
-  maxAutoApprove: number;
-}
+export { fetchSupplementExcerpt, readLlmTriageConfig, resolveTriageOutcome, type LlmTriageConfig };
 
 export interface TriageCandidate {
   id: number;
@@ -60,15 +52,12 @@ export interface TriageSummary {
   errors: Array<{ id: number; title: string; message: string }>;
 }
 
-const DEFAULT_BASE_URL = "https://api.openai.com/v1";
-const DEFAULT_MODEL = "gpt-4o-mini";
-const DEFAULT_MODE: TriageMode = "auto";
-const DEFAULT_MAX_ITEMS = 25;
-const DEFAULT_MAX_AUTO_APPROVE = 8;
 const DEFAULT_CONCURRENCY = 2;
 const DEFAULT_ENRICH_APPROVED = 10;
 const SHORT_EXCERPT_THRESHOLD = 80;
 const LLM_TIMEOUT_MS = 30_000;
+const LLM_ERROR_SNIPPET_LIMIT = 160;
+const logger = createLogger("ingest:triage");
 
 const SYSTEM_PROMPT = [
   "你是 EvoLocal Lab（面向中文实践者的本地 AI 垂直站）的预审编辑。",
@@ -83,76 +72,6 @@ const SYSTEM_PROMPT = [
   "- titleZh: 准确自然的中文标题（<= 60 字，保留常见英文项目/模型名）",
   "- summaryZh: 1～2 句中文导读（40～110 字），严格基于给定事实，禁止编造未提及的参数或功能",
 ].join("\n");
-
-const isTriageMode = (value: string): value is TriageMode => (TRIAGE_MODES as readonly string[]).includes(value);
-
-export function readLlmTriageConfig(
-  env: Record<string, string | undefined> = process.env,
-): LlmTriageConfig | null {
-  const apiKey = env.LLM_API_KEY?.trim();
-  if (!apiKey) return null;
-
-  const rawBase = env.LLM_BASE_URL?.trim() || DEFAULT_BASE_URL;
-  let baseUrl = DEFAULT_BASE_URL;
-  try {
-    const parsed = new URL(rawBase);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      baseUrl = rawBase.replace(/\/+$/, "");
-    }
-  } catch {
-    baseUrl = DEFAULT_BASE_URL;
-  }
-
-  const model = env.LLM_MODEL?.trim() || DEFAULT_MODEL;
-  const rawMode = env.LLM_TRIAGE_MODE?.trim().toLowerCase() ?? "";
-  const mode: TriageMode = isTriageMode(rawMode) ? rawMode : DEFAULT_MODE;
-
-  const parsedLimit = Number(env.LLM_TRIAGE_LIMIT);
-  const maxItems =
-    Number.isInteger(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 60) : DEFAULT_MAX_ITEMS;
-
-  const parsedMaxApprove = Number(env.LLM_TRIAGE_MAX_APPROVE);
-  const maxAutoApprove =
-    Number.isInteger(parsedMaxApprove) && parsedMaxApprove >= 1
-      ? Math.min(parsedMaxApprove, 30)
-      : DEFAULT_MAX_AUTO_APPROVE;
-
-  return { apiKey, baseUrl, model, mode, maxItems, maxAutoApprove };
-}
-
-export function resolveTriageOutcome(
-  verdict: TriageVerdict,
-  mode: TriageMode,
-  autoApprovedSoFar: number,
-  maxAutoApprove: number,
-): { status: "approved" | "rejected" | "pending"; rejectReason: string | null } {
-  switch (mode) {
-    case "draft":
-      return { status: "pending", rejectReason: null };
-    case "auto":
-      if (verdict === "approve") {
-        return autoApprovedSoFar < maxAutoApprove
-          ? { status: "approved", rejectReason: null }
-          : { status: "pending", rejectReason: null };
-      }
-      if (verdict === "reject") return { status: "rejected", rejectReason: "ai-triage" };
-      return { status: "pending", rejectReason: null };
-    case "strict":
-      if (verdict === "approve") {
-        return autoApprovedSoFar < maxAutoApprove
-          ? { status: "approved", rejectReason: null }
-          : { status: "pending", rejectReason: null };
-      }
-      return {
-        status: "rejected",
-        rejectReason: verdict === "maybe" ? "ai-triage-maybe" : "ai-triage",
-      };
-    default: {
-      const unreachable: never = mode;
-      throw new Error(`未知预审模式：${String(unreachable)}`);
-    }
-  }
-}
 
 export async function callLlmTriage(
   candidate: TriageCandidate,
@@ -178,6 +97,7 @@ export async function callLlmTriage(
     2,
   );
 
+  const startedAt = Date.now();
   const response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
@@ -198,13 +118,33 @@ export async function callLlmTriage(
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
-    throw new Error(`LLM HTTP ${response.status}${body ? `: ${body.slice(0, 120)}` : ""}`);
+    const snippet = redactString(body.replace(/\s+/g, " ").trim()).slice(0, 120);
+    throw new Error(`LLM HTTP ${response.status}${snippet ? `: ${snippet}` : ""}`);
   }
 
-  const envelope = (await response.json()) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  const content = envelope.choices?.[0]?.message?.content;
+  const rawBody = await response.text();
+  let envelope: { choices?: Array<{ message?: { content?: unknown } }> } | null = null;
+  try {
+    const decoded: unknown = JSON.parse(rawBody);
+    envelope =
+      decoded && typeof decoded === "object"
+        ? (decoded as { choices?: Array<{ message?: { content?: unknown } }> })
+        : null;
+  } catch (error) {
+    const bodySnippet = redactString(rawBody.replace(/\s+/g, " ").trim()).slice(0, LLM_ERROR_SNIPPET_LIMIT);
+    logger.error("triage_llm_invalid_json", {
+      candidate_id: candidate.id,
+      model: config.model,
+      status: response.status,
+      elapsed_ms: Date.now() - startedAt,
+      body_snippet: bodySnippet,
+      error: serializeError(error),
+    });
+    throw new Error(
+      `LLM 返回非 JSON 响应（HTTP ${response.status}）${bodySnippet ? `：${bodySnippet}` : ""}`,
+    );
+  }
+  const content = envelope?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("LLM 返回内容为空");
   }
@@ -214,6 +154,16 @@ export async function callLlmTriage(
     throw new Error(`LLM JSON 字段不合法：${parsed.error.issues.map((i) => i.path.join(".")).join(", ")}`);
   }
   return parsed.data;
+}
+
+async function resolveCandidateExcerpt(
+  row: { excerpt: string; url: string },
+  githubToken: string | null,
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  const baseExcerpt = row.excerpt.trim();
+  if (baseExcerpt.length >= SHORT_EXCERPT_THRESHOLD) return baseExcerpt;
+  return (await fetchSupplementExcerpt(row.url, { githubToken, fetchImpl })) || baseExcerpt;
 }
 
 async function runPool<T>(items: readonly T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
@@ -232,6 +182,12 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
   const now = options.now ?? new Date();
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
   const enrichApprovedLimit = options.enrichApprovedLimit ?? DEFAULT_ENRICH_APPROVED;
+  const startedAt = Date.now();
+  const runId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `triage-${startedAt.toString(36)}`;
+  const log = logger.child({ run_id: runId, model: config.model, mode: config.mode });
 
   const summary: TriageSummary = {
     processed: 0,
@@ -294,20 +250,22 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
   ]);
 
   const recentTitles = recentApproved.map((row) => row.title);
+  log.info("triage_run_started", {
+    pending_count: pendingRows.length,
+    approved_need_zh_count: approvedNeedZh.length,
+    max_items: config.maxItems,
+    max_auto_approve: config.maxAutoApprove,
+  });
 
   await runPool(pendingRows, concurrency, async (row) => {
     try {
-      const baseExcerpt = row.excerpt.trim();
-      const extraExcerpt =
-        baseExcerpt.length < SHORT_EXCERPT_THRESHOLD
-          ? await fetchSupplementExcerpt(row.url, { githubToken, fetchImpl })
-          : "";
+      const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl);
       const points = typeof row.raw?.points === "number" ? row.raw.points : undefined;
       const payload = await callLlmTriage(
         {
           id: row.id,
           title: row.title,
-          excerpt: extraExcerpt || baseExcerpt,
+          excerpt,
           url: row.url,
           sourceName: row.sourceName,
           sourceTrust: row.sourceTrust,
@@ -358,22 +316,25 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
       else if (triage.verdict === "maybe") summary.maybeSuggested += 1;
       else summary.rejectedSuggested += 1;
     } catch (error) {
+      log.warn("triage_item_failed", {
+        stage: "pending",
+        item_id: row.id,
+        title: row.title,
+        source: row.sourceName,
+        error: serializeError(error),
+      });
       summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
     }
   });
 
   await runPool(approvedNeedZh, concurrency, async (row) => {
     try {
-      const baseExcerpt = row.excerpt.trim();
-      const extraExcerpt =
-        baseExcerpt.length < SHORT_EXCERPT_THRESHOLD
-          ? await fetchSupplementExcerpt(row.url, { githubToken, fetchImpl })
-          : "";
+      const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl);
       const payload = await callLlmTriage(
         {
           id: row.id,
           title: row.title,
-          excerpt: extraExcerpt || baseExcerpt,
+          excerpt,
           url: row.url,
           sourceName: row.sourceName,
           sourceTrust: row.sourceTrust,
@@ -401,8 +362,28 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
         .where(and(eq(feedItems.id, row.id), eq(feedItems.status, "approved"), isNull(feedItems.titleZh)));
       summary.enrichedApproved += 1;
     } catch (error) {
+      log.warn("triage_item_failed", {
+        stage: "enrich_approved",
+        item_id: row.id,
+        title: row.title,
+        source: row.sourceName,
+        error: serializeError(error),
+      });
       summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
     }
+  });
+
+  log.info("triage_run_completed", {
+    processed: summary.processed,
+    approved_suggested: summary.approvedSuggested,
+    maybe_suggested: summary.maybeSuggested,
+    rejected_suggested: summary.rejectedSuggested,
+    auto_approved: summary.autoApproved,
+    auto_rejected: summary.autoRejected,
+    kept_pending: summary.keptPending,
+    enriched_approved: summary.enrichedApproved,
+    error_count: summary.errors.length,
+    elapsed_ms: Date.now() - startedAt,
   });
 
   return summary;
