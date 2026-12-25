@@ -2,12 +2,12 @@ import Link from "next/link";
 import { isValidElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
 
 import "./markdown-media.css";
 import { ArticleFigure, ZoomableImage } from "@/components/ui/article-image";
 import { MarkdownCell, MarkdownTable } from "@/components/ui/markdown-table";
+import { visitMdast } from "@/components/ui/mdast-visit";
 import { MermaidDiagram } from "@/components/ui/mermaid-diagram";
 import { remarkReferences } from "@/components/ui/remark-references";
 import { remarkTableLabels } from "@/components/ui/remark-table-labels";
@@ -20,7 +20,7 @@ import { asRoute } from "@/lib/routes";
 function remarkHeadingIds() {
   return (tree: Root) => {
     let index = 0;
-    visit(tree, "heading", (node) => {
+    visitMdast(tree, "heading", (node) => {
       index += 1;
       node.data = {
         ...node.data,

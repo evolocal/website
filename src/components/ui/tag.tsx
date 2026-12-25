@@ -1,9 +1,9 @@
 import { Fragment, type ComponentProps, type ReactNode } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { createVariants, type VariantProps } from "@/lib/variants";
 
-const tagVariants = cva(
+const tagVariants = createVariants(
   "inline-flex items-center gap-rel-atomic font-mono text-xs leading-5 tracking-[0.08em] whitespace-nowrap",
   {
     variants: {
