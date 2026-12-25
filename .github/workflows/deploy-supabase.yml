@@ -1,0 +1,164 @@
+name: Deploy Supabase Production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "drizzle/**"
+      - "supabase/functions/**"
+      - "content/seed/**"
+      - "scripts/lib/supabase-sync.ts"
+      - "scripts/lib/supabase-drift.ts"
+      - "scripts/deploy-supabase-functions.ts"
+      - "scripts/verify-prod-sync.ts"
+      - ".github/workflows/deploy-supabase.yml"
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Run Drizzle DB migrations against production"
+        required: false
+        default: true
+        type: boolean
+      deploy_functions:
+        description: "Edge Functions to deploy (auto, all, none, or comma-separated slugs)"
+        required: false
+        default: "auto"
+        type: string
+      sync_seed:
+        description: "Upsert content/seed/** into production database"
+        required: false
+        default: false
+        type: boolean
+      verify_live:
+        description: "Run live production drift verification after deployment"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: supabase-prod-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-supabase:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup toolchain via mise
+        uses: jdx/mise-action@v5
+        with:
+          cache: true
+
+      - name: Cache npm packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Detect Supabase deployment scope
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          INPUT_RUN_MIGRATIONS: ${{ inputs.run_migrations }}
+          INPUT_DEPLOY_FUNCTIONS: ${{ inputs.deploy_functions }}
+          INPUT_SYNC_SEED: ${{ inputs.sync_seed }}
+        run: |
+          set -euo pipefail
+          args=(--detect-scope --before "$BEFORE_SHA" --after "$AFTER_SHA" --github-output)
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            args+=(
+              --run-migrations "$INPUT_RUN_MIGRATIONS"
+              --functions "$INPUT_DEPLOY_FUNCTIONS"
+              --sync-seed "$INPUT_SYNC_SEED"
+            )
+          fi
+          npx tsx scripts/deploy-supabase-functions.ts "${args[@]}"
+
+      - name: Run Drizzle DB migrations
+        if: steps.scope.outputs.run_migrations == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:migrate
+
+      - name: Deploy changed Supabase Edge Functions
+        if: steps.scope.outputs.functions_to_deploy != ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+        run: npx tsx scripts/deploy-supabase-functions.ts --deploy "${{ steps.scope.outputs.functions_to_deploy }}"
+
+      - name: Upsert seed content and preview prune diff
+        if: steps.scope.outputs.sync_seed == 'true'
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          npm run db:seed -- --update
+          echo "::group::Read-only seed prune preview (non-destructive)"
+          npm run db:seed -- --update --prune --dry-run
+          echo "::endgroup::"
+
+      - name: Verify live Supabase production sync
+        if: github.event_name != 'workflow_dispatch' || inputs.verify_live
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: npm run verify:prod-sync -- --live --require-supabase-token
+
+      - name: Notify on Supabase production sync failure
+        if: failure()
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "[Website Deploy] Supabase production sync failed";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "`deploy-supabase` workflow failed on `main`.",
+              "",
+              `- Event: \`${context.eventName}\``,
+              `- Commit: \`${context.sha}\``,
+              `- Run: ${runUrl}`,
+            ].join("\n");
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 100,
+            });
+            const existing = issues.find((issue) => !issue.pull_request && issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }

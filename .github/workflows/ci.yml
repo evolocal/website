@@ -65,8 +65,8 @@ jobs:
           LOG_DIR="$(mktemp -d)"
           trap 'rm -rf "$LOG_DIR"' EXIT
 
-          names=(typecheck lint lint-arch test)
-          cmds=("npm run typecheck" "npm run lint" "npm run lint:arch" "npm run test")
+          names=(typecheck lint lint-arch test supabase-manifest)
+          cmds=("npm run typecheck" "npm run lint" "npm run lint:arch" "npm run test" "npm run verify:prod-sync -- --check-manifest")
           pids=()
 
           for i in "${!names[@]}"; do
