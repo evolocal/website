@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  AGENT_INTERACTION_SUITE,
   communitySubmissionInputSchema,
   SUPPORTED_SCORER_VERSIONS,
   SUPPORTED_SUITE_MAJORS,
@@ -112,6 +113,48 @@ const arbValidSubmission = fc
     if (r.latDelta !== null) p.latency_p95_ms = (r.latBase ?? 0) + r.latDelta;
     if (r.includeMetricTps && r.speed_tps !== null) p[r.speed_metric] = r.speed_tps;
     if (r.hasQuality && r.category_scores !== null) p.category_scores = r.category_scores;
+    if (r.suitePair.suite.trim() === AGENT_INTERACTION_SUITE) {
+      p.agent_id = "dima";
+      p.agent_metrics = {
+        agent_id: "dima",
+        agent_version: "0.4.1",
+        protocol_mode: "native_chat",
+        scenario_id: "repo-fix-128k",
+        context_tier: 131072,
+        actual_context_min_tokens: 98304,
+        actual_context_median_tokens: 131072,
+        actual_context_max_tokens: 163840,
+        sweet_spot_reached: true,
+        cold_prefill_tps: 420.5,
+        cold_ttft_s: 31.2,
+        prefill_source: "engine",
+        warm_ttft_p50_ms: 850,
+        warm_ttft_p95_ms: 1420,
+        incremental_prefill_tps: 980.0,
+        cache_hit_rate: 0.91,
+        agent_prefix_stability: 0.96,
+        decode_tps_median: 42.5,
+        decode_curve: [
+          {
+            bucket: "96k",
+            min_tokens: 98304,
+            max_tokens: 131071,
+            turns: 4,
+            decode_tps_median: 46.2,
+            warm_ttft_median_ms: 720,
+          },
+        ],
+        primary_turns: 8,
+        total_tool_calls: 14,
+        valid_tool_call_rate: 0.95,
+        protocol_errors: 0,
+        compaction_count: 1,
+        completion_status: "completed",
+        wall_time_s: 142.5,
+        model_time_s: 118.0,
+        agent_overhead_s: 24.5,
+      };
+    }
     return p;
   });
 

@@ -31,6 +31,8 @@ export function toAgentBenchmarkRecord(entry: OfficialBenchmarkEntry): AgentBenc
     latencyP50Ms: entry.latency_p50_ms,
     contextSize: entry.context_size,
     measuredAt: entry.measured_at,
+    ...(entry.agent_id ? { agentId: entry.agent_id } : {}),
+    ...(entry.agent_metrics ? { agentMetrics: entry.agent_metrics } : {}),
   };
 }
 

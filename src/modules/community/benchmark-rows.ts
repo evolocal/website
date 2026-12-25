@@ -1,4 +1,13 @@
 import {
+  AGENT_INTERACTION_SUITE,
+  agentSortMetricValue,
+  isAgentSortKey,
+  parseAgentId,
+  parseAgentMetrics,
+  type AgentMetricsRecord,
+  type AgentSortKey,
+} from "@/modules/community/agent-interaction";
+import {
   hasModelPlatform,
   matchesArtifactSearch,
   type ModelHostPlatform,
@@ -39,7 +48,8 @@ export type SortKey =
   | "memory"
   | "latency"
   | "date"
-  | OsOpsKey;
+  | OsOpsKey
+  | AgentSortKey;
 export type SortDir = "desc" | "asc";
 
 export interface BenchmarkFilters {
@@ -51,6 +61,8 @@ export interface BenchmarkFilters {
   engine: string;
   quant: string;
   suite: string;
+  agent: string;
+  contextTier: string;
 }
 
 export interface BenchmarkSort {
@@ -85,6 +97,8 @@ export interface BenchmarkRow {
   latencyP95Ms: number | null;
   contextSize: number | null;
   launchConfig: LaunchConfigRecord | null;
+  agentId: string | null;
+  agentMetrics: AgentMetricsRecord | null;
   date: string;
   submitter: string | null;
   submitterAvatarUrl: string | null;
@@ -206,6 +220,8 @@ export function buildHardwareIndex(
 
 export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): BenchmarkRow {
   const hardwareKey = hw.resolve(row.hardware_label);
+  const agentMetrics = parseAgentMetrics(row.agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
   return {
     key: `official:${row.id}`,
     artifactId: row.artifact_id,
@@ -238,8 +254,10 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     peakGpuMemBytes: row.peak_gpu_mem_bytes,
     latencyP50Ms: row.latency_p50_ms,
     latencyP95Ms: row.latency_p95_ms,
-    contextSize: row.context_size,
+    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.launch_config),
+    agentId,
+    agentMetrics,
     date: row.measured_at,
     submitter: null,
     submitterAvatarUrl: null,
@@ -254,6 +272,11 @@ export function aggregateToRow(
   hw: HardwareIndex,
 ): BenchmarkRow {
   const hardwareKey = hw.resolve(row.hardware_class);
+  const agentMetrics = parseAgentMetrics(row.median_agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  const contextTier =
+    agentMetrics?.context_tier ??
+    (row.suite === AGENT_INTERACTION_SUITE ? (row.recommended_launch_config?.context_size ?? null) : null);
   const speedRange =
     row.sample_count > 1 && row.p25_tps !== null && row.p75_tps !== null
       ? `${row.p25_tps.toFixed(0)}–${row.p75_tps.toFixed(0)}`
@@ -270,6 +293,8 @@ export function aggregateToRow(
       row.scorer_version,
       row.reasoning_mode,
       row.speed_metric,
+      ...(agentId ? [agentId] : []),
+      ...(contextTier != null ? [String(contextTier)] : []),
     ].join("|"),
     artifactId: row.artifact_id,
     meta,
@@ -294,8 +319,10 @@ export function aggregateToRow(
     peakGpuMemBytes: row.median_peak_gpu_mem_bytes ?? null,
     latencyP50Ms: row.median_latency_p50_ms ?? null,
     latencyP95Ms: null,
-    contextSize: row.recommended_launch_config?.context_size ?? null,
+    contextSize: row.recommended_launch_config?.context_size ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.recommended_launch_config),
+    agentId,
+    agentMetrics,
     date: row.updated_at,
     submitter: null,
     submitterAvatarUrl: null,
@@ -352,6 +379,8 @@ export function submissionToRow(
   const hardwareLabel = unknown
     ? "Unknown Hardware"
     : row.hardware_label || hw.label(hardwareKey);
+  const agentMetrics = parseAgentMetrics(row.agent_metrics);
+  const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
   return {
     key: `submission:${row.id}`,
     artifactId: row.artifact_id,
@@ -377,8 +406,10 @@ export function submissionToRow(
     peakGpuMemBytes: row.peak_gpu_mem_bytes ?? null,
     latencyP50Ms: row.latency_p50_ms ?? null,
     latencyP95Ms: row.latency_p95_ms ?? null,
-    contextSize: row.context_size ?? null,
+    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.launch_config),
+    agentId,
+    agentMetrics,
     date: row.verified_at || row.created_at,
     submitter: row.submitter_login,
     submitterAvatarUrl: row.submitter_avatar_url,
@@ -402,10 +433,26 @@ export function filterRows(rows: readonly BenchmarkRow[], filters: BenchmarkFilt
     if (filters.engine !== "all" && dimensionKey(row, "engine") !== filters.engine) return false;
     if (filters.quant !== "all" && dimensionKey(row, "quant") !== filters.quant) return false;
     if (filters.suite !== "all" && dimensionKey(row, "suite") !== filters.suite) return false;
+    if (filters.agent !== "all" && (row.agentId ?? "").toLowerCase() !== filters.agent.toLowerCase()) {
+      return false;
+    }
+    if (filters.contextTier !== "all") {
+      const tier = row.agentMetrics?.context_tier ?? row.contextSize;
+      if (String(tier ?? "") !== filters.contextTier) return false;
+    }
     if (!q) return true;
     if (matchesArtifactSearch(q, row.artifactId, row.meta)) return true;
-    return [row.hardwareLabel, row.hardwareKey, row.engine, row.backend, row.suite, row.submitter ?? ""]
-      .some((field) => field.toLowerCase().includes(q));
+    return [
+      row.hardwareLabel,
+      row.hardwareKey,
+      row.engine,
+      row.backend,
+      row.suite,
+      row.submitter ?? "",
+      row.agentId ?? "",
+      row.agentMetrics?.scenario_id ?? "",
+      row.agentMetrics?.protocol_mode ?? "",
+    ].some((field) => field.toLowerCase().includes(q));
   });
 }
 
@@ -445,10 +492,11 @@ function sortValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
   if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
+  if (isAgentSortKey(key)) return agentSortMetricValue(row.agentMetrics, key);
   return dateValue(row.date);
 }
 
-export const ASCENDING_FIRST: ReadonlySet<SortKey> = new Set(["memory", "latency"]);
+export const ASCENDING_FIRST: ReadonlySet<SortKey> = new Set(["memory", "latency", "warm_ttft"]);
 
 export function compareRows(sort: BenchmarkSort) {
   return (a: BenchmarkRow, b: BenchmarkRow): number =>
@@ -472,6 +520,14 @@ export type OsBestPass = Record<
   { rate: number; label: string; hardware: string; hardwareKey?: string } | null
 >;
 
+export interface AgentBestMetrics {
+  coldPrefill: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
+  warmTtft: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
+  longCtxDecode: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
+  cacheHit: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
+  toolValid: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
+}
+
 export interface BenchmarkTuningGainLeader {
   gainPct: number;
   baseTps: number | null;
@@ -491,6 +547,7 @@ export interface BenchmarkSummary {
   hardwareCount: number;
   bestPass: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
   bestOsPass: OsBestPass;
+  bestAgentMetrics: AgentBestMetrics;
   bestSpeed: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
   engineCount: number;
   quantCount: number;
@@ -529,6 +586,13 @@ export function summarize(
   const hardware = new Set<string>();
   let bestPass: BenchmarkSummary["bestPass"] = null;
   const bestOsPass: OsBestPass = { os_windows: null, os_linux: null, os_macos: null };
+  const bestAgentMetrics: AgentBestMetrics = {
+    coldPrefill: null,
+    warmTtft: null,
+    longCtxDecode: null,
+    cacheHit: null,
+    toolValid: null,
+  };
   let bestSpeed: BenchmarkSummary["bestSpeed"] = null;
   let lowestMemory: BenchmarkSummary["lowestMemory"] = null;
   let bestLatency: BenchmarkSummary["bestLatency"] = null;
@@ -578,6 +642,65 @@ export function summarize(
       if (rate !== null && (!bestOsPass[osKey] || rate > bestOsPass[osKey].rate)) {
         bestOsPass[osKey] = {
           rate,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+    }
+    const am = row.agentMetrics;
+    if (am) {
+      if (
+        am.cold_prefill_tps !== null &&
+        (!bestAgentMetrics.coldPrefill || am.cold_prefill_tps > bestAgentMetrics.coldPrefill.tps)
+      ) {
+        bestAgentMetrics.coldPrefill = {
+          tps: am.cold_prefill_tps,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+      if (
+        am.warm_ttft_p50_ms !== null &&
+        (!bestAgentMetrics.warmTtft || am.warm_ttft_p50_ms < bestAgentMetrics.warmTtft.ms)
+      ) {
+        bestAgentMetrics.warmTtft = {
+          ms: am.warm_ttft_p50_ms,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+      const decodeTps = am.decode_tps_median ?? row.decodeTps ?? row.speed;
+      if (
+        decodeTps !== null &&
+        (!bestAgentMetrics.longCtxDecode || decodeTps > bestAgentMetrics.longCtxDecode.tps)
+      ) {
+        bestAgentMetrics.longCtxDecode = {
+          tps: decodeTps,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+      if (
+        am.cache_hit_rate !== null &&
+        (!bestAgentMetrics.cacheHit || am.cache_hit_rate > bestAgentMetrics.cacheHit.rate)
+      ) {
+        bestAgentMetrics.cacheHit = {
+          rate: am.cache_hit_rate,
+          label,
+          hardware: row.hardwareLabel,
+          hardwareKey: row.hardwareKey,
+        };
+      }
+      if (
+        am.valid_tool_call_rate !== null &&
+        (!bestAgentMetrics.toolValid || am.valid_tool_call_rate > bestAgentMetrics.toolValid.rate)
+      ) {
+        bestAgentMetrics.toolValid = {
+          rate: am.valid_tool_call_rate,
           label,
           hardware: row.hardwareLabel,
           hardwareKey: row.hardwareKey,
@@ -642,6 +765,7 @@ export function summarize(
     hardwareCount: hardware.size,
     bestPass,
     bestOsPass,
+    bestAgentMetrics,
     bestSpeed,
     engineCount: engines.size,
     quantCount: quants.size,

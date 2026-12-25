@@ -85,20 +85,31 @@ export function RowIdentity({
   );
 }
 
+export function hasAgentVariants(group: BenchmarkGroup, agentMode = false): boolean {
+  if (agentMode) return true;
+  return [group.lead, ...group.rest].some((row) => Boolean(row.agentId));
+}
+
 export function ExpandToggle({
   count,
   expanded,
   groupBy,
+  agentVariant = false,
   onToggle,
   locale = DEFAULT_LOCALE,
 }: {
   count: number;
   expanded: boolean;
   groupBy: ResolvedGroupBy;
+  agentVariant?: boolean;
   onToggle: () => void;
   locale?: Locale;
 }) {
   const t = getBenchmarksMessages(locale).table;
+  const expandLabel =
+    groupBy === "model" && agentVariant
+      ? t.expandMoreAgentModel(count)
+      : t.expandMore(count, groupBy);
   return (
     <button
       type="button"
@@ -112,7 +123,7 @@ export function ExpandToggle({
         className={`shrink-0 transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}
         strokeWidth={1.5}
       />
-      {expanded ? t.collapse : t.expandMore(count, groupBy)}
+      {expanded ? t.collapse : expandLabel}
     </button>
   );
 }
@@ -173,6 +184,7 @@ export function SortHeader({
   sort,
   onSort,
   align = "start",
+  compact = false,
   className,
 }: {
   label: string;
@@ -180,6 +192,7 @@ export function SortHeader({
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
   align?: "start" | "end";
+  compact?: boolean;
   className: string;
 }) {
   const active = sort.key === sortKey;
@@ -200,7 +213,9 @@ export function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-rel-atomic tracking-[0.12em] transition-colors duration-150 hover:text-ink ${
+        className={`inline-flex cursor-pointer items-center gap-rel-atomic ${
+          compact ? "tracking-[0.06em]" : "tracking-[0.12em]"
+        } transition-colors duration-150 hover:text-ink ${
           isEnd ? "justify-end" : ""
         } ${active ? "text-ink" : ""}`}
       >

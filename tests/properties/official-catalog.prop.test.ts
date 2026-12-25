@@ -24,7 +24,7 @@ import { SVG_SUITE } from "@/modules/community/suites";
 import { handlePublicBenchmarksRequest } from "../../supabase/functions/public-benchmarks/handler";
 import { aggregate, submission } from "../benchmark-test-fixtures";
 
-const ALL_SUITES = ["zh-core", "zh-context-speed", "zh-os-ops", "zh-smoke", SVG_SUITE] as const;
+const ALL_SUITES = ["zh-core", "agent-interaction", "zh-os-ops", "zh-smoke", SVG_SUITE] as const;
 
 const arbArtifactId = fc.oneof(
   fc.constant("model-smollm2-135m"),
@@ -275,7 +275,7 @@ describe("WEB-29-01: pelican_suite_excluded_from_public_benchmarks", () => {
   it("applies suite=neq.zh-svg-pelican and excludes pelican rows across client-api and public-benchmarks Edge Function", async () => {
     const arbSuite = fc.oneof(
       { weight: 2, arbitrary: fc.constant(SVG_SUITE) },
-      { weight: 3, arbitrary: fc.constantFrom("zh-core", "zh-context-speed", "zh-os-ops", "zh-smoke") },
+      { weight: 3, arbitrary: fc.constantFrom("zh-core", "agent-interaction", "zh-os-ops", "zh-smoke") },
     );
 
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://supabase.example.test");

@@ -1,6 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import {
+  AGENT_INTERACTION_SUITE,
+  AGENT_SORT_KEYS,
+  isAgentSortKey,
+} from "@/modules/community/agent-interaction";
 import type { GroupBy } from "@/modules/community/benchmark-dimensions";
 import type {
   BenchmarkTab,
@@ -49,7 +54,7 @@ const NON_OS_SORTS: readonly SortKey[] = [
   "latency",
   "date",
 ];
-const ALL_SORTS: readonly SortKey[] = [...NON_OS_SORTS, ...OS_OPS_KEYS];
+const ALL_SORTS: readonly SortKey[] = [...NON_OS_SORTS, ...OS_OPS_KEYS, ...AGENT_SORT_KEYS];
 const DIRS: readonly SortDir[] = ["desc", "asc"];
 
 const arbTrimmedToken = fc.stringMatching(/^[a-z0-9][a-z0-9._-]{0,14}$/);
@@ -64,14 +69,26 @@ const arbNormalizedViewState: fc.Arbitrary<BenchmarkViewState> = fc
     tuning: fc.constantFrom<TuningFilter>(...TUNINGS),
     engine: fc.oneof(fc.constant("all"), arbTrimmedToken),
     quant: fc.oneof(fc.constant("all"), arbTrimmedToken),
-    suite: fc.oneof(fc.constant("all"), fc.constant(OS_OPS_SUITE), fc.constantFrom("zh-core", "zh-smoke"), arbTrimmedToken),
+    suite: fc.oneof(
+      fc.constant("all"),
+      fc.constant(OS_OPS_SUITE),
+      fc.constant(AGENT_INTERACTION_SUITE),
+      fc.constantFrom("zh-core", "zh-smoke"),
+      arbTrimmedToken,
+    ),
+    agent: fc.oneof(fc.constant("all"), fc.constantFrom("dima", "codex"), arbTrimmedToken),
+    contextTier: fc.constantFrom("all", "131072", "204800", "262144"),
     group: fc.constantFrom<GroupBy>(...GROUPS),
     sort: fc.constantFrom<SortKey>(...ALL_SORTS),
     dir: fc.constantFrom<SortDir>(...DIRS),
   })
   .map((state) => ({
     ...state,
-    sort: state.suite !== OS_OPS_SUITE && isOsOpsSortKey(state.sort) ? DEFAULT_VIEW_STATE.sort : state.sort,
+    sort:
+      (state.suite !== OS_OPS_SUITE && isOsOpsSortKey(state.sort)) ||
+      (state.suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(state.sort))
+        ? DEFAULT_VIEW_STATE.sort
+        : state.sort,
   }));
 
 describe("WEB-22-01: fetch_all_pages_complete_and_truthful_total", () => {
@@ -251,9 +268,14 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
         engine: fc.option(fc.constantFrom("all", "vllm", "llama-cpp"), { nil: undefined }),
         quant: fc.option(fc.constantFrom("all", "q4_k_m"), { nil: undefined }),
         suite: fc.option(
-          fc.oneof(fc.constantFrom("all", "zh-core", OS_OPS_SUITE, "zh-smoke", "  "), arbTrimmedToken),
+          fc.oneof(
+            fc.constantFrom("all", "zh-core", OS_OPS_SUITE, AGENT_INTERACTION_SUITE, "zh-smoke", "  "),
+            arbTrimmedToken,
+          ),
           { nil: undefined },
         ),
+        agent: fc.option(fc.constantFrom("all", "dima", "codex", "  "), { nil: undefined }),
+        ctx: fc.option(fc.constantFrom("all", "131072", "204800", "bad", "0", "-1"), { nil: undefined }),
         group: fc.option(fc.constantFrom(...GROUPS, "chip"), { nil: undefined }),
         sort: fc.option(fc.constantFrom(...ALL_SORTS, "bogus", ""), { nil: undefined }),
         dir: fc.option(fc.constantFrom(...DIRS, "up"), { nil: undefined }),
@@ -272,6 +294,9 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
         if (parsed.suite !== OS_OPS_SUITE) {
           expect(isOsOpsSortKey(parsed.sort)).toBe(false);
         }
+        if (parsed.suite !== AGENT_INTERACTION_SUITE) {
+          expect(isAgentSortKey(parsed.sort)).toBe(false);
+        }
         expect(parseViewState(serializeViewState(parsed))).toEqual(parsed);
       }),
     );
@@ -281,7 +306,7 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
         arbNormalizedViewState,
         fc.constantFrom(...OS_OPS_KEYS),
         fc.constantFrom<SortDir>(...DIRS),
-        fc.oneof(fc.constantFrom("all", "zh-core", "zh-context-speed", "zh-smoke"), arbTrimmedToken).filter(
+        fc.oneof(fc.constantFrom("all", "zh-core", AGENT_INTERACTION_SUITE, "zh-smoke"), arbTrimmedToken).filter(
           (s) => s !== OS_OPS_SUITE,
         ),
         (state, osSort, dir, nonOsSuite) => {
@@ -295,6 +320,32 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
           expect(patched.sort).toBe(DEFAULT_VIEW_STATE.sort);
           expect(patched.dir).toBe(DEFAULT_VIEW_STATE.dir);
           expect(isOsOpsSortKey(patched.sort)).toBe(false);
+        },
+      ),
+    );
+
+    fc.assert(
+      fc.property(
+        arbNormalizedViewState,
+        fc.constantFrom(...AGENT_SORT_KEYS),
+        fc.constantFrom<SortDir>(...DIRS),
+        fc.oneof(fc.constantFrom("all", "zh-core", OS_OPS_SUITE, "zh-smoke"), arbTrimmedToken).filter(
+          (s) => s !== AGENT_INTERACTION_SUITE,
+        ),
+        (state, agentSort, dir, nonAgentSuite) => {
+          const agentState: BenchmarkViewState = {
+            ...state,
+            suite: AGENT_INTERACTION_SUITE,
+            sort: agentSort,
+            dir,
+          };
+          expect(parseViewState(serializeViewState(agentState))).toEqual(agentState);
+
+          const patched = applyViewStatePatch(agentState, { suite: nonAgentSuite });
+          expect(patched.suite).toBe(nonAgentSuite);
+          expect(patched.sort).toBe(DEFAULT_VIEW_STATE.sort);
+          expect(patched.dir).toBe(DEFAULT_VIEW_STATE.dir);
+          expect(isAgentSortKey(patched.sort)).toBe(false);
         },
       ),
     );

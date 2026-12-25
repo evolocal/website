@@ -1,4 +1,5 @@
 import type {
+  AgentMetricsRecord,
   BindingConfidence,
   CategoryScoresRecord,
   ReasoningMode,
@@ -90,6 +91,8 @@ export interface AdminBenchmarkRow {
   reviewed_at: string | null;
   created_at: string;
   category_scores?: CategoryScoresRecord | null;
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
 }
 
 export interface AdminToolSummaryRow {

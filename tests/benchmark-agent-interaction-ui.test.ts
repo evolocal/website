@@ -1,0 +1,541 @@
+import { load } from "cheerio";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
+import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import { SubmissionCard } from "@/components/site/my-submission-card";
+import {
+  AGENT_INTERACTION_SUITE,
+  agentFacetOptions,
+  contextTierFacetOptions,
+  type AgentMetricsRecord,
+} from "@/modules/community/agent-interaction";
+import { groupRows } from "@/modules/community/benchmark-dimensions";
+import {
+  buildHardwareIndex,
+  filterRows,
+  officialToRow,
+  sortRows,
+} from "@/modules/community/benchmark-rows";
+import {
+  DEFAULT_VIEW_STATE,
+  applyViewStatePatch,
+  clearedFilters,
+  hasActiveFilters,
+  parseViewState,
+  serializeViewState,
+} from "@/modules/community/benchmark-url-state";
+import type { MyBenchmarkSubmission } from "@/modules/community/contracts";
+import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+function makeMetrics(overrides: Partial<AgentMetricsRecord> = {}): AgentMetricsRecord {
+  return {
+    agent_id: "dima",
+    agent_version: "0.4.2",
+    protocol_mode: "native_chat",
+    scenario_id: "repo-fix-200k",
+    context_tier: 204800,
+    actual_context_min_tokens: 131072,
+    actual_context_median_tokens: 163840,
+    actual_context_max_tokens: 196608,
+    sweet_spot_reached: true,
+    cold_prefill_tps: 485.4,
+    cold_ttft_s: 26.8,
+    prefill_source: "engine",
+    warm_ttft_p50_ms: 820,
+    warm_ttft_p95_ms: 1450,
+    incremental_prefill_tps: 1020.5,
+    cache_hit_rate: 0.924,
+    agent_prefix_stability: 0.971,
+    decode_tps_median: 42.3,
+    decode_curve: [
+      {
+        bucket: "128k",
+        min_tokens: 131072,
+        max_tokens: 163839,
+        turns: 6,
+        decode_tps_median: 48.0,
+        warm_ttft_median_ms: 740,
+      },
+      {
+        bucket: "160k",
+        min_tokens: 163840,
+        max_tokens: 196608,
+        turns: 8,
+        decode_tps_median: 36.0,
+        warm_ttft_median_ms: 910,
+      },
+    ],
+    primary_turns: 14,
+    total_tool_calls: 22,
+    valid_tool_call_rate: 0.955,
+    protocol_errors: 0,
+    compaction_count: 1,
+    completion_status: "completed",
+    wall_time_s: 156.4,
+    model_time_s: 132.1,
+    agent_overhead_s: 24.3,
+    ...overrides,
+  };
+}
+
+function makeOfficial(overrides: Partial<OfficialBenchmarkEntry> = {}): OfficialBenchmarkEntry {
+  const metrics = overrides.agent_metrics === undefined ? makeMetrics() : overrides.agent_metrics;
+  return {
+    id: "ag1",
+    artifact_id: "model-agent-1",
+    model_title: "Model Agent 1",
+    quantization: "Q4_K_M",
+    model_publisher: "Acme",
+    artifact_publisher: "",
+    sources: [],
+    engine: "llama-cpp",
+    backend: "metal",
+    suite: AGENT_INTERACTION_SUITE,
+    bundle_version: "1.0.0",
+    scorer_version: "phase2.v3",
+    reasoning_mode: "off",
+    speed_metric: "decode_tps",
+    speed_tps: 42.3,
+    passed: 9,
+    total: 10,
+    pass_rate: 0.9,
+    peak_mem_bytes: 28_000_000_000,
+    peak_gpu_mem_bytes: null,
+    decode_tps: 42.3,
+    output_tps: null,
+    latency_p50_ms: 820,
+    latency_p95_ms: 1450,
+    context_size: 204800,
+    hardware_label: "Apple M4 Max 128GB",
+    measured_at: "2026-12-20T00:00:00Z",
+    agent_id: metrics?.agent_id ?? "dima",
+    agent_metrics: metrics,
+    ...overrides,
+  };
+}
+
+describe("agent-interaction leaderboard table, mobile cards, detail curve & toolbar", () => {
+  const dimaEntry = makeOfficial({ id: "ag-dima", artifact_id: "model-dima" });
+  const codexEntry = makeOfficial({
+    id: "ag-codex",
+    artifact_id: "model-codex",
+    model_title: "Model Codex",
+    speed_tps: 39.5,
+    context_size: 131072,
+    agent_id: "codex",
+    agent_metrics: makeMetrics({
+      agent_id: "codex",
+      agent_version: "0.9.0",
+      protocol_mode: "responses_to_chat_bridge",
+      scenario_id: "repo-fix-128k",
+      context_tier: 131072,
+      actual_context_min_tokens: 98304,
+      actual_context_median_tokens: 120000,
+      actual_context_max_tokens: 131072,
+      cold_prefill_tps: 610.0,
+      cold_ttft_s: 19.2,
+      warm_ttft_p50_ms: 540,
+      warm_ttft_p95_ms: 960,
+      cache_hit_rate: 0.88,
+      valid_tool_call_rate: 0.91,
+      decode_tps_median: 39.5,
+      decode_curve: [
+        {
+          bucket: "96k",
+          min_tokens: 98304,
+          max_tokens: 131072,
+          turns: 5,
+          decode_tps_median: 39.5,
+          warm_ttft_median_ms: 540,
+        },
+      ],
+    }),
+  });
+  const missingEntry = makeOfficial({
+    id: "ag-missing",
+    artifact_id: "model-missing",
+    model_title: "Model Missing",
+    agent_id: "dima",
+    agent_metrics: makeMetrics({
+      actual_context_min_tokens: null,
+      actual_context_median_tokens: null,
+      actual_context_max_tokens: null,
+      cold_prefill_tps: null,
+      cold_ttft_s: null,
+      warm_ttft_p50_ms: null,
+      warm_ttft_p95_ms: null,
+      cache_hit_rate: null,
+      valid_tool_call_rate: null,
+      decode_tps_median: null,
+      decode_curve: [],
+      wall_time_s: null,
+      model_time_s: null,
+      agent_overhead_s: null,
+    }),
+  });
+
+  const hw = buildHardwareIndex([dimaEntry, codexEntry, missingEntry], [], []);
+  const dimaRow = officialToRow(dimaEntry, hw);
+  const codexRow = officialToRow(codexEntry, hw);
+  const missingRow = officialToRow(missingEntry, hw);
+
+  it("renders agent-interaction desktop columns, badges, decay, mobile grid, and missing dashes cleanly", () => {
+    const html = renderToStaticMarkup(
+      createElement(BenchmarkTable, {
+        kind: "official",
+        groups: groupRows([dimaRow, codexRow, missingRow], "none"),
+        groupBy: "none",
+        showRank: false,
+        sort: { key: "cold_prefill", dir: "desc" },
+        onSort: () => {},
+        suite: AGENT_INTERACTION_SUITE,
+        locale: "en",
+      }),
+    );
+    expect(CJK_RE.test(html)).toBe(false);
+    const $ = load(html);
+
+    const headers = $("thead th").map((_, el) => $(el).text().trim()).get();
+    expect(headers).toContain("Task / Tools");
+    expect(headers).toContain("Context Depth");
+    expect(headers).toContain("Cold Prefill");
+    expect(headers).toContain("Warm Feel");
+    expect(headers).toContain("Long-Ctx Decode");
+
+    const row0Text = $("tbody tr").eq(0).text();
+    expect(row0Text).toContain("Dima");
+    expect(row0Text).not.toContain("Bridge");
+    expect(row0Text).not.toContain("agent-interaction");
+    expect(row0Text).not.toContain("200K ctx");
+    expect(row0Text).toContain("128K → 192K");
+    expect(row0Text).toContain("200K");
+    expect(row0Text).toContain("On target");
+    expect(row0Text).toContain("1 compact");
+    expect(row0Text).toContain("485");
+    expect(row0Text).toContain("26.8s");
+    expect(row0Text).toContain("820 ms");
+    expect(row0Text).toContain("92.4%");
+    expect(row0Text).toContain("95.5%");
+    expect(row0Text).toContain("-25.0% vs 128K");
+    // Context Depth cell uses text status cue instead of unlabeled 7px circular dot
+    expect($("tbody tr").eq(0).find("td").eq(3).find(".rounded-full").length).toBe(0);
+
+    const row1Text = $("tbody tr").eq(1).text();
+    expect(row1Text).toContain("Codex");
+    expect(row1Text).toContain("Bridge");
+    expect(row1Text).not.toContain("128K ctx");
+    expect(row1Text).toContain("96K → 128K");
+    expect(row1Text).toContain("128K");
+
+    const row2Text = $("tbody tr").eq(2).text();
+    expect(row2Text).toContain("Tool —");
+    expect(row2Text).not.toMatch(/(?:Tool|Cache)\s*0/);
+
+    // Mobile cards replace the generic 3-item grid with a single 6-item AgentMobileGrid (zero duplication)
+    const mobileGrids = $("[data-agent-mobile-grid='true']");
+    expect(mobileGrids.length).toBe(3);
+    expect($("ul dl").length).toBe(3);
+    const mobile0Labels = mobileGrids
+      .eq(0)
+      .find("dt")
+      .map((_, el) => $(el).text().trim())
+      .get();
+    expect(mobile0Labels).toEqual([
+      "Context Depth",
+      "Cold Prefill",
+      "Warm Feel",
+      "Long-Ctx Decode",
+      "Tool Stability",
+      "RAM / VRAM",
+    ]);
+    const mobile0Text = mobileGrids.eq(0).text();
+    expect(mobile0Text.match(/820 ms/g)?.length).toBe(1);
+    expect(mobile0Text.match(/42\.3/g)?.length).toBe(1);
+
+    // All-suites mode keeps standard headers while displaying agent badges & suite tag
+    const $all = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([codexRow], "none"),
+          groupBy: "none",
+          showRank: false,
+          sort: { key: "pass_rate", dir: "desc" },
+          onSort: () => {},
+          suite: "all",
+          locale: "en",
+        }),
+      ),
+    );
+    expect($all("thead th").map((_, el) => $all(el).text().trim()).get()).not.toContain("Cold Prefill");
+    expect($all("tbody").text()).toContain("Codex");
+    expect($all("tbody").text()).toContain("Bridge");
+    expect($all("tbody").text()).toContain("agent-interaction");
+    expect($all("tbody").text()).not.toContain("128K ctx");
+
+    // Chinese locale: localized Bridge badge, sweet-spot cue, uppercase decay, atomic protocol error & model group copy
+    const codexSameModel = officialToRow(
+      makeOfficial({
+        id: "ag-codex-same",
+        artifact_id: "model-dima",
+        model_title: "Model Agent 1",
+        agent_id: "codex",
+        agent_metrics: makeMetrics({
+          agent_id: "codex",
+          protocol_mode: "responses_to_chat_bridge",
+          sweet_spot_reached: false,
+          protocol_errors: 2,
+          compaction_count: 1,
+        }),
+      }),
+      hw,
+    );
+    const $zhGrouped = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([dimaRow, codexSameModel], "model"),
+          groupBy: "model",
+          showRank: true,
+          sort: { key: "cold_prefill", dir: "desc" },
+          onSort: () => {},
+          suite: AGENT_INTERACTION_SUITE,
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($zhGrouped("tbody").text()).toContain("另有 1 个实测配置");
+    expect($zhGrouped("tbody").text()).not.toContain("硬件 / 引擎配置");
+    expect($zhGrouped("tbody").text()).toContain("深度达标");
+    expect($zhGrouped("tbody").text()).toContain("-25.0% 较 128K");
+
+    const $zhFlat = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkTable, {
+          kind: "official",
+          groups: groupRows([codexSameModel], "none"),
+          groupBy: "none",
+          showRank: false,
+          sort: { key: "cold_prefill", dir: "desc" },
+          onSort: () => {},
+          suite: AGENT_INTERACTION_SUITE,
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($zhFlat("tbody").text()).toContain("Codex");
+    expect($zhFlat("tbody").text()).toContain("桥接");
+    expect($zhFlat("tbody").text()).not.toContain("bridge");
+    expect($zhFlat("tbody").text()).toContain("未达标");
+    expect($zhFlat("tbody").text()).toContain("压缩 1");
+    expect($zhFlat("tbody").text()).toContain("协议错 2");
+    expect($zhFlat("tbody span.whitespace-nowrap").filter((_, el) => $zhFlat(el).text().trim() === "协议错 2").length).toBe(1);
+    expect($zhFlat("[data-agent-mobile-grid='true']").text()).toContain("协议错 2");
+  });
+
+  it("renders Agent telemetry & Context Depth Curve table in Row Detail (EN & ZH)", () => {
+    const enDetailHtml = renderToStaticMarkup(
+      createElement(BenchmarkRowDetail, {
+        row: dimaRow,
+        kind: "official",
+        mode: "incremental",
+        locale: "en",
+      }),
+    );
+    expect(CJK_RE.test(enDetailHtml)).toBe(false);
+    const $en = load(enDetailHtml);
+    expect($en("[data-agent-row-detail='true']").length).toBe(1);
+    expect($en("[data-agent-decode-curve='true']").length).toBe(1);
+    expect($en.text()).toContain("Dima · 0.4.2");
+    expect($en.text()).not.toContain("Dima (dima)");
+    expect($en.text()).toContain("Native Chat");
+    expect($en.text()).toContain("97.1%");
+    expect($en.text()).toContain("Wall 156s · Model 132s · Agent 24.3s");
+    expect($en.text()).toContain("Context Depth Curve");
+    expect($en.text()).not.toContain("128K–200K Context Depth Curve");
+    expect($en("[data-agent-decode-curve='true'] tbody tr").length).toBe(2);
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("128K");
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("160K");
+    expect($en("[data-agent-decode-curve='true']").text()).not.toContain("128k");
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("48.0");
+    expect($en("[data-agent-decode-curve='true']").text()).toContain("36.0");
+
+    const $zh = load(
+      renderToStaticMarkup(
+        createElement(BenchmarkRowDetail, {
+          row: codexRow,
+          kind: "official",
+          mode: "incremental",
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($zh.text()).toContain("Agent 交互指标明细");
+    expect($zh.text()).toContain("Codex · 0.9.0");
+    expect($zh.text()).not.toContain("Codex (codex)");
+    expect($zh.text()).toContain("Responses→Chat 桥接");
+    expect($zh.text()).toContain("上下文深度曲线");
+    expect($zh.text()).not.toContain("128K–200K 上下文深度衰减曲线");
+    expect($zh("[data-agent-decode-curve='true']").text()).toContain("96K");
+  });
+
+  it("filters by agent and contextTier, sorts by all agent sort keys with nulls last, and roundtrips URL state", () => {
+    const all = [dimaRow, codexRow, missingRow];
+
+    expect(
+      filterRows(all, { ...clearedFilters(), agent: "codex" }).map((r) => r.artifactId),
+    ).toEqual(["model-codex"]);
+    expect(
+      filterRows(all, { ...clearedFilters(), contextTier: "204800" }).map((r) => r.artifactId),
+    ).toEqual(["model-dima", "model-missing"]);
+
+    expect(
+      sortRows(all, { key: "cold_prefill", dir: "desc" }).map((r) => r.artifactId),
+    ).toEqual(["model-codex", "model-dima", "model-missing"]);
+    expect(
+      sortRows(all, { key: "warm_ttft", dir: "asc" }).map((r) => r.artifactId),
+    ).toEqual(["model-codex", "model-dima", "model-missing"]);
+    expect(
+      sortRows(all, { key: "cache_hit", dir: "desc" }).map((r) => r.artifactId),
+    ).toEqual(["model-dima", "model-codex", "model-missing"]);
+    expect(
+      sortRows(all, { key: "tool_valid", dir: "desc" }).map((r) => r.artifactId),
+    ).toEqual(["model-dima", "model-codex", "model-missing"]);
+
+    const parsed = parseViewState(
+      "suite=agent-interaction&agent=codex&ctx=204800&sort=warm_ttft&dir=asc",
+    );
+    expect(parsed).toMatchObject({
+      suite: AGENT_INTERACTION_SUITE,
+      agent: "codex",
+      contextTier: "204800",
+      sort: "warm_ttft",
+      dir: "asc",
+    });
+    expect(serializeViewState(parsed)).toBe(
+      "suite=agent-interaction&agent=codex&ctx=204800&sort=warm_ttft&dir=asc",
+    );
+    expect(hasActiveFilters(parsed)).toBe(true);
+
+    // Agent sort keys reset when suite !== agent-interaction
+    expect(parseViewState("sort=cold_prefill")).toMatchObject({
+      suite: "all",
+      sort: "pass_rate",
+    });
+    expect(applyViewStatePatch(parsed, { suite: "zh-core" })).toMatchObject({
+      suite: "zh-core",
+      sort: "pass_rate",
+      dir: "desc",
+    });
+
+    // Toolbar renders active chips for agent & context tier
+    const toolbarHtml = renderToStaticMarkup(
+      createElement(BenchmarksToolbar, {
+        state: {
+          ...DEFAULT_VIEW_STATE,
+          suite: AGENT_INTERACTION_SUITE,
+          agent: "codex",
+          contextTier: "131072",
+          sort: "cold_prefill",
+        },
+        onChange: () => {},
+        onSort: () => {},
+        hardwareOptions: [],
+        engineOptions: [],
+        quantOptions: [],
+        suiteOptions: [{ key: AGENT_INTERACTION_SUITE, label: AGENT_INTERACTION_SUITE, count: 3 }],
+        agentOptions: agentFacetOptions(all, true),
+        contextTierOptions: contextTierFacetOptions(all, true),
+        hasFilters: true,
+        onResetFilters: () => {},
+        locale: "en",
+      }),
+    );
+    expect(CJK_RE.test(toolbarHtml)).toBe(false);
+    expect(toolbarHtml).toContain("Agent Interaction");
+    expect(toolbarHtml).not.toContain("agent-interaction · Agent Interaction");
+    expect(toolbarHtml).toContain("Agent: Codex");
+    expect(toolbarHtml).toContain("Context: 128K");
+
+    const zhToolbarHtml = renderToStaticMarkup(
+      createElement(BenchmarksToolbar, {
+        state: {
+          ...DEFAULT_VIEW_STATE,
+          suite: AGENT_INTERACTION_SUITE,
+          agent: "codex",
+          contextTier: "131072",
+          sort: "cold_prefill",
+        },
+        onChange: () => {},
+        onSort: () => {},
+        hardwareOptions: [],
+        engineOptions: [],
+        quantOptions: [],
+        suiteOptions: [{ key: AGENT_INTERACTION_SUITE, label: AGENT_INTERACTION_SUITE, count: 3 }],
+        agentOptions: agentFacetOptions(all, true),
+        contextTierOptions: contextTierFacetOptions(all, true),
+        hasFilters: true,
+        onResetFilters: () => {},
+        locale: "zh",
+      }),
+    );
+    expect(zhToolbarHtml).toContain("Agent 交互");
+    expect(zhToolbarHtml).not.toContain("agent-interaction · Agent 交互");
+  });
+
+  it("renders AgentInlineSummary on SubmissionCard in My Space", () => {
+    const sub: MyBenchmarkSubmission = {
+      id: 99,
+      artifact_id: "model-qwen3-coder-30b-q4",
+      engine: "llama-cpp",
+      backend: "metal",
+      suite: AGENT_INTERACTION_SUITE,
+      bundle_version: "1.0.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      speed_tps: 42.3,
+      passed: 9,
+      total: 10,
+      pass_rate: 0.9,
+      peak_mem_bytes: 28_000_000_000,
+      peak_gpu_mem_bytes: null,
+      decode_tps: 42.3,
+      output_tps: null,
+      latency_p50_ms: 820,
+      latency_p95_ms: 1450,
+      context_size: 204800,
+      hardware_label: "Apple M4 Max 128GB",
+      hardware_class: "apple-m4-max-128g",
+      binding_confidence: "catalog_matched",
+      visibility: "public",
+      note: "",
+      note_updated_at: null,
+      status: "approved",
+      reject_reason: null,
+      reviewed_at: "2026-12-20T00:00:00Z",
+      created_at: "2026-12-20T00:00:00Z",
+      agent_id: "dima",
+      agent_metrics: makeMetrics(),
+    };
+    const cardHtml = renderToStaticMarkup(
+      createElement(SubmissionCard, {
+        item: sub,
+        onUpdated: () => {},
+        onDeleted: () => {},
+        locale: "en",
+      }),
+    );
+    expect(CJK_RE.test(cardHtml)).toBe(false);
+    expect(cardHtml).toContain("Agent Interaction");
+    expect(cardHtml).toContain("Dima");
+    expect(cardHtml).toContain("200K");
+    expect(cardHtml).toContain("92.4%");
+  });
+});

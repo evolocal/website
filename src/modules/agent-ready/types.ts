@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import type { AgentMetricsRecord } from "@/modules/community/agent-interaction";
 import type { HardwareTier, Platform, PricingModel } from "@/modules/content/contracts";
 import type { StaticBlogRecord, StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
 
@@ -50,6 +51,8 @@ export interface AgentBenchmarkRecord {
   latencyP50Ms: number | null;
   contextSize: number | null;
   measuredAt: string;
+  agentId?: string | null;
+  agentMetrics?: AgentMetricsRecord | null;
 }
 
 export interface StaticToolsFullPayload {

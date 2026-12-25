@@ -6,8 +6,10 @@ import {
 } from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import { getBenchmarksOsOpsMessages } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { cn } from "@/lib/utils";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import type { BenchmarkSummary, TuningFilter } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
@@ -101,7 +103,9 @@ export function BenchmarksSummaryBar({
 }) {
   const t = getBenchmarksMessages(locale).summary;
   const osOpsT = getBenchmarksOsOpsMessages(locale);
+  const agentT = getBenchmarksAgentInteractionMessages(locale);
   const showOsOps = suite === OS_OPS_SUITE;
+  const showAgent = suite === AGENT_INTERACTION_SUITE;
   const pass = leaderNote(summary.bestPass, t.noRecords, locale);
   const speed = leaderNote(summary.bestSpeed, t.noRecords, locale);
   const memory = leaderNote(summary.lowestMemory, t.noRecords, locale);
@@ -146,83 +150,166 @@ export function BenchmarksSummaryBar({
 
   return (
     <div>
-      <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6">
-        <Stat
-          label={t.totalRunsLabel}
-          value={summary.totalRuns ?? "—"}
-          note={runsNote}
-          title={runsNote}
-        />
-        <Stat
-          label={t.modelsLabel}
-          value={runsUnavailable ? "—" : summary.modelCount}
-          note={modelsNote}
-          title={runsUnavailable ? undefined : modelsNote}
-        />
-        <Stat
-          label={t.bestPassLabel}
-          accent
-          value={summary.bestPass ? `${(summary.bestPass.rate * 100).toFixed(1)}%` : "—"}
-          note={pass.note}
-          title={pass.title}
-        />
-        <Stat
-          label={t.bestSpeedLabel}
-          value={
-            summary.bestSpeed ? (
-              <>
-                {summary.bestSpeed.tps.toFixed(1)}
-                <Unit>tok/s</Unit>
-              </>
-            ) : (
-              "—"
-            )
-          }
-          note={speed.note}
-          title={speed.title}
-        />
-        <Stat
-          label={t.lowestMemoryLabel}
-          value={
-            <>
-              {memoryValue}
-              {memoryUnit && <Unit>{memoryUnit}</Unit>}
-            </>
-          }
-          note={memory.note}
-          title={memory.title ? `${memory.title}${memoryParts.length ? ` · ${memoryParts.join(" + ")}` : ""}` : undefined}
-        />
-        <Stat
-          label={t.bestLatencyLabel}
-          value={
-            <>
-              {latencyValue}
-              {latencyUnit && <Unit>{latencyUnit}</Unit>}
-            </>
-          }
-          note={latency.note}
-          title={latency.title}
-        />
-      </dl>
-      {showOsOps && (
-        <dl className="grid grid-cols-3 gap-px border-b border-rule-strong bg-rule">
-          {OS_OPS_PLATFORMS.map((platform) => {
-            const best = summary.bestOsPass[platform.key];
-            const bestNote = leaderNote(best, t.noRecords, locale);
-            return (
+      {showAgent ? (
+        (() => {
+          const best = summary.bestAgentMetrics;
+          const bestDecode = best.longCtxDecode ?? summary.bestSpeed;
+          const prefillNote = leaderNote(best.coldPrefill, t.noRecords, locale);
+          const warmNote = leaderNote(best.warmTtft, t.noRecords, locale);
+          const decodeNote = leaderNote(bestDecode, t.noRecords, locale);
+          const cacheNote = leaderNote(best.cacheHit, t.noRecords, locale);
+          const [warmVal, warmUnit] = best.warmTtft
+            ? formatLatency(best.warmTtft.ms).split(" ")
+            : ["—", ""];
+          return (
+            <dl
+              data-agent-summary="true"
+              className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6"
+            >
               <Stat
-                key={platform.key}
-                label={osOpsT.summaryTopLabels[platform.key]}
-                mobileLabel={platform.label}
-                accent={Boolean(best)}
-                compactMobile
-                value={best ? `${(best.rate * 100).toFixed(1)}%` : "—"}
-                note={bestNote.note}
-                title={bestNote.title}
+                label={t.totalRunsLabel}
+                value={summary.totalRuns ?? "—"}
+                note={runsNote}
+                title={runsNote}
               />
-            );
-          })}
-        </dl>
+              <Stat
+                label={t.modelsLabel}
+                value={runsUnavailable ? "—" : summary.modelCount}
+                note={modelsNote}
+                title={runsUnavailable ? undefined : modelsNote}
+              />
+              <Stat
+                label={agentT.summaryTopLabels.coldPrefill}
+                accent
+                value={
+                  best.coldPrefill ? (
+                    <>
+                      {best.coldPrefill.tps.toFixed(0)}
+                      <Unit>tok/s</Unit>
+                    </>
+                  ) : (
+                    "—"
+                  )
+                }
+                note={prefillNote.note}
+                title={prefillNote.title}
+              />
+              <Stat
+                label={agentT.summaryTopLabels.warmTtft}
+                value={
+                  <>
+                    {warmVal}
+                    {warmUnit && <Unit>{warmUnit}</Unit>}
+                  </>
+                }
+                note={warmNote.note}
+                title={warmNote.title}
+              />
+              <Stat
+                label={agentT.summaryTopLabels.longCtxDecode}
+                value={
+                  bestDecode ? (
+                    <>
+                      {bestDecode.tps.toFixed(1)}
+                      <Unit>tok/s</Unit>
+                    </>
+                  ) : (
+                    "—"
+                  )
+                }
+                note={decodeNote.note}
+                title={decodeNote.title}
+              />
+              <Stat
+                label={agentT.summaryTopLabels.cacheHit}
+                value={best.cacheHit ? `${(best.cacheHit.rate * 100).toFixed(1)}%` : "—"}
+                note={cacheNote.note}
+                title={cacheNote.title}
+              />
+            </dl>
+          );
+        })()
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule sm:grid-cols-3 xl:grid-cols-6">
+            <Stat
+              label={t.totalRunsLabel}
+              value={summary.totalRuns ?? "—"}
+              note={runsNote}
+              title={runsNote}
+            />
+            <Stat
+              label={t.modelsLabel}
+              value={runsUnavailable ? "—" : summary.modelCount}
+              note={modelsNote}
+              title={runsUnavailable ? undefined : modelsNote}
+            />
+            <Stat
+              label={t.bestPassLabel}
+              accent
+              value={summary.bestPass ? `${(summary.bestPass.rate * 100).toFixed(1)}%` : "—"}
+              note={pass.note}
+              title={pass.title}
+            />
+            <Stat
+              label={t.bestSpeedLabel}
+              value={
+                summary.bestSpeed ? (
+                  <>
+                    {summary.bestSpeed.tps.toFixed(1)}
+                    <Unit>tok/s</Unit>
+                  </>
+                ) : (
+                  "—"
+                )
+              }
+              note={speed.note}
+              title={speed.title}
+            />
+            <Stat
+              label={t.lowestMemoryLabel}
+              value={
+                <>
+                  {memoryValue}
+                  {memoryUnit && <Unit>{memoryUnit}</Unit>}
+                </>
+              }
+              note={memory.note}
+              title={memory.title ? `${memory.title}${memoryParts.length ? ` · ${memoryParts.join(" + ")}` : ""}` : undefined}
+            />
+            <Stat
+              label={t.bestLatencyLabel}
+              value={
+                <>
+                  {latencyValue}
+                  {latencyUnit && <Unit>{latencyUnit}</Unit>}
+                </>
+              }
+              note={latency.note}
+              title={latency.title}
+            />
+          </dl>
+          {showOsOps && (
+            <dl className="grid grid-cols-3 gap-px border-b border-rule-strong bg-rule">
+              {OS_OPS_PLATFORMS.map((platform) => {
+                const best = summary.bestOsPass[platform.key];
+                const bestNote = leaderNote(best, t.noRecords, locale);
+                return (
+                  <Stat
+                    key={platform.key}
+                    label={osOpsT.summaryTopLabels[platform.key]}
+                    mobileLabel={platform.label}
+                    accent={Boolean(best)}
+                    compactMobile
+                    value={best ? `${(best.rate * 100).toFixed(1)}%` : "—"}
+                    note={bestNote.note}
+                    title={bestNote.title}
+                  />
+                );
+              })}
+            </dl>
+          )}
+        </>
       )}
       {summary.tunedCount > 0 && (
         <div

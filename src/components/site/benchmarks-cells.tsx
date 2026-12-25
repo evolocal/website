@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
 import {
   formatTuningGainPct,
   TuningBadge,
@@ -12,6 +13,7 @@ import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import {
   isUnknownHardware,
   type BenchmarkRow,
@@ -204,7 +206,10 @@ export function HardwareBlock({
   showSuiteTag?: boolean;
   locale?: Locale;
 }) {
-  const context = formatContext(row.contextSize);
+  const context =
+    row.suite === AGENT_INTERACTION_SUITE && row.agentMetrics
+      ? null
+      : formatContext(row.contextSize);
   const messages = getBenchmarksMessages(locale);
   const t = messages.cells;
   const unknownHardware = isUnknownHardware(row.hardwareKey, row.hardwareLabel);
@@ -229,6 +234,13 @@ export function HardwareBlock({
       <div className="mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
         <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
         <span>{row.backend}</span>
+        {row.agentId && (
+          <AgentIdentityBadges
+            agentId={row.agentId}
+            protocolMode={row.agentMetrics?.protocol_mode}
+            locale={locale}
+          />
+        )}
         {context && <span>{context}</span>}
         {row.reasoningMode === "on" && <span>{t.reasoningOn}</span>}
         {row.launchConfig?.tuning && (

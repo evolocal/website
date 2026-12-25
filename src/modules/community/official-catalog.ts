@@ -1,4 +1,9 @@
 import {
+  parseAgentId,
+  parseAgentMetrics,
+  type AgentMetricsRecord,
+} from "@/modules/community/agent-interaction";
+import {
   extractModelSources,
   type ModelHostLink,
 } from "@/modules/community/catalog-sources";
@@ -73,6 +78,8 @@ export interface OfficialBenchmarkEntry {
   measured_at: string;
   category_scores?: CategoryScoresRecord | null;
   launch_config?: LaunchConfigRecord | null;
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
 }
 
 interface RawArtifact {
@@ -112,6 +119,8 @@ interface RawEvidenceEntry {
   measured_at?: unknown;
   category_scores?: unknown;
   launch_config?: unknown;
+  agent_id?: unknown;
+  agent_metrics?: unknown;
 }
 
 function asNumberOrNull(value: unknown): number | null {
@@ -204,9 +213,11 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
       const passRate =
         asNumberOrNull(item.pass_rate) ??
         (passed !== null && total !== null && total > 0 ? passed / total : null);
+      const agentMetrics = parseAgentMetrics(item.agent_metrics);
+      const agentId = parseAgentId(item.agent_id) ?? agentMetrics?.agent_id ?? null;
 
       rows.push({
-        id: `${artifactId}|${idx}|${suite}|${engine}|${backend}|${reasoningMode}`,
+        id: `${artifactId}|${idx}|${suite}|${engine}|${backend}|${reasoningMode}${agentId ? `|${agentId}` : ""}`,
         artifact_id: artifactId,
         model_title: info.title,
         quantization: info.quantization,
@@ -234,10 +245,12 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
           asNonNegativeOrNull(item.output_tps) ?? (speedMetric === "output_tps" ? speedTps : null),
         latency_p50_ms: asNonNegativeOrNull(item.latency_p50_ms),
         latency_p95_ms: asNonNegativeOrNull(item.latency_p95_ms),
-        context_size: asNonNegativeOrNull(item.context_size),
+        context_size: asNonNegativeOrNull(item.context_size) ?? agentMetrics?.context_tier ?? null,
         measured_at: asNonEmptyString(item.measured_at),
         category_scores: parseCategoryScores(item.category_scores),
         launch_config: parseLaunchConfig(item.launch_config),
+        agent_id: agentId,
+        agent_metrics: agentMetrics,
       });
     });
   }

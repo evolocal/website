@@ -9,6 +9,11 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { formatSuiteOptionLabel } from "@/lib/i18n/messages/benchmarks-os-ops";
+import {
+  AGENT_INTERACTION_SUITE,
+  formatAgentName,
+  formatContextTier,
+} from "@/modules/community/agent-interaction";
 import type { FacetOption, GroupBy } from "@/modules/community/benchmark-dimensions";
 import type {
   PlatformFilter,
@@ -131,6 +136,8 @@ export function buildActiveFacets({
   engineOptions,
   localizedQuantOptions,
   localizedSuiteOptions,
+  agentOptions = [],
+  contextTierOptions = [],
   locale,
 }: {
   state: BenchmarkViewState;
@@ -139,6 +146,8 @@ export function buildActiveFacets({
   engineOptions: readonly FacetOption[];
   localizedQuantOptions: readonly FacetOption[];
   localizedSuiteOptions: readonly FacetOption[];
+  agentOptions?: readonly FacetOption[];
+  contextTierOptions?: readonly FacetOption[];
   locale: Locale;
 }): ActiveFacetChip[] {
   const messages = getBenchmarksMessages(locale);
@@ -176,6 +185,26 @@ export function buildActiveFacets({
       key: "suite",
       label: matched?.label ?? formatSuiteOptionLabel(state.suite, state.suite, locale),
       onRemove: () => onChange({ suite: "all" }),
+    });
+  }
+  if (state.agent !== "all") {
+    const matched = agentOptions.find((option) => option.key === state.agent);
+    activeFacets.push({
+      key: "agent",
+      label: `${t.agentLabel}: ${matched?.label ?? formatAgentName(state.agent)}`,
+      onRemove: () => onChange({ agent: "all" }),
+    });
+  }
+  if (state.contextTier !== "all") {
+    const matched = contextTierOptions.find((option) => option.key === state.contextTier);
+    const parsedNum = Number(state.contextTier);
+    const fallbackLabel = Number.isFinite(parsedNum)
+      ? (formatContextTier(parsedNum) ?? state.contextTier)
+      : state.contextTier;
+    activeFacets.push({
+      key: "contextTier",
+      label: `${t.contextTierLabel}: ${matched?.label ?? fallbackLabel}`,
+      onRemove: () => onChange({ contextTier: "all" }),
     });
   }
   if (state.group !== "auto") {
@@ -224,6 +253,8 @@ export function BenchmarksFilterPanel({
   engineOptions,
   localizedQuantOptions,
   localizedSuiteOptions,
+  agentOptions = [],
+  contextTierOptions = [],
   locale,
 }: {
   id: string;
@@ -236,12 +267,19 @@ export function BenchmarksFilterPanel({
   engineOptions: FacetOption[];
   localizedQuantOptions: FacetOption[];
   localizedSuiteOptions: FacetOption[];
+  agentOptions?: FacetOption[];
+  contextTierOptions?: FacetOption[];
   locale: Locale;
 }) {
   const t = getBenchmarksMessages(locale).toolbar;
   const groupTriggerId = useId();
   const sortTriggerId = useId();
   const DirIcon = state.dir === "asc" ? ArrowUp : ArrowDown;
+  const showAgentFilters =
+    state.suite === AGENT_INTERACTION_SUITE ||
+    agentOptions.length > 0 ||
+    state.agent !== "all" ||
+    state.contextTier !== "all";
 
   const platformChips: readonly (readonly [PlatformFilter, string])[] = [
     ["all", t.platformAll],
@@ -303,6 +341,33 @@ export function BenchmarksFilterPanel({
           options={localizedSuiteOptions}
           onChange={(suite) => onChange({ suite })}
         />
+        {showAgentFilters && (
+          <>
+            <FacetSelect
+              label={t.agentFilterAria}
+              allLabel={t.allAgents}
+              formatAllLabel={t.allOptionLabel}
+              formatTriggerMeta={t.allTriggerMeta}
+              formatMissingValue={formatAgentName}
+              value={state.agent}
+              options={agentOptions}
+              onChange={(agent) => onChange({ agent })}
+            />
+            <FacetSelect
+              label={t.contextTierFilterAria}
+              allLabel={t.allContextTiers}
+              formatAllLabel={t.allOptionLabel}
+              formatTriggerMeta={t.allTriggerMeta}
+              formatMissingValue={(val) => {
+                const n = Number(val);
+                return Number.isFinite(n) ? (formatContextTier(n) ?? val) : val;
+              }}
+              value={state.contextTier}
+              options={contextTierOptions}
+              onChange={(contextTier) => onChange({ contextTier })}
+            />
+          </>
+        )}
         <div className="inline-flex flex-wrap items-center gap-rel-group sm:ms-auto">
           <div className="hidden items-center gap-rel-tight @min-[64rem]:inline-flex">
             <label

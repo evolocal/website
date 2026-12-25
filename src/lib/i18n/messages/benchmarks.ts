@@ -169,6 +169,12 @@ const EN_MESSAGES = {
     allQuants: "All quants",
     suiteFilterAria: "Filter by benchmark suite",
     allSuites: "All suites",
+    agentFilterAria: "Filter by agent",
+    allAgents: "All agents",
+    agentLabel: "Agent",
+    contextTierFilterAria: "Filter by context tier",
+    allContextTiers: "All context tiers",
+    contextTierLabel: "Context",
     allOptionLabel: (allLabel: string, kinds: number, total: number) => `${allLabel} · ${kinds} (${total})`,
     allTriggerMeta: (kinds: number) => String(kinds),
     unlabeledQuant: "Unlabeled",
@@ -203,6 +209,10 @@ const EN_MESSAGES = {
       os_windows: "Windows",
       os_linux: "Linux",
       os_macos: "macOS",
+      cold_prefill: "Cold Prefill",
+      warm_ttft: "Warm TTFT",
+      cache_hit: "KV Cache Hit",
+      tool_valid: "Tool Valid",
     } as Record<SortKey, string>,
     sortActiveAria: (label: string, dir: SortDir) =>
       `${label}, ${dir === "asc" ? "ascending" : "descending"}, click to toggle`,
@@ -267,6 +277,7 @@ const EN_MESSAGES = {
       if (groupBy === "quant") return `${count} more with this quant`;
       return pluralEn(count, "more run");
     },
+    expandMoreAgentModel: (count: number) => pluralEn(count, "more config"),
     groupHeadingPrefix: { hardware: "Hardware", engine: "Engine", quant: "Quant" } as Record<
       Exclude<ResolvedGroupBy, "model" | "none">,
       string

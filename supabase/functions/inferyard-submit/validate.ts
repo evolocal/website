@@ -1,4 +1,14 @@
 import {
+  AGENT_ID_RE,
+  AGENT_INTERACTION_SUITE,
+  parseAgentMetrics,
+  type AgentCompletionStatus,
+  type AgentDecodeCurvePoint,
+  type AgentMetrics,
+  type AgentPrefillSource,
+  type AgentProtocolMode,
+} from "./agent-metrics.ts";
+import {
   MAX_LAUNCH_CHANGED_ARGS,
   MAX_LAUNCH_CHANGED_ENV,
   MAX_LAUNCH_CHANGED_REQ_PARAMS,
@@ -19,6 +29,8 @@ import {
 import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
 
 export {
+  AGENT_ID_RE,
+  AGENT_INTERACTION_SUITE,
   isAcceptableSvg,
   MAX_LAUNCH_CHANGED_ARGS,
   MAX_LAUNCH_CHANGED_ENV,
@@ -31,6 +43,11 @@ export {
   MAX_LAUNCH_STARTUP_ARGS,
   MAX_LAUNCH_TOKEN_LEN,
   MAX_SVG_BYTES,
+  type AgentCompletionStatus,
+  type AgentDecodeCurvePoint,
+  type AgentMetrics,
+  type AgentPrefillSource,
+  type AgentProtocolMode,
   type LaunchConfig,
   type LaunchTuning,
   type LaunchTuningAnswerClass,
@@ -56,7 +73,7 @@ const SPEED_REL_TOLERANCE = 1e-4;
 const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
   "zh-core": "3",
   "zh-svg-pelican": "1",
-  "zh-context-speed": "2026",
+  [AGENT_INTERACTION_SUITE]: "1",
   "zh-smoke": "3",
   "zh-os-ops": "1",
 };
@@ -96,6 +113,8 @@ export interface ValidSubmission {
   svg_outputs: SvgOutput[];
   category_scores: CategoryScores | null;
   launch_config: LaunchConfig | null;
+  agent_id: string | null;
+  agent_metrics: AgentMetrics | null;
 }
 
 export interface CategoryScore {
@@ -318,6 +337,33 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     throw new Error("inconsistent_speed_tps");
   }
 
+  let agentId: string | null = null;
+  let agentMetrics: AgentMetrics | null = null;
+  if (suite === AGENT_INTERACTION_SUITE) {
+    if (obj.agent_id === undefined || obj.agent_id === null) {
+      throw new Error("missing_agent_id");
+    }
+    if (typeof obj.agent_id !== "string" || !AGENT_ID_RE.test(obj.agent_id)) {
+      throw new Error("invalid_agent_id");
+    }
+    agentId = obj.agent_id;
+    if (obj.agent_metrics === undefined || obj.agent_metrics === null) {
+      throw new Error("missing_agent_metrics");
+    }
+    agentMetrics = parseAgentMetrics(obj.agent_metrics);
+    if (!agentMetrics) {
+      throw new Error("missing_agent_metrics");
+    }
+    if (agentMetrics.agent_id !== agentId) {
+      throw new Error("inconsistent_agent_id");
+    }
+  } else if (
+    (obj.agent_id !== undefined && obj.agent_id !== null) ||
+    (obj.agent_metrics !== undefined && obj.agent_metrics !== null)
+  ) {
+    throw new Error("agent_metrics_not_allowed");
+  }
+
   return {
     schema_version: "community-submission.v1",
     source_manifest_sha256: rawSha,
@@ -352,5 +398,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     svg_outputs: parseSvgOutputs(obj, suite),
     category_scores: categoryScores,
     launch_config: parseLaunchConfig(obj),
+    agent_id: agentId,
+    agent_metrics: agentMetrics,
   };
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
+import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { Button } from "@/components/ui/button";
 import { FactGrid, FactItem } from "@/components/ui/fact-grid";
@@ -31,6 +32,7 @@ import {
   type SubmissionStatus,
   type UserTrustLevel,
 } from "@/modules/community/contracts";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 import { errorToActionState, formatDateTime, okActionState } from "./admin-view-helpers";
@@ -179,6 +181,14 @@ export function BenchmarkCard({
             fullWidth
             tabular={false}
             value={<OsInlineBreakdown scores={item.category_scores} showEmpty={item.suite === OS_OPS_SUITE} />}
+          />
+        )}
+        {(item.suite === AGENT_INTERACTION_SUITE || Boolean(item.agent_metrics)) && (
+          <FactItem
+            label="Agent 交互"
+            fullWidth
+            tabular={false}
+            value={<AgentInlineSummary agentId={item.agent_id} metrics={item.agent_metrics} locale="zh" />}
           />
         )}
         {item.note && (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ButtonAnchor } from "@/components/ui/button";
 import { FactGrid } from "@/components/ui/fact-grid";
@@ -19,6 +20,7 @@ import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicUserProfile, fetchPublicUserSubmissions } from "@/modules/community/client-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
@@ -224,7 +226,17 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                         {row.engine} / {row.backend}
                       </td>
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-3">
-                        {row.suite}@{row.bundle_version} ({row.reasoning_mode})
+                        <div>
+                          {row.suite}@{row.bundle_version} ({row.reasoning_mode})
+                        </div>
+                        {(row.suite === AGENT_INTERACTION_SUITE || Boolean(row.agent_metrics)) && (
+                          <AgentInlineSummary
+                            agentId={row.agent_id}
+                            metrics={row.agent_metrics}
+                            locale={locale}
+                            className="mt-rel-atomic"
+                          />
+                        )}
                       </td>
                       <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink">
                         {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
@@ -322,6 +334,14 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                     showEmpty={row.suite === OS_OPS_SUITE}
                     className="mt-rel-tight"
                   />
+                  {(row.suite === AGENT_INTERACTION_SUITE || Boolean(row.agent_metrics)) && (
+                    <AgentInlineSummary
+                      agentId={row.agent_id}
+                      metrics={row.agent_metrics}
+                      locale={locale}
+                      className="mt-rel-tight"
+                    />
+                  )}
                 </li>
               ))}
             </ul>

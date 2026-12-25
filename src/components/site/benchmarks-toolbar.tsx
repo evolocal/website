@@ -18,6 +18,10 @@ import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { formatSuiteOptionLabel } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { cn } from "@/lib/utils";
 import {
+  AGENT_INTERACTION_SUITE,
+  AGENT_SORT_KEYS,
+} from "@/modules/community/agent-interaction";
+import {
   UNLABELED_QUANT,
   type FacetOption,
 } from "@/modules/community/benchmark-dimensions";
@@ -48,6 +52,14 @@ const OS_OPS_SORT_KEYS: readonly SortKey[] = [
   "latency",
   "date",
 ];
+const AGENT_INTERACTION_SORT_KEYS: readonly SortKey[] = [
+  "pass_rate",
+  ...AGENT_SORT_KEYS,
+  "speed",
+  "tuning_gain",
+  "memory",
+  "date",
+];
 
 interface BenchmarksToolbarProps {
   tabs?: ReactNode;
@@ -58,6 +70,8 @@ interface BenchmarksToolbarProps {
   engineOptions: FacetOption[];
   quantOptions: FacetOption[];
   suiteOptions: FacetOption[];
+  agentOptions?: FacetOption[];
+  contextTierOptions?: FacetOption[];
   hasFilters: boolean;
   onResetFilters: () => void;
   locale?: Locale;
@@ -72,6 +86,8 @@ export function BenchmarksToolbar({
   engineOptions,
   quantOptions,
   suiteOptions,
+  agentOptions = [],
+  contextTierOptions = [],
   hasFilters,
   onResetFilters,
   locale: explicitLocale,
@@ -96,7 +112,12 @@ export function BenchmarksToolbar({
     ...option,
     label: formatSuiteOptionLabel(option.key, option.label, locale),
   }));
-  const sortKeys = state.suite === OS_OPS_SUITE ? OS_OPS_SORT_KEYS : BASE_SORT_KEYS;
+  const sortKeys =
+    state.suite === OS_OPS_SUITE
+      ? OS_OPS_SORT_KEYS
+      : state.suite === AGENT_INTERACTION_SUITE
+        ? AGENT_INTERACTION_SORT_KEYS
+        : BASE_SORT_KEYS;
 
   const activeFacets = buildActiveFacets({
     state,
@@ -105,6 +126,8 @@ export function BenchmarksToolbar({
     engineOptions,
     localizedQuantOptions,
     localizedSuiteOptions,
+    agentOptions,
+    contextTierOptions,
     locale,
   });
 
@@ -238,6 +261,8 @@ export function BenchmarksToolbar({
         engineOptions={engineOptions}
         localizedQuantOptions={localizedQuantOptions}
         localizedSuiteOptions={localizedSuiteOptions}
+        agentOptions={agentOptions}
+        contextTierOptions={contextTierOptions}
         locale={locale}
       />
     </div>

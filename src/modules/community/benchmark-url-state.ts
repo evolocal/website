@@ -1,3 +1,8 @@
+import {
+  AGENT_INTERACTION_SUITE,
+  AGENT_SORT_KEYS,
+  isAgentSortKey,
+} from "@/modules/community/agent-interaction";
 import type {
   BenchmarkFilters,
   BenchmarkTab,
@@ -27,6 +32,8 @@ export const DEFAULT_VIEW_STATE: BenchmarkViewState = {
   engine: "all",
   quant: "all",
   suite: "all",
+  agent: "all",
+  contextTier: "all",
   group: "auto",
   sort: "pass_rate",
   dir: "desc",
@@ -44,6 +51,7 @@ const SORT_KEYS: readonly SortKey[] = [
   "latency",
   "date",
   ...OS_OPS_KEYS,
+  ...AGENT_SORT_KEYS,
 ];
 const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
 const SORT_DIRS: readonly SortDir[] = ["desc", "asc"];
@@ -70,7 +78,13 @@ export function parseViewState(queryString: string, hash?: string): BenchmarkVie
       : (parseHashTab(hash) ?? d.tab);
   const suite = params.get("suite")?.trim() || d.suite;
   const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
-  const sort = suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort) ? d.sort : rawSort;
+  const sort =
+    (suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort)) ||
+    (suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(rawSort))
+      ? d.sort
+      : rawSort;
+  const rawCtx = params.get("ctx")?.trim() ?? "";
+  const contextTier = /^[1-9]\d*$/.test(rawCtx) ? rawCtx : d.contextTier;
   return {
     tab,
     query: params.get("q") ?? d.query,
@@ -81,6 +95,8 @@ export function parseViewState(queryString: string, hash?: string): BenchmarkVie
     engine: params.get("engine")?.trim() || d.engine,
     quant: params.get("quant")?.trim() || d.quant,
     suite,
+    agent: params.get("agent")?.trim().toLowerCase() || d.agent,
+    contextTier,
     group: pick(params.get("group"), GROUPS, d.group),
     sort,
     dir: pick(params.get("dir"), SORT_DIRS, d.dir),
@@ -99,6 +115,8 @@ export function serializeViewState(state: BenchmarkViewState): string {
   if (state.engine !== d.engine) params.set("engine", state.engine);
   if (state.quant !== d.quant) params.set("quant", state.quant);
   if (state.suite !== d.suite) params.set("suite", state.suite);
+  if (state.agent !== d.agent) params.set("agent", state.agent);
+  if (state.contextTier !== d.contextTier) params.set("ctx", state.contextTier);
   if (state.group !== d.group) params.set("group", state.group);
   if (state.sort !== d.sort) params.set("sort", state.sort);
   if (state.dir !== d.dir) params.set("dir", state.dir);
@@ -132,7 +150,9 @@ export function hasActiveFilters(state: BenchmarkViewState): boolean {
     state.tuning !== d.tuning ||
     state.engine !== d.engine ||
     state.quant !== d.quant ||
-    state.suite !== d.suite
+    state.suite !== d.suite ||
+    state.agent !== d.agent ||
+    state.contextTier !== d.contextTier
   );
 }
 
@@ -147,6 +167,8 @@ export function clearedFilters(): BenchmarkFilters {
     engine: d.engine,
     quant: d.quant,
     suite: d.suite,
+    agent: d.agent,
+    contextTier: d.contextTier,
   };
 }
 
@@ -155,14 +177,14 @@ export function applyViewStatePatch(
   patch: Partial<BenchmarkViewState>,
 ): BenchmarkViewState {
   const next: BenchmarkViewState = { ...prev, ...patch };
-  if (
-    patch.suite !== undefined &&
-    next.suite !== OS_OPS_SUITE &&
-    isOsOpsSortKey(next.sort) &&
-    patch.sort === undefined
-  ) {
-    next.sort = DEFAULT_VIEW_STATE.sort;
-    next.dir = DEFAULT_VIEW_STATE.dir;
+  if (patch.suite !== undefined && patch.sort === undefined) {
+    if (
+      (next.suite !== OS_OPS_SUITE && isOsOpsSortKey(next.sort)) ||
+      (next.suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(next.sort))
+    ) {
+      next.sort = DEFAULT_VIEW_STATE.sort;
+      next.dir = DEFAULT_VIEW_STATE.dir;
+    }
   }
   return next;
 }

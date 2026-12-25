@@ -228,7 +228,7 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       await runMigrations(connectionString, path.resolve("drizzle"));
 
       // Verify backward-compatible column prefix (exact names, order, and Postgres types)
-      // plus additive migration 0016 column `recommended_launch_config`.
+      // plus additive migration 0016 (`recommended_launch_config`) and 0017 (`agent_id`, `median_agent_metrics`).
       const postCols = await admin.query(`
         SELECT column_name, data_type, ordinal_position
         FROM information_schema.columns
@@ -241,6 +241,16 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
           column_name: "recommended_launch_config",
           data_type: "jsonb",
           ordinal_position: preCols.rows.length + 1,
+        },
+        {
+          column_name: "agent_id",
+          data_type: "text",
+          ordinal_position: preCols.rows.length + 2,
+        },
+        {
+          column_name: "median_agent_metrics",
+          data_type: "jsonb",
+          ordinal_position: preCols.rows.length + 3,
         },
       ]);
 
@@ -691,24 +701,41 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
               AND best.scorer_version = s.scorer_version
               AND best.reasoning_mode = s.reasoning_mode
               AND best.speed_metric = s.speed_metric
+              AND COALESCE(best.agent_id, '') = s.agent_id
             ORDER BY
               best.pass_rate DESC NULLS LAST,
               best.speed_tps DESC NULLS LAST,
               COALESCE(best.reviewed_at, best.created_at) DESC,
               best.id DESC
             LIMIT 1
-          ) AS recommended_launch_config
-        FROM public.benchmark_submissions s
-        JOIN public.user_profiles p ON p.user_id = s.user_id
-        WHERE s.status = 'approved'
-          AND s.binding_confidence = 'catalog_matched'
+          ) AS recommended_launch_config,
+          s.agent_id,
+          NULL::jsonb AS median_agent_metrics
+        FROM (
+          SELECT sub.*, COALESCE(sub.agent_id, '') AS norm_agent_id
+          FROM public.benchmark_submissions sub
+        ) raw_s
+        CROSS JOIN LATERAL (SELECT raw_s.norm_agent_id AS agent_id) ag
+        JOIN public.benchmark_submissions bs ON bs.id = raw_s.id
+        JOIN public.user_profiles p ON p.user_id = bs.user_id
+        CROSS JOIN LATERAL (
+          SELECT
+            bs.artifact_id, bs.hardware_class, bs.engine, bs.backend, bs.suite,
+            bs.bundle_version, bs.scorer_version, bs.reasoning_mode, bs.speed_metric,
+            ag.agent_id, bs.speed_tps, bs.pass_rate, bs.user_id, bs.reviewed_at,
+            bs.created_at, bs.peak_mem_bytes, bs.peak_gpu_mem_bytes, bs.latency_p50_ms,
+            bs.category_scores
+        ) s
+        WHERE bs.status = 'approved'
+          AND bs.binding_confidence = 'catalog_matched'
           AND p.trust_level <> 'blocked'
-          AND s.speed_tps IS NOT NULL
-          AND lower(btrim(s.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
-          AND lower(btrim(s.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND bs.speed_tps IS NOT NULL
+          AND lower(btrim(bs.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND lower(btrim(bs.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
         GROUP BY
           s.artifact_id, s.hardware_class, s.engine, s.backend,
-          s.suite, s.bundle_version, s.scorer_version, s.reasoning_mode, s.speed_metric
+          s.suite, s.bundle_version, s.scorer_version, s.reasoning_mode, s.speed_metric,
+          s.agent_id
         ${orderByKey}
       `);
       expect(incrementalSnapshot.rows).toEqual(liveReference.rows);
