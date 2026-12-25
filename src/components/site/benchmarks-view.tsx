@@ -27,6 +27,7 @@ import {
   AGENT_INTERACTION_SUITE,
   agentFacetOptions,
   contextTierFacetOptions,
+  formatAgentName,
 } from "@/modules/community/agent-interaction";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
@@ -69,8 +70,8 @@ function buildBenchmarkMatchMeta(
 ): { tag: string; text: string; start: number; length: number } {
   const tags =
     locale === "zh"
-      ? { model: "模型", quant: "量化", author: "作者", hardware: "硬件", engine: "引擎", suite: "题集", repo: "仓库" }
-      : { model: "Model", quant: "Quant", author: "Author", hardware: "Hardware", engine: "Engine", suite: "Suite", repo: "Repo" };
+      ? { model: "模型", quant: "量化", author: "作者", hardware: "硬件", engine: "引擎", agent: "Agent", suite: "题集", repo: "仓库" }
+      : { model: "Model", quant: "Quant", author: "Author", hardware: "Hardware", engine: "Engine", agent: "Agent", suite: "Suite", repo: "Repo" };
 
   const title = modelLabel(row);
   const hardwareDisplay = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
@@ -88,6 +89,9 @@ function buildBenchmarkMatchMeta(
       : []),
     { tag: tags.hardware, text: `${hardwareDisplay} · ${title} · ${row.engine}` },
     { tag: tags.engine, text: `${row.engine} / ${row.backend} · ${title} · ${hardwareDisplay}` },
+    ...(row.agentId
+      ? [{ tag: tags.agent, text: `${formatAgentName(row.agentId)} · ${title} · ${hardwareDisplay}` }]
+      : []),
     { tag: tags.suite, text: `${row.suite}@${row.bundleVersion} · ${title}` },
     ...(row.meta?.sources?.map((src) => ({
       tag: tags.repo,

@@ -137,6 +137,18 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
     expect(edgeCodex.agent_metrics?.warm_ttft_p50_ms).toBeNull();
     expect(edgeCodex.agent_metrics?.cache_hit_rate).toBeNull();
     expect(edgeCodex.agent_metrics?.valid_tool_call_rate).toBeNull();
+
+    for (const dynamicAgentId of ["pi", "dsh", "ext-agent", "acme.agent_v2"]) {
+      const dynamicPayload = makeAgentSubmission({
+        agent_id: dynamicAgentId,
+        agent_metrics: makeAgentMetrics({ agent_id: dynamicAgentId }),
+      });
+      const edgeDynamic = parseCommunitySubmission(dynamicPayload);
+      const zodDynamic = communitySubmissionInputSchema.parse(dynamicPayload);
+      expect(edgeDynamic).toEqual(zodDynamic);
+      expect(edgeDynamic.agent_id).toBe(dynamicAgentId);
+      expect(edgeDynamic.agent_metrics?.agent_id).toBe(dynamicAgentId);
+    }
   });
 
   it("rejects legacy zh-context-speed, mismatched suite versions, missing/inconsistent agent fields, and invalid bounds", () => {

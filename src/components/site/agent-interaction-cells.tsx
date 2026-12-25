@@ -18,16 +18,18 @@ import { formatLatency } from "@/modules/community/metric-format";
 
 const DASH = <span className="font-mono text-xs text-ink-3">—</span>;
 
-export const AGENT_LOGO_SRC: Record<string, string> = {
+export const AGENT_LOGO_SRC: Readonly<Record<string, string>> = {
   dima: "/images/agents/dima.svg",
   codex: "/images/agents/codex.svg",
+  pi: "/images/agents/pi.svg",
+  dsh: "/images/agents/dsh.svg",
 };
 
 export function resolveAgentLogoSrc(agentId: string | null | undefined): string | null {
   if (!agentId) return null;
   const key = agentId.trim().toLowerCase();
   return Object.prototype.hasOwnProperty.call(AGENT_LOGO_SRC, key)
-    ? AGENT_LOGO_SRC[key]!
+    ? (AGENT_LOGO_SRC[key] ?? null)
     : null;
 }
 
@@ -80,14 +82,15 @@ export function AgentIdentityBadges({
   locale?: Locale;
   className?: string;
 }) {
-  if (!agentId) return null;
+  const label = agentId ? formatAgentName(agentId) : "";
+  if (!label) return null;
   const t = getBenchmarksAgentInteractionMessages(locale).cells;
   const bridge = isBridgeProtocol(protocolMode);
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-rel-atomic", className)}>
       <span className="inline-flex items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink">
         <AgentLogo agentId={agentId} className="h-3 w-3" />
-        <span>{formatAgentName(agentId)}</span>
+        <span>{label}</span>
       </span>
       {bridge && (
         <span
@@ -308,7 +311,8 @@ export function AgentInlineSummary({
   locale?: Locale;
   className?: string;
 }) {
-  const effectiveAgentId = agentId ?? metrics?.agent_id ?? null;
+  const rawAgentId = agentId ?? metrics?.agent_id ?? null;
+  const effectiveAgentId = rawAgentId?.trim() || null;
   if (!effectiveAgentId && !metrics) return null;
   const t = getBenchmarksAgentInteractionMessages(locale).cells;
   const tier = metrics ? formatContextTier(metrics.context_tier) : null;
