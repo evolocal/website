@@ -1,8 +1,17 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import {
+  AGENT_LOGO_SRC,
+  AgentIdentityBadges,
+  AgentLogo,
+  resolveAgentLogoSrc,
+} from "@/components/site/agent-interaction-cells";
+import { AgentRowDetailSection } from "@/components/site/agent-interaction-detail";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
@@ -208,8 +217,10 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(headers).toContain("Warm Feel");
     expect(headers).toContain("Long-Ctx Decode");
 
-    const row0Text = $("tbody tr").eq(0).text();
+    const row0 = $("tbody tr").eq(0);
+    const row0Text = row0.text();
     expect(row0Text).toContain("Dima");
+    expect(row0.find('img[src="/images/agents/dima.svg"][aria-hidden="true"]').length).toBe(1);
     expect(row0Text).not.toContain("Bridge");
     expect(row0Text).not.toContain("agent-interaction");
     expect(row0Text).not.toContain("200K ctx");
@@ -224,10 +235,12 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(row0Text).toContain("95.5%");
     expect(row0Text).toContain("-25.0% vs 128K");
     // Context Depth cell uses text status cue instead of unlabeled 7px circular dot
-    expect($("tbody tr").eq(0).find("td").eq(3).find(".rounded-full").length).toBe(0);
+    expect(row0.find("td").eq(3).find(".rounded-full").length).toBe(0);
 
-    const row1Text = $("tbody tr").eq(1).text();
+    const row1 = $("tbody tr").eq(1);
+    const row1Text = row1.text();
     expect(row1Text).toContain("Codex");
+    expect(row1.find('img[src="/images/agents/codex.svg"][aria-hidden="true"]').length).toBe(1);
     expect(row1Text).toContain("Bridge");
     expect(row1Text).not.toContain("128K ctx");
     expect(row1Text).toContain("96K → 128K");
@@ -352,6 +365,10 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     const $en = load(enDetailHtml);
     expect($en("[data-agent-row-detail='true']").length).toBe(1);
     expect($en("[data-agent-decode-curve='true']").length).toBe(1);
+    expect(
+      $en('[data-agent-row-detail="true"] img[src="/images/agents/dima.svg"][aria-hidden="true"]').length,
+    ).toBe(1);
+    expect($en('[data-agent-row-detail="true"] a').length).toBe(0);
     expect($en.text()).toContain("Dima · 0.4.2");
     expect($en.text()).not.toContain("Dima (dima)");
     expect($en.text()).toContain("Native Chat");
@@ -377,6 +394,10 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       ),
     );
     expect($zh.text()).toContain("Agent 交互指标明细");
+    expect(
+      $zh('[data-agent-row-detail="true"] img[src="/images/agents/codex.svg"][aria-hidden="true"]').length,
+    ).toBe(1);
+    expect($zh('[data-agent-row-detail="true"] a').length).toBe(0);
     expect($zh.text()).toContain("Codex · 0.9.0");
     expect($zh.text()).not.toContain("Codex (codex)");
     expect($zh.text()).toContain("Responses→Chat 桥接");
@@ -537,5 +558,90 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(cardHtml).toContain("Dima");
     expect(cardHtml).toContain("200K");
     expect(cardHtml).toContain("92.4%");
+    const $card = load(cardHtml);
+    expect($card('img[src="/images/agents/dima.svg"][aria-hidden="true"]').length).toBe(1);
+  });
+
+  it("resolves display-only official logos for Dima and Codex without interactive links", () => {
+    expect(AGENT_LOGO_SRC).toEqual({
+      dima: "/images/agents/dima.svg",
+      codex: "/images/agents/codex.svg",
+    });
+    expect(resolveAgentLogoSrc("dima")).toBe("/images/agents/dima.svg");
+    expect(resolveAgentLogoSrc("codex")).toBe("/images/agents/codex.svg");
+    expect(resolveAgentLogoSrc(" Dima ")).toBe("/images/agents/dima.svg");
+    expect(resolveAgentLogoSrc("CODEX")).toBe("/images/agents/codex.svg");
+    expect(resolveAgentLogoSrc("unknown")).toBeNull();
+    expect(resolveAgentLogoSrc("")).toBeNull();
+    expect(resolveAgentLogoSrc(null)).toBeNull();
+    expect(resolveAgentLogoSrc(undefined)).toBeNull();
+    expect(resolveAgentLogoSrc("toString")).toBeNull();
+
+    for (const src of Object.values(AGENT_LOGO_SRC)) {
+      const abs = path.join(process.cwd(), "public", src.replace(/^\//, ""));
+      expect(existsSync(abs), `missing agent SVG ${abs}`).toBe(true);
+    }
+    const dimaSvg = readFileSync(path.join(process.cwd(), "public/images/agents/dima.svg"), "utf8");
+    expect(dimaSvg).toContain('viewBox="0 0 46 46"');
+    expect(dimaSvg).toContain("#70C70E");
+    expect(dimaSvg).not.toContain("<g ");
+
+    const codexSvg = readFileSync(path.join(process.cwd(), "public/images/agents/codex.svg"), "utf8");
+    expect(codexSvg).toContain('viewBox="0 0 24 24"');
+    expect(codexSvg).toContain("#B1A7FF");
+    expect(codexSvg).toContain("#7A9DFF");
+    expect(codexSvg).toContain("#3941FF");
+    expect(codexSvg).toContain('fill-rule="evenodd"');
+    expect(codexSvg).not.toContain('fill="#fff"');
+    expect(codexSvg).not.toContain("style=");
+    expect(codexSvg).not.toContain('width="1em"');
+
+    const $dimaBadge = load(
+      renderToStaticMarkup(createElement(AgentIdentityBadges, { agentId: "dima", locale: "en" })),
+    );
+    const dimaImg = $dimaBadge('img[src="/images/agents/dima.svg"]');
+    expect(dimaImg.length).toBe(1);
+    expect(dimaImg.attr("alt")).toBe("");
+    expect(dimaImg.attr("aria-hidden")).toBe("true");
+    expect($dimaBadge("a, button").length).toBe(0);
+    expect($dimaBadge.text()).toBe("Dima");
+
+    const $codexBadge = load(
+      renderToStaticMarkup(
+        createElement(AgentIdentityBadges, {
+          agentId: "codex",
+          protocolMode: "responses_to_chat_bridge",
+          locale: "en",
+        }),
+      ),
+    );
+    const codexImg = $codexBadge('img[src="/images/agents/codex.svg"]');
+    expect(codexImg.length).toBe(1);
+    expect(codexImg.attr("alt")).toBe("");
+    expect(codexImg.attr("aria-hidden")).toBe("true");
+    expect($codexBadge("a, button").length).toBe(0);
+    expect($codexBadge.text()).toContain("Codex");
+    expect($codexBadge.text()).toContain("Bridge");
+
+    const $unknownBadge = load(
+      renderToStaticMarkup(
+        createElement(AgentIdentityBadges, { agentId: "custom-agent", locale: "en" }),
+      ),
+    );
+    expect($unknownBadge("img").length).toBe(0);
+    expect($unknownBadge("a, button").length).toBe(0);
+    expect($unknownBadge.text()).toBe("custom-agent");
+    expect(renderToStaticMarkup(createElement(AgentLogo, { agentId: "unknown" }))).toBe("");
+
+    const $detail = load(
+      renderToStaticMarkup(
+        createElement(AgentRowDetailSection, { metrics: makeMetrics({ agent_id: "codex" }), locale: "en" }),
+      ),
+    );
+    const detailImg = $detail('img[src="/images/agents/codex.svg"]');
+    expect(detailImg.length).toBe(1);
+    expect(detailImg.attr("alt")).toBe("");
+    expect(detailImg.attr("aria-hidden")).toBe("true");
+    expect($detail("a").length).toBe(0);
   });
 });
