@@ -1,4 +1,8 @@
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
+import {
+  BaseModelOriginInline,
+  ModelOrgLogo,
+} from "@/components/site/benchmarks-model-cells";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -9,6 +13,7 @@ import {
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
+import { resolveModelPublishingIdentity } from "@/modules/community/model-org-logos";
 import type { CategoryScoreDisplay, CategoryScoresDisplayMap } from "@/modules/community/os-ops";
 
 const KNOWN_CATEGORY_ORDER = [
@@ -212,6 +217,37 @@ export function BenchmarkRowDetail({
         mono: true,
       });
     }
+  }
+
+  const identity = resolveModelPublishingIdentity({
+    title: row.meta?.title || row.artifactId,
+    modelPublisher: row.meta?.model_publisher,
+    artifactPublisher: row.meta?.artifact_publisher,
+    baseModel: row.meta?.base_model,
+    sources: row.meta?.sources,
+  });
+
+  if (identity.org) {
+    conditions.push({
+      key: "publisher",
+      label: t.publisherLabel,
+      value: (
+        <span className="inline-flex items-center gap-rel-atomic">
+          <ModelOrgLogo org={identity.org} size="xs" />
+          <span className="break-all">{identity.org}</span>
+        </span>
+      ),
+      mono: true,
+    });
+  }
+
+  if (identity.derived) {
+    conditions.push({
+      key: "derived_from",
+      label: t.derivedFromLabel,
+      value: <BaseModelOriginInline origin={identity.derived} locale={locale} valueOnly />,
+      mono: true,
+    });
   }
 
   const artifactId = row.artifactId.trim();

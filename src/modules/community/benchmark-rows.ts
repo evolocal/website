@@ -214,6 +214,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
       quantization: row.quantization,
       model_publisher: row.model_publisher,
       artifact_publisher: row.artifact_publisher,
+      ...(row.base_model ? { base_model: row.base_model } : {}),
       sources: row.sources ?? [],
     },
     hardwareKey,

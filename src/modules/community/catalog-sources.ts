@@ -16,6 +16,7 @@ export interface ArtifactSearchMeta {
   quantization?: string;
   model_publisher?: string;
   artifact_publisher?: string;
+  base_model?: string;
   sources?: readonly ModelHostLink[];
 }
 
@@ -171,6 +172,7 @@ export function matchesArtifactSearch(
   if (meta?.quantization?.toLowerCase().includes(queryLower)) return true;
   if (meta?.model_publisher?.toLowerCase().includes(queryLower)) return true;
   if (meta?.artifact_publisher?.toLowerCase().includes(queryLower)) return true;
+  if (meta?.base_model?.toLowerCase().includes(queryLower)) return true;
   for (const src of meta?.sources ?? []) {
     if (matchesModelHostSource(queryLower, src)) return true;
   }

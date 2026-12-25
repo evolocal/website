@@ -88,6 +88,7 @@ function GalleryCard({
           quantization={meta?.quantization}
           modelPublisher={meta?.model_publisher}
           artifactPublisher={meta?.artifact_publisher}
+          baseModel={meta?.base_model}
           sources={meta?.sources}
           compact
           showLinks={false}
