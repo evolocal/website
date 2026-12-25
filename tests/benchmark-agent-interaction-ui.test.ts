@@ -15,11 +15,17 @@ import { AgentRowDetailSection } from "@/components/site/agent-interaction-detai
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import {
+  BenchmarksFilterPanel,
+  buildActiveFacets,
+} from "@/components/site/benchmarks-toolbar-panel";
 import { SubmissionCard } from "@/components/site/my-submission-card";
 import {
   AGENT_INTERACTION_SUITE,
+  KNOWN_AGENTS,
   agentFacetOptions,
   contextTierFacetOptions,
+  formatAgentName,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
 import { groupRows } from "@/modules/community/benchmark-dimensions";
@@ -643,5 +649,205 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(detailImg.attr("alt")).toBe("");
     expect(detailImg.attr("aria-hidden")).toBe("true");
     expect($detail("a").length).toBe(0);
+  });
+
+  it("supports canonical pi/dsh and arbitrary external agent_ids in labels, badges, detail, table, filters, and URL state", () => {
+    expect(KNOWN_AGENTS.map((a) => a.id)).toEqual(["dima", "codex", "pi", "dsh"]);
+    expect(formatAgentName("dima")).toBe("Dima");
+    expect(formatAgentName("codex")).toBe("Codex");
+    expect(formatAgentName("pi")).toBe("Pi");
+    expect(formatAgentName("dsh")).toBe("DSH");
+    expect(formatAgentName(" PI ")).toBe("Pi");
+    expect(formatAgentName("Dsh")).toBe("DSH");
+    expect(formatAgentName("ext-agent")).toBe("ext-agent");
+    expect(formatAgentName("  acme.agent_v2  ")).toBe("acme.agent_v2");
+    expect(formatAgentName("   ")).toBe("");
+    expect(formatAgentName("toString")).toBe("toString");
+
+    for (const id of ["pi", "dsh", "ext-agent", "acme.agent_v2"]) {
+      expect(resolveAgentLogoSrc(id)).toBeNull();
+      expect(renderToStaticMarkup(createElement(AgentLogo, { agentId: id }))).toBe("");
+    }
+    expect(
+      renderToStaticMarkup(createElement(AgentIdentityBadges, { agentId: "   ", locale: "en" })),
+    ).toBe("");
+
+    for (const [id, label] of [
+      ["pi", "Pi"],
+      ["dsh", "DSH"],
+      ["ext-agent", "ext-agent"],
+    ] as const) {
+      const $badge = load(
+        renderToStaticMarkup(
+          createElement(AgentIdentityBadges, {
+            agentId: id,
+            protocolMode: id === "ext-agent" ? "responses_to_chat_bridge" : "native_chat",
+            locale: "en",
+          }),
+        ),
+      );
+      expect($badge("img").length).toBe(0);
+      expect($badge("a, button").length).toBe(0);
+      expect($badge.text()).toContain(label);
+      if (id === "ext-agent") {
+        expect($badge.text()).toContain("Bridge");
+      } else {
+        expect($badge.text()).not.toContain("Bridge");
+      }
+
+      const $detail = load(
+        renderToStaticMarkup(
+          createElement(AgentRowDetailSection, {
+            metrics: makeMetrics({ agent_id: id, agent_version: "1.2.3" }),
+            locale: "en",
+          }),
+        ),
+      );
+      expect($detail("img").length).toBe(0);
+      expect($detail("a").length).toBe(0);
+      expect($detail.text()).toContain(`${label} · 1.2.3`);
+    }
+
+    const piEntry = makeOfficial({
+      id: "ag-pi",
+      artifact_id: "model-pi",
+      model_title: "Model Pi",
+      agent_id: "pi",
+      agent_metrics: makeMetrics({ agent_id: "pi", agent_version: "0.7.0", cold_prefill_tps: 530 }),
+    });
+    const dshEntry = makeOfficial({
+      id: "ag-dsh",
+      artifact_id: "model-dsh",
+      model_title: "Model DSH",
+      agent_id: "dsh",
+      agent_metrics: makeMetrics({ agent_id: "dsh", agent_version: "0.3.1", cold_prefill_tps: 510 }),
+    });
+    const extEntry1 = makeOfficial({
+      id: "ag-ext-1",
+      artifact_id: "model-ext-1",
+      model_title: "Model Ext 1",
+      agent_id: "ext-agent",
+      agent_metrics: makeMetrics({
+        agent_id: "ext-agent",
+        agent_version: "2.0.0",
+        protocol_mode: "responses_to_chat_bridge",
+        cold_prefill_tps: 550,
+      }),
+    });
+    const extEntry2 = makeOfficial({
+      id: "ag-ext-2",
+      artifact_id: "model-ext-2",
+      model_title: "Model Ext 2",
+      agent_id: "ext-agent",
+      agent_metrics: makeMetrics({ agent_id: "ext-agent", agent_version: "2.1.0", cold_prefill_tps: 495 }),
+    });
+
+    const dynHw = buildHardwareIndex([piEntry, dshEntry, extEntry1, extEntry2], [], []);
+    const dynRows = [piEntry, dshEntry, extEntry1, extEntry2].map((e) => officialToRow(e, dynHw));
+
+    const tableHtml = renderToStaticMarkup(
+      createElement(BenchmarkTable, {
+        kind: "official",
+        groups: groupRows(dynRows, "none"),
+        groupBy: "none",
+        showRank: false,
+        sort: { key: "cold_prefill", dir: "desc" },
+        onSort: () => {},
+        suite: AGENT_INTERACTION_SUITE,
+        locale: "en",
+      }),
+    );
+    expect(CJK_RE.test(tableHtml)).toBe(false);
+    const $table = load(tableHtml);
+    expect($table("tbody tr").length).toBe(4);
+    expect($table("tbody").text()).toContain("Pi");
+    expect($table("tbody").text()).toContain("DSH");
+    expect($table("tbody").text()).toContain("ext-agent");
+    expect($table("tbody img").length).toBe(0);
+
+    const presentOnly = agentFacetOptions([...dynRows, { agentId: null }, { agentId: "   " }], false);
+    expect(presentOnly).toEqual([
+      { key: "ext-agent", label: "ext-agent", count: 2 },
+      { key: "dsh", label: "DSH", count: 1 },
+      { key: "pi", label: "Pi", count: 1 },
+    ]);
+
+    const withDefaults = agentFacetOptions(dynRows, true);
+    expect(withDefaults).toEqual([
+      { key: "ext-agent", label: "ext-agent", count: 2 },
+      { key: "dsh", label: "DSH", count: 1 },
+      { key: "pi", label: "Pi", count: 1 },
+      { key: "codex", label: "Codex", count: 0 },
+      { key: "dima", label: "Dima", count: 0 },
+    ]);
+
+    expect(filterRows(dynRows, { ...clearedFilters(), agent: "pi" }).map((r) => r.artifactId)).toEqual([
+      "model-pi",
+    ]);
+    expect(filterRows(dynRows, { ...clearedFilters(), agent: "dsh" }).map((r) => r.artifactId)).toEqual([
+      "model-dsh",
+    ]);
+    expect(
+      filterRows(dynRows, { ...clearedFilters(), agent: "ext-agent" }).map((r) => r.artifactId),
+    ).toEqual(["model-ext-1", "model-ext-2"]);
+    expect(filterRows(dynRows, { ...clearedFilters(), query: "ext-agent" }).length).toBe(2);
+    expect(filterRows(dynRows, { ...clearedFilters(), query: "DSH" }).map((r) => r.artifactId)).toEqual([
+      "model-dsh",
+    ]);
+
+    for (const [raw, normalized] of [
+      ["pi", "pi"],
+      ["DSH", "dsh"],
+      ["ext-agent", "ext-agent"],
+    ] as const) {
+      const parsed = parseViewState(`suite=agent-interaction&agent=${raw}`);
+      expect(parsed.agent).toBe(normalized);
+      expect(serializeViewState(parsed)).toBe(`suite=agent-interaction&agent=${normalized}`);
+    }
+
+    const activeExtChip = buildActiveFacets({
+      state: { ...DEFAULT_VIEW_STATE, suite: AGENT_INTERACTION_SUITE, agent: "ext-agent" },
+      onChange: () => {},
+      localizedHardwareOptions: [],
+      engineOptions: [],
+      localizedQuantOptions: [],
+      localizedSuiteOptions: [],
+      agentOptions: withDefaults,
+      contextTierOptions: [],
+      locale: "en",
+    });
+    expect(activeExtChip.map((c) => c.label)).toContain("Agent: ext-agent");
+
+    const activeDshChip = buildActiveFacets({
+      state: { ...DEFAULT_VIEW_STATE, agent: "DSH" },
+      onChange: () => {},
+      localizedHardwareOptions: [],
+      engineOptions: [],
+      localizedQuantOptions: [],
+      localizedSuiteOptions: [],
+      agentOptions: [],
+      contextTierOptions: [],
+      locale: "en",
+    });
+    expect(activeDshChip.map((c) => c.label)).toContain("Agent: DSH");
+
+    const filterPanelHtml = renderToStaticMarkup(
+      createElement(BenchmarksFilterPanel, {
+        id: "test-filters",
+        open: true,
+        state: { ...DEFAULT_VIEW_STATE, agent: "ext-agent" },
+        sortKeys: ["pass_rate", "speed"],
+        onChange: () => {},
+        onSort: () => {},
+        localizedHardwareOptions: [],
+        engineOptions: [],
+        localizedQuantOptions: [],
+        localizedSuiteOptions: [],
+        agentOptions: [],
+        contextTierOptions: [],
+        locale: "en",
+      }),
+    );
+    expect(filterPanelHtml).toContain("ext-agent");
   });
 });

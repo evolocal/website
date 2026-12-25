@@ -104,7 +104,7 @@ function FacetSelect({
   options: FacetOption[];
   onChange: (value: string) => void;
 }) {
-  if (options.length === 0) return null;
+  if (options.length === 0 && value === "all") return null;
   const dropdownOptions = buildFacetDropdownOptions({
     allLabel,
     formatAllLabel,
@@ -188,7 +188,8 @@ export function buildActiveFacets({
     });
   }
   if (state.agent !== "all") {
-    const matched = agentOptions.find((option) => option.key === state.agent);
+    const agentKey = state.agent.trim().toLowerCase();
+    const matched = agentOptions.find((option) => option.key === agentKey);
     activeFacets.push({
       key: "agent",
       label: `${t.agentLabel}: ${matched?.label ?? formatAgentName(state.agent)}`,

@@ -206,7 +206,7 @@ If not installed:
    Supported community leaderboard suites:
    - \`zh-core\` (default, 120 Chinese tasks across 6 categories)
    - \`zh-smoke\` (24 lightweight sanity tasks)
-   - \`agent-interaction\` (128K–200K long-context agent interaction for \`dima\` and \`codex\`)
+   - \`agent-interaction\` (128K–200K long-context agent interaction for \`dima\`, \`codex\`, \`pi\`, \`dsh\`, and external agent extensions)
    - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
    - \`zh-svg-pelican\` (visual reasoning SVG gallery)
 2. Prepare the serving plan and candidate config directory so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:

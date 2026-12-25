@@ -48,6 +48,8 @@ export type AgentSortKey = (typeof AGENT_SORT_KEYS)[number];
 export const KNOWN_AGENTS = [
   { id: "dima", label: "Dima" },
   { id: "codex", label: "Codex" },
+  { id: "pi", label: "Pi" },
+  { id: "dsh", label: "DSH" },
 ] as const;
 
 export const KNOWN_CONTEXT_TIERS = [131072, 204800, 262144] as const;
@@ -366,7 +368,9 @@ export function agentSortMetricValue(
 }
 
 export function formatAgentName(agentId: string): string {
-  return KNOWN_AGENT_LABELS.get(agentId.toLowerCase()) ?? agentId;
+  const trimmed = agentId.trim();
+  if (!trimmed) return "";
+  return KNOWN_AGENT_LABELS.get(trimmed.toLowerCase()) ?? trimmed;
 }
 
 export function formatContextTier(tokens: number | null | undefined): string | null {
@@ -437,7 +441,8 @@ export function agentFacetOptions(
   const counts = new Map<string, number>();
   for (const row of rows) {
     if (!row.agentId) continue;
-    const key = row.agentId.toLowerCase();
+    const key = row.agentId.trim().toLowerCase();
+    if (!key) continue;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   if (includeKnownDefaults) {
