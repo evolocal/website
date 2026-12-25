@@ -92,6 +92,17 @@ describe("model publishing org logos and derived-from resolution", () => {
     expect(id.derived?.modelName).toBe("Qwen4-35B-A3B");
   });
 
+  it("does not substring-match community handles against official org logos", () => {
+    expect(resolveOrgLogo("LiquidYurii")).toBeNull();
+    expect(formatOrgMonogram("LiquidYurii")).toBe("LY");
+    expect(resolveOrgLogo("qwen-fan")).toBeNull();
+    expect(resolveOrgLogo("unsloth-mirror")).toBeNull();
+    expect(resolveOrgLogo("LiquidAI")?.src).toBe("/images/orgs/liquid.svg");
+    expect(resolveBaseModelLogo({ modelName: "LFM2.5-350M", publisher: "" })?.src).toBe(
+      "/images/orgs/liquid.svg",
+    );
+  });
+
   it("normalizes lowercase unsloth publisher or repo owner to Unsloth", () => {
     const id = resolveModelPublishingIdentity({
       title: "Inkling-2-Mini",

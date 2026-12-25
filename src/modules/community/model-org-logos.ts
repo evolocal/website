@@ -36,45 +36,64 @@ function rule(
   };
 }
 
-// Strict publishing-organization logo rules: matched ONLY against org/publisher names,
-// never against arbitrary model titles or base-model architectures.
-const ORG_LOGO_RULES: readonly BrandRule[] = [
-  rule("unsloth-color.svg", false, "unsloth"),
-  rule("google-color.svg", false, "google"),
-  rule("qwen-color.svg", false, "qwen|alibaba|tongyi", "", true),
-  rule("meta-color.svg", false, "meta-models|meta-llama|facebook", "meta"),
-  rule("openai.svg", true, "openai"),
-  rule("zai.svg", true, "zhipu|zai-org|z.ai", "zai"),
-  rule("liquid.svg", true, "liquidai|liquid-ai|liquid"),
-  rule("huggingface-color.svg", false, "huggingface|huggingfacetb", "hf"),
-  rule("polystrata-color.svg", false, "polystrata|simplexai"),
-  rule("mlx.svg", true, "mlx-community|ml-explore", "mlx"),
-  rule("llamacpp.svg", true, "ggml-org|ggerganov|llama.cpp|llama-cpp", "ggml"),
-  rule("lmstudio.svg", true, "lmstudio-community|lmstudio|lm studio"),
-  rule("deepseek-color.svg", false, "deepseek|deepseek-ai"),
-  rule("nvidia-color.svg", false, "nvidia"),
-  rule("microsoft-color.svg", false, "microsoft"),
-  rule("mistral-color.svg", false, "mistral|mistralai"),
-  rule("openbmb-color.svg", false, "openbmb|modelbest"),
-  rule("kimi-color.svg", false, "moonshot|moonshotai|kimi"),
-  rule("minimax-color.svg", false, "minimax"),
-  rule("hunyuan-color.svg", false, "tencent|hunyuan"),
-  rule("doubao-color.svg", false, "bytedance|doubao"),
-  rule("baidu-color.svg", false, "baidu"),
-  rule("stepfun-color.svg", false, "stepfun"),
-  rule("baichuan-color.svg", false, "baichuan"),
-  rule("internlm-color.svg", false, "internlm|opencompass|shanghai ai"),
-  rule("cohere-color.svg", false, "cohere|cohereforai|c4ai"),
-  rule("ibm.svg", true, "ibm-granite", "ibm"),
-  rule("tii-color.svg", false, "tiiuae", "tii"),
-  rule("xiaomimimo.svg", true, "xiaomi"),
-  rule("longcat-color.svg", false, "meituan"),
-  rule("ling-color.svg", false, "inclusionai"),
-  rule("yi-color.svg", false, "01-ai|01ai"),
-  rule("anthropic.svg", true, "anthropic"),
-  rule("xai.svg", true, "xai-org|x.ai", "xai"),
-  rule("ollama.svg", true, "ollama"),
-];
+function addOrgAliases(
+  map: Map<string, ModelOrgLogoAsset>,
+  file: string,
+  monochrome: boolean,
+  aliases: string,
+  deepColor = false,
+): void {
+  const asset: ModelOrgLogoAsset = {
+    src: `/images/orgs/${file}`,
+    monochrome,
+    ...(deepColor ? { deepColor: true } : {}),
+  };
+  for (const alias of aliases.split("|")) {
+    if (alias) map.set(alias, asset);
+  }
+}
+
+// Strict publishing-organization logo lookup: exact normalized org/publisher aliases only,
+// preventing community handles (e.g. LiquidYurii) from substring-matching official org logos.
+const ORG_LOGO_BY_ALIAS: ReadonlyMap<string, ModelOrgLogoAsset> = (() => {
+  const map = new Map<string, ModelOrgLogoAsset>();
+  addOrgAliases(map, "unsloth-color.svg", false, "unsloth|unsloth ai|unslothai");
+  addOrgAliases(map, "google-color.svg", false, "google|google deepmind|deepmind");
+  addOrgAliases(map, "qwen-color.svg", false, "qwen|alibaba|alibaba cloud|alibaba-nlp|tongyi|tongyi lab", true);
+  addOrgAliases(map, "meta-color.svg", false, "meta|meta ai|meta-models|meta-llama|facebook|facebookresearch");
+  addOrgAliases(map, "openai.svg", true, "openai");
+  addOrgAliases(map, "zai.svg", true, "zhipu|zhipu ai|zhipuai|zai|zai-org|z.ai|thudm");
+  addOrgAliases(map, "liquid.svg", true, "liquidai|liquid-ai|liquid ai");
+  addOrgAliases(map, "huggingface-color.svg", false, "huggingface|hugging face|huggingfacetb|huggingfaceh4|hf");
+  addOrgAliases(map, "polystrata-color.svg", false, "polystrata|simplexai");
+  addOrgAliases(map, "mlx.svg", true, "mlx|mlx-community|ml-explore");
+  addOrgAliases(map, "llamacpp.svg", true, "ggml|ggml-org|ggerganov|llama.cpp|llama-cpp");
+  addOrgAliases(map, "lmstudio.svg", true, "lmstudio|lmstudio-community|lm studio");
+  addOrgAliases(map, "deepseek-color.svg", false, "deepseek|deepseek-ai");
+  addOrgAliases(map, "nvidia-color.svg", false, "nvidia");
+  addOrgAliases(map, "microsoft-color.svg", false, "microsoft");
+  addOrgAliases(map, "mistral-color.svg", false, "mistral|mistralai|mistral ai");
+  addOrgAliases(map, "openbmb-color.svg", false, "openbmb|modelbest");
+  addOrgAliases(map, "kimi-color.svg", false, "moonshot|moonshotai|moonshot ai|kimi");
+  addOrgAliases(map, "minimax-color.svg", false, "minimax|minimaxai");
+  addOrgAliases(map, "hunyuan-color.svg", false, "tencent|hunyuan|tencent-hunyuan");
+  addOrgAliases(map, "doubao-color.svg", false, "bytedance|bytedance-seed|doubao");
+  addOrgAliases(map, "baidu-color.svg", false, "baidu");
+  addOrgAliases(map, "stepfun-color.svg", false, "stepfun|stepfun-ai");
+  addOrgAliases(map, "baichuan-color.svg", false, "baichuan|baichuan-inc");
+  addOrgAliases(map, "internlm-color.svg", false, "internlm|opencompass|shanghai ai laboratory|shanghai ai lab");
+  addOrgAliases(map, "cohere-color.svg", false, "cohere|cohereforai|coherelabs|cohere labs|c4ai");
+  addOrgAliases(map, "ibm.svg", true, "ibm|ibm-granite");
+  addOrgAliases(map, "tii-color.svg", false, "tii|tiiuae");
+  addOrgAliases(map, "xiaomimimo.svg", true, "xiaomi|xiaomimimo");
+  addOrgAliases(map, "longcat-color.svg", false, "meituan|meituan-longcat");
+  addOrgAliases(map, "ling-color.svg", false, "inclusionai");
+  addOrgAliases(map, "yi-color.svg", false, "01-ai|01ai");
+  addOrgAliases(map, "anthropic.svg", true, "anthropic");
+  addOrgAliases(map, "xai.svg", true, "xai|xai-org|x.ai");
+  addOrgAliases(map, "ollama.svg", true, "ollama");
+  return map;
+})();
 
 // Base-model icon rules: used exclusively for the secondary "Based on <model>" badge.
 const BASE_MODEL_LOGO_RULES: readonly BrandRule[] = [
@@ -157,7 +176,7 @@ function baseModelPublisherFor(baseModel: string, fallbackModelPublisher: string
 export function resolveOrgLogo(org: string): ModelOrgLogoAsset | null {
   const lower = org.trim().toLowerCase();
   if (!lower) return null;
-  return matchRules(lower, ORG_LOGO_RULES);
+  return ORG_LOGO_BY_ALIAS.get(lower) ?? null;
 }
 
 export function resolveBaseModelLogo(origin: ModelBaseOrigin): ModelOrgLogoAsset | null {
