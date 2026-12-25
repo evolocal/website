@@ -52,7 +52,7 @@ The repository runs in **two modes** from the same codebase:
   3. Verify row state & run advisors:
      `npx supabase db query --remote --read-only "SELECT count(*) FROM tools;" && npx supabase db advisors --remote`
   (For the local embedded Postgres started by `npm run db:start`, direct `npm run db:seed -- --update --prune --dry-run` / `--update --prune` is also supported.)
-- **Edge Functions via `npx supabase`**: Deploy with `npx supabase functions deploy <name> --no-verify-jwt`.
+- **Edge Functions via `npx supabase`**: Deploy with `npx supabase functions deploy <name> --no-verify-jwt`. Pushing to `main` automatically runs Drizzle migrations, changed Edge Function deployments, and non-destructive seed upserts via `.github/workflows/deploy-supabase.yml`; daily and post-deploy parity is checked by `npm run verify:prod-sync`.
 - **Keep transactions short and pure-SQL**: Perform all file I/O, network requests, and Zod validation before opening `db.transaction(...)`; never hold a Supabase Session Pooler connection open while reading disk or calling external APIs.
 - **Separate DML from DDL**: Seed content updates use idempotent `npm run db:seed` (`INSERT ... ON CONFLICT DO UPDATE` + optional `--prune`), never schema migration files. Schema changes (DDL) live in `src/db/schema.ts`, generated via `npm run db:generate` into `drizzle/`, and applied via `npm run db:migrate`.
 - **RLS & privilege hygiene**: Every table in `public` must enable `.enableRLS()` and follow least privilege — revoke `anon`/`authenticated` table & sequence grants for server-only tables; for client-accessible tables use explicit `TO authenticated` / `TO anon` with ownership predicates in both `USING` and `WITH CHECK` (never `auth.role()` or `user_metadata` for authorization); use `security_invoker = true` on views and avoid `SECURITY DEFINER` in `public` unless strictly justified and guarded.
@@ -70,7 +70,7 @@ The repository runs in **two modes** from the same codebase:
 | Locale routing & remembered language | `src/lib/i18n/config.ts`, `routing.ts`, `preference.ts` | Run `npm run test` after touching routing or the entry redirect |
 | UI copy (both languages) | `src/lib/i18n/messages/*.ts` | Every message key needs an `en` and a `zh` value |
 | English tool copy | `content/i18n/tools/*.en.json` | `tests/i18n/i18n.test.ts` fails until every seeded slug is covered |
-| Deployment & toolchain | `cloudflare.config.ts`, `worker/index.ts`, `scripts/build-cf-worker.ts`, `mise.toml`, `.github/workflows/` | Keep CI workflows consistent with `cloudflare.config.ts` |
+| Deployment & toolchain | `cloudflare.config.ts`, `worker/index.ts`, `scripts/build-cf-worker.ts`, `scripts/lib/supabase-sync.ts`, `mise.toml`, `.github/workflows/` | Keep CI, `deploy-supabase.yml`, and `cloudflare.config.ts` aligned; verify with `npm run verify:prod-sync -- --check-manifest` |
 | AgentReady protocols & Edge Worker | `src/modules/agent-ready/`, `worker/index.ts`, `src/components/site/webmcp-registrar.tsx` | Keep dynamic routes, static export, and Edge Worker in sync; run `npm run test` |
 
 ### Bilingual Content (EN default at `/`, ZH at `/zh`)
