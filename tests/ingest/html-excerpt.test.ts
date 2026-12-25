@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decodeHtmlEntities, extractHtmlPageExcerpt, htmlToText } from "@/modules/ingest/html";
-import { htmlToText as normalizeHtmlToText } from "@/modules/ingest/normalize";
+import { htmlToText as normalizeHtmlToText, titleKeyFor } from "@/modules/ingest/normalize";
 import { fetchSupplementExcerpt } from "@/modules/ingest/triage-excerpt";
 
 describe("ingest/html decodeHtmlEntities", () => {
@@ -13,6 +13,16 @@ describe("ingest/html decodeHtmlEntities", () => {
     expect(decodeHtmlEntities("&#39; &#65; &#x42; &#X1F680;")).toBe("' A B 🚀");
     expect(decodeHtmlEntities("&#128; &#146; &#151; &#x93;&#x94;")).toBe("€ ’ — “”");
     expect(decodeHtmlEntities("&amp;lt; &unknownEntity;")).toBe("&lt; &unknownEntity;");
+  });
+
+  it("decodes common HTML5 aliases and keeps title deduplication keys consistent", () => {
+    expect(decodeHtmlEntities("vRAM &leq; 16GB &amp; speed &geq; 80 tok/s &check; &neq; 0 &bullet; &pm;1")).toBe(
+      "vRAM ≤ 16GB & speed ≥ 80 tok/s ✓ ≠ 0 • ±1",
+    );
+    const fromAliases = htmlToText("Local LLM &geq; 100 tok/s &leq; 8GB &check;");
+    const fromUnicode = htmlToText("Local LLM ≥ 100 tok/s ≤ 8GB ✓");
+    expect(fromAliases).toBe(fromUnicode);
+    expect(titleKeyFor(fromAliases)).toBe(titleKeyFor(fromUnicode));
   });
 
   it("handles invalid, surrogate, zero, and out-of-range numeric code points safely", () => {

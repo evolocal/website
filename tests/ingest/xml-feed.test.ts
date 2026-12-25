@@ -214,6 +214,35 @@ describe("ingest/adapters/feed", () => {
     expect(feed.entries[0]?.url).toBe("https://blog.example/1");
   });
 
+  it("prefers unprefixed RSS fields and skips whitespace-only extension tags such as atom:link and media:description", () => {
+    const rss = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <media:title>Ignored Media Channel Title</media:title>
+    <title>Primary Channel Title</title>
+    <item>
+      <media:title>Ignored Photo Title</media:title>
+      <title>Actual Post Title</title>
+      <atom:link href="https://example.com/self" rel="self">
+      </atom:link>
+      <link>https://example.com/posts/real-link</link>
+      <media:description>Photo of the hardware</media:description>
+      <description>Full article summary about local inference.</description>
+    </item>
+  </channel>
+</rss>`;
+
+    const feed = parseFeed(rss);
+    expect(feed).not.toBeNull();
+    expect(feed?.title).toBe("Primary Channel Title");
+    expect(feed?.entries).toHaveLength(1);
+    expect(feed?.entries[0]).toMatchObject({
+      title: "Actual Post Title",
+      url: "https://example.com/posts/real-link",
+      content: "Full article summary about local inference.",
+    });
+  });
+
   it("parses valid dates and rejects invalid ones", () => {
     expect(parseDate("2026-06-01T00:00:00Z")).toEqual(new Date("2026-06-01T00:00:00.000Z"));
     expect(parseDate("not-a-date")).toBeNull();

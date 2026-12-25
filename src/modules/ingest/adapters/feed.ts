@@ -11,17 +11,23 @@ export interface ParsedFeedEntry {
 }
 
 function childText(parent: XmlElement, localName: string): string {
+  let fallback = "";
   for (const child of parent.children) {
-    if (child.name === localName) {
-      const text = elementText(child);
-      if (text) return text;
-    }
+    if (child.name !== localName) continue;
+    const text = elementText(child);
+    if (!text.trim()) continue;
+    if (child.rawName === localName) return text;
+    if (!fallback) fallback = text;
   }
-  return "";
+  return fallback;
 }
 
 function pickAtomLink(links: readonly XmlElement[]): string {
-  for (const link of links) {
+  const ordered = [
+    ...links.filter((link) => link.rawName === "link"),
+    ...links.filter((link) => link.rawName !== "link"),
+  ];
+  for (const link of ordered) {
     const href = link.attrs.href ?? "";
     const rel = link.attrs.rel ?? "";
     if (href && (rel === "alternate" || rel === "")) return href;
@@ -31,12 +37,15 @@ function pickAtomLink(links: readonly XmlElement[]): string {
 }
 
 function extractAuthor(parent: XmlElement, localName: string): string | null {
+  let fallback: string | null = null;
   for (const el of findChildren(parent, localName)) {
     const nameEl = findChild(el, "name");
     const value = (nameEl ? elementText(nameEl) : el.text).trim();
-    if (value) return value;
+    if (!value) continue;
+    if (el.rawName === localName) return value;
+    if (!fallback) fallback = value;
   }
-  return null;
+  return fallback;
 }
 
 function mapRssItems(items: readonly XmlElement[]): ParsedFeedEntry[] {
