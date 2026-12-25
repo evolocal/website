@@ -1,0 +1,45 @@
+.model-org-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 0;
+  border: 1px solid var(--rule);
+  background-color: var(--surface-subtle);
+  overflow: hidden;
+  user-select: none;
+}
+
+.model-org-logo[data-inline="true"] {
+  border: 0;
+  background-color: transparent;
+}
+
+.model-org-logo__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.dark .model-org-logo[data-mono="true"] .model-org-logo__img,
+.dark .model-base-icon[data-mono="true"] {
+  filter: invert(1);
+}
+
+.model-org-logo__monogram {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  user-select: none;
+}
+
+.model-base-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  object-fit: contain;
+  user-select: none;
+}

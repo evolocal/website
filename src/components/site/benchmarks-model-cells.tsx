@@ -1,16 +1,32 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Cpu } from "lucide-react";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
-  resolveArtifactAuthors,
+  formatOrgMonogram,
+  resolveBaseModelLogo,
+  resolveModelPublishingIdentity,
+  resolveOrgLogo,
+  type ModelBaseOrigin,
+} from "@/modules/community/model-org-logos";
+import {
   type ModelHostLink,
   type ModelHostPlatform,
 } from "@/modules/community/official-catalog";
 
+import "./model-org-logo.css";
+
 export const PLATFORM_LOGO_SRC: Record<ModelHostPlatform, string> = {
   huggingface: "/images/tools/hugging-face.svg",
   modelscope: "/images/platforms/modelscope.svg",
+};
+
+export type ModelOrgLogoSize = "xs" | "sm" | "md";
+
+const ORG_LOGO_SIZES: Record<ModelOrgLogoSize, { box: string; imgSize: number; text: string }> = {
+  xs: { box: "h-4 w-4 p-0", imgSize: 14, text: "text-[9px]" },
+  sm: { box: "h-6 w-6 p-1", imgSize: 16, text: "text-[10px]" },
+  md: { box: "h-7 w-7 p-1", imgSize: 20, text: "text-[11px]" },
 };
 
 function getPlatformLabels(platform: ModelHostPlatform): { short: string; full: string } {
@@ -44,6 +60,115 @@ export function PlatformLogo({
       decoding="async"
       className={`${className} shrink-0 object-contain select-none`}
     />
+  );
+}
+
+export function ModelOrgLogo({
+  org,
+  size = "md",
+  className = "",
+}: {
+  org: string;
+  size?: ModelOrgLogoSize;
+  className?: string;
+}) {
+  const asset = resolveOrgLogo(org);
+  const { box, imgSize, text } = ORG_LOGO_SIZES[size];
+  const inline = size === "xs";
+
+  if (asset) {
+    return (
+      <span
+        className={`model-org-logo ${box} ${className}`.trim()}
+        data-mono={asset.monochrome ? "true" : "false"}
+        data-inline={inline ? "true" : "false"}
+        title={org || undefined}
+        aria-hidden="true"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={asset.src}
+          alt=""
+          width={imgSize}
+          height={imgSize}
+          decoding="async"
+          className="model-org-logo__img"
+        />
+      </span>
+    );
+  }
+
+  const monogram = formatOrgMonogram(org);
+  if (monogram) {
+    return (
+      <span
+        className={`model-org-logo ${box} ${className}`.trim()}
+        data-fallback="true"
+        title={org}
+        aria-hidden="true"
+      >
+        <span className={`model-org-logo__monogram ${text}`}>{monogram}</span>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`model-org-logo ${box} text-ink-3 ${className}`.trim()}
+      data-fallback="true"
+      data-inline={inline ? "true" : "false"}
+      aria-hidden="true"
+    >
+      <Cpu size={imgSize} strokeWidth={1.5} />
+    </span>
+  );
+}
+
+export function BaseModelOriginInline({
+  origin,
+  locale = DEFAULT_LOCALE,
+  valueOnly = false,
+  compact = false,
+}: {
+  origin: ModelBaseOrigin;
+  locale?: Locale;
+  valueOnly?: boolean;
+  compact?: boolean;
+}) {
+  const t = getBenchmarksMessages(locale).modelCells;
+  const asset = resolveBaseModelLogo(origin);
+  const fallbackMonogram = !asset ? formatOrgMonogram(origin.publisher || origin.modelName) : "";
+  const label = valueOnly ? origin.modelName : t.derivedFrom(origin.modelName);
+
+  return (
+    <span
+      className={`inline-flex max-w-full items-center gap-rel-atomic ${compact ? "text-ink-3" : "text-ink-2"}`}
+      title={t.derivedFrom(origin.modelName)}
+    >
+      {asset ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={asset.src}
+          alt=""
+          aria-hidden="true"
+          width={12}
+          height={12}
+          decoding="async"
+          data-mono={asset.monochrome ? "true" : "false"}
+          className="model-base-icon h-3 w-3"
+        />
+      ) : fallbackMonogram ? (
+        <span
+          aria-hidden="true"
+          className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center border border-rule bg-surface-subtle px-1 font-mono text-[9px] leading-none font-semibold text-ink-2"
+        >
+          {fallbackMonogram}
+        </span>
+      ) : (
+        <Cpu aria-hidden="true" size={12} strokeWidth={1.5} className="shrink-0 text-ink-3" />
+      )}
+      <span className="min-w-0 truncate">{label}</span>
+    </span>
   );
 }
 
@@ -86,6 +211,7 @@ export function ModelIdentity({
   quantization,
   modelPublisher,
   artifactPublisher,
+  baseModel,
   sources = [],
   compact = false,
   showLinks = true,
@@ -96,17 +222,25 @@ export function ModelIdentity({
   quantization?: string;
   modelPublisher?: string;
   artifactPublisher?: string;
+  baseModel?: string;
   sources?: readonly ModelHostLink[];
   compact?: boolean;
   showLinks?: boolean;
   locale?: Locale;
 }) {
-  const t = getBenchmarksMessages(locale).modelCells;
   const displayTitle = title && title !== artifactId ? title : artifactId;
   const hasTitle = displayTitle !== artifactId;
-  const authors = resolveArtifactAuthors(modelPublisher, artifactPublisher, sources);
+  const identity = resolveModelPublishingIdentity({
+    title: displayTitle,
+    modelPublisher,
+    artifactPublisher,
+    baseModel,
+    sources,
+  });
   const visibleSources = showLinks ? sources : [];
-  const showMetaRow = Boolean(authors.primary || hasTitle || visibleSources.length > 0);
+  const showMetaRow = Boolean(
+    identity.org || identity.derived || hasTitle || visibleSources.length > 0,
+  );
   const titleClass = hasTitle
     ? compact
       ? "break-words text-sm leading-snug text-ink"
@@ -116,42 +250,46 @@ export function ModelIdentity({
       : "break-words font-mono text-sm leading-snug text-ink";
 
   return (
-    <div className="min-w-0">
-      <div className={`flex flex-wrap items-baseline ${compact ? "gap-rel-atomic" : "gap-rel-tight"}`}>
-        <span className={titleClass} title={artifactId}>
-          {displayTitle}
-        </span>
-        {quantization ? (
-          <span className="bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
-            {quantization}
+    <div className={`flex min-w-0 items-start ${compact ? "gap-rel-tight" : "gap-rel-group"}`}>
+      <ModelOrgLogo org={identity.org} size={compact ? "sm" : "md"} />
+      <div className="min-w-0 flex-1">
+        <div
+          className={`flex flex-wrap items-baseline ${compact ? "gap-rel-atomic" : "gap-rel-tight"}`}
+        >
+          <span className={titleClass} title={artifactId}>
+            {displayTitle}
           </span>
+          {quantization ? (
+            <span className="bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
+              {quantization}
+            </span>
+          ) : null}
+        </div>
+        {showMetaRow ? (
+          <div
+            className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3`}
+            title={artifactId}
+          >
+            {identity.org ? (
+              compact ? (
+                <span className="break-all text-ink-2">{identity.org}</span>
+              ) : (
+                <strong className="text-[13px] break-all text-seal">{identity.org}</strong>
+              )
+            ) : hasTitle ? (
+              <span className="break-all">{artifactId}</span>
+            ) : null}
+            {identity.derived ? (
+              <BaseModelOriginInline
+                origin={identity.derived}
+                locale={locale}
+                compact={compact}
+              />
+            ) : null}
+            {showLinks && <PlatformLinks sources={sources} locale={locale} />}
+          </div>
         ) : null}
       </div>
-      {showMetaRow ? (
-        <div
-          className={`${compact ? "mt-rel-atomic" : "mt-rel-tight"} flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-[11px] text-ink-3`}
-          title={artifactId}
-        >
-          {authors.primary ? (
-            <span>
-              {compact ? (
-                <span className="text-ink-2">{authors.primary}</span>
-              ) : (
-                <strong className="text-[13px] break-all text-seal">{authors.primary}</strong>
-              )}
-              {authors.secondary && (
-                <span>
-                  {t.quantByPrefix}
-                  {compact ? authors.secondary : <strong className="text-xs break-all text-ink">{authors.secondary}</strong>}
-                </span>
-              )}
-            </span>
-          ) : hasTitle ? (
-            <span className="break-all">{artifactId}</span>
-          ) : null}
-          {showLinks && <PlatformLinks sources={sources} locale={locale} />}
-        </div>
-      ) : null}
     </div>
   );
 }

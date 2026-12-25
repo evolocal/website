@@ -78,6 +78,7 @@ export function RowIdentity({
       quantization={row.meta?.quantization}
       modelPublisher={row.meta?.model_publisher}
       artifactPublisher={row.meta?.artifact_publisher}
+      baseModel={row.meta?.base_model}
       sources={row.meta?.sources}
       locale={locale}
     />

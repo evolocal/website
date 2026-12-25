@@ -263,6 +263,8 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     ramPrefix: "内存",
     vramPrefix: "显存",
     hardwareLabel: "测试硬件",
+    publisherLabel: "发布方",
+    derivedFromLabel: "衍生自",
     artifactIdLabel: "制品 ID",
     samplesLabel: "聚合样本",
     dateLabels: {
@@ -359,5 +361,6 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     platformTitle: (full, repo) => `${full}：${repo}`,
     platformSr: (full, repo) => `（${full} 模型主页 ${repo}，在新标签页打开）`,
     quantByPrefix: " · 量化 ",
+    derivedFrom: (model) => `基于 ${model}`,
   },
 };

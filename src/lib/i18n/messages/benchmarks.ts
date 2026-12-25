@@ -311,6 +311,8 @@ const EN_MESSAGES = {
     ramPrefix: "RAM",
     vramPrefix: "VRAM",
     hardwareLabel: "Hardware",
+    publisherLabel: "Publisher",
+    derivedFromLabel: "Derived From",
     artifactIdLabel: "Artifact ID",
     samplesLabel: "Samples",
     dateLabels: {
@@ -411,6 +413,7 @@ const EN_MESSAGES = {
     platformTitle: (full: string, repo: string) => `${full}: ${repo}`,
     platformSr: (full: string, repo: string) => ` (${full} model page ${repo}, opens in a new tab)`,
     quantByPrefix: " · Quant ",
+    derivedFrom: (model: string) => `Based on ${model}`,
   },
 };
 

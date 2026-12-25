@@ -38,6 +38,7 @@ export interface CatalogArtifactMeta {
   quantization: string;
   model_publisher: string;
   artifact_publisher: string;
+  base_model?: string;
   sources: ModelHostLink[];
 }
 
@@ -48,6 +49,7 @@ export interface OfficialBenchmarkEntry {
   quantization: string;
   model_publisher: string;
   artifact_publisher: string;
+  base_model?: string;
   sources: ModelHostLink[];
   hardware_label: string;
   engine: string;
@@ -83,6 +85,7 @@ interface RawArtifact {
 interface RawModel {
   title?: unknown;
   publisher?: unknown;
+  base_model?: unknown;
   artifacts?: unknown;
 }
 
@@ -139,6 +142,7 @@ function indexArtifacts(catalogObj: unknown): Map<string, CatalogArtifactMeta> {
     if (!model) continue;
     const title = asNonEmptyString(model.title);
     const modelPublisher = asNonEmptyString(model.publisher);
+    const baseModel = asNonEmptyString(model.base_model);
     if (!Array.isArray(model.artifacts)) continue;
     for (const rawArt of model.artifacts) {
       const art = asRecord(rawArt) as RawArtifact | null;
@@ -150,6 +154,7 @@ function indexArtifacts(catalogObj: unknown): Map<string, CatalogArtifactMeta> {
         quantization: asNonEmptyString(art.quantization),
         model_publisher: modelPublisher,
         artifact_publisher: asNonEmptyString(art.publisher),
+        ...(baseModel ? { base_model: baseModel } : {}),
         sources: extractModelSources(art.sources),
       });
     }
@@ -207,6 +212,7 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
         quantization: info.quantization,
         model_publisher: info.model_publisher,
         artifact_publisher: info.artifact_publisher,
+        ...(info.base_model ? { base_model: info.base_model } : {}),
         sources: info.sources,
         hardware_label: asNonEmptyString(item.hardware_label, "Unknown Hardware"),
         engine,
