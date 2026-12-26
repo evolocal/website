@@ -105,10 +105,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
               githubId: err.githubId,
               reason:
                 err.code === "admin_forbidden"
-                  ? "当前 GitHub 账号不在管理后台白名单中。"
+                  ? "当前 GitHub 账号没有管理后台访问权限。"
                   : err.code === "github_identity_required"
                     ? "管理后台仅支持通过 GitHub 账号登录。"
-                    : `权限校验未通过（${err.code}）。`,
+                    : "权限校验未通过，请稍后重试。",
             });
             return;
           }
@@ -158,11 +158,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <GateShell>
         <div className="border border-rule p-6">
-          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">NOT CONFIGURED</p>
-          <h1 className="mt-2 font-display text-2xl">未配置 Supabase 连接</h1>
+          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">UNAVAILABLE</p>
+          <h1 className="mt-2 font-display text-2xl">管理后台暂不可用</h1>
           <p className="mt-3 text-sm leading-relaxed text-ink-2">
-            请配置 <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code> 与{" "}
-            <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> 后重试。
+            当前环境尚未启用管理后台服务，请稍后再试或联系站点维护者。
           </p>
         </div>
       </GateShell>
@@ -173,8 +172,8 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <GateShell>
         <div className="border border-rule p-6">
-          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">VERIFYING ADMIN</p>
-          <p className="mt-2 text-sm text-ink-2">正在验证 GitHub 登录态与管理员白名单...</p>
+          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">VERIFYING ACCESS</p>
+          <p className="mt-2 text-sm text-ink-2">正在验证账号登录态与管理权限...</p>
         </div>
       </GateShell>
     );
@@ -184,11 +183,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <GateShell>
         <div className="border border-rule p-6">
-          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">NOT CONFIGURED</p>
-          <h1 className="mt-2 font-display text-2xl">未配置 Supabase 连接</h1>
+          <p className="font-mono text-xs tracking-[0.12em] text-ink-3 uppercase">UNAVAILABLE</p>
+          <h1 className="mt-2 font-display text-2xl">管理后台暂不可用</h1>
           <p className="mt-3 text-sm leading-relaxed text-ink-2">
-            请配置 <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code> 与{" "}
-            <code className="font-mono text-xs">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> 后重试。
+            当前环境尚未启用管理后台服务，请稍后再试或联系站点维护者。
           </p>
         </div>
       </GateShell>
@@ -207,7 +205,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
             {busy ? "正在跳转 GitHub..." : "使用 GitHub 登录管理后台"}
           </Button>
           <p className="mt-4 font-mono text-xs leading-5 text-ink-3">
-            仅数据库中 admin_github_accounts 白名单内的 GitHub 账号可进入后台。
+            仅经授权的管理员 GitHub 账号可进入后台。
           </p>
         </div>
       </GateShell>
@@ -247,10 +245,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <GateShell>
         <div className="border border-red/40 bg-red-tint p-6">
-          <p className="font-mono text-xs tracking-[0.12em] text-red uppercase">ADMIN API ERROR</p>
+          <p className="font-mono text-xs tracking-[0.12em] text-red uppercase">ACCESS ERROR</p>
           <p className="mt-2 text-sm leading-relaxed text-ink">{state.message}</p>
           <p className="mt-2 text-xs text-ink-2">
-            请确认 Supabase 已执行最新迁移并部署 <code className="font-mono">admin-api</code> Edge Function。
+            管理服务暂时无法完成权限校验，请稍后重试；若问题持续，请联系站点维护者。
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button variant="solid" onClick={retryVerify}>

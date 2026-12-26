@@ -11,15 +11,18 @@ import resourcesEn from "../../../content/i18n/tools/resources.en.json";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { ToolDetail, ToolListItem } from "@/modules/content/queries";
+import { httpUrlField } from "@/modules/content/schemas";
 import { toSearchField } from "@/modules/search/tokenize";
 
 const toolOverlaySchema = z.object({
+  name: z.string().trim().min(1).optional(),
   tagline: z.string().trim().min(1),
   summary: z.string().trim().min(1),
   bestFor: z.string().trim().min(1),
   highlights: z.array(z.string().trim().min(1)),
   hardwareNote: z.string().trim().min(1).optional(),
   license: z.string().trim().min(1).optional(),
+  docsUrl: httpUrlField.optional(),
 });
 
 export type ToolEnOverlay = z.infer<typeof toolOverlaySchema>;
@@ -45,7 +48,9 @@ export function listToolEnOverlaySlugs(): string[] {
   return Object.keys(TOOL_EN_OVERLAYS);
 }
 
-export function localizeToolListItem<T extends Pick<ToolListItem, "slug" | "tagline" | "license">>(
+export function localizeToolListItem<
+  T extends Pick<ToolListItem, "slug" | "tagline" | "license"> & { name?: string },
+>(
   item: T,
   locale: Locale = DEFAULT_LOCALE,
 ): T {
@@ -54,6 +59,7 @@ export function localizeToolListItem<T extends Pick<ToolListItem, "slug" | "tagl
   if (!overlay) return item;
   return {
     ...item,
+    ...(overlay.name !== undefined && "name" in item ? { name: overlay.name } : {}),
     tagline: overlay.tagline,
     license: overlay.license ?? item.license,
   };
@@ -63,19 +69,21 @@ export function localizeToolDetail<
   T extends Pick<
     ToolDetail,
     "slug" | "tagline" | "summary" | "bestFor" | "highlights" | "hardwareNote" | "license"
-  >,
+  > & { name?: string; docsUrl?: string | null },
 >(detail: T, locale: Locale = DEFAULT_LOCALE): T {
   if (locale === "zh") return detail;
   const overlay = getToolEnOverlay(detail.slug);
   if (!overlay) return detail;
   return {
     ...detail,
+    ...(overlay.name !== undefined && "name" in detail ? { name: overlay.name } : {}),
     tagline: overlay.tagline,
     summary: overlay.summary,
     bestFor: overlay.bestFor,
     highlights: overlay.highlights,
     hardwareNote: overlay.hardwareNote ?? detail.hardwareNote,
     license: overlay.license ?? detail.license,
+    ...(overlay.docsUrl !== undefined && "docsUrl" in detail ? { docsUrl: overlay.docsUrl } : {}),
   };
 }
 
@@ -86,7 +94,7 @@ export function getToolEnglishSearchFields(
   const overlay = getToolEnOverlay(slug);
   if (!overlay) return { searchTitle: "", searchBody: "" };
   return {
-    searchTitle: toSearchField(name, overlay.tagline),
+    searchTitle: toSearchField(name, overlay.name ?? "", overlay.tagline),
     searchBody: toSearchField(
       overlay.summary,
       overlay.bestFor,

@@ -1,18 +1,17 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+import {
+  buildPrivilegedCorsHeaders,
+  evaluatePrivilegedOrigin,
+  originNotAllowedResponse,
+} from "../_shared/cors.ts";
 import { authenticateGitHubUser, readBoundedBytes } from "../_shared/edge-auth.ts";
 import { createLogger, resolveRequestId, serializeError } from "../_shared/logger.ts";
 import { dispatchAdminAction, type VerifiedAdmin } from "./handlers.ts";
 
 const MAX_BODY_BYTES = 512 * 1024;
+const ADMIN_CORS_METHODS = "POST, OPTIONS";
 const logger = createLogger("edge:admin-api");
-
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
-  "Access-Control-Expose-Headers": "X-Request-Id",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
 
 export type ParsedAdminActionBody =
   | { ok: true; action: string; payload: Record<string, unknown> }
@@ -65,11 +64,12 @@ function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
   requestId?: string,
+  allowedOrigin: string | null = null,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...buildPrivilegedCorsHeaders(allowedOrigin, ADMIN_CORS_METHODS),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       ...(requestId ? { "X-Request-Id": requestId } : {}),
@@ -77,14 +77,36 @@ function jsonResponse(
   });
 }
 
-async function handleAdminRequest(req: Request): Promise<Response> {
+export async function handleAdminRequest(
+  req: Request,
+  options?: { siteUrl?: string },
+): Promise<Response> {
   const requestId = resolveRequestId(req.headers);
   const startedAt = Date.now();
   const log = logger.child({ request_id: requestId });
+  const siteUrl =
+    options?.siteUrl ??
+    (typeof Deno !== "undefined" ? Deno.env.get("SITE_URL") ?? undefined : undefined);
+  const originCheck = evaluatePrivilegedOrigin(req, siteUrl);
+  if (!originCheck.allowed) {
+    log.warn("admin_api_origin_rejected", {
+      origin: originCheck.origin,
+      method: req.method,
+      status: 403,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return originNotAllowedResponse(requestId);
+  }
+  const allowedOrigin = originCheck.origin;
+  const reply = (body: Record<string, unknown>, status = 200) =>
+    jsonResponse(body, status, requestId, allowedOrigin);
 
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      headers: { ...CORS_HEADERS, "X-Request-Id": requestId },
+      headers: {
+        ...buildPrivilegedCorsHeaders(allowedOrigin, ADMIN_CORS_METHODS),
+        "X-Request-Id": requestId,
+      },
     });
   }
   if (req.method !== "POST") {
@@ -93,7 +115,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 405,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
+    return reply({ error: "method_not_allowed" }, 405);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -103,7 +125,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 500,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "server_not_configured" }, 500, requestId);
+    return reply({ error: "server_not_configured" }, 500);
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -117,7 +139,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: auth.status,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: auth.error }, auth.status, requestId);
+    return reply({ error: auth.error }, auth.status);
   }
 
   const { data: profile, error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
@@ -130,7 +152,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       elapsed_ms: Date.now() - startedAt,
       error: syncErr ? serializeError(syncErr) : "missing_profile",
     });
-    return jsonResponse({ error: "github_profile_sync_failed" }, 403, requestId);
+    return reply({ error: "github_profile_sync_failed" }, 403);
   }
   const p = profile as {
     github_id?: string;
@@ -144,7 +166,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 403,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "github_identity_incomplete" }, 403, requestId);
+    return reply({ error: "github_identity_incomplete" }, 403);
   }
 
   const { data: adminRow, error: adminErr } = await adminClient
@@ -163,7 +185,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(adminErr),
     });
-    return jsonResponse({ error: "admin_lookup_failed" }, 500, requestId);
+    return reply({ error: "admin_lookup_failed" }, 500);
   }
   if (!adminRow) {
     log.warn("admin_api_forbidden", {
@@ -173,14 +195,13 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 403,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse(
+    return reply(
       {
         error: "admin_forbidden",
         githubId: p.github_id,
         githubLogin: p.github_login,
       },
       403,
-      requestId,
     );
   }
 
@@ -206,7 +227,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 413,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "payload_too_large", maxBytes: MAX_BODY_BYTES }, 413, requestId);
+    return reply({ error: "payload_too_large", maxBytes: MAX_BODY_BYTES }, 413);
   }
   if (rawBytes.byteLength === 0) {
     log.warn("admin_api_empty_payload", {
@@ -214,7 +235,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       status: 400,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "empty_payload" }, 400, requestId);
+    return reply({ error: "empty_payload" }, 400);
   }
 
   const parsed = parseAdminActionBody(rawBytes);
@@ -225,7 +246,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       elapsed_ms: Date.now() - startedAt,
       ...(parsed.cause !== undefined ? { error: serializeError(parsed.cause) } : {}),
     });
-    return jsonResponse({ error: parsed.error }, 400, requestId);
+    return reply({ error: parsed.error }, 400);
   }
 
   const { action, payload } = parsed;
@@ -257,7 +278,7 @@ async function handleAdminRequest(req: Request): Promise<Response> {
         elapsed_ms: elapsedMs,
       });
     }
-    return jsonResponse(result.body, result.status, requestId);
+    return reply(result.body, result.status);
   } catch (err) {
     log.error("admin_api_unhandled_error", {
       action,
@@ -266,14 +287,13 @@ async function handleAdminRequest(req: Request): Promise<Response> {
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(err),
     });
-    return jsonResponse(
+    return reply(
       { error: err instanceof Error ? err.message : "internal_error" },
       500,
-      requestId,
     );
   }
 }
 
 if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
-  Deno.serve(handleAdminRequest);
+  Deno.serve((req: Request) => handleAdminRequest(req));
 }

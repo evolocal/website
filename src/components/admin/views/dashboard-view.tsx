@@ -114,8 +114,7 @@ export function DashboardView() {
 
       {data && !data.workflowConfigured && (
         <p className="border border-rule px-4 py-3 font-mono text-xs leading-5 text-ink-3">
-          提示：如需在后台一键触发“立即抓取 / 发布到线上”，请在 Supabase Edge Function Secrets 中配置
-          GITHUB_DEPLOY_TOKEN 与 GITHUB_DEPLOY_REPO。
+          提示：当前环境尚未启用自动化发布任务，暂不支持在后台一键触发抓取或发布。
         </p>
       )}
 

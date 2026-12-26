@@ -57,6 +57,8 @@ describe("components/theme-provider", () => {
   });
 
   it("renders inline FOUC-prevention script on SSR and degrades safely outside ThemeProvider", () => {
+    expect(THEME_INIT_SCRIPT).toContain(`localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})`);
+
     const html = renderToStaticMarkup(createElement(ThemeProvider, null, createElement(ThemeToggle)));
     expect(html).toContain("<script>");
     expect(html).toContain(THEME_STORAGE_KEY);

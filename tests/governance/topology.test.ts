@@ -13,6 +13,7 @@ import {
   discoverEdgeFunctionDirs,
   EDGE_FUNCTION_REGISTRY,
 } from "../../scripts/lib/supabase-sync";
+import { FEEDBACK_SCHEMA_VERSION } from "../../supabase/functions/inferyard-feedback/validate";
 
 const ROOT = process.cwd();
 const TOPOLOGY_PATH = path.join(ROOT, "topology", "topology.json");
@@ -297,6 +298,34 @@ describe("executable network & deployment topology", () => {
       "supabase-public-benchmarks",
     ];
     expect([...byId.keys()].sort()).toEqual(expectedContractIds);
+
+    expect(byId.get("supabase-community-benchmark-submit")).toMatchObject({
+      producer: "evolocal/website",
+      consumer: "evolocal/inferyard",
+      endpoint: "/functions/v1/inferyard-submit",
+      artifact_contract: "community-submission.v1",
+    });
+    expect(byId.get("supabase-community-feedback")).toMatchObject({
+      producer: "evolocal/website",
+      consumer: "evolocal/inferyard",
+      endpoint: "/functions/v1/inferyard-feedback",
+      artifact_contract: FEEDBACK_SCHEMA_VERSION,
+    });
+    expect(byId.get("supabase-public-benchmarks")).toMatchObject({
+      producer: "evolocal/website",
+      consumer: "evolocal/inferyard",
+      endpoint: "/functions/v1/public-benchmarks",
+      artifact_contract: "public-benchmarks.v1",
+    });
+
+    const edgesById = new Map(topology.edges.map((e) => [e.id, e]));
+    expect(edgesById.get("inferyard-to-benchmark-submit")?.data_contract).toBe(
+      "community-submission.v1",
+    );
+    expect(edgesById.get("inferyard-to-feedback-submit")?.data_contract).toBe(
+      FEEDBACK_SCHEMA_VERSION,
+    );
+    expect(edgesById.get("browser-to-feedback-api")?.data_contract).toBe(FEEDBACK_SCHEMA_VERSION);
   });
 
   it("covers every .github/workflows/*.yml file 1:1 in deployments[*].workflows", () => {

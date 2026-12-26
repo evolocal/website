@@ -29,7 +29,7 @@ const DISABLE_TRANSITION_CSS =
   "*,*::before,*::after{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}";
 
 export const THEME_INIT_SCRIPT =
-  'try{var d=document.documentElement,t;try{t=localStorage.getItem("theme")}catch(e){}var r=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.classList.toggle("dark",r==="dark");d.style.colorScheme=r}catch(e){}';
+  `try{var d=document.documentElement,t;try{t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})}catch(e){}var r=t==="dark"||t==="light"?t:matchMedia(${JSON.stringify(DARK_MEDIA_QUERY)}).matches?"dark":"light";d.classList.toggle("dark",r==="dark");d.style.colorScheme=r}catch(e){}`;
 
 const listeners = new Set<() => void>();
 let memoryTheme: Theme | null = null;

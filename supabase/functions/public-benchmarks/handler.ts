@@ -55,7 +55,7 @@ export const PUBLIC_SUBMISSION_PROJECTIONS = [
 ] as const;
 
 const AGGREGATE_ORDER =
-  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc";
+  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,scorer_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc";
 const SUBMISSION_ORDER = "verified_at.desc,id.desc";
 
 type PublicBenchmarkView = "public_community_aggregates" | "public_benchmark_submissions";
@@ -530,7 +530,7 @@ export async function handlePublicBenchmarksRequest(
   try {
     const fetchView = (view: PublicBenchmarkView, projections: readonly string[], order: string) =>
       withColumnFallbacks(view, projections, log, (columns) =>
-        fetchAllViewPages({ baseUrl, anonKey, view, columns, order, fetchImpl, pageSize, rowCap, timeoutMs, log }),
+        fetchAllViewPages({ baseUrl, anonKey, view, columns, order: view === "public_community_aggregates" && !columns.includes("agent_id") ? order.replace(/,agent_id\.asc$/, "") : order, fetchImpl, pageSize, rowCap, timeoutMs, log }),
       );
     [aggregates, submissions] = await Promise.all([
       fetchView("public_community_aggregates", AGGREGATE_PROJECTIONS, AGGREGATE_ORDER),

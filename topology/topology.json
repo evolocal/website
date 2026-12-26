@@ -295,7 +295,7 @@
       "to": "supabase-fn-inferyard-feedback",
       "protocol": "https",
       "auth": "bearer_jwt",
-      "data_contract": "inferyard-feedback.v1",
+      "data_contract": "feedback-ticket.v1",
       "source_refs": [
         "src/modules/community/feedback-client-api.ts",
         "supabase/functions/inferyard-feedback/index.ts"
@@ -353,7 +353,7 @@
       "to": "supabase-fn-inferyard-submit",
       "protocol": "https",
       "auth": "bearer_jwt",
-      "data_contract": "studio-report.v1",
+      "data_contract": "community-submission.v1",
       "source_refs": [
         "supabase/functions/inferyard-submit/index.ts",
         "supabase/functions/inferyard-submit/handler.ts"
@@ -365,7 +365,7 @@
       "to": "supabase-fn-inferyard-feedback",
       "protocol": "https",
       "auth": "bearer_jwt",
-      "data_contract": "inferyard-feedback.v1",
+      "data_contract": "feedback-ticket.v1",
       "source_refs": [
         "supabase/functions/inferyard-feedback/index.ts",
         "supabase/functions/inferyard-feedback/handler.ts"
@@ -623,10 +623,11 @@
       "producer": "evolocal/website",
       "consumer": "evolocal/inferyard",
       "endpoint": "/functions/v1/inferyard-submit",
-      "artifact_contract": "studio-report.v1",
+      "artifact_contract": "community-submission.v1",
       "source_refs": [
         "supabase/functions/inferyard-submit/index.ts",
         "supabase/functions/inferyard-submit/handler.ts",
+        "supabase/functions/inferyard-submit/validate.ts",
         "scripts/lib/supabase-sync.ts"
       ]
     },
@@ -635,10 +636,11 @@
       "producer": "evolocal/website",
       "consumer": "evolocal/inferyard",
       "endpoint": "/functions/v1/inferyard-feedback",
-      "artifact_contract": "inferyard-feedback.v1",
+      "artifact_contract": "feedback-ticket.v1",
       "source_refs": [
         "supabase/functions/inferyard-feedback/index.ts",
         "supabase/functions/inferyard-feedback/handler.ts",
+        "supabase/functions/inferyard-feedback/validate.ts",
         "src/modules/community/feedback-client-api.ts",
         "scripts/lib/supabase-sync.ts"
       ]

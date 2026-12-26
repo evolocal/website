@@ -19,7 +19,7 @@ export function hasVisibleToolMatch(
   if (queryTokens.length === 0) return true;
 
   const localized = localizeToolListItem(tool, locale);
-  const visibleText = `${tool.name} ${localized.tagline}`.normalize("NFKC").toLowerCase();
+  const visibleText = `${localized.name} ${localized.tagline}`.normalize("NFKC").toLowerCase();
   const visibleTokens = tokenize(visibleText);
 
   return queryTokens.some(
@@ -96,9 +96,9 @@ export function ToolRow({
   return (
     <ListRow
       href={localizePath(`/tools/${tool.slug}`, locale)}
-      title={tool.name}
+      title={localized.name}
       size={compact ? "sm" : "md"}
-      media={<ToolLogo slug={tool.slug} name={tool.name} size={compact ? "sm" : "md"} />}
+      media={<ToolLogo slug={tool.slug} name={localized.name} size={compact ? "sm" : "md"} />}
       folio={<ToolFolio tool={localized} mode={compact ? "short" : "full"} locale={locale} />}
     >
       {localized.tagline}

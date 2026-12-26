@@ -12,6 +12,7 @@ import {
 } from "@/modules/community/agent-interaction";
 import { buildHardwareIndex, filterAggregateRows } from "@/modules/community/benchmark-rows";
 import type { PublicCommunityAggregate } from "@/modules/community/contracts";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -73,7 +74,7 @@ function makeMetrics(
 describe("0017_community_agent_interaction migration, bucket isolation, median_agent_metrics & RLS", () => {
   it("isolates dima vs codex aggregate buckets, computes exact median_agent_metrics preserving nulls, enforces CHECKs & RLS", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-agent-interaction-"));
-    const port = 54541;
+    const port = await allocateFreeLoopbackPort();
     const pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: "postgres",

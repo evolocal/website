@@ -78,7 +78,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
 
   const loading = configured && Boolean(login) && loadedLogin !== login;
   const benchmarksHref = localizePath("/benchmarks", locale);
-  const exampleUserHref = localizePath("/u?login=sunny0826", locale);
+  const exampleUserHref = localizePath("/u?login=evolocal", locale);
 
   if (!configured) {
     return (

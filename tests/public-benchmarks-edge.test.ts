@@ -180,7 +180,7 @@ describe("public-benchmarks Edge Function handler", () => {
 
     const aggReq = seenRequests.find((r) => r.url.pathname.endsWith("public_community_aggregates"));
     expect(aggReq?.url.searchParams.get("order")).toBe(
-      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc",
+      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,scorer_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc",
     );
     const subReq = seenRequests.find((r) => r.url.pathname.endsWith("public_benchmark_submissions"));
     expect(subReq?.url.searchParams.get("order")).toBe("verified_at.desc,id.desc");
@@ -991,9 +991,8 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
         throw new TypeError("Failed to fetch");
       }
       if (url.pathname.endsWith("/public_community_aggregates")) {
-        return Response.json([SAMPLE_AGGREGATE], {
-          headers: { "Content-Range": "0-0/1" },
-        });
+        expect(url.searchParams.get("order")).toBe("sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,scorer_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc");
+        return Response.json([SAMPLE_AGGREGATE], { headers: { "Content-Range": "0-0/1" } });
       }
       if (url.pathname.endsWith("/public_benchmark_submissions")) {
         return Response.json([SAMPLE_SUBMISSION], {
