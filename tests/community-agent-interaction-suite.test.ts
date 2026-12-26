@@ -150,7 +150,6 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
       expect(edgeDynamic.agent_metrics?.agent_id).toBe(dynamicAgentId);
     }
 
-    // Valid zero-tool-call and exact boundary equality cases must still pass identically.
     for (const edgeCaseMetrics of [
       makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 0 }),
       makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: 0, protocol_errors: 0 }),

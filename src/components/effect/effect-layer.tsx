@@ -14,9 +14,7 @@ export interface EffectLayerProps {
   settings: EffectSettings;
   objectPosition?: string;
   className?: string;
-  /** Enable ambient scan wave, scroll-entry reveal, and hover inspection lens */
   animate?: boolean;
-  /** Phase offset in seconds so sibling cards scan in staggered rhythm */
   phaseOffset?: number;
   overlay?: ReactNode;
   children: ReactNode;

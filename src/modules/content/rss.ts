@@ -15,7 +15,6 @@ export interface RssFeedItem {
   sourceName: string;
 }
 
-// XML 1.0 forbids C0 control characters except TAB/LF/CR and non-characters U+FFFE/U+FFFF.
 const XML_ILLEGAL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
 
 export function escapeXml(value: string): string {

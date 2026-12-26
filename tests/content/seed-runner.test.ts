@@ -175,8 +175,6 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
       await pg.start();
       await pg.createDatabase("seed_test");
       const url = `postgres://postgres:postgres@127.0.0.1:${port}/seed_test`;
-      // pg-pool.end() resolves before underlying client.end() sockets finish closing,
-      // which races with pg.stop() and triggers an unhandled 57P01 error on idle clients.
       const pool = new Pool({ connectionString: url, max: 2 });
       const activeClients = new Set<PoolClient>();
       let notifyDrained: (() => void) | null = null;
@@ -277,7 +275,6 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
         const [feedCount] = await db.select({ n: count() }).from(schema.feedItems);
         expect(feedCount?.n).toBe(1);
 
-        // 验证通过 --out / --emit-sql 生成的只读预演 SQL 与单事务同步 SQL 在真实 Postgres 中完全可执行。
         await db.insert(schema.tools).values({
           slug: "legacy-tool",
           name: "Legacy Tool",

@@ -1,5 +1,3 @@
-/* Two-column editorial reading layout for /blog and /blog/[slug] */
-
 .blog-route {
   --docs-nav-height: var(--layout-nav-height);
   --docs-sticky-top: var(--layout-sticky-top);
@@ -12,7 +10,6 @@
   padding: var(--space-inset-page-y) var(--space-inset-page-x) 0;
 }
 
-/* Mobile-only article outline: the sticky right outline is hidden below 64rem. */
 .blog-outline-mobile {
   display: none;
 }
@@ -70,7 +67,6 @@
   }
 }
 
-/* Two-column editorial reading layout for /blog/[slug] body + sticky outline */
 .blog-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 256px;
@@ -170,7 +166,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Hover & click author popover attached to the author name */
 .blog-author-pop {
   position: relative;
   display: inline-flex;
@@ -328,7 +323,6 @@
   min-width: 0;
 }
 
-/* Fill the editorial column cleanly so text aligns flush with figures, tables, and the outline gap */
 .blog-article-main .article-body > * {
   max-width: none;
 }
@@ -337,7 +331,6 @@
   margin-top: 0;
 }
 
-/* Keep blog comparison tables as crisp horizontal editorial tables across desktop & tablet */
 .blog-article-main .article-body .table-wrap {
   container-type: normal;
   margin-block: var(--space-rel-block);
@@ -392,7 +385,6 @@
   padding-inline-end: var(--space-rel-atomic);
 }
 
-/* Keep compact numeric blog tables fitting on one screen without sticky wide-table scroll */
 .blog-article-main .article-body table.table-wide {
   min-width: 0;
 }
@@ -483,7 +475,6 @@
   text-align: end;
 }
 
-/* Tighten global SiteFooter top gap on blog pages so there is no dead gap below the article footer */
 main:has(.blog-route) + .v-footer {
   margin-top: var(--space-rel-chapter);
 }

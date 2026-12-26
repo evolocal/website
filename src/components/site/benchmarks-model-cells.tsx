@@ -53,7 +53,6 @@ export function PlatformLogo({
   className?: string;
 }) {
   return (
-    /* eslint-disable-next-line @next/next/no-img-element */
     <img
       src={PLATFORM_LOGO_SRC[platform]}
       alt=""
@@ -90,7 +89,6 @@ export function ModelOrgLogo({
         title={org || undefined}
         aria-hidden="true"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={asset.src}
           alt=""
@@ -151,7 +149,6 @@ export function BaseModelOriginInline({
       title={t.derivedFrom(origin.modelName)}
     >
       {asset ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={asset.src}
           alt=""

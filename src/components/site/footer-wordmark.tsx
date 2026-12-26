@@ -40,7 +40,6 @@ export function FooterWordmark() {
     let scanElapsed = 2.4;
     let driftClock = 0;
 
-    // Reusable per-bucket coordinate lists (10 ctx.fill calls per frame, zero string allocs)
     const inkBuckets: number[][] = Array.from({ length: INK_BUCKETS }, () => []);
     const accentBuckets: number[][] = Array.from({ length: ACCENT_BUCKETS }, () => []);
 

@@ -114,8 +114,6 @@ function nameFamilyMatch(table: ToolsTable, query: ParsedQuery): SQL {
   return sql`(${exactToolMatch(table, query.raw)} or ${allGroupsMatch})`;
 }
 
-// 当前筛选范围内存在同名工具时收窄到同名及同名衍生家族，避免正文顺带提及混入；
-// 精确分支不叠加 searchVector 过滤，确保未入全文索引的 slug（如 sd-webui-forge）仍能命中。
 function toolSearchCondition(filters: ToolFilters, query: ParsedQuery): SQL {
   const scopedExact = and(...toolFilterConditions(filters, namedTools), exactToolMatch(namedTools, query.raw));
   const hasExactInScope = sql`exists (select 1 from tools named where ${scopedExact})`;

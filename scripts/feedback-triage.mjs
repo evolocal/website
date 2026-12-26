@@ -1,4 +1,3 @@
-// @ts-check
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +28,7 @@ if (typeof process.loadEnvFile === "function") {
   try {
     process.loadEnvFile(".env.local");
   } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT") throw error;
+    if ((error).code !== "ENOENT") throw error;
   }
 }
 
@@ -41,14 +40,14 @@ function resolveSupabaseRunner() {
   if (probe.status === 0) {
     return {
       bin: "supabase",
-      prefixArgs: /** @type {string[]} */ ([]),
+      prefixArgs: ([]),
       majorVersion: parseSupabaseMajorVersion(probe.stdout || probe.stderr),
     };
   }
   const runner = {
     bin: "npx",
     prefixArgs: ["--yes", "supabase"],
-    majorVersion: /** @type {number | null} */ (null),
+    majorVersion: (null),
   };
   try {
     runner.majorVersion = parseSupabaseMajorVersion(execSupabase(runner, ["--version"]));
@@ -58,10 +57,6 @@ function resolveSupabaseRunner() {
   return runner;
 }
 
-/**
- * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
- * @param {string[]} args
- */
 function execSupabase(runner, args) {
   try {
     return execFileSync(runner.bin, [...runner.prefixArgs, ...args], {
@@ -84,11 +79,6 @@ function execSupabase(runner, args) {
   }
 }
 
-/**
- * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
- * @param {string | undefined} explicitRef
- * @param {string} projectName
- */
 function resolveProjectRef(runner, explicitRef, projectName) {
   if (explicitRef) return explicitRef;
   if (process.env.SUPABASE_PROJECT_REF?.trim()) {
@@ -107,12 +97,6 @@ function resolveProjectRef(runner, explicitRef, projectName) {
   return parseProjectRefFromProjectsList(listStdout, projectName);
 }
 
-/**
- * @param {{ bin: string; prefixArgs: string[]; majorVersion: number | null }} runner
- * @param {string} projectRef
- * @param {string} sql
- * @param {"read-only" | "write"} mode
- */
 function runRemoteSql(runner, projectRef, sql, mode) {
   const workdir = mkdtempSync(join(tmpdir(), "evolocal-feedback-"));
   try {

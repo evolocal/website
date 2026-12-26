@@ -16,7 +16,6 @@ import {
 
 import "./globals.css";
 
-// 仅声明 400 字重并配合 font-synthesis: none，避免拉丁标题触发仿粗。
 const grotesk = localFont({
   src: "./fonts/SchibstedGrotesk-latin.woff2",
   variable: "--font-grotesk",
@@ -57,7 +56,6 @@ const AGENT_SEARCH_ENDPOINT = CONFIGURED_SITE_URL
   ? `${CONFIGURED_SITE_URL}/.well-known/search?q={query}`
   : "/.well-known/search?q={query}";
 
-// 根布局会预渲染为静态外壳，此处在未设置 SITE_URL 时回退相对路径。
 export const metadata: Metadata = {
   title: {
     default: `${DEFAULT_SITE.name} · ${DEFAULT_SITE.title}`,
@@ -66,7 +64,6 @@ export const metadata: Metadata = {
   description: DEFAULT_SITE.description,
   applicationName: DEFAULT_SITE.name,
   robots: { index: true, follow: true },
-  // 分享图是 1:1 标志，用小卡片避免被裁成 2:1。
   twitter: { card: "summary", site: SITE_X_HANDLE },
   other: {
     "agent:instructions": SEARCH_FOR_AGENTS_INSTRUCTIONS,

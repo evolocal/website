@@ -18,13 +18,9 @@ import { cn } from "@/lib/utils";
 export interface DropdownSelectOption {
   value: string;
   label: string;
-  /** Compact metadata shown next to the trigger label when this option is selected. */
   triggerMeta?: string;
-  /** Right-aligned tabular metadata shown inside the option row. */
   count?: number | string;
-  /** Full descriptive tooltip when the trigger or option text truncates. */
   title?: string;
-  /** Draw a stronger hairline below this option (e.g., separating "All" from concrete items). */
   dividerAfter?: boolean;
 }
 
@@ -36,11 +32,8 @@ export interface DropdownSelectProps {
   ariaLabel: string;
   ariaLabelledBy?: string;
   listboxLabel?: string;
-  /** Highlights the trigger with the site's seal accent and 7px active filter dot. */
   active?: boolean;
-  /** Preferred horizontal menu alignment relative to the trigger. */
   align?: "start" | "end";
-  /** Initial open state (intended for static verification/tests). */
   defaultOpen?: boolean;
   triggerClassName?: string;
   menuClassName?: string;
@@ -131,6 +124,9 @@ export function DropdownSelect({
   const viewportRef = useRef<HTMLDivElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const initialHighlightIndexRef = useRef<number>(
+    options.length > 0 ? Math.min(Math.max(selectedIndex, 0), options.length - 1) : -1,
+  );
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const typeaheadRef = useRef<{ buffer: string; timer: number | null }>({
     buffer: "",
@@ -163,7 +159,9 @@ export function DropdownSelect({
     (initialIndex?: number) => {
       if (options.length === 0) return;
       const target = initialIndex ?? selectedIndex;
-      setHighlightedIndex(Math.min(Math.max(target, 0), options.length - 1));
+      const clamped = Math.min(Math.max(target, 0), options.length - 1);
+      initialHighlightIndexRef.current = clamped;
+      setHighlightedIndex(clamped);
       setOpen(true);
     },
     [options.length, selectedIndex],
@@ -242,11 +240,10 @@ export function DropdownSelect({
     }
 
     listboxRef.current?.focus({ preventScroll: true });
-    const activeNode = optionRefs.current[safeHighlightedIndex];
+    const activeNode = optionRefs.current[initialHighlightIndexRef.current];
     if (activeNode && typeof activeNode.scrollIntoView === "function") {
       activeNode.scrollIntoView({ block: "nearest" });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only measure & focus when opening.
   }, [open]);
 
   const scrollOptionIntoView = useCallback((index: number) => {

@@ -60,7 +60,6 @@ function addBoxEdges(
   size: number,
 ) {
   const c = perEdge;
-  // 4 bottom + 4 top + 4 vertical edges
   addSegment(pts, rand, x0, y0, z0, x1, y0, z0, c, heightNorm, size);
   addSegment(pts, rand, x0, y0, z1, x1, y0, z1, c, heightNorm, size);
   addSegment(pts, rand, x0, y0, z0, x0, y0, z1, c, heightNorm, size);
@@ -152,28 +151,23 @@ export function generateDesktopGpuScene(): DesktopGpuScene {
   const rand = createRng(50904090);
   const chassis: CloudPoint[] = [];
 
-  // ATX Mid-Tower outer chassis skeleton (x: rear -0.88 .. front +0.88, y: -0.94 .. +0.94, z: -0.43 .. +0.43)
   addBoxEdges(chassis, rand, -0.88, 0.88, -0.94, 0.94, -0.43, 0.43, 125, 0.88, 1.42);
   addBoxEdges(chassis, rand, -0.86, 0.86, -0.92, 0.92, -0.41, 0.41, 45, 0.55, 1.15);
 
-  // 4 machined tower feet
   for (const fx of [-0.7, 0.7]) {
     for (const fz of [-0.3, 0.3]) {
       addBoxEdges(chassis, rand, fx - 0.09, fx + 0.09, -1.03, -0.94, fz - 0.07, fz + 0.07, 12, 0.72, 1.25);
     }
   }
 
-  // Front mesh panel + 3 stacked 120mm intake fans (x = +0.87)
   addPlane(chassis, rand, "x", 0.88, -0.88, 0.88, -0.39, 0.39, 1050, 0.46, 1.12);
   for (const fy of [0.52, 0.07, -0.38]) {
     addFan(chassis, rand, "yz", 0.84, fy, 0.0, 0.2, 110, 320, 0.82, 1.32);
   }
 
-  // Top exhaust radiator grille & front I/O strip (y = +0.94)
   addPlane(chassis, rand, "y", 0.94, -0.82, 0.82, -0.38, 0.38, 1100, 0.58, 1.18);
   addSegment(chassis, rand, 0.68, 0.95, -0.22, 0.68, 0.95, 0.22, 48, 0.95, 1.48);
 
-  // Rear I/O panel, rear 120mm exhaust fan, and PCIe slot brackets (x = -0.88)
   addPlane(chassis, rand, "x", -0.88, -0.88, 0.88, -0.38, 0.38, 720, 0.42, 1.1);
   addFan(chassis, rand, "yz", -0.84, 0.46, -0.02, 0.19, 100, 260, 0.76, 1.26);
   for (let slot = 0; slot < 6; slot++) {
@@ -181,12 +175,10 @@ export function generateDesktopGpuScene(): DesktopGpuScene {
     addSegment(chassis, rand, -0.88, sy, -0.28, -0.88, sy, 0.22, 26, 0.7, 1.22);
   }
 
-  // Lower PSU shroud & power chamber (y = -0.94 .. -0.54)
   addBoxEdges(chassis, rand, -0.86, 0.86, -0.94, -0.54, -0.41, 0.39, 58, 0.76, 1.3);
   addPlane(chassis, rand, "y", -0.54, -0.84, 0.84, -0.39, 0.37, 820, 0.54, 1.16);
   addPlane(chassis, rand, "z", 0.39, -0.84, 0.84, -0.92, -0.56, 760, 0.5, 1.14);
 
-  // ATX Motherboard tray, VRM heatsinks, and 4 vertical DDR5 DIMMs (z = -0.35)
   addPlane(chassis, rand, "z", -0.36, -0.8, 0.52, -0.48, 0.82, 1200, 0.38, 1.1);
   addBoxEdges(chassis, rand, -0.76, -0.54, 0.24, 0.76, -0.35, -0.21, 20, 0.74, 1.24);
   addBoxEdges(chassis, rand, -0.52, 0.04, 0.68, 0.8, -0.35, -0.22, 18, 0.74, 1.24);
@@ -216,7 +208,6 @@ export function generateDesktopGpuScene(): DesktopGpuScene {
   addBoxEdges(gpu, rand, gx0, gx1, gy0, gy1, gz0, gz1, 95, 0.98, 1.58);
   addPlane(gpu, rand, "y", gy1, gx0 + 0.03, gx1 - 0.03, gz0 + 0.03, gz1 - 0.03, 1150, 0.86, 1.38);
 
-  // Diagonal backplate braces
   for (let i = 0; i < 640; i++) {
     const t = rand() * 2 - 1;
     const arm = i % 2 === 0 ? 1 : -1;
@@ -229,7 +220,6 @@ export function generateDesktopGpuScene(): DesktopGpuScene {
     });
   }
 
-  // Heatsink fins and edge bar
   for (let f = 0; f < 26; f++) {
     const fx = gx0 + 0.06 + (f / 25) * (gx1 - gx0 - 0.12);
     addSegment(gpu, rand, fx, gy0 + 0.03, gz1, fx, gy1 - 0.03, gz1, 14, 0.84, 1.36);
@@ -239,7 +229,6 @@ export function generateDesktopGpuScene(): DesktopGpuScene {
 
   addBoxEdges(gpu, rand, -0.38, 0.04, -0.12, -0.06, -0.14, 0.18, 32, 0.86, 1.32);
 
-  // Dual axial GPU cooling fans underneath the shroud
   addFan(gpu, rand, "xz", -0.44, gy0, 0.02, 0.21, 120, 420, 0.92, 1.44);
   addFan(gpu, rand, "xz", 0.18, gy0, 0.02, 0.21, 120, 420, 0.92, 1.44);
 

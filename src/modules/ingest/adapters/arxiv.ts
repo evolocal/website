@@ -14,7 +14,6 @@ export async function arxivAdapter(source: SourceRow, context: AdapterContext): 
     max_results: String(MAX_RESULTS),
   });
   const feed = await fetchFeed(`https://export.arxiv.org/api/query?${params.toString()}`, {
-    // arXiv API 偶发响应较慢，单独放宽超时。
     timeoutMs: 30_000,
     signal: context.signal,
   });

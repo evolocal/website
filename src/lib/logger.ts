@@ -190,7 +190,6 @@ function safeFallbackString(value: unknown): string {
     const serialized = JSON.stringify(redactValue(value));
     if (typeof serialized === "string") return serialized;
   } catch {
-    // Fall through to safe string conversion.
   }
   return safeString(value);
 }
@@ -289,8 +288,6 @@ export function withRequestId(response: Response, requestId: string): Response {
   });
 }
 
-// Prefer performance.timeOrigin + performance.now() when available so Next.js 16 Cache Components
-// prerendering does not treat telemetry timestamps as uncached current-time reads.
 function isoTimestamp(): string {
   if (
     typeof performance !== "undefined" &&

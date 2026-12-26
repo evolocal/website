@@ -294,7 +294,6 @@ describe("ingest/adapters/feed", () => {
       "https://blog.example.com/posts/upper",
     ]);
 
-    // Also resolves relative href against feed URL when xml:base is absent
     const atomWithoutXmlBase = atom.replace(' xml:base="https://blog.example.com/"', "");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(atomWithoutXmlBase, { status: 200 })));
     const adapted = await rssAdapter(
@@ -396,7 +395,6 @@ describe("ingest/adapters/feed", () => {
       "latin1",
     );
 
-    // "本地推理" in GBK: B1 BE B5 D8 CD C6 C0 ED
     const gbkXml = Buffer.concat([
       Buffer.from('<?xml version="1.0" encoding="GBK"?><rss version="2.0"><channel><title>', "ascii"),
       Buffer.from([0xb1, 0xbe, 0xb5, 0xd8, 0xcd, 0xc6, 0xc0, 0xed]),

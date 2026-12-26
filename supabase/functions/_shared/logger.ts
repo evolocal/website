@@ -1,6 +1,3 @@
-// Shared structured JSON logger for Supabase Edge Functions (Deno / Web Standards).
-// Keep JSON schema and redaction rules in sync with src/lib/logger.ts.
-
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogFields = Record<string, unknown>;
 
@@ -184,7 +181,6 @@ function safeFallbackString(value: unknown): string {
     const serialized = JSON.stringify(redactValue(value));
     if (typeof serialized === "string") return serialized;
   } catch {
-    // Fall through to safe string conversion.
   }
   return safeString(value);
 }

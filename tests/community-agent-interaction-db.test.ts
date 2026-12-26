@@ -237,7 +237,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         makePayload("3", "codex", codex1, 45, 0.9),
       ]);
 
-      // Public submissions view exposes trigger-populated agent_id and agent_metrics
       const subs = await runAs("anon", null, (c) =>
         c.query(
           "SELECT agent_id, agent_metrics FROM public.public_benchmark_submissions WHERE suite = $1 ORDER BY id",
@@ -249,7 +248,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
       expect(subs.rows[0].agent_metrics.cold_prefill_tps).toBe(400);
       expect(subs.rows[2].agent_metrics.protocol_mode).toBe("responses_to_chat_bridge");
 
-      // Public aggregates MUST keep dima and codex in separate buckets!
       const aggs = await runAs("anon", null, (c) =>
         c.query(
           "SELECT agent_id, sample_count, contributor_count, median_tps, median_agent_metrics FROM public.public_community_aggregates WHERE suite = $1 ORDER BY agent_id",
@@ -296,7 +294,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         },
       ]);
 
-      // Full refresh produces identical rows
       await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
       const aggsAfterRefresh = await runAs("anon", null, (c) =>
         c.query(
@@ -306,8 +303,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
       );
       expect(aggsAfterRefresh.rows).toEqual(aggs.rows);
 
-      // Separate context tiers (128K vs 256K) for the same model/hardware/engine/agent MUST produce
-      // isolated aggregate buckets with distinct row keys and exact per-tier speeds/medians.
       const dima128k = makeMetrics("dima", {
         context_tier: 131072,
         actual_context_min_tokens: 98304,
@@ -365,7 +360,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
       );
       expect(new Set(tierRows.map((r) => r.key)).size).toBe(2);
 
-      // Updating a submission's context_tier cleans up the old bucket and updates the new bucket
       await admin.query(
         `UPDATE public.benchmark_submissions
          SET context_size = 131072, agent_metrics = jsonb_set(agent_metrics, '{context_tier}', '131072'::jsonb)
@@ -376,7 +370,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         (await queryTierAggs()).rows.map((r) => [r.sample_count, r.median_tps, r.median_agent_metrics.context_tier]),
       ).toEqual([[2, 30, 131072]]);
 
-      // Restore 256K tier and confirm full refresh preserves exact per-tier separation
       await admin.query(
         `UPDATE public.benchmark_submissions
          SET context_size = 262144, agent_metrics = jsonb_set(agent_metrics, '{context_tier}', '262144'::jsonb)
@@ -391,7 +384,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         [1, 20, 262144],
       ]);
 
-      // Non-agent suites with different context_size values still aggregate under context_tier = 0
       for (const [shaChar, ctxSize, speedTps, userId] of [
         ["6", 8192, 60, USER_A],
         ["7", 32768, 80, USER_B],
@@ -417,7 +409,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         { context_tier: 0, sample_count: 2, contributor_count: 2, median_tps: 70 },
       ]);
 
-      // Admin RPC includes agent_id and agent_metrics
       const adminList = await admin.query(
         "SELECT public.admin_list_benchmark_submissions('approved', 20) AS rows",
       );
@@ -428,7 +419,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
       expect(adminRows.some((r) => r.agent_id === "dima" && r.agent_metrics !== null)).toBe(true);
       expect(adminRows.some((r) => r.agent_id === "codex" && r.agent_metrics !== null)).toBe(true);
 
-      // DB CHECK constraints reject invalid agent_id and non-object agent_metrics
       await expect(
         admin.query(
           `INSERT INTO public.benchmark_submissions (
@@ -455,7 +445,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         ),
       ).rejects.toThrow(/benchmark_submissions_agent_metrics_object_check/);
 
-      // DB CHECK constraint rejects non-zero context_tier for non-agent suites
       await expect(
         admin.query(
           `INSERT INTO public.community_aggregates_cache (
@@ -469,7 +458,6 @@ describe("0017_community_agent_interaction migration, bucket isolation, median_a
         ),
       ).rejects.toThrow(/community_aggregates_cache_context_tier_check/);
 
-      // RLS & privilege hygiene on internal helpers
       await expect(
         runAs("anon", null, (c) => c.query("SELECT public.extract_agent_metric_num('{}'::jsonb, 'cold_prefill_tps')")),
       ).rejects.toThrow(/permission denied/);

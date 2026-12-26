@@ -27,13 +27,10 @@ export interface ScrollAreaProps {
   axis?: "y" | "x" | "both";
   variant?: "default" | "menu";
   stickyHorizontal?: boolean;
-  /** Overlay horizontal rail inside existing bottom padding (e.g., bordered code blocks). */
   insetRail?: boolean;
   surface?: "paper" | "canvas";
   overscrollContain?: boolean;
-  /** Add edge clearance padding for rails. Defaults to true for axis="y", false for axis="both". */
   padEdge?: boolean;
-  /** Fill constrained parent flex/grid height cleanly. */
   fill?: boolean;
   className?: string;
   viewportClassName?: string;

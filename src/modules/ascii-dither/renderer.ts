@@ -282,7 +282,6 @@ function renderAscii(
 
       let [ir, ig, ib] = hsvToRgb(h, liftedSat, liftedVal);
 
-      // Subtle site --seal indigo glint along the scan wave & hover lens
       const accentMix = clamp(scanWave * 0.56 + lensBoost * 0.44 + entryCrest * 0.5, 0, 0.72);
       if (accentMix > 0.02 && isOriginal) {
         const ar = isDark ? 185 : 80;

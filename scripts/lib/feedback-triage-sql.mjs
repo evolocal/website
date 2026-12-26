@@ -1,4 +1,3 @@
-// @ts-check
 import {
   CATEGORY_SET,
   FEEDBACK_STATUSES,
@@ -12,7 +11,6 @@ import {
   validateProjectRef,
 } from "./feedback-triage-validators.mjs";
 
-/** @param {string} value */
 function pgText(value) {
   if (/[\r\n\\]/.test(value)) {
     const escaped = value
@@ -25,7 +23,6 @@ function pgText(value) {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-/** @param {{ statuses: string[]; sources: string[]; categories: string[]; limit: number }} options */
 export function buildPullFeedbackSql(options) {
   const sourceList = options.sources.map((s) => pgText(s)).join(", ");
   const whereClauses = [`ft."source" IN (${sourceList})`];
@@ -55,7 +52,6 @@ export function buildPullFeedbackSql(options) {
   ].join("\n");
 }
 
-/** @param {{ ids: number[]; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
 export function buildMarkInvestigatingSql(options) {
   if (options.ids.length === 0) throw new Error("拒绝生成无 ID 的 UPDATE SQL");
   if (options.issueUrl && options.ids.length > 1) {
@@ -79,10 +75,6 @@ export function buildMarkInvestigatingSql(options) {
   ].join("\n");
 }
 
-/**
- * @param {"resolve" | "reply"} mode
- * @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options
- */
 function buildReplyUpdateSql(mode, options) {
   if (options.ids.length === 0) throw new Error("拒绝生成无 ID 的 UPDATE SQL");
   if (options.issueUrl && options.ids.length > 1) {
@@ -120,17 +112,14 @@ function buildReplyUpdateSql(mode, options) {
   ].join("\n");
 }
 
-/** @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
 export function buildResolveFeedbackSql(options) {
   return buildReplyUpdateSql("resolve", options);
 }
 
-/** @param {{ ids: number[]; reply: string; repliedBy?: string; issueUrl?: { repo: string; issueNumber: number; url: string } }} options */
 export function buildReplyFeedbackSql(options) {
   return buildReplyUpdateSql("reply", options);
 }
 
-/** @param {string | null | undefined} rawVersion */
 export function parseSupabaseMajorVersion(rawVersion) {
   if (typeof rawVersion !== "string") return null;
   const match = rawVersion.match(/\bv?(\d+)\.\d+\.\d+\b/);
@@ -139,14 +128,6 @@ export function parseSupabaseMajorVersion(rawVersion) {
   return Number.isSafeInteger(major) ? major : null;
 }
 
-/**
- * @param {{
- *   workdir: string;
- *   sqlPath: string;
- *   mode: "read-only" | "write";
- *   cliMajorVersion?: number | null;
- * }} options
- */
 export function buildSupabaseDbQueryArgs(options) {
   if (options.mode !== "read-only" && options.mode !== "write") {
     throw new Error(`非法的 Supabase 查询模式：${String(options.mode)}`);
@@ -162,30 +143,23 @@ export function buildSupabaseDbQueryArgs(options) {
   return ["db", "query", "--remote", modeFlag, "--workdir", options.workdir, "-o", "json", "-f", options.sqlPath];
 }
 
-/** @param {string} rawStdout */
 export function parseSupabaseQueryRows(rawStdout) {
   const trimmed = rawStdout.trim();
   if (!trimmed) return [];
-  /** @type {unknown} */
   let parsed;
   try {
     parsed = JSON.parse(trimmed);
   } catch (err) {
     throw new Error(`无法解析 Supabase CLI JSON 输出：${err instanceof Error ? err.message : String(err)}`);
   }
-  if (Array.isArray(parsed)) return /** @type {Record<string, unknown>[]} */ (parsed);
-  if (parsed && typeof parsed === "object" && Array.isArray(/** @type {any} */ (parsed).rows)) {
-    return /** @type {Record<string, unknown>[]} */ (/** @type {any} */ (parsed).rows);
+  if (Array.isArray(parsed)) return (parsed);
+  if (parsed && typeof parsed === "object" && Array.isArray((parsed).rows)) {
+    return ((parsed).rows);
   }
   throw new Error("Supabase CLI 返回了非预期的 JSON 结构（缺少 rows 数组）");
 }
 
-/**
- * @param {string} rawStdout
- * @param {string} projectName
- */
 export function parseProjectRefFromProjectsList(rawStdout, projectName) {
-  /** @type {unknown} */
   let parsed;
   try {
     parsed = JSON.parse(rawStdout.trim());
@@ -194,13 +168,13 @@ export function parseProjectRefFromProjectsList(rawStdout, projectName) {
   }
   const list = Array.isArray(parsed)
     ? parsed
-    : parsed && typeof parsed === "object" && Array.isArray(/** @type {any} */ (parsed).projects)
-      ? /** @type {unknown[]} */ (/** @type {any} */ (parsed).projects)
+    : parsed && typeof parsed === "object" && Array.isArray((parsed).projects)
+      ? ((parsed).projects)
       : [];
   const target = projectName.trim().toLowerCase();
   const matches = list.filter((item) => {
     if (!item || typeof item !== "object") return false;
-    const name = typeof /** @type {any} */ (item).name === "string" ? /** @type {any} */ (item).name : "";
+    const name = typeof (item).name === "string" ? (item).name : "";
     return name.trim().toLowerCase() === target;
   });
   if (matches.length === 0) {
@@ -209,23 +183,18 @@ export function parseProjectRefFromProjectsList(rawStdout, projectName) {
   if (matches.length > 1) {
     throw new Error(`存在多个名为 "${projectName}" 的 Supabase 项目，请显式传入 --project-ref`);
   }
-  const first = /** @type {any} */ (matches[0]);
+  const first = (matches[0]);
   const ref = typeof first.ref === "string" ? first.ref : typeof first.id === "string" ? first.id : "";
   return validateProjectRef(ref);
 }
 
-/** @param {unknown} v */
 const asString = (v, fallback = "") => (typeof v === "string" ? v : fallback);
-/** @param {unknown} v */
 const asNullableString = (v) => (typeof v === "string" && v.length > 0 ? v : null);
-/** @param {unknown} v */
 const asNullableInt = (v) => (v === null || v === undefined || v === "" ? null : parsePositiveInt(v, "整数列"));
 
 const ATTACHMENT_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
-/** @param {unknown} raw */
 function normalizeAttachments(raw) {
-  /** @type {unknown} */
   let list = raw;
   if (typeof raw === "string" && raw.trim().startsWith("[")) {
     try {
@@ -235,11 +204,10 @@ function normalizeAttachments(raw) {
     }
   }
   if (!Array.isArray(list)) return [];
-  /** @type {Array<{ path: string; filename: string; content_type: string; size_bytes: number; width: number | null; height: number | null }>} */
   const out = [];
   for (const item of list) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const obj = /** @type {Record<string, unknown>} */ (item);
+    const obj = (item);
     const path = typeof obj.path === "string" ? obj.path.trim() : "";
     const filename = typeof obj.filename === "string" ? obj.filename.trim() : "";
     const contentType = typeof obj.content_type === "string" ? obj.content_type : "";
@@ -278,24 +246,22 @@ function normalizeAttachments(raw) {
   return out;
 }
 
-/** @param {Record<string, unknown>} row */
 export function normalizePulledTicket(row) {
   const source = asString(row.source);
-  if (!SOURCE_SET.has(/** @type {any} */ (source))) throw new Error(`数据库返回了非 InferYard 来源工单：source=${source}`);
+  if (!SOURCE_SET.has((source))) throw new Error(`数据库返回了非 InferYard 来源工单：source=${source}`);
   const category = asString(row.category);
-  if (!CATEGORY_SET.has(/** @type {any} */ (category))) throw new Error(`数据库返回了未知分类：category=${category}`);
+  if (!CATEGORY_SET.has((category))) throw new Error(`数据库返回了未知分类：category=${category}`);
   const status = asString(row.status);
-  if (!STATUS_SET.has(/** @type {any} */ (status))) throw new Error(`数据库返回了未知状态：status=${status}`);
+  if (!STATUS_SET.has((status))) throw new Error(`数据库返回了未知状态：status=${status}`);
 
-  /** @type {Record<string, unknown> | null} */
   let diagnostics = null;
   if (row.diagnostics && typeof row.diagnostics === "object" && !Array.isArray(row.diagnostics)) {
-    diagnostics = /** @type {Record<string, unknown>} */ (row.diagnostics);
+    diagnostics = (row.diagnostics);
   } else if (typeof row.diagnostics === "string" && row.diagnostics.trim().startsWith("{")) {
     try {
       const parsed = JSON.parse(row.diagnostics);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        diagnostics = /** @type {Record<string, unknown>} */ (parsed);
+        diagnostics = (parsed);
       }
     } catch {
       diagnostics = null;
@@ -329,12 +295,11 @@ export function normalizePulledTicket(row) {
   };
 }
 
-/** @param {Record<string, unknown>} row */
 export function normalizeMarkedTicket(row) {
   const source = asString(row.source);
   const status = asString(row.status);
-  if (!SOURCE_SET.has(/** @type {any} */ (source))) throw new Error(`更新结果包含非 InferYard 来源：${source}`);
-  if (!STATUS_SET.has(/** @type {any} */ (status))) throw new Error(`更新结果包含未知状态：${status}`);
+  if (!SOURCE_SET.has((source))) throw new Error(`更新结果包含非 InferYard 来源：${source}`);
+  if (!STATUS_SET.has((status))) throw new Error(`更新结果包含未知状态：${status}`);
   return {
     id: parsePositiveInt(row.id, "updated.id"),
     status,
@@ -344,12 +309,11 @@ export function normalizeMarkedTicket(row) {
   };
 }
 
-/** @param {Record<string, unknown>} row */
 export function normalizeRepliedTicket(row) {
   const source = asString(row.source);
   const status = asString(row.status);
-  if (!SOURCE_SET.has(/** @type {any} */ (source))) throw new Error(`更新结果包含非 InferYard 来源：${source}`);
-  if (!STATUS_SET.has(/** @type {any} */ (status))) throw new Error(`更新结果包含未知状态：${status}`);
+  if (!SOURCE_SET.has((source))) throw new Error(`更新结果包含非 InferYard 来源：${source}`);
+  if (!STATUS_SET.has((status))) throw new Error(`更新结果包含未知状态：${status}`);
   return {
     id: parsePositiveInt(row.id, "updated.id"),
     status,

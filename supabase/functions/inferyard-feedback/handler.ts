@@ -480,7 +480,6 @@ export async function handleFeedbackRequest(
     return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
   }
 
-  // Verify Bearer JWT before allocating request body memory.
   const auth = await authenticateGitHubUser(req, deps.adminClient);
   if (!auth.ok) {
     ctx.log.warn("inferyard_feedback_auth_failed", {

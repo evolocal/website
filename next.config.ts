@@ -11,7 +11,6 @@ const nextConfig: NextConfig = {
     ? {
         output: "export",
         images: { unoptimized: true },
-        // 控制静态导出 worker 数量，配合 DB_POOL_MAX=1 将构建期总连接数压在 Supabase Session Pooler 限额之内。
         experimental: {
           cpus: 3,
           staticGenerationMaxConcurrency: 2,
@@ -23,12 +22,10 @@ const nextConfig: NextConfig = {
         output: "standalone",
       }),
 
-  // 静态导出移除空动态详情路由时关闭 typedRoutes，避免模板链接阻断发布。
   typedRoutes: !(isStaticExport && hasEmptyDynamicRoutes),
 
   poweredByHeader: false,
 
-  // pg 按需加载可选原生依赖，交由 Node 外部解析。
   serverExternalPackages: ["pg"],
 
   turbopack: {

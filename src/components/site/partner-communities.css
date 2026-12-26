@@ -1,5 +1,3 @@
-/* Frameless partner communities strip shared by landing page and /about */
-
 .v-partners {
   scroll-margin-top: var(--layout-nav-height);
   padding-block: var(--space-4) var(--space-16);
@@ -146,7 +144,6 @@
   transition: color 150ms ease;
 }
 
-/* 使用 :where 保持 (0,2,0) 优先级，确保下方悬停/聚焦重置规则 (0,3,0) 能统一还原原色。 */
 .dark .partner-strip__logo {
   filter: grayscale(1) brightness(1.36) contrast(0.96) sepia(0.36) hue-rotate(198deg) saturate(2.3);
   opacity: 0.92;

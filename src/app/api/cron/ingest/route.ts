@@ -13,7 +13,6 @@ function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   const header = request.headers.get("authorization") ?? "";
   if (!secret || !header.startsWith("Bearer ")) return false;
-  // 先各自做一次摘要再比较，长度不同的输入耗时也一致。
   const presented = createHash("sha256").update(header.slice(7)).digest();
   const expected = createHash("sha256").update(secret).digest();
   return timingSafeEqual(presented, expected);

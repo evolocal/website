@@ -177,7 +177,6 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
   const c2 = bytes[14];
   const c3 = bytes[15];
 
-  // VP8 (lossy)
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x20) {
     if (bytes.length < 30) return null;
     if ((bytes[20]! & 0x01) !== 0) return null;
@@ -188,7 +187,6 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
     return { content_type: "image/webp", ext: "webp", width, height };
   }
 
-  // VP8L (lossless)
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x4c) {
     if (bytes.length < 25 || bytes[20] !== 0x2f) return null;
     const bits =
@@ -198,7 +196,6 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
     return { content_type: "image/webp", ext: "webp", width, height };
   }
 
-  // VP8X (extended)
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x58) {
     if (bytes.length < 30) return null;
     const width = ((bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) >>> 0) + 1;

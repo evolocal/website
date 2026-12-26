@@ -131,7 +131,6 @@ describe("ingest advisory lock guards & diagnostics", () => {
       error: { message: "socket already closed" },
     });
 
-    // In-process lock must be released after failure.
     const next = await withIngestLock(
       async () => "recovered",
       "postgres://user:pass@pooler.supabase.com:5432/postgres",
@@ -178,7 +177,6 @@ describe("ingest advisory lock guards & diagnostics", () => {
           signal.addEventListener("abort", () => {
             abortEventCount += 1;
           });
-          // Simulate work that ignores signal and rejects after lock has already failed.
           await new Promise<void>((_resolve, reject) => {
             captured.rejectStuckWork = reject;
           });
@@ -187,7 +185,6 @@ describe("ingest advisory lock guards & diagnostics", () => {
         "postgres://user:pass@pooler.supabase.com:5432/postgres",
       );
 
-      // Flush microtasks so connect + pg_try_advisory_lock finish and work starts.
       await vi.waitFor(() => {
         expect(captured.signal).not.toBeNull();
       });
@@ -206,7 +203,6 @@ describe("ingest advisory lock guards & diagnostics", () => {
         error: { message: "read ECONNRESET" },
       });
 
-      // Trigger late rejection from detached work and verify no unhandledRejection fires.
       captured.rejectStuckWork?.(new Error("late work abort"));
       await new Promise((r) => setTimeout(r, 10));
       expect(unhandled).toHaveLength(0);
@@ -470,7 +466,6 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
 
     const { POST } = await import("@/app/api/cron/ingest/route");
 
-    // Case 1: Advisory lock drops while adapter fetch is in-flight.
     const trackerInFlight = createTrackingDb();
     mockDbRef.current = trackerInFlight.db;
     let observedSignal: AbortSignal | undefined;
@@ -514,7 +509,6 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
     });
     expect(trackerInFlight.getRunStatus()).not.toBe("ok");
 
-    // Case 2: Advisory lock drops just as adapter fetch returns (even if fetch ignores AbortSignal).
     mockClientInstances.length = 0;
     const trackerJustReturned = createTrackingDb();
     mockDbRef.current = trackerJustReturned.db;

@@ -208,7 +208,6 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
           <div className="flex flex-wrap items-center justify-between gap-rel-cluster border-b border-rule pb-rel-cluster">
             <div className="flex items-center gap-rel-group">
               {profile.avatar_url && (
-                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={profile.avatar_url}
                   alt={profile.github_login}

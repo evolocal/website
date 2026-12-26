@@ -44,7 +44,6 @@ function parseRootTokens(css: string): {
     return map;
   };
 
-  // Extract @media (...) { :root { ... } }
   let remainder = clean.replace(/@media\s*([^{]+)\{([\s\S]*?)\}\s*\}/g, (_m, cond: string, inner: string) => {
     const rootMatch = inner.match(/:root\s*\{([\s\S]*)/);
     if (rootMatch) {
@@ -53,13 +52,11 @@ function parseRootTokens(css: string): {
     return "";
   });
 
-  // Extract @theme inline { ... }
   remainder = remainder.replace(/@theme\s+inline\s*\{([\s\S]*?)\}/g, (_m, inner: string) => {
     Object.assign(themeInline, parseDecls(inner));
     return "";
   });
 
-  // Extract base :root { ... }
   for (const match of remainder.matchAll(/:root\s*\{([\s\S]*?)\}/g)) {
     Object.assign(base, parseDecls(match[1]!));
   }

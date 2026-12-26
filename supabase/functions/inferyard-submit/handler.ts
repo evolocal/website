@@ -80,7 +80,6 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
   }
 
-  // 1. Verify Bearer JWT before allocating request body memory.
   const auth = await authenticateGitHubUser(req, deps.adminClient);
   if (!auth.ok) {
     log.warn("inferyard_submit_auth_failed", {
@@ -91,7 +90,6 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: auth.error }, auth.status, requestId);
   }
 
-  // 2. Stream-read body with strict byte cap.
   const rawBytes = await readBoundedBytes(req, MAX_BODY_BYTES);
   if (rawBytes === null) {
     log.warn("inferyard_submit_payload_too_large", {
@@ -144,7 +142,6 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: msg }, 400, requestId);
   }
 
-  // 3. Ensure profile is synced from verified auth.identities (never raw_user_meta_data).
   const { error: syncErr } = await deps.adminClient.rpc("sync_profile_from_github_identity", {
     p_user_id: auth.userId,
   });
@@ -158,7 +155,6 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: "github_profile_sync_failed" }, 403, requestId);
   }
 
-  // 4. Atomic per-account rate limit, idempotency, no-resurrection, and insert inside DB.
   const { data: result, error: ingestErr } = await deps.adminClient.rpc(
     "ingest_benchmark_submission",
     {

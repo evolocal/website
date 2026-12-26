@@ -136,7 +136,6 @@ describe("launch-config helpers & submission validation", () => {
       }),
     ).toBe("STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --kv-grow");
 
-    // Env-only config without engine/command/args produces no runnable command.
     expect(formatLaunchCommand({ env: { STRATA_PIN_BY_NEED: "1" } })).toBeNull();
   });
 
@@ -177,7 +176,6 @@ describe("launch-config helpers & submission validation", () => {
       ),
     ).toBe("splash serve --model <model> --max-context 8192 --language-only --no-webui");
 
-    // Avoid duplicating --max-context when startup_args already carries it.
     expect(
       formatLaunchCommand(
         {
@@ -194,7 +192,6 @@ describe("launch-config helpers & submission validation", () => {
       ),
     ).toBe("splash serve --model <model> --max-context=16384 --kv-format int8");
 
-    // Explicit Splash command with HF model ref and --model-dir <model>.
     expect(
       formatLaunchCommand({
         command: [
@@ -214,7 +211,6 @@ describe("launch-config helpers & submission validation", () => {
       "splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --model-dir <model> --max-context 32768 --kv-format nvfp4",
     );
 
-    // Lenient web parser preserves Splash flags while still stripping forbidden port/credential flags.
     const parsedSplash = parseLaunchConfig({
       startup_args: [
         "--kv-format",
@@ -802,7 +798,6 @@ describe("launch-config helpers & submission validation", () => {
         .launch_config,
     ).toEqual(expectedRichTuning);
 
-    // Lenient parser drops invalid tuning sub-fields while retaining valid ones.
     const lenientMixed = parseLaunchConfig({
       tuning: {
         source: "llama_cpp_auto",
@@ -830,7 +825,6 @@ describe("launch-config helpers & submission validation", () => {
       },
     });
 
-    // Strict parsers reject invalid bounds/formats and credentials.
     const invalidStrict = [
       { tuning: { source: "strata_auto", base_tps: 0 } },
       { tuning: { source: "strata_auto", base_tps: -5 } },
@@ -982,7 +976,6 @@ describe("launch-config helpers & submission validation", () => {
       expect(() => parseStrictLaunchConfig(launch_config)).toThrow("invalid_launch_config");
     }
 
-    // Legitimate token-count flags and sanitized placeholders remain accepted.
     const safeTokenFlags = {
       command: ["llama-server", "-m", "<model>", "--max-tokens", "4096"],
       startup_args: ["--max-num-batched-tokens", "8192", "--draft-tokens", "4"],

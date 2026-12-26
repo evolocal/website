@@ -270,7 +270,7 @@ describe("feedback attachment magic-byte detection, dimensions & filename saniti
       { path: "u1/55/3.png", filename: "3.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
       { path: "u1/55/4-extra.png", filename: "4.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
       { path: "u1/55/5-badmeta.png", filename: "", content_type: "application/octet-stream", size_bytes: 0, width: 0, height: -1 },
-      { path: "u1/55/5-badmeta.png", size_bytes: -5 }, // duplicate
+      { path: "u1/55/5-badmeta.png", size_bytes: -5 },
       { path: "u2/55/foreign.png", size_bytes: 10 },
       { path: "u1/../u2/escape.png", size_bytes: 10 },
       { path: "u1/", size_bytes: 10 },

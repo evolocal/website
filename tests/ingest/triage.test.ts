@@ -527,11 +527,11 @@ describe("runTriage concurrency, quota, and atomic JSONB merge", () => {
                 return {
                   async returning() {
                     const call = ++updateCall;
-                    if (call === 1) return []; // Item 1 concurrently rejected by admin (0 rows)
-                    if (call === 2) throw new Error("simulated db write error"); // Item 2 DB failure
-                    if (call === 3) return [{ id: 3 }]; // Item 3 inherits unused maxAutoApprove quota!
-                    if (call === 4) return []; // Approved 10 concurrently enriched (0 rows)
-                    return [{ id: 11 }]; // Approved 11 updated
+                    if (call === 1) return [];
+                    if (call === 2) throw new Error("simulated db write error");
+                    if (call === 3) return [{ id: 3 }];
+                    if (call === 4) return [];
+                    return [{ id: 11 }];
                   },
                 };
               },
@@ -561,7 +561,6 @@ describe("runTriage concurrency, quota, and atomic JSONB merge", () => {
     expect(summary.errors[0]?.id).toBe(2);
     expect(capturedSets[2]?.status).toBe("approved");
 
-    // Verify raw is updated with an atomic SQL jsonb merge expression, not a stale JS object snapshot
     const rawExpr = capturedSets[2]?.raw as Parameters<typeof pgDialect.sqlToQuery>[0];
     const compiled = pgDialect.sqlToQuery(rawExpr);
     expect(compiled.sql).toContain("||");
@@ -674,7 +673,6 @@ describe("runTriage concurrency, quota, and atomic JSONB merge", () => {
       llmCalls += 1;
       controller.abort(new Error("advisory lock lost"));
       expect(init?.signal?.aborted).toBe(true);
-      // Even if a fetch mock resolves right as abort fires, runTriage must NOT write to DB.
       return new Response(
         JSON.stringify({
           choices: [
@@ -930,7 +928,6 @@ describe("refreshStars outage visibility, queue rotation, and integer validation
     expect(params).not.toContain(12.5);
     expect(params).not.toContain(-5);
     expect(params).not.toContain(3_000_000_000);
-    // Rate-limited row 6 and subsequent row 7 must not have stars_fetched_at advanced
     expect(params).not.toContain(6);
     expect(params).not.toContain(7);
   });

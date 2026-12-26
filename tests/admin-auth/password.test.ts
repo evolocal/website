@@ -21,7 +21,6 @@ describe("admin-auth password hashing & strict scrypt parameter verification", (
     expect(await verifyPassword("correct-horse-battery-staple", stored)).toBe(true);
     expect(await verifyPassword("wrong-password", stored)).toBe(false);
 
-    // Dummy hash used in admins.ts for constant-time missing-account verification must stay well-formed.
     const dummyHash = `scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$${"A".repeat(86)}`;
     expect(await verifyPassword("any-password", dummyHash)).toBe(false);
   });
@@ -61,14 +60,14 @@ describe("admin-auth password hashing & strict scrypt parameter verification", (
       ["CORRUPT", "NaN", "-999"],
       ["032768", "8", "1"],
       ["32768 ", "8", "1"],
-      ["512", "8", "1"], // below MIN_N=1024
-      ["2097152", "8", "1"], // above MAX_N=1<<20
-      ["10000", "8", "1"], // not a power of 2
+      ["512", "8", "1"],
+      ["2097152", "8", "1"],
+      ["10000", "8", "1"],
       ["16384", "0", "1"],
       ["16384", "33", "1"],
       ["16384", "8", "0"],
       ["16384", "8", "17"],
-      ["1048576", "32", "1"], // exceeds MAX_MEMORY_BYTES (4 GiB)
+      ["1048576", "32", "1"],
     ];
 
     for (const [n, r, p] of invalidParams) {
@@ -122,7 +121,6 @@ describe("admin-auth password hashing & strict scrypt parameter verification", (
     ].join("$");
     expect(await verifyPassword("my-pass", paddedSaltHash)).toBe(false);
 
-    // Non-canonical base64url with trailing non-zero padding bits ('B' vs 'A' on 16 zero bytes)
     const zeroSalt = Buffer.alloc(16, 0);
     const zeroSaltKey = await deriveScrypt("my-pass", zeroSalt, 64, { N: 16384, r: 8, p: 1 });
     const nonCanonicalSalt = `${"A".repeat(21)}B`;

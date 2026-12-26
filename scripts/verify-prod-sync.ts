@@ -142,7 +142,6 @@ async function checkDatabaseParity(
     return;
   }
 
-  // Load and validate local seed files before opening a DB connection to keep the transaction short.
   const localSeed = loadSeedBundle(path.join(rootDir, "content", "seed"));
 
   const client = new Client({

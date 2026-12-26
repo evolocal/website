@@ -109,7 +109,6 @@ describe("summarize & hardwareOptions", () => {
     const officialRows = [officialToRow(official({}), hw), officialToRow(zotacOfficial, hw)];
     const subRows = [submissionToRow(unknownSub, undefined, hw)];
 
-    // Defense-in-depth filtering strips unknown hardware variants from aggregate rows
     const aggRows = filterAggregateRows(
       [validAgg, unknownAgg, unknownClassVariantAgg, emptyAgg],
       {},
@@ -118,7 +117,6 @@ describe("summarize & hardwareOptions", () => {
     expect(aggRows).toHaveLength(1);
     expect(aggRows[0].hardwareKey).toBe(officialRows[0].hardwareKey);
 
-    // summarize excludes unknown hardware from hardwareCount while keeping totalRuns
     const summary = summarize(officialRows, subRows);
     expect(summary.totalRuns).toBe(3);
     expect(summary.hardwareCount).toBe(2);
@@ -128,7 +126,6 @@ describe("summarize & hardwareOptions", () => {
       hardwareKey: "unknown-hardware",
     });
 
-    // hardwareOptions keeps unknown hardware for historical filtering, sorted strictly last (after Zotac)
     const options = hardwareOptions([...officialRows, ...subRows], hw, aggRows);
     expect(options.map((opt) => opt.key)).toEqual([
       "apple-m4-max-64gb",
@@ -136,7 +133,6 @@ describe("summarize & hardwareOptions", () => {
       "unknown-hardware",
     ]);
 
-    // Summary bar, toolbar, hardware group heading, and admin card localize/warn cleanly
     const $summaryZh = load(
       renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "zh" })),
     );
@@ -296,7 +292,6 @@ describe("summarize & hardwareOptions", () => {
       expect(summarize([], [unknownRow]).hardwareCount).toBe(0);
     }
 
-    // One unlabeled submission with a valid hardware_class must never blackhole aggregates for that hardware_class
     const unlabeledOnlyHw = buildHardwareIndex([], [unknownLabel], [agg]);
     expect(unlabeledOnlyHw.resolve("apple-m4-max-64g")).toBe("apple-m4-max-64g");
     const preservedAggs = filterAggregateRows([agg], {}, unlabeledOnlyHw);
@@ -308,7 +303,6 @@ describe("summarize & hardwareOptions", () => {
     expect(unlabeledRow.hardwareLabel).toBe("Unknown Hardware");
     expect(summarize([], [unlabeledRow]).hardwareCount).toBe(0);
 
-    // Same regression guard for discrete GPU hardware_class (e.g. rtx-4090-24gb)
     const poisonedRtxSub = submission({
       id: 204,
       hardware_class: "rtx-4090-24gb",

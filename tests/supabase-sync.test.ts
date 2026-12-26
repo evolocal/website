@@ -261,7 +261,6 @@ describe("production drift evaluators", () => {
     });
     expect(evaluateEdgeFunctionDrift(EDGE_FUNCTION_REGISTRY, healthyRemote).ok).toBe(true);
 
-    // Reproduce PR #82 drift: public-benchmarks deployed before latest commit.
     const staleRemote = healthyRemote.map((fn) =>
       fn.slug === "public-benchmarks" ? { ...fn, updated_at: deployedBefore } : fn,
     );

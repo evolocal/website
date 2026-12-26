@@ -439,13 +439,11 @@ describe("WEB-68-01: review_probe_sandbox_escape_and_pollution_guardrails", () =
             initRepo(repo);
             makeDeps(deps);
 
-            // (1) --out inside target repo (including .. traversal) exits 2 without creating files inside repo.
             const insideOut = path.join(repo, segs[0]!, "..", ...segs);
             const insideRes = probe(["--repo", repo, "--out", insideOut]);
             expect(insideRes.status).toBe(2);
             expect(fs.existsSync(path.join(repo, segs[0]!))).toBe(false);
 
-            // (2) Committed or dirty symlink causes non-zero exit BEFORE probe runs & preserves external marker.
             const extMarker = path.join(tmp, "external-marker.txt");
             fs.writeFileSync(extMarker, "untouched\n");
             const linkRel = path.join(...segs);
@@ -462,7 +460,6 @@ describe("WEB-68-01: review_probe_sandbox_escape_and_pollution_guardrails", () =
             expect(symRes.stderr).toContain("Repository symlink is not allowed");
             expect(fs.readFileSync(extMarker, "utf8")).toBe("untouched\n");
 
-            // (3) Clean repo + probe writing to tracked, untracked, or gitignored file inside REVIEW_PROBE_REPO exits 3.
             const repo2 = path.join(tmp, "repo2");
             initRepo(repo2);
             const targetRel =

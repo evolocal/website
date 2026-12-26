@@ -69,7 +69,6 @@ describe("feedback-client-api real HTTP body-read timeout & response semantics",
       res.writeHead(200, { "Content-Type": "application/json" });
       res.flushHeaders();
       res.write('{"outcome":"');
-      // Intentionally stall without calling res.end().
     });
     cleanups.push(server.close);
     stubFeedbackAuth(server.baseUrl);
@@ -86,7 +85,6 @@ describe("feedback-client-api real HTTP body-read timeout & response semantics",
     ).rejects.toThrow(/Network request failed/i);
     expect(Date.now() - deleteStart).toBeLessThan(1500);
 
-    // Also verify stalled error-status body is NOT swallowed by JSON fallback into generic status error.
     const stall500Server = await startLocalServer((_req, res) => {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.flushHeaders();

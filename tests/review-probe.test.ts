@@ -228,7 +228,6 @@ describe("scripts/review-probe.mjs", () => {
         "utf8",
       );
 
-      // 1. Dirty untracked symlink pointing outside the repo.
       fs.symlinkSync(externalMarker, path.join(targetRepo, "escape-link"));
       const dirtyRes = runProbe([
         "--repo",
@@ -244,7 +243,6 @@ describe("scripts/review-probe.mjs", () => {
       expect(dirtyRes.stderr).toContain("Repository symlink is not allowed");
       expect(fs.readFileSync(externalMarker, "utf8")).toBe("clean\n");
 
-      // 2. Committed symlink exported via git archive.
       git(targetRepo, ["add", "escape-link"]);
       git(targetRepo, ["commit", "-m", "add symlink"]);
       const committedRes = runProbe([

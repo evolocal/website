@@ -55,7 +55,6 @@ const NAMED_CHAR_REFS: Record<string, string> = {
   otilde: "\u00f5", ouml: "\u00f6", oslash: "\u00f8", ugrave: "\u00f9", uacute: "\u00fa",
   ucirc: "\u00fb", uuml: "\u00fc", yuml: "\u00ff",
   OElig: "\u0152", oelig: "\u0153", Scaron: "\u0160", scaron: "\u0161", Yuml: "\u0178",
-  // Common HTML5 aliases, comparison/math symbols, arrows, bullets, and checkmarks
   leq: "\u2264", geq: "\u2265", neq: "\u2260", pm: "\u00b1", mp: "\u2213", div: "\u00f7",
   cdot: "\u010b", centerdot: "\u00b7", CenterDot: "\u00b7", ll: "\u226a", gg: "\u226b",
   simeq: "\u2243", prop: "\u221d", propto: "\u221d", ang: "\u2220", angle: "\u2220",

@@ -153,9 +153,6 @@ function isMissingColumnError(err: unknown): boolean {
   return err instanceof Error && /column .* does not exist|42703/i.test(err.message);
 }
 
-// Newer columns ship in later migrations (0005 report metrics, 0007 model identity, 0011 category
-// scores); static deploys can land before they are applied, so fall back to older projections
-// instead of blanking community tabs.
 async function withColumnFallbacks<T>(
   source: string,
   projections: readonly string[],

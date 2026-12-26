@@ -171,7 +171,6 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
 
       for (const file of migrations) {
         if (file === "0014_remove_topics.sql") {
-          // Seed pre-0014 sources to verify min_score adjusts by topic_hints length before dropping the column.
           await admin.query(`
             INSERT INTO public.sources (name, type, query, trust, topic_hints, min_score)
             VALUES
@@ -195,7 +194,6 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
       ]);
       await admin.query(`DELETE FROM public.sources WHERE name LIKE 'Pre-0014 %'`);
 
-      // 0. Verify 0014_remove_topics removed topics table, RPC, and topic columns
       const removedChecks = await admin.query(`
         SELECT
           to_regclass('public.topics') AS topics_table,
@@ -214,13 +212,11 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
         leftover_cols: 0,
       });
 
-      // 1. Seeded sunny0826 admin exists
       const seeded = await admin.query(
         `SELECT github_id, github_login, enabled FROM public.admin_github_accounts WHERE github_id = '24563928'`,
       );
       expect(seeded.rows).toEqual([{ github_id: "24563928", github_login: "sunny0826", enabled: true }]);
 
-      // 2. Create two GitHub users: sunny0826 (24563928) and regular user (99999999)
       await admin.query(`INSERT INTO auth.users (id) VALUES ($1), ($2)`, [ADMIN_USER_ID, NORMAL_USER_ID]);
       await admin.query(
         `INSERT INTO auth.identities (user_id, provider, provider_id, identity_data) VALUES
@@ -229,7 +225,6 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
         [ADMIN_USER_ID, NORMAL_USER_ID],
       );
 
-      // 3. Authenticated cannot read admin_github_accounts or call admin_queue_counts()
       await admin.query(`BEGIN`);
       await admin.query(`SET LOCAL ROLE authenticated`);
       await admin.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [ADMIN_USER_ID]);
@@ -242,7 +237,6 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
       await expect(admin.query(`SELECT public.admin_queue_counts()`)).rejects.toThrow(/permission denied/);
       await admin.query(`ROLLBACK`);
 
-      // 4. am_i_admin() returns true for sunny0826, false for regular-dev, false for anon
       await admin.query(`BEGIN`);
       await admin.query(`SET LOCAL ROLE authenticated`);
       await admin.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [ADMIN_USER_ID]);
@@ -262,7 +256,6 @@ describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
       await expect(admin.query(`SELECT public.am_i_admin()`)).rejects.toThrow(/permission denied/);
       await admin.query(`ROLLBACK`);
 
-      // 5. Verify triage ordering in admin_list_queue_items()
       const srcRes = await admin.query(
         `INSERT INTO public.sources (name, type, url, trust) VALUES ('Test RSS', 'rss', 'https://example.com/rss', 'official') RETURNING id`,
       );

@@ -23,7 +23,6 @@ declare global {
   var __localAiHubDb: Database | undefined;
 }
 
-// 挂在 globalThis 上，避免开发态 HMR 重复创建连接池导致 Postgres 连接耗尽。
 function createDatabase(): Database {
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -31,7 +30,6 @@ function createDatabase(): Database {
       "缺少 DATABASE_URL。本地开发先运行 `npm run db:start`，配置说明见 .env.example。",
     );
   }
-  // STATIC_EXPORT=1 下每个 Next 构建 worker 限制为 1 连接，避免冲破 Supabase 免费版 Session Pooler 15 连接上限。
   const isStaticExport = process.env.STATIC_EXPORT === "1";
   const defaultPoolMax = isStaticExport ? 1 : 5;
   const parsedPoolMax = Number.parseInt(process.env.DB_POOL_MAX ?? "", 10);
@@ -46,7 +44,6 @@ function createDatabase(): Database {
     idle_in_transaction_session_timeout: 30_000,
   });
   pool.on("error", (error) => {
-    // pg 空闲连接被服务端断开时会触发 error，无监听会导致进程崩溃。
     poolLogger.error("db_pool_error", { error: serializeError(error) });
   });
   globalThis.__localAiHubPool = pool;

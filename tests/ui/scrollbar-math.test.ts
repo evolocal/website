@@ -128,7 +128,6 @@ describe("scrollbar-math", () => {
       expect(snippet.match).toBe("llama.cpp");
       expect(snippet.prefix.startsWith("...")).toBe(true);
       expect(snippet.suffix.endsWith("...")).toBe(true);
-      // Should not slice mid-word on either edge
       expect(snippet.prefix).toBe("...Apple Silicon hardware with ");
       expect(snippet.suffix).toBe(" Metal backend and verified quantization...");
     });

@@ -291,7 +291,6 @@ export function TrailingBlock({
         >
           {row.submitter[0].toUpperCase()}
           {row.submitterAvatarUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={row.submitterAvatarUrl}
               alt=""

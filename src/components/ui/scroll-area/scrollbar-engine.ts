@@ -17,9 +17,7 @@ export interface ScrollbarEnvironment {
 }
 
 export interface ScrollbarEngineTask {
-  /** Phase 1 (DOM reads only). Return true if `write` should run this frame. */
   read(now: number, dtSeconds: number): boolean;
-  /** Phase 2 (DOM writes only). Return true to keep ticking on the next frame. */
   write(now: number, dtSeconds: number): boolean;
 }
 

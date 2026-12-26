@@ -72,7 +72,6 @@ function GalleryCard({
         aria-label={t.zoomAria(caption)}
         className="group block aspect-square w-full cursor-zoom-in bg-canvas p-inset-nested-sm focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
           alt={caption}

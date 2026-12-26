@@ -277,7 +277,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     const storedRow: FeedbackTicketRow = { ...makeTicket() };
     const { db: fakeDb, patches } = createFakeFeedbackDb(storedRow);
 
-    // 1. Update status and adminReply sets admin_replied_by and admin_replied_at
     const updateRes = await handleFeedbackAction(
       fakeDb,
       { githubLogin: "sunny0826" },
@@ -294,7 +293,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     });
     expect(typeof firstPatch?.admin_replied_at).toBe("string");
 
-    // 2. Create GitHub Issue via mocked API
     let capturedUrl = "";
     let capturedAuth = "";
     let capturedBody = "";
@@ -370,7 +368,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(replyOnlyPatch && "status" in replyOnlyPatch).toBe(false);
     expect(replyOnlyPatch && "githubIssueUrl" in replyOnlyPatch).toBe(false);
 
-    // Server row was already closed by the user while the admin card still displayed "open"
     const storedRow: FeedbackTicketRow = { ...makeTicket({ status: "closed" }) };
     const { db: fakeDb, patches } = createFakeFeedbackDb(storedRow);
 
@@ -485,7 +482,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     );
     expect(errRes?.status).toBe(502);
 
-    // 100% per-entry failures must fail closed (HTTP 502) instead of returning 200 { urls: {} }.
     const perEntryAllFailDb = {
       ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
       storage: {
@@ -514,7 +510,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       ],
     });
 
-    // Partial signing failure returns valid URLs plus explicit failed entries.
     const perEntryPartialDb = {
       ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
       storage: {
@@ -713,7 +708,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
                 return {
                   select: () => ({
                     maybeSingle: async () => {
-                      // Simulate another isolate linking #300 before our update ran.
                       storedRow.github_issue_repo = "evolocal/inferyard";
                       storedRow.github_issue_number = 300;
                       storedRow.github_issue_url = "https://github.com/evolocal/inferyard/issues/300";
@@ -764,7 +758,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
 
   it("validates UTF-8, root JSON object shape, action, and plain-object payload in admin-api request parsing", async () => {
     const adminIndexPath = "../supabase/functions/admin-api/index.ts";
-    const { parseAdminActionBody } = (await import(/* @vite-ignore */ adminIndexPath)) as {
+    const { parseAdminActionBody } = (await import(adminIndexPath)) as {
       parseAdminActionBody: (rawBytes: Uint8Array) =>
         | { ok: true; action: string; payload: Record<string, unknown> }
         | { ok: false; error: string; event: string };
@@ -901,14 +895,12 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       return { db, getUpdateCalls: () => updateCalls };
     };
 
-    // Load two completely separate module instances (no shared inFlightIssueCreations Map).
     vi.resetModules();
     const isolateA = await import("../supabase/functions/admin-api/handlers-feedback");
     vi.resetModules();
     const isolateB = await import("../supabase/functions/admin-api/handlers-feedback");
     expect(isolateA.handleFeedbackAction).not.toBe(isolateB.handleFeedbackAction);
 
-    // 1. Two separate isolates race concurrently on the same ticket -> only ONE GitHub POST, loser gets 409.
     const row1: FeedbackTicketRow = { ...makeTicket({ id: 501 }) };
     const pg1 = createPostgrestFeedbackDb(row1);
     let posts = 0;
@@ -948,8 +940,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     );
 
     await ghStarted;
-    // While isolate A's claim is active, manual githubIssueUrl update is rejected with 409,
-    // while status/reply-only update succeeds.
     const manualLinkDuringClaim = await isolateB.handleFeedbackAction(
       pg1.db,
       { githubLogin: "admin-b" },
@@ -983,7 +973,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     });
     expect(loser?.body).toMatchObject({ conflict: true, inProgress: true });
 
-    // 2. Subsequent call after completion returns alreadyLinked: true without hitting GitHub.
     const afterDone = await isolateB.handleFeedbackAction(
       pg1.db,
       { githubLogin: "admin-b" },
@@ -996,7 +985,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(afterDone?.body).toMatchObject({ ok: true, created: false, alreadyLinked: true });
     expect(posts).toBe(1);
 
-    // 3. Stale pending claim (>= 60s old) allows exactly one competing isolate to take over atomically.
     const staleRow: FeedbackTicketRow = {
       ...makeTicket({
         id: 502,
@@ -1035,7 +1023,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(stalePosts).toBe(1);
     expect([staleA?.status, staleB?.status].sort()).toEqual([200, 409]);
 
-    // 4. GitHub API failure releases the claim so a retry succeeds cleanly.
     const failRow: FeedbackTicketRow = { ...makeTicket({ id: 503 }) };
     const pgFail = createPostgrestFeedbackDb(failRow);
     const failedRes = await isolateA.handleFeedbackAction(
@@ -1064,7 +1051,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(retryRes?.status).toBe(200);
     expect(retryRes?.body).toMatchObject({ ok: true, created: true, ticket: { github_issue_number: 503 } });
 
-    // 5. Unconfigured GITHUB_ISSUES_TOKEN returns fallbackUrl with ZERO DB updates.
     const noTokenRow: FeedbackTicketRow = { ...makeTicket({ id: 504 }) };
     const pgNoToken = createPostgrestFeedbackDb(noTokenRow);
     const fallbackRes = await isolateA.handleFeedbackAction(
@@ -1175,8 +1161,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     vi.resetModules();
     const isolateB = await import("../supabase/functions/admin-api/handlers-feedback");
 
-    // 1. Admin A reads unlinked ticket; before A executes UPDATE, Admin B claims & starts GitHub POST.
-    //    A's CAS UPDATE must return 409 and NOT overwrite B's claim; B must persist #505 with 200.
     const raceRow: FeedbackTicketRow = { ...makeTicket({ id: 505 }) };
     let posts = 0;
     let ghStartedResolve!: () => void;
@@ -1231,7 +1215,6 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     });
     expect(raceRow.github_issue_number).toBe(505);
 
-    // 2. Normal manual link, relink, unlink, and status/reply-only update all keep working.
     const normalRow: FeedbackTicketRow = { ...makeTicket({ id: 506 }) };
     const normalDb = createRaceDb(normalRow);
 

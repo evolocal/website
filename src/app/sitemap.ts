@@ -29,7 +29,6 @@ function bilingualEntry(
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Cache Components 下先调用 connection()，避免 next build 预渲染时访问数据库。
   await connection();
   const [tools, posts] = await Promise.all([listToolSlugs(), listBlogSlugs()]);
 

@@ -5,7 +5,6 @@ export default defineConfig({
     name: "local-ai",
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-20",
-    // 生产禁用 workers.dev 避免重复收录，单独开启 previewUrls 供 PR 预览
     workersDev: false,
     previewUrls: true,
     domains: ["evolocal.ai"],

@@ -150,7 +150,6 @@ export function buildStippleField(
     };
   }
 
-  // Fit sculptural bold display letters across ~98% of container width
   let fontSize = Math.min(h * 1.15, w * 0.21);
   ctx.font = `500 ${fontSize}px ${fontFamily}`;
   const probeWidth = measureTightWidth(ctx, text, -fontSize * 0.036);

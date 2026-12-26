@@ -147,7 +147,6 @@ export function QualitySignalShowcase({
       const dt = stepMotion ? Math.min(0.04, Math.max(0.004, (now - lastTime) / 1000)) : 0;
       lastTime = now;
 
-      // Interruptible smooth glide of active vertical gate cursor (motion-11, motion-17)
       const targetGate = activeGateRef.current;
       if (!stepMotion || reduced) {
         gateCursor = targetGate;
@@ -160,7 +159,6 @@ export function QualitySignalShowcase({
 
       const ptr = pointerRef.current;
 
-      // Ambient horizontal guide tracks brighten gently near hovered lane (design-4)
       ctx.lineWidth = 1;
       for (const ly of LANE_YS) {
         const py = Math.round(ly * height) + 0.5;
@@ -173,7 +171,6 @@ export function QualitySignalShowcase({
         ctx.stroke();
       }
 
-      // Base dashed vertical gates
       GATE_XS.forEach((gx, idx) => {
         const px = Math.round(gx * width) + 0.5;
         const proximity = Math.max(0, 1 - Math.abs(gateCursor - idx));
@@ -193,7 +190,6 @@ export function QualitySignalShowcase({
         ctx.fillText(`0${idx + 1}`, px + 8, 40);
       });
 
-      // Continuous gliding active gate highlight line (motion-17)
       const activeXRatio = gateXAt(gateCursor);
       const activePx = Math.round(activeXRatio * width) + 0.5;
       ctx.strokeStyle = colors.seal;

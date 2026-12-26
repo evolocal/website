@@ -1,7 +1,3 @@
-// Supabase Edge Function: authenticated ingestion and deletion gate for feedback-ticket.v1.
-// Deploy with: npx supabase functions deploy inferyard-feedback --no-verify-jwt
-// (JWT and GitHub provider identity are verified explicitly inside the handler.)
-
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 import { createLogger, resolveRequestId } from "../_shared/logger.ts";

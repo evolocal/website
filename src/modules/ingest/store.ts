@@ -50,7 +50,6 @@ export async function refreshStars(
   options: { now: Date; githubToken?: string | null; signal?: AbortSignal },
 ): Promise<{ refreshed: number; error: string | null }> {
   assertNotAborted(options.signal);
-  // 未鉴权 GitHub REST API 限额 60 req/hr，无 token 时缩减单轮批量。
   const limit = options.githubToken ? 120 : 30;
   const headers: Record<string, string> = {
     accept: "application/vnd.github+json",

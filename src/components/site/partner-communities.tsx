@@ -40,7 +40,6 @@ export function PartnerCommunitiesStrip({
             <span className="partner-strip__stage" aria-hidden="true">
               {partner.logoKind === "icon-wordmark" ? (
                 <span className="partner-strip__lockup">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={partner.logoSrc}
                     alt=""
@@ -54,7 +53,6 @@ export function PartnerCommunitiesStrip({
                   <span className="partner-strip__wordmark">{partner.wordmarkText ?? partner.name}</span>
                 </span>
               ) : (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={partner.logoSrc}
                   alt=""

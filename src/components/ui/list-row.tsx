@@ -62,7 +62,6 @@ export function ListRow({
   );
 
   return (
-    // CSS @container 仅对后代生效，故 li 作容器、网格放在内层 div。
     <li className={cn("group relative @container border-b border-rule", compact ? "py-inset-row-compact-y" : "py-inset-row-y", className)}>
       <div
         className={cn(

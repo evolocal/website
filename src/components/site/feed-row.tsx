@@ -7,7 +7,6 @@ import { getContentMessages } from "@/lib/i18n/messages/content";
 import { getFeedItemTypeLabel, localizeSourceName } from "@/modules/content/contracts";
 import type { FeedItemListItem } from "@/modules/content/queries";
 
-// 不要直接给 ExternalLink 加 truncate：sr-only 绝对定位会突破 overflow:hidden 撑宽页面，需截断内层 span。
 export function ExternalLink({
   href,
   className,

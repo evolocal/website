@@ -26,7 +26,7 @@ interface VerifiedAdmin {
 const handlersPath = "../supabase/functions/admin-api/handlers.ts";
 const catalogPath = "../supabase/functions/admin-api/handlers-catalog.ts";
 
-const { dispatchAdminAction } = (await import(/* @vite-ignore */ handlersPath)) as {
+const { dispatchAdminAction } = (await import(handlersPath)) as {
   dispatchAdminAction: (
     db: unknown,
     admin: VerifiedAdmin,
@@ -34,7 +34,7 @@ const { dispatchAdminAction } = (await import(/* @vite-ignore */ handlersPath)) 
     payload: Record<string, unknown>,
   ) => Promise<HandlerResponse>;
 };
-const { handleCatalogAction } = (await import(/* @vite-ignore */ catalogPath)) as {
+const { handleCatalogAction } = (await import(catalogPath)) as {
   handleCatalogAction: (
     db: unknown,
     action: string,
@@ -192,7 +192,6 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
     });
     expect(trustRes.status).toBe(404);
 
-    // Also verifies compatibility with mocks that omit .select() and resolve directly with data: [] / null.
     const noSelectZeroDb = {
       from(table: string) {
         if (table === "feed_items") {
@@ -244,13 +243,11 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
     expect((await handleCatalogAction(zeroDb as never, "sources.setAutoApprove", { id: 99, autoApprove: true }))?.status).toBe(404);
     expect((await handleCatalogAction(zeroDb as never, "sources.delete", { id: 99 }))?.status).toBe(404);
 
-    // Non-boolean strings must be rejected with 400 (never coerced via Boolean("false") === true).
     const okDb = makeCatalogDb([{ id: 1 }]);
     expect((await handleCatalogAction(okDb as never, "tools.setPublished", { id: 1, published: "false" }))?.status).toBe(400);
     expect((await handleCatalogAction(okDb as never, "sources.setEnabled", { id: 1, enabled: "false" }))?.status).toBe(400);
     expect((await handleCatalogAction(okDb as never, "sources.setAutoApprove", { id: 1, autoApprove: "false" }))?.status).toBe(400);
 
-    // Matching 1 row succeeds with 200.
     expect((await handleCatalogAction(okDb as never, "tools.setPublished", { id: 1, published: false }))).toEqual({
       status: 200,
       body: { published: false },

@@ -64,7 +64,6 @@ describe("admin-auth rate-limit", () => {
     }
     expect(isLocked(lockedFirst, now)).toBe(true);
 
-    // Table is at exact capacity; updating an existing key must not evict lockedFirst.
     recordFailure("pad-0@attacker.test", now);
     expect(isLocked(lockedFirst, now)).toBe(true);
   });
@@ -81,7 +80,6 @@ describe("admin-auth rate-limit", () => {
       recordFailure(track(`flood-${i}@attacker.test`), now);
     }
 
-    // One more failure must still lock target because single-shot flood keys were evicted instead.
     recordFailure(target, now);
     expect(isLocked(target, now)).toBe(true);
     expect(isLocked(expiredKey, now)).toBe(false);
@@ -97,8 +95,6 @@ describe("admin-auth rate-limit", () => {
       for (let j = 0; j < MAX_FAILURES; j++) recordFailure(k, t0 + 1_000);
     }
 
-    // Subsequent single-shot filler flood should evict at most the earliest-expiring locked key
-    // and then recycle that single unlocked slot without displacing the remaining 4,999 lockouts.
     for (let i = 0; i < 50; i++) {
       recordFailure(track(`saturated-filler-${i}@attacker.test`), t0 + 2_000);
     }
@@ -106,7 +102,6 @@ describe("admin-auth rate-limit", () => {
     expect(isLocked("locked-1@evolocal.ai", t0 + 2_000)).toBe(true);
     expect(isLocked(`locked-${MAX_TRACKED_KEYS - 1}@evolocal.ai`, t0 + 2_000)).toBe(true);
 
-    // A genuinely brute-forced new target can still reach lockout.
     const newTarget = track("new-target@evolocal.ai");
     for (let i = 0; i < MAX_FAILURES; i++) recordFailure(newTarget, t0 + 2_000);
     expect(isLocked(newTarget, t0 + 2_000)).toBe(true);

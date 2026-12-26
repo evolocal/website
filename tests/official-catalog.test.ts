@@ -483,7 +483,6 @@ describe("official catalog meta sha256 & browser live refresh", () => {
       }),
     ).resolves.toBeNull();
 
-    // Missing evidence with non-empty catalog metadata must also return null so SSR benchmarks are not wiped.
     const metaOnlyFetch = vi.fn(
       async () =>
         new Response(

@@ -250,7 +250,6 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
     for (let i = 0; i < candidates.length; i += INSERT_BATCH_SIZE) {
       assertNotAborted(signal);
       const chunk = candidates.slice(i, i + INSERT_BATCH_SIZE);
-      // 省略 target 的 ON CONFLICT DO NOTHING 同时忽略 dedupe_key 与 (source_id, external_id) 冲突。
       const inserted = await db
         .insert(feedItems)
         .values(chunk)

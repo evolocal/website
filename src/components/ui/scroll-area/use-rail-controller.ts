@@ -215,7 +215,6 @@ export function useElementScrollbar({
             return;
           }
 
-          // If overflow just turned on, rail was `display: none` during read -> re-measure next frame.
           if (!prevOverflow && st.railLen <= 0) {
             keepTicking = true;
             return;

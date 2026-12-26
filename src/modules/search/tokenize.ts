@@ -1,4 +1,3 @@
-// CJK 双字切分 + 空白分词，直接配合 Postgres 'simple' 词典，无需安装中文分词扩展。
 const CJK_RUN =
   /([\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+)|([\p{L}\p{N}]+)/gu;
 
@@ -28,8 +27,6 @@ export function tokenize(text: string): string[] {
   return tokens;
 }
 
-// 查询侧按连续片段分组：组内任一词命中即可（OR），组间必须全部命中（AND），
-// 避免多词查询退化成「命中任意一个词」而返回大量无关结果。
 export function tokenizeGroups(text: string): string[][] {
   const groups: string[][] = [];
   for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
@@ -67,7 +64,6 @@ export function mergeSearchFields(...fields: Array<string | null | undefined>): 
   return joinUnique(fields.flatMap((field) => (field ? field.split(/\s+/).filter(Boolean) : [])));
 }
 
-// 与 Postgres 检索一致：组内任一词命中即可，组间必须全部命中；跨组共享的词只计分一次。
 export function scoreSearchRecord(
   record: { searchTitle: string; searchBody: string },
   queryGroups: readonly string[][],

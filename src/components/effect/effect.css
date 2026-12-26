@@ -1,5 +1,3 @@
-/* Reusable ASCII / Ordered-Dither EffectLayer & EffectPanel — follows page light/dark tokens */
-
 .ef-layer {
   position: relative;
   display: block;
@@ -25,7 +23,6 @@
   z-index: 2;
 }
 
-/* Control panel: ~420px wide, centered below or beside the asset, never covering it */
 .ef-panel {
   --ef-bg: var(--color-paper-2, var(--paper));
   --ef-surface: var(--color-paper-3, color-mix(in oklab, var(--paper) 90%, var(--ink) 10%));
@@ -67,7 +64,6 @@
   user-select: none;
 }
 
-/* Segmented tabs (Filter / Sample tones) with sliding highlight pill */
 .ef-seg {
   position: relative;
   display: grid;
@@ -115,7 +111,6 @@
   color: var(--ef-accent-ink);
 }
 
-/* Round 22px palette swatches with gapped selection ring */
 .ef-swatches {
   display: flex;
   align-items: center;
@@ -143,7 +138,6 @@
   outline-offset: 2px;
 }
 
-/* Slider: 22px track (8px radius), filled part, 50 snap mark, 9x30 thumb (3px radius), centered number box */
 .ef-slider-wrap {
   position: relative;
   display: grid;

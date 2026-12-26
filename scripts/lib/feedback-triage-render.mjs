@@ -1,8 +1,6 @@
-// @ts-check
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** @type {Record<string, string>} */
 const STATUS_LABELS = {
   open: "待排查",
   investigating: "排查中",
@@ -10,13 +8,11 @@ const STATUS_LABELS = {
   closed: "已关闭",
 };
 
-/** @type {Record<string, string>} */
 const SOURCE_LABELS = {
   studio: "Studio",
   cli: "CLI",
 };
 
-/** @type {Record<string, string>} */
 const CATEGORY_LABELS = {
   bug: "Bug 反馈",
   feature: "功能建议",
@@ -27,19 +23,16 @@ const CATEGORY_LABELS = {
 const UNTRUSTED_START = "<<<UNTRUSTED_FEEDBACK_DATA>>>";
 const UNTRUSTED_END = "<<<END_UNTRUSTED_FEEDBACK_DATA>>>";
 
-/** @param {string} value */
 function escapeMdCell(value) {
   return value.replaceAll("|", "\\|").replace(/\r?\n/g, " ").trim();
 }
 
-/** @param {string} value */
 function neutralizeUntrustedText(value) {
   return value
     .replaceAll(UNTRUSTED_START, "[UNTRUSTED_START_ESCAPED]")
     .replaceAll(UNTRUSTED_END, "[UNTRUSTED_END_ESCAPED]");
 }
 
-/** @param {string} text */
 function jsonFenceFor(text) {
   let fence = "```";
   while (text.includes(fence)) {
@@ -48,21 +41,18 @@ function jsonFenceFor(text) {
   return fence;
 }
 
-/** @param {number} bytes */
 function formatAttachmentBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** @param {ReturnType<import("./feedback-triage-sql.mjs").normalizePulledTicket>} ticket */
 export function renderTicketMarkdown(ticket) {
   const attachments = Array.isArray(ticket.attachments) ? ticket.attachments : [];
   const hw = [ticket.hardware_label, ticket.hardware_class ? `(${ticket.hardware_class})` : ""]
     .filter(Boolean)
     .join(" ");
 
-  /** @type {Array<[string, string]>} */
   const metaRows = [
     ["工单编号", `#${ticket.id}`],
     ["状态", `${STATUS_LABELS[ticket.status] ?? ticket.status} (${ticket.status})`],
@@ -143,7 +133,6 @@ export function renderTicketMarkdown(ticket) {
   return lines.join("\n");
 }
 
-/** @param {ReturnType<typeof writePullSnapshot>} summary */
 export function renderIndexMarkdown(summary) {
   const catPart =
     summary.filters.categories.length > 0 ? ` · category=\`${summary.filters.categories.join(",")}\`` : "";
@@ -175,11 +164,6 @@ export function renderIndexMarkdown(summary) {
   return lines.join("\n");
 }
 
-/**
- * @param {string} outDir
- * @param {Array<ReturnType<import("./feedback-triage-sql.mjs").normalizePulledTicket>>} tickets
- * @param {{ fetchedAt: string; projectRef: string; filters: { statuses: string[]; sources: string[]; categories: string[]; limit: number } }} meta
- */
 export function writePullSnapshot(outDir, tickets, meta) {
   const ticketsDir = join(outDir, "tickets");
   mkdirSync(ticketsDir, { recursive: true });
