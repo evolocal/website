@@ -27,31 +27,16 @@ import {
   type CategoryScoreRecord,
   type CategoryScoresRecord,
 } from "@/modules/community/os-ops";
+import { hasSecurityOverrideFlag } from "@/modules/community/model-security";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
-  AGENT_ID_RE,
-  AGENT_INTERACTION_SUITE,
-  CATEGORY_SCORE_KEY_RE,
-  isAcceptableSvg,
-  MAX_CATEGORY_SCORES,
-  MAX_SVG_BYTES,
-  OS_OPS_SUITE,
-  SUPPORTED_SUITE_MAJORS,
-  SVG_SUITE,
-  type AgentCompletionStatus,
-  type AgentDecodeCurvePoint,
-  type AgentMetricsRecord,
-  type AgentPrefillSource,
-  type AgentProtocolMode,
-  type CategoryScoreRecord,
-  type CategoryScoresRecord,
-  type LaunchConfigRecord,
-  type LaunchTuningAnswerClass,
-  type LaunchTuningMode,
-  type LaunchTuningRecord,
-  type LaunchTuningSource,
+  AGENT_ID_RE, AGENT_INTERACTION_SUITE, CATEGORY_SCORE_KEY_RE, isAcceptableSvg, MAX_CATEGORY_SCORES,
+  MAX_SVG_BYTES, OS_OPS_SUITE, SUPPORTED_SUITE_MAJORS, SVG_SUITE,
+  type AgentCompletionStatus, type AgentDecodeCurvePoint, type AgentMetricsRecord, type AgentPrefillSource,
+  type AgentProtocolMode, type CategoryScoreRecord, type CategoryScoresRecord, type LaunchConfigRecord,
+  type LaunchTuningAnswerClass, type LaunchTuningMode, type LaunchTuningRecord, type LaunchTuningSource,
 };
 
 export const COMMUNITY_SUBMISSION_SCHEMA_VERSION = "community-submission.v1" as const;
@@ -157,7 +142,7 @@ function trimmedNoNul(max: number, min = 0) {
   return base.refine((v) => !v.includes("\u0000"), { message: "nul_byte_not_allowed" });
 }
 
-export const communitySubmissionInputSchema = z
+const communitySubmissionObjectSchema = z
   .object({
     schema_version: z.literal(COMMUNITY_SUBMISSION_SCHEMA_VERSION),
     source_manifest_sha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -313,6 +298,11 @@ export const communitySubmissionInputSchema = z
       });
     }
   });
+
+export const communitySubmissionInputSchema = z
+  .unknown()
+  .refine((raw) => !hasSecurityOverrideFlag(raw), { message: "security_override_not_allowed" })
+  .pipe(communitySubmissionObjectSchema);
 
 export type CommunitySubmissionInput = z.infer<typeof communitySubmissionInputSchema>;
 

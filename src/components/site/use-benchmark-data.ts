@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicBenchmarks, type PublicBenchmarksResult } from "@/modules/community/client-api";
+import type { ModelSecurityPolicy } from "@/modules/community/model-security";
 import {
   fetchOfficialCatalogIfChanged,
   type CatalogArtifactMeta,
@@ -16,6 +17,7 @@ export type CommunityFetchState = "idle" | "ready" | "error";
 
 export interface UseBenchmarkDataOptions {
   initialCatalogSha256?: string | null;
+  initialSecurityPolicy?: ModelSecurityPolicy | null;
   loadCommunity?: boolean;
 }
 
@@ -92,6 +94,10 @@ export function useBenchmarkData(
   const status = resolveCommunityStatus(configured, fetchState, loadCommunity);
   const official = refreshedCatalog?.benchmarks ?? initialOfficial;
   const baseMeta = refreshedCatalog?.artifactMeta ?? initialMeta;
+  const securityPolicy =
+    refreshedCatalog !== null
+      ? refreshedCatalog.securityPolicy
+      : (options?.initialSecurityPolicy ?? null);
 
   const artifactMeta = useMemo(() => {
     const map: Record<string, CatalogArtifactMeta> = { ...baseMeta };
@@ -109,5 +115,5 @@ export function useBenchmarkData(
     return map;
   }, [baseMeta, official]);
 
-  return { official, artifactMeta, community, status, error };
+  return { official, artifactMeta, securityPolicy, community, status, error };
 }

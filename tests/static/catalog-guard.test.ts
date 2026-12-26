@@ -23,7 +23,7 @@ describe("official catalog strict guard & R2 failure diagnostics", () => {
       bundleUrl: DEFAULT_CATALOG_BUNDLE_URL,
       fetchImpl: fetch502 as unknown as typeof fetch,
     });
-    expect(degraded).toEqual({ benchmarks: [], artifactMeta: {}, sha256: null });
+    expect(degraded).toEqual({ benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null });
 
     await expect(
       fetchOfficialCatalogData({
@@ -93,7 +93,7 @@ describe("official catalog strict guard & R2 failure diagnostics", () => {
         bundleUrl: "off",
         strict: true,
       }),
-    ).resolves.toEqual({ benchmarks: [], artifactMeta: {}, sha256: null });
+    ).resolves.toEqual({ benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null });
 
     expect(errSpy).toHaveBeenCalledTimes(3);
   });

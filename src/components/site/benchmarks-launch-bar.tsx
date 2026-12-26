@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download, Play, X } from "lucide-react";
+import { Check, Copy, Download, Play, ShieldAlert, X } from "lucide-react";
 
 import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
+import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { INFERYARD_DOWNLOAD_URL } from "@/lib/site";
@@ -14,6 +15,10 @@ import {
   formatStartupArgChipsWithDiff,
   isCoreParamChanged,
 } from "@/modules/community/launch-config";
+import {
+  matchBlockedRowAdvisory,
+  type ModelSecurityPolicy,
+} from "@/modules/community/model-security";
 import { useInferYardLaunch } from "@/modules/community/use-inferyard-launch";
 
 function ParamChip({ text, changed = false }: { text: string; changed?: boolean }) {
@@ -55,14 +60,19 @@ export function BenchmarkQuickLaunchActions({
   row,
   locale = DEFAULT_LOCALE,
   onFallbackOpen,
+  securityPolicy,
 }: {
   row: BenchmarkRow;
   locale?: Locale;
   onFallbackOpen?: () => void;
+  securityPolicy?: ModelSecurityPolicy | null;
 }) {
   const [copied, setCopied] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
+  const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
+  if (blockedAdvisory) return null;
+
   const cmdText = formatLaunchCommand(row.launchConfig, {
     engine: row.engine,
     contextSize: row.contextSize,
@@ -73,6 +83,11 @@ export function BenchmarkQuickLaunchActions({
     engine: row.engine,
     contextSize: row.contextSize,
     launchConfig: row.launchConfig,
+    modelPublisher: row.meta?.model_publisher ?? null,
+    artifactPublisher: row.meta?.artifact_publisher ?? null,
+    sources: row.meta?.sources ?? null,
+    securityAdvisory: blockedAdvisory,
+    securityPolicy,
   });
 
   if (!cmdText && !deepLink) return null;
@@ -153,17 +168,24 @@ export function BenchmarkLaunchBar({
   row,
   kind,
   locale = DEFAULT_LOCALE,
+  securityPolicy,
+  showSecurityBanner = true,
 }: {
   row: BenchmarkRow;
   kind: BenchmarkTab;
   locale?: Locale;
+  securityPolicy?: ModelSecurityPolicy | null;
+  showSecurityBanner?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [argsExpanded, setArgsExpanded] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
-  const t = getBenchmarksMessages(locale).rowDetail;
+  const messages = getBenchmarksMessages(locale);
+  const t = messages.rowDetail;
+  const securityText = messages.security;
   const cfg = row.launchConfig;
   const tuning = cfg?.tuning;
+  const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
   const cmdText = formatLaunchCommand(cfg, {
     engine: row.engine,
     contextSize: row.contextSize,
@@ -174,9 +196,14 @@ export function BenchmarkLaunchBar({
     engine: row.engine,
     contextSize: row.contextSize,
     launchConfig: cfg,
+    modelPublisher: row.meta?.model_publisher ?? null,
+    artifactPublisher: row.meta?.artifact_publisher ?? null,
+    sources: row.meta?.sources ?? null,
+    securityAdvisory: blockedAdvisory,
+    securityPolicy,
   });
 
-  if (!cmdText && !deepLink && !tuning) return null;
+  if (!blockedAdvisory && !cmdText && !deepLink && !tuning) return null;
 
   const rawCoreChips: Array<{ text: string; changed: boolean }> = [];
   const effectiveCtx = cfg?.context_size ?? row.contextSize;
@@ -261,7 +288,7 @@ export function BenchmarkLaunchBar({
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {cmdText && (
+          {!blockedAdvisory && cmdText && (
             <button
               type="button"
               onClick={handleCopy}
@@ -275,22 +302,39 @@ export function BenchmarkLaunchBar({
               <span>{copied ? t.copiedCommand : t.copyCommand}</span>
             </button>
           )}
-          {deepLink && (
-            <a
-              href={deepLink}
-              onClick={(event) => {
-                event.preventDefault();
-                triggerLaunch(deepLink);
-              }}
-              className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
-              title={t.launchInInferYardHint}
+          {blockedAdvisory ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              title={securityText.launchDisabledLabel}
+              className="inline-flex h-8 cursor-not-allowed items-center gap-2 border border-red bg-red-tint px-3 font-mono text-xs text-red opacity-75"
             >
-              <Play className="size-3.5" aria-hidden />
+              <ShieldAlert className="size-3.5" aria-hidden />
               <span>{t.launchInInferYard}</span>
-            </a>
+            </button>
+          ) : (
+            deepLink && (
+              <a
+                href={deepLink}
+                onClick={(event) => {
+                  event.preventDefault();
+                  triggerLaunch(deepLink);
+                }}
+                className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+                title={t.launchInInferYardHint}
+              >
+                <Play className="size-3.5" aria-hidden />
+                <span>{t.launchInInferYard}</span>
+              </a>
+            )
           )}
         </div>
       </div>
+
+      {blockedAdvisory && showSecurityBanner && (
+        <ModelSecurityBanner advisory={blockedAdvisory} locale={locale} />
+      )}
 
       {fallbackOpen && (
         <div
@@ -382,7 +426,7 @@ export function BenchmarkLaunchBar({
         </div>
       )}
 
-      {cmdText && (
+      {!blockedAdvisory && cmdText && (
         <div className="space-y-1">
           <pre className="overflow-x-auto border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
             <code>{cmdText}</code>

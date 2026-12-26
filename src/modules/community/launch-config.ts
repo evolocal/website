@@ -3,6 +3,12 @@ import {
   type LaunchConfigRecord,
   type LaunchTuningRecord,
 } from "@/modules/community/launch-config-parse";
+import {
+  isActiveBlockAdvisory,
+  matchBlockedModelAdvisory,
+  type ModelSecurityPolicy,
+  type SecurityAdvisory,
+} from "@/modules/community/model-security";
 
 export {
   isCredentialToken,
@@ -333,11 +339,30 @@ export interface InferYardDeepLinkInput {
   engine?: string | null;
   contextSize?: number | null;
   launchConfig?: LaunchConfigRecord | null;
+  modelSourceRef?: string | null;
+  modelPublisher?: string | null;
+  artifactPublisher?: string | null;
+  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+  securityAdvisory?: SecurityAdvisory | null;
+  securityPolicy?: ModelSecurityPolicy | null;
 }
 
 export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | null {
   const artifactId = input.artifactId.trim();
   if (!artifactId) return null;
+  if (isActiveBlockAdvisory(input.securityAdvisory)) return null;
+  if (
+    matchBlockedModelAdvisory(input.securityPolicy, {
+      artifactId,
+      modelSourceRef: input.modelSourceRef,
+      modelPublisher: input.modelPublisher,
+      artifactPublisher: input.artifactPublisher,
+      modelName: input.modelTitle,
+      sources: input.sources,
+    })
+  ) {
+    return null;
+  }
 
   const params = new URLSearchParams();
   params.set("artifact_id", artifactId);

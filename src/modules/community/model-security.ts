@@ -1,0 +1,258 @@
+import { createLogger } from "@/lib/logger";
+import {
+  asNonEmptyString, asPlainObject, extractPublisherFromRepo, extractRevisionFromRef,
+  normalizeRevisionHex, normalizeSecurityRepoRef, normalizeSha256Hex, safeExternalAdvisoryUrl,
+} from "@/modules/community/model-security-ref";
+
+export {
+  extractPublisherFromRepo, normalizeSecurityRepoRef, normalizeSha256Hex, safeExternalAdvisoryUrl,
+} from "@/modules/community/model-security-ref";
+
+export type SecurityAdvisoryStatus = "active" | "revoked" | "superseded";
+export type SecurityAdvisoryAction = "block" | "warn";
+export type SecurityAdvisoryScope = "repo" | "revision" | "publisher" | "sha256" | "template_sha256";
+
+export interface SecurityAdvisoryMatch {
+  repos?: string[];
+  publishers?: string[];
+  file_sha256?: string[];
+  template_sha256?: string[];
+}
+
+export interface SecurityAdvisory {
+  id: string;
+  status: SecurityAdvisoryStatus;
+  severity: string;
+  action: SecurityAdvisoryAction;
+  scope?: SecurityAdvisoryScope;
+  platform?: string;
+  repo?: string;
+  publisher?: string;
+  revision?: string;
+  sha256?: string[];
+  template_sha256?: string[];
+  vector?: string;
+  reason_code: string;
+  summary: string;
+  evidence_urls?: string[];
+  reference_url?: string;
+  added_at?: string;
+  revoked_reason?: string;
+  match: SecurityAdvisoryMatch;
+}
+
+export interface ModelSecurityPolicy {
+  schema_version: number;
+  definition?: string;
+  policy_version: string;
+  updated_at?: string;
+  advisories: SecurityAdvisory[];
+}
+
+export interface SecurityMatchTarget {
+  artifactId?: string | null;
+  modelSourceRef?: string | null;
+  modelPublisher?: string | null;
+  artifactPublisher?: string | null;
+  modelName?: string | null;
+  revision?: string | null;
+  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+  sourceManifestSha256?: string | null;
+  artifactSha256?: string | null;
+  templateSha256?: string | null;
+}
+
+export interface RowSecurityCandidate {
+  artifactId: string;
+  meta?: {
+    title?: string;
+    model_publisher?: string;
+    artifact_publisher?: string;
+    sources?: ReadonlyArray<{ repo: string; url?: string }>;
+    securityAdvisory?: SecurityAdvisory | null;
+  };
+  securityAdvisory?: SecurityAdvisory | null;
+}
+
+const logger = createLogger("community:model-security");
+const VALID_STATUSES = new Set<string>(["active", "revoked", "superseded"]);
+const VALID_ACTIONS = new Set<string>(["block", "warn"]);
+const VALID_SCOPES = new Set<string>(["repo", "revision", "publisher", "sha256", "template_sha256"]);
+
+function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): string[] {
+  const out: string[] = [];
+  for (const src of sources) {
+    for (const item of Array.isArray(src) ? src : [src]) {
+      if (typeof item !== "string") continue;
+      const norm = fn(item);
+      if (norm) out.push(norm);
+    }
+  }
+  return [...new Set(out)];
+}
+
+function parseAdvisory(rawItem: unknown, index: number): SecurityAdvisory | null {
+  const e = asPlainObject(rawItem);
+  if (!e) { logger.warn("model_security_advisory_malformed", { index, reason: "not_an_object" }); return null; }
+  const id = asNonEmptyString(e.id);
+  const status = asNonEmptyString(e.status);
+  const rawAction = asNonEmptyString(e.action) ?? asNonEmptyString(e.severity);
+  const action = rawAction && VALID_ACTIONS.has(rawAction) ? (rawAction as SecurityAdvisoryAction) : null;
+  const severity = asNonEmptyString(e.severity) ?? action;
+  const rawScope = asNonEmptyString(e.scope);
+  const scope = rawScope && VALID_SCOPES.has(rawScope) ? (rawScope as SecurityAdvisoryScope) : undefined;
+  const summary = asNonEmptyString(e.summary);
+  const vector = asNonEmptyString(e.vector) ?? undefined;
+  const reasonCode = asNonEmptyString(e.reason_code) ?? vector ?? "security_advisory";
+  const evidenceUrls = collectMany((u) => safeExternalAdvisoryUrl(u) ?? null, e.evidence_urls);
+  const referenceUrl = safeExternalAdvisoryUrl(e.reference_url) ?? evidenceUrls[0];
+  const rawMatch = asPlainObject(e.match);
+  const repos = collectMany(normalizeSecurityRepoRef, rawMatch?.repos, e.repo);
+  const publishers = collectMany((v) => asNonEmptyString(v)?.toLowerCase() ?? null, rawMatch?.publishers, e.publisher);
+  const fileSha = collectMany(normalizeSha256Hex, rawMatch?.file_sha256, e.file_sha256, e.sha256);
+  const tmplSha = collectMany(normalizeSha256Hex, rawMatch?.template_sha256, e.template_sha256);
+  const revision = normalizeRevisionHex(asNonEmptyString(e.revision));
+  const invalidRev = scope === "revision" && (!revision || repos.length === 0);
+  if (!id || !status || !VALID_STATUSES.has(status) || !action || !severity || !summary || invalidRev || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
+    logger.warn("model_security_advisory_malformed", { index, advisory_id: id ?? undefined, reason: "invalid_fields" });
+    return null;
+  }
+  const platform = asNonEmptyString(e.platform);
+  const repo = asNonEmptyString(e.repo);
+  const publisher = asNonEmptyString(e.publisher);
+  const addedAt = asNonEmptyString(e.added_at);
+  const revokedReason = asNonEmptyString(e.revoked_reason);
+  return {
+    id, status: status as SecurityAdvisoryStatus, severity, action, reason_code: reasonCode, summary,
+    ...(scope ? { scope } : {}), ...(platform ? { platform } : {}), ...(repo ? { repo } : {}),
+    ...(publisher ? { publisher } : {}), ...(revision ? { revision } : {}),
+    ...(fileSha.length ? { sha256: fileSha } : {}), ...(tmplSha.length ? { template_sha256: tmplSha } : {}),
+    ...(vector ? { vector } : {}), ...(evidenceUrls.length ? { evidence_urls: evidenceUrls } : {}),
+    ...(referenceUrl ? { reference_url: referenceUrl } : {}), ...(addedAt ? { added_at: addedAt } : {}),
+    ...(revokedReason ? { revoked_reason: revokedReason } : {}),
+    match: {
+      ...(repos.length ? { repos } : {}), ...(publishers.length ? { publishers } : {}),
+      ...(fileSha.length ? { file_sha256: fileSha } : {}), ...(tmplSha.length ? { template_sha256: tmplSha } : {}),
+    },
+  };
+}
+
+export function parseModelSecurityPolicy(raw: unknown): ModelSecurityPolicy | null {
+  if (raw === undefined || raw === null) return null;
+  const obj = asPlainObject(raw);
+  if (!obj) {
+    logger.warn("model_security_policy_malformed", { reason: "not_an_object" });
+    return null;
+  }
+  const schemaVersion = obj.schema_version;
+  const definition = asNonEmptyString(obj.definition) ?? undefined;
+  const policyVersion = asNonEmptyString(obj.policy_version) ?? definition;
+  if (typeof schemaVersion !== "number" || !Number.isInteger(schemaVersion) || schemaVersion < 1 || !policyVersion || !Array.isArray(obj.advisories)) {
+    logger.warn("model_security_policy_malformed", { reason: "invalid_header_or_advisories" });
+    return null;
+  }
+  const advisories = obj.advisories.map(parseAdvisory).filter((item): item is SecurityAdvisory => item !== null);
+  const updatedAt = asNonEmptyString(obj.updated_at);
+  return { schema_version: schemaVersion, ...(definition ? { definition } : {}), policy_version: policyVersion, ...(updatedAt ? { updated_at: updatedAt } : {}), advisories };
+}
+
+export function isActiveBlockAdvisory(advisory: SecurityAdvisory | null | undefined): advisory is SecurityAdvisory {
+  return Boolean(advisory && advisory.status === "active" && (advisory.action === "block" || advisory.severity === "block"));
+}
+
+export function matchBlockedModelAdvisory(policy: ModelSecurityPolicy | null | undefined, target: SecurityMatchTarget): SecurityAdvisory | null {
+  if (!policy || policy.advisories.length === 0) return null;
+  const repos = new Set<string>();
+  const publishers = new Set<string>();
+  const revisions = new Set<string>();
+  const fileHashes = new Set<string>();
+  const templateHashes = new Set<string>();
+  for (const rawRef of [target.modelSourceRef, target.modelName, target.artifactId, ...(target.sources ?? []).flatMap((s) => [s.repo, s.url])]) {
+    const rev = extractRevisionFromRef(rawRef);
+    if (rev) revisions.add(rev);
+    const norm = normalizeSecurityRepoRef(rawRef);
+    if (!norm) continue;
+    repos.add(norm);
+    const pub = extractPublisherFromRepo(norm);
+    if (pub) publishers.add(pub);
+  }
+  const explicitRev = normalizeRevisionHex(target.revision);
+  if (explicitRev) revisions.add(explicitRev);
+  for (const pub of [target.modelPublisher, target.artifactPublisher]) { const c = asNonEmptyString(pub); if (c) publishers.add(c.toLowerCase()); }
+  for (const h of [target.sourceManifestSha256, target.artifactSha256]) { const n = normalizeSha256Hex(h); if (n) fileHashes.add(n); }
+  const tmpl = normalizeSha256Hex(target.templateSha256);
+  if (tmpl) templateHashes.add(tmpl);
+  if (repos.size + publishers.size + fileHashes.size + templateHashes.size === 0) return null;
+
+  for (const adv of policy.advisories) {
+    if (!isActiveBlockAdvisory(adv)) continue;
+    const { match } = adv;
+    const repoMatched = Boolean(match.repos?.some((r) => repos.has(normalizeSecurityRepoRef(r) ?? r.toLowerCase())));
+    if (adv.scope === "revision" && adv.revision) {
+      if (repoMatched && revisions.has(adv.revision.toLowerCase())) return adv;
+      continue;
+    }
+    if (repoMatched) return adv;
+    if (match.publishers?.some((p) => publishers.has(p.trim().toLowerCase()))) return adv;
+    if (match.file_sha256?.some((h) => { const n = normalizeSha256Hex(h); return n !== null && fileHashes.has(n); })) return adv;
+    if (match.template_sha256?.some((h) => { const n = normalizeSha256Hex(h); return n !== null && templateHashes.has(n); })) return adv;
+  }
+  return null;
+}
+
+export function isBlockedBySecurityPolicy(policy: ModelSecurityPolicy | null | undefined, target: SecurityMatchTarget): boolean {
+  return matchBlockedModelAdvisory(policy, target) !== null;
+}
+
+export function matchBlockedRowAdvisory(row: RowSecurityCandidate, policy?: ModelSecurityPolicy | null): SecurityAdvisory | null {
+  if (isActiveBlockAdvisory(row.securityAdvisory)) return row.securityAdvisory;
+  if (isActiveBlockAdvisory(row.meta?.securityAdvisory)) return row.meta.securityAdvisory;
+  return matchBlockedModelAdvisory(policy, {
+    artifactId: row.artifactId, modelName: row.meta?.title,
+    modelPublisher: row.meta?.model_publisher, artifactPublisher: row.meta?.artifact_publisher, sources: row.meta?.sources,
+  });
+}
+
+export function hasSecurityOverrideFlag(raw: unknown, depth = 0): boolean {
+  if (depth > 5 || raw === null || raw === undefined || typeof raw !== "object") return false;
+  if (Array.isArray(raw)) return raw.some((item) => hasSecurityOverrideFlag(item, depth + 1));
+  const obj = raw as Record<string, unknown>;
+  if (obj.security_override === true) return true;
+  const nested = asPlainObject(obj.security);
+  if (nested && (nested.override === true || nested.security_override === true)) return true;
+  return Object.values(obj).some((v) => Boolean(v && typeof v === "object" && hasSecurityOverrideFlag(v, depth + 1)));
+}
+
+export function findBlockedQueryAdvisory(
+  query: string,
+  policy: ModelSecurityPolicy | null | undefined,
+  blockedRows: ReadonlyArray<{ row: RowSecurityCandidate; advisory: SecurityAdvisory }> = [],
+): SecurityAdvisory | null {
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const queryLower = trimmed.toLowerCase();
+  const direct = matchBlockedModelAdvisory(policy, {
+    modelSourceRef: trimmed, modelName: trimmed, modelPublisher: trimmed, artifactId: trimmed, artifactSha256: trimmed, templateSha256: trimmed,
+  });
+  if (direct) return direct;
+  const byId = policy?.advisories.find((a) => isActiveBlockAdvisory(a) && a.id.toLowerCase() === queryLower);
+  if (byId) return byId;
+  if (queryLower.length >= 4 && policy) {
+    const byRepoPart = policy.advisories.find((a) => {
+      if (!isActiveBlockAdvisory(a)) return false;
+      return Boolean(a.match.repos?.some((r) => {
+        const norm = normalizeSecurityRepoRef(r) ?? r.toLowerCase();
+        const slash = norm.indexOf("/");
+        const owner = slash > 0 ? norm.slice(0, slash) : "";
+        const repoName = slash > 0 ? norm.slice(slash + 1) : norm;
+        if (owner === queryLower || repoName === queryLower) return true;
+        return queryLower.includes("/") && norm.includes(queryLower);
+      }));
+    });
+    if (byRepoPart) return byRepoPart;
+  }
+  return blockedRows.find(({ row, advisory }) =>
+    isActiveBlockAdvisory(advisory) &&
+    (row.artifactId.toLowerCase() === queryLower || row.meta?.title?.toLowerCase() === queryLower || advisory.id.toLowerCase() === queryLower),
+  )?.advisory ?? null;
+}

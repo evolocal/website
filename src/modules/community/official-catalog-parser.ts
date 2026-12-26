@@ -11,6 +11,12 @@ import {
   parseLaunchConfig,
   type LaunchConfigRecord,
 } from "@/modules/community/launch-config";
+import {
+  matchBlockedModelAdvisory,
+  parseModelSecurityPolicy,
+  type ModelSecurityPolicy,
+  type SecurityAdvisory,
+} from "@/modules/community/model-security";
 import { parseCategoryScores, type CategoryScoresRecord } from "@/modules/community/os-ops";
 import { SVG_SUITE } from "@/modules/community/suites";
 
@@ -18,6 +24,7 @@ export interface OfficialCatalogData {
   benchmarks: OfficialBenchmarkEntry[];
   artifactMeta: Record<string, CatalogArtifactMeta>;
   sha256?: string | null;
+  securityPolicy: ModelSecurityPolicy | null;
 }
 
 export interface CatalogArtifactMeta {
@@ -27,6 +34,7 @@ export interface CatalogArtifactMeta {
   artifact_publisher: string;
   base_model?: string;
   sources: ModelHostLink[];
+  securityAdvisory?: SecurityAdvisory;
 }
 
 export interface OfficialBenchmarkEntry {
@@ -137,7 +145,10 @@ export function asCatalogRecord(value: unknown): Record<string, unknown> | null 
     : null;
 }
 
-function indexArtifacts(catalogObj: unknown): Map<string, CatalogArtifactMeta> {
+function indexArtifacts(
+  catalogObj: unknown,
+  securityPolicy: ModelSecurityPolicy | null = null,
+): Map<string, CatalogArtifactMeta> {
   const meta = new Map<string, CatalogArtifactMeta>();
   const catalog = asCatalogRecord(catalogObj);
   if (!catalog || !Array.isArray(catalog.models)) return meta;
@@ -153,13 +164,23 @@ function indexArtifacts(catalogObj: unknown): Map<string, CatalogArtifactMeta> {
       if (!art) continue;
       const id = asNonEmptyString(art.id);
       if (!id) continue;
+      const artifactPublisher = asNonEmptyString(art.publisher);
+      const sources = extractModelSources(art.sources);
+      const securityAdvisory = matchBlockedModelAdvisory(securityPolicy, {
+        artifactId: id,
+        modelName: title || id,
+        modelPublisher,
+        artifactPublisher,
+        sources,
+      });
       meta.set(id, {
         title: title || id,
         quantization: asNonEmptyString(art.quantization),
         model_publisher: modelPublisher,
-        artifact_publisher: asNonEmptyString(art.publisher),
+        artifact_publisher: artifactPublisher,
         ...(baseModel ? { base_model: baseModel } : {}),
-        sources: extractModelSources(art.sources),
+        sources,
+        ...(securityAdvisory ? { securityAdvisory } : {}),
       });
     }
   }
@@ -169,13 +190,15 @@ function indexArtifacts(catalogObj: unknown): Map<string, CatalogArtifactMeta> {
 export function parseOfficialCatalogMeta(raw: unknown): Record<string, CatalogArtifactMeta> {
   const doc = asCatalogRecord(raw);
   if (!doc) return {};
-  return Object.fromEntries(indexArtifacts(doc.catalog));
+  const securityPolicy = parseModelSecurityPolicy(doc.security);
+  return Object.fromEntries(indexArtifacts(doc.catalog, securityPolicy));
 }
 
-export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry[] {
-  const doc = asCatalogRecord(raw);
-  if (!doc) return [];
-  const artifactMeta = indexArtifacts(doc.catalog);
+function parseCatalogBundleWithPolicy(
+  doc: Record<string, unknown>,
+  artifactMeta: Map<string, CatalogArtifactMeta>,
+  securityPolicy: ModelSecurityPolicy | null,
+): OfficialBenchmarkEntry[] {
   const evidence = asCatalogRecord(doc.evidence);
   if (!evidence) return [];
 
@@ -189,6 +212,16 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
       artifact_publisher: "",
       sources: [],
     };
+    const blockedAdvisory =
+      info.securityAdvisory ??
+      matchBlockedModelAdvisory(securityPolicy, {
+        artifactId,
+        modelName: info.title,
+        modelPublisher: info.model_publisher,
+        artifactPublisher: info.artifact_publisher,
+        sources: info.sources,
+      });
+    if (blockedAdvisory) continue;
     rawList.forEach((rawItem, idx) => {
       const item = asCatalogRecord(rawItem) as RawEvidenceEntry | null;
       if (!item) return;
@@ -275,9 +308,26 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
   });
 }
 
+export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry[] {
+  const doc = asCatalogRecord(raw);
+  if (!doc) return [];
+  const securityPolicy = parseModelSecurityPolicy(doc.security);
+  const artifactMeta = indexArtifacts(doc.catalog, securityPolicy);
+  return parseCatalogBundleWithPolicy(doc, artifactMeta, securityPolicy);
+}
+
 export function parseOfficialCatalogData(data: unknown): OfficialCatalogData {
+  const doc = asCatalogRecord(data);
+  if (!doc) {
+    return { benchmarks: [], artifactMeta: {}, securityPolicy: null };
+  }
+  const securityPolicy = parseModelSecurityPolicy(doc.security);
+  const indexed = indexArtifacts(doc.catalog, securityPolicy);
   return {
-    benchmarks: parseOfficialCatalogBundle(data).filter((row) => row.suite !== SVG_SUITE),
-    artifactMeta: parseOfficialCatalogMeta(data),
+    benchmarks: parseCatalogBundleWithPolicy(doc, indexed, securityPolicy).filter(
+      (row) => row.suite !== SVG_SUITE,
+    ),
+    artifactMeta: Object.fromEntries(indexed),
+    securityPolicy,
   };
 }

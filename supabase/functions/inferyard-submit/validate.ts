@@ -26,6 +26,7 @@ import {
   type LaunchTuningMode,
   type LaunchTuningSource,
 } from "./launch-config.ts";
+import { hasSecurityOverride } from "./security.ts";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
 
 export {
@@ -268,6 +269,9 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     throw new Error("invalid_json_object");
   }
   const obj = raw as Record<string, unknown>;
+  if (hasSecurityOverride(obj)) {
+    throw new Error("security_override_not_allowed");
+  }
   if (obj.schema_version !== "community-submission.v1") {
     throw new Error("unsupported_schema_version");
   }

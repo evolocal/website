@@ -19,6 +19,7 @@ export {
 
 export {
   parseOfficialCatalogBundle,
+  parseOfficialCatalogData,
   parseOfficialCatalogMeta,
   type CatalogArtifactMeta,
   type OfficialBenchmarkEntry,
@@ -143,7 +144,7 @@ export async function fetchOfficialCatalogData(options?: {
   ).trim();
   const strict = Boolean(options?.strict);
   if (url === "off" || url === "disabled") {
-    return { benchmarks: [], artifactMeta: {}, sha256: null };
+    return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
   }
   if (!url) {
     if (strict) {
@@ -151,7 +152,7 @@ export async function fetchOfficialCatalogData(options?: {
         "Official catalog URL is empty while strict mode is enabled. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.",
       );
     }
-    return { benchmarks: [], artifactMeta: {}, sha256: null };
+    return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
   }
   const logUrl = safeUrlForLog(url);
   const fetchFn = options?.fetchImpl ?? fetch;
@@ -181,7 +182,7 @@ export async function fetchOfficialCatalogData(options?: {
           `Official catalog fetch failed (HTTP ${res.status}) for ${logUrl}. Set ALLOW_EMPTY_OFFICIAL_CATALOG=1 to override.`,
         );
       }
-      return { benchmarks: [], artifactMeta: {}, sha256: null };
+      return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
     }
     const rawBytes = new Uint8Array(await res.arrayBuffer());
     const parsed = JSON.parse(new TextDecoder().decode(rawBytes)) as unknown;
@@ -197,7 +198,7 @@ export async function fetchOfficialCatalogData(options?: {
         error: serializeError(shapeErr),
       });
       if (strict) throw shapeErr;
-      return { benchmarks: [], artifactMeta: {}, sha256: null };
+      return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
     }
     const sha256 = sha256HexSync(rawBytes);
     const catalogData = parseOfficialCatalogData(parsed);
@@ -233,7 +234,7 @@ export async function fetchOfficialCatalogData(options?: {
         { cause: err },
       );
     }
-    return { benchmarks: [], artifactMeta: {}, sha256: null };
+    return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
   } finally {
     clearTimeout(timer);
   }
@@ -272,7 +273,7 @@ export async function fetchOfficialCatalogBrowser(options?: {
       });
       return null;
     }
-    const { benchmarks, artifactMeta } = parseOfficialCatalogData(await res.json());
+    const { benchmarks, artifactMeta, securityPolicy } = parseOfficialCatalogData(await res.json());
     if (benchmarks.length === 0) {
       logger.warn("official_catalog_fetch_failed", {
         url: logUrl,
@@ -283,7 +284,7 @@ export async function fetchOfficialCatalogBrowser(options?: {
       });
       return null;
     }
-    return { benchmarks, artifactMeta };
+    return { benchmarks, artifactMeta, securityPolicy };
   } catch (err) {
     logger.warn("official_catalog_fetch_failed", {
       url: logUrl,

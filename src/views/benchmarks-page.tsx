@@ -44,6 +44,7 @@ export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?:
     benchmarks: officialBenchmarks,
     artifactMeta,
     sha256: officialCatalogSha256,
+    securityPolicy,
   } = await fetchOfficialCatalogData({ strict: strictCatalog });
   const site = getSiteMeta(locale);
   const pageUrl = `${SITE_URL}${localizePath("/benchmarks", locale)}`;
@@ -103,6 +104,7 @@ export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?:
         officialBenchmarks={officialBenchmarks}
         artifactMeta={artifactMeta}
         officialCatalogSha256={officialCatalogSha256}
+        securityPolicy={securityPolicy}
         locale={locale}
       />
     </section>

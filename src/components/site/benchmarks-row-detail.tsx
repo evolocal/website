@@ -4,6 +4,7 @@ import {
   BaseModelOriginInline,
   ModelOrgLogo,
 } from "@/components/site/benchmarks-model-cells";
+import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -15,6 +16,10 @@ import {
 } from "@/modules/community/benchmark-rows";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { resolveModelPublishingIdentity } from "@/modules/community/model-org-logos";
+import {
+  matchBlockedRowAdvisory,
+  type ModelSecurityPolicy,
+} from "@/modules/community/model-security";
 import type { CategoryScoreDisplay, CategoryScoresDisplayMap } from "@/modules/community/os-ops";
 
 const KNOWN_CATEGORY_ORDER = [
@@ -102,15 +107,18 @@ export function BenchmarkRowDetail({
   kind,
   mode = "full",
   locale = DEFAULT_LOCALE,
+  securityPolicy,
 }: {
   row: BenchmarkRow;
   kind: BenchmarkTab;
   mode?: "full" | "incremental";
   locale?: Locale;
+  securityPolicy?: ModelSecurityPolicy | null;
 }) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.rowDetail;
   const incremental = mode === "incremental";
+  const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
 
   const conditions: FactItemData[] = [];
 
@@ -284,6 +292,9 @@ export function BenchmarkRowDetail({
 
   return (
     <div className="@container space-y-rel-cluster">
+      {blockedAdvisory && (
+        <ModelSecurityBanner advisory={blockedAdvisory} locale={locale} />
+      )}
       <div>
         <p className="token-label text-ink-3">{t.conditionsHeading}</p>
         <FactGrid
@@ -331,7 +342,13 @@ export function BenchmarkRowDetail({
         </div>
       )}
 
-      <BenchmarkLaunchBar row={row} kind={kind} locale={locale} />
+      <BenchmarkLaunchBar
+        row={row}
+        kind={kind}
+        locale={locale}
+        securityPolicy={securityPolicy}
+        showSecurityBanner={!blockedAdvisory}
+      />
 
       <p className="border-t border-rule pt-rel-group text-xs leading-relaxed text-pretty text-ink-3">
         {t.summaryBoundaryNote}
