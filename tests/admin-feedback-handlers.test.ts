@@ -1082,4 +1082,202 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(pgNoToken.getUpdateCalls()).toBe(0);
     expect(noTokenRow.github_issue_repo).toBeNull();
   });
+
+  it("blocks TOCTOU manual issue link overwrite when another isolate claims creation after read, while preserving normal manual link/unlink/reply", async () => {
+    type Filter = { op: "eq" | "is"; column: string; value: unknown };
+
+    const createRaceDb = (row: FeedbackTicketRow, onAfterFirstSelect?: () => Promise<void>) => {
+      let selectCount = 0;
+      const matchesFilters = (filters: Filter[]) =>
+        filters.every(({ op, column, value }) => {
+          const actual = (row as unknown as Record<string, unknown>)[column];
+          return op === "is" ? actual === value : value !== null && actual === value;
+        });
+
+      const makeChain = (mode: "select" | "update", patch?: Record<string, unknown>) => {
+        const filters: Filter[] = [];
+        let executed = false;
+        const run = (): { data: FeedbackTicketRow | null; error: null } => {
+          if (executed) return { data: null, error: null };
+          executed = true;
+          if (mode === "select") {
+            return { data: matchesFilters(filters) ? { ...row } : null, error: null };
+          }
+          if (!matchesFilters(filters)) {
+            return { data: null, error: null };
+          }
+          Object.assign(row, patch);
+          return { data: { ...row }, error: null };
+        };
+
+        const chain = {
+          eq(column: string, value: unknown) {
+            filters.push({ op: "eq", column, value });
+            return chain;
+          },
+          is(column: string, value: unknown) {
+            filters.push({ op: "is", column, value });
+            return chain;
+          },
+          select() {
+            return chain;
+          },
+          async maybeSingle() {
+            const res = run();
+            if (mode === "select") {
+              selectCount += 1;
+              if (selectCount === 1 && onAfterFirstSelect) {
+                await onAfterFirstSelect();
+              }
+            }
+            return res;
+          },
+          async single() {
+            const res = run();
+            if (mode === "select") {
+              selectCount += 1;
+              if (selectCount === 1 && onAfterFirstSelect) {
+                await onAfterFirstSelect();
+              }
+            }
+            return res;
+          },
+        };
+        return chain;
+      };
+
+      return {
+        from(table: string) {
+          if (table === "user_profiles") {
+            return {
+              select: () => ({
+                in: async () => ({
+                  data: [{ user_id: row.user_id, github_login: "alice", avatar_url: "" }],
+                  error: null,
+                }),
+              }),
+            };
+          }
+          if (table === "feedback_tickets") {
+            return {
+              select: () => makeChain("select"),
+              update: (patch: Record<string, unknown>) => makeChain("update", patch),
+            };
+          }
+          throw new Error(`unexpected table ${table}`);
+        },
+        rpc: async () => ({ data: null, error: null }),
+      };
+    };
+
+    vi.resetModules();
+    const isolateA = await import("../supabase/functions/admin-api/handlers-feedback");
+    vi.resetModules();
+    const isolateB = await import("../supabase/functions/admin-api/handlers-feedback");
+
+    // 1. Admin A reads unlinked ticket; before A executes UPDATE, Admin B claims & starts GitHub POST.
+    //    A's CAS UPDATE must return 409 and NOT overwrite B's claim; B must persist #505 with 200.
+    const raceRow: FeedbackTicketRow = { ...makeTicket({ id: 505 }) };
+    let posts = 0;
+    let ghStartedResolve!: () => void;
+    const ghStarted = new Promise<void>((resolve) => {
+      ghStartedResolve = resolve;
+    });
+    let allowGhFinish!: () => void;
+    const ghFinishGate = new Promise<void>((resolve) => {
+      allowGhFinish = resolve;
+    });
+    const dbB = createRaceDb(raceRow);
+    let createPromise!: ReturnType<typeof isolateB.handleFeedbackAction>;
+
+    const dbA = createRaceDb(raceRow, async () => {
+      createPromise = isolateB.handleFeedbackAction(
+        dbB,
+        { githubLogin: "admin-b" },
+        "feedback.create_github_issue",
+        { id: 505, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () => {
+          posts += 1;
+          ghStartedResolve();
+          await ghFinishGate;
+          return new Response(
+            JSON.stringify({ number: 505, html_url: "https://github.com/evolocal/inferyard/issues/505" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          );
+        },
+      );
+      await ghStarted;
+    });
+
+    const manualRes = await isolateA.handleFeedbackAction(
+      dbA,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 505, githubIssueUrl: "https://github.com/evolocal/inferyard/issues/99" },
+      {},
+    );
+    allowGhFinish();
+    const createRes = await createPromise;
+
+    expect(posts).toBe(1);
+    expect(manualRes?.status).toBe(409);
+    expect(manualRes?.body).toMatchObject({ conflict: true });
+    expect(createRes?.status).toBe(200);
+    expect(createRes?.body).toMatchObject({
+      ok: true,
+      created: true,
+      ticket: { github_issue_number: 505, github_issue_url: "https://github.com/evolocal/inferyard/issues/505" },
+    });
+    expect(raceRow.github_issue_number).toBe(505);
+
+    // 2. Normal manual link, relink, unlink, and status/reply-only update all keep working.
+    const normalRow: FeedbackTicketRow = { ...makeTicket({ id: 506 }) };
+    const normalDb = createRaceDb(normalRow);
+
+    const linked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "https://github.com/evolocal/inferyard/issues/77" },
+      {},
+    );
+    expect(linked?.status).toBe(200);
+    expect(normalRow.github_issue_number).toBe(77);
+    expect(normalRow.github_issue_repo).toBe("evolocal/inferyard");
+
+    const relinked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "https://github.com/evolocal/website/issues/78" },
+      {},
+    );
+    expect(relinked?.status).toBe(200);
+    expect(normalRow.github_issue_number).toBe(78);
+    expect(normalRow.github_issue_repo).toBe("evolocal/website");
+
+    const unlinked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "" },
+      {},
+    );
+    expect(unlinked?.status).toBe(200);
+    expect(normalRow.github_issue_url).toBeNull();
+    expect(normalRow.github_issue_repo).toBeNull();
+    expect(normalRow.github_issue_number).toBeNull();
+
+    const statusOnly = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, status: "resolved", adminReply: "已处理" },
+      {},
+    );
+    expect(statusOnly?.status).toBe(200);
+    expect(normalRow.status).toBe("resolved");
+    expect(normalRow.admin_reply).toBe("已处理");
+  });
 });

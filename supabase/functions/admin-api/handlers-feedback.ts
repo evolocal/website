@@ -428,8 +428,33 @@ export async function handleFeedbackAction(
         patch.github_issue_url = input.githubIssue?.url ?? null;
       }
 
-      const { data: updated, error: updateErr } = await ticketsTable(db).update(patch).eq("id", input.id).select("*").single();
+      let updateQuery = ticketsTable(db).update(patch).eq("id", input.id);
+      const casIssueFields = input.hasGitHubIssueUrl && typeof updateQuery.is === "function";
+      if (casIssueFields) {
+        updateQuery =
+          loaded.row.github_issue_url === null
+            ? updateQuery.is!("github_issue_url", null)
+            : updateQuery.eq("github_issue_url", loaded.row.github_issue_url);
+        updateQuery =
+          loaded.row.github_issue_repo === null
+            ? updateQuery.is!("github_issue_repo", null)
+            : updateQuery.eq("github_issue_repo", loaded.row.github_issue_repo);
+      }
+      const selectedQuery = updateQuery.select("*");
+      const { data: updated, error: updateErr } =
+        casIssueFields && typeof selectedQuery.maybeSingle === "function"
+          ? await selectedQuery.maybeSingle()
+          : await selectedQuery.single();
       if (updateErr) return fail(updateErr.message, 500);
+      if (!updated) {
+        return {
+          status: 409,
+          body: {
+            error: "该反馈的 GitHub Issue 状态已变更（可能正在自动创建或已关联其他 Issue），请刷新后重试。",
+            conflict: true,
+          },
+        };
+      }
       const [ticket] = await hydrateSubmitters(db, [updated as FeedbackTicketRow]);
       return ok({ ticket, message: "已保存。" });
     }
