@@ -54,6 +54,7 @@ const ALWAYS_HTTPS = new Set([
   "news.ycombinator.com",
   "youtube.com",
   "www.youtube.com",
+  "m.youtube.com",
   "youtu.be",
   "medium.com",
   "reddit.com",
@@ -79,15 +80,18 @@ export function isHttpUrl(value: string): boolean {
 
 export function tokenize(text: string): string[] {
   const tokens: string[] = [];
-  for (const match of text.normalize("NFKC").matchAll(CJK_RUN)) {
+  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
     const run = match[0];
     if (match[1] === undefined) {
-      const word = run.toLowerCase();
-      if (word.length >= 2) tokens.push(word);
-    } else if (run.length === 1) {
-      if (!STOP_SINGLE_CHARS.has(run)) tokens.push(run);
+      if (Array.from(run).length >= 2) tokens.push(run);
     } else {
-      for (let i = 0; i < run.length - 1; i++) tokens.push(run.slice(i, i + 2));
+      const chars = Array.from(run);
+      if (chars.length === 1) {
+        const ch = chars[0]!;
+        if (!STOP_SINGLE_CHARS.has(ch)) tokens.push(ch);
+      } else {
+        for (let i = 0; i < chars.length - 1; i++) tokens.push(`${chars[i]}${chars[i + 1]}`);
+      }
     }
   }
   return tokens;
@@ -123,11 +127,11 @@ export function canonicalizeUrl(input: string): string {
 
   if (host === "youtu.be") {
     const id = url.pathname.slice(1).split("/")[0];
-    return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : trimmed;
+    if (id) return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   }
   if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
     const id = url.searchParams.get("v");
-    return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : trimmed;
+    if (id) return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   }
   if (host === "arxiv.org") {
     const match = url.pathname.match(/^\/(?:abs|pdf)\/((?:[a-z-]+\/)?\d+\.\d+)(?:v\d+)?/i);
@@ -137,7 +141,8 @@ export function canonicalizeUrl(input: string): string {
   const kept: Array<[string, string]> = [];
   url.searchParams.sort();
   for (const [name, value] of url.searchParams) {
-    if (!name.startsWith("utm_") && !TRACKING_PARAMS.has(name.toLowerCase())) {
+    const lower = name.toLowerCase();
+    if (!lower.startsWith("utm_") && !TRACKING_PARAMS.has(lower)) {
       kept.push([name, value]);
     }
   }
@@ -156,6 +161,42 @@ export async function sha1Hex(value: string): Promise<string> {
 
 function addError(errors: FieldErrors, key: string, msg: string) {
   (errors[key] ??= []).push(msg);
+}
+
+function parseOptionalBoolean(
+  value: unknown,
+  defaultValue: boolean,
+  errors: FieldErrors,
+  field: string,
+): boolean {
+  if (value === undefined) return defaultValue;
+  if (typeof value !== "boolean") {
+    addError(errors, field, "必须为布尔值");
+    return defaultValue;
+  }
+  return value;
+}
+
+export async function executeMutationReturningCount(
+  query: unknown,
+  selectColumn = "id",
+): Promise<{ count: number; error: { message: string; code?: string } | null }> {
+  const chain = query as {
+    select?: (
+      columns: string,
+    ) => PromiseLike<{ data?: unknown; error: { message: string; code?: string } | null }>;
+  };
+  const res =
+    typeof chain?.select === "function"
+      ? await chain.select(selectColumn)
+      : await (query as PromiseLike<{
+          data?: unknown;
+          error: { message: string; code?: string } | null;
+        }>);
+  if (res.error) return { count: 0, error: res.error };
+  if (Array.isArray(res.data)) return { count: res.data.length, error: null };
+  if (res.data === null || res.data === undefined) return { count: 0, error: null };
+  return { count: 1, error: null };
 }
 
 function asTrimmedString(value: unknown): string {
@@ -196,7 +237,7 @@ export function validateFeedItemEdit(raw: unknown): ValidationResult<ValidFeedIt
   const itemType = asTrimmedString(obj.itemType);
   if (!FEED_ITEM_TYPES.has(itemType)) addError(errors, "itemType", "内容类型不合法");
 
-  const isFeatured = Boolean(obj.isFeatured);
+  const isFeatured = parseOptionalBoolean(obj.isFeatured, false, errors, "isFeatured");
 
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
@@ -252,8 +293,31 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
   const category = asTrimmedString(obj.category);
   if (!TOOL_CATEGORY_IDS.has(category)) addError(errors, "category", "分类不合法");
 
-  const platforms = [...new Set(asStringArray(obj.platforms).filter((p) => PLATFORMS.has(p)))];
-  if (platforms.length < 1) addError(errors, "platforms", "至少选择一个运行平台");
+  let platforms: string[] = [];
+  if (!Array.isArray(obj.platforms)) {
+    addError(errors, "platforms", "至少选择一个运行平台");
+  } else {
+    const validPlatforms: string[] = [];
+    const invalidPlatforms: string[] = [];
+    for (const item of obj.platforms) {
+      if (typeof item !== "string") {
+        invalidPlatforms.push(String(item));
+        continue;
+      }
+      const trimmed = item.trim();
+      if (!PLATFORMS.has(trimmed)) {
+        invalidPlatforms.push(trimmed || "(empty)");
+        continue;
+      }
+      validPlatforms.push(trimmed);
+    }
+    if (invalidPlatforms.length > 0) {
+      addError(errors, "platforms", `包含不支持的运行平台：${invalidPlatforms.join(", ")}`);
+    } else {
+      platforms = [...new Set(validPlatforms)];
+      if (platforms.length < 1) addError(errors, "platforms", "至少选择一个运行平台");
+    }
+  }
 
   const license = asTrimmedString(obj.license);
   if (license.length < 1 || license.length > 40) addError(errors, "license", "许可证需 1～40 字");
@@ -276,6 +340,10 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
   const docsUrl = asOptionalString(obj.docsUrl);
   if (docsUrl && !isHttpUrl(docsUrl)) addError(errors, "docsUrl", "文档必须是 http 或 https 链接");
 
+  const isOpenSource = parseOptionalBoolean(obj.isOpenSource, false, errors, "isOpenSource");
+  const featured = parseOptionalBoolean(obj.featured, false, errors, "featured");
+  const published = parseOptionalBoolean(obj.published, true, errors, "published");
+
   if (Object.keys(errors).length > 0) {
     return { ok: false, error: "请检查标出的字段", fieldErrors: errors };
   }
@@ -292,15 +360,15 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
       category,
       platforms,
       license,
-      isOpenSource: Boolean(obj.isOpenSource),
+      isOpenSource,
       pricing,
       hardware,
       hardwareNote,
       websiteUrl,
       repoUrl,
       docsUrl,
-      featured: Boolean(obj.featured),
-      published: obj.published === undefined ? true : Boolean(obj.published),
+      featured,
+      published,
     },
   };
 }
@@ -346,13 +414,21 @@ export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceI
 
   let minScore: number | null = null;
   if (obj.minScore !== undefined && obj.minScore !== null && obj.minScore !== "") {
-    const parsed = Number(obj.minScore);
+    let parsed = Number.NaN;
+    if (typeof obj.minScore === "number") {
+      parsed = obj.minScore;
+    } else if (typeof obj.minScore === "string" && /^\d+$/.test(obj.minScore)) {
+      parsed = Number(obj.minScore);
+    }
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 20) {
       addError(errors, "minScore", "最低分数阈值需为 0～20 的整数");
     } else {
       minScore = parsed;
     }
   }
+
+  const autoApprove = parseOptionalBoolean(obj.autoApprove, false, errors, "autoApprove");
+  const enabled = parseOptionalBoolean(obj.enabled, true, errors, "enabled");
 
   const note = asOptionalString(obj.note);
   if (note && note.length > 200) addError(errors, "note", "备注不超过 200 字");
@@ -370,8 +446,8 @@ export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceI
       query,
       homeUrl,
       trust,
-      autoApprove: Boolean(obj.autoApprove),
-      enabled: obj.enabled === undefined ? true : Boolean(obj.enabled),
+      autoApprove,
+      enabled,
       minScore,
       note,
     },

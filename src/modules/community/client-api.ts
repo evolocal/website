@@ -60,13 +60,28 @@ export async function getBrowserSession(): Promise<Session | null> {
   return data.session;
 }
 
+function isMissingRpcError(err: unknown, status?: number): boolean {
+  if (status === 404) return true;
+  if (!err || typeof err !== "object") return false;
+  const record = err as { code?: unknown; status?: unknown; message?: unknown };
+  if (record.status === 404) return true;
+  const code = typeof record.code === "string" ? record.code.trim().toUpperCase() : "";
+  if (code === "PGRST202" || code === "42883") return true;
+  const message = typeof record.message === "string" ? record.message : "";
+  return /could not find the function|function .* does not exist|\bPGRST202\b|\b42883\b/i.test(message);
+}
+
 export async function ensureAndFetchMyProfile(
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<UserProfileRecord | null> {
   const client = requireClient(locale);
   const rpcRes = await client.rpc("ensure_my_profile");
-  if (!rpcRes.error && rpcRes.data) {
-    return rpcRes.data as UserProfileRecord;
+  if (!rpcRes.error) {
+    if (rpcRes.data) {
+      return rpcRes.data as UserProfileRecord;
+    }
+  } else if (!isMissingRpcError(rpcRes.error, (rpcRes as { status?: number }).status)) {
+    throw new Error(rpcRes.error.message || "Failed to load profile");
   }
   const { data, error } = await client
     .from("user_profiles")

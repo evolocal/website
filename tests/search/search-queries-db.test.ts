@@ -487,4 +487,52 @@ describe("PostgreSQL 工具搜索回归测试", () => {
     },
     30_000,
   );
+
+  it(
+    "扩展平面汉字不产生替换字符误匹配，且特殊大小写折叠字符不会触发 Postgres tsquery 报错",
+    async () => {
+      await db.insert(schema.tools).values([
+        toolRow({
+          slug: "astral-a",
+          name: "𠮷野推理",
+          category: "inference",
+          tagline: "使用 𠮷野 本地模型",
+          summary: "测试扩展汉字 𠮷野 与 𠮷𠀀 的全文检索行为。",
+        }),
+        toolRow({
+          slug: "astral-b",
+          name: "𪚥田工具",
+          category: "inference",
+          tagline: "另一个不相关的扩展汉字 𪚥田",
+          summary: "完全不包含目标词，只包含两个其他扩展汉字 𪚥𪛕。",
+        }),
+      ]);
+
+      const stored = await db
+        .select({
+          slug: schema.tools.slug,
+          searchTitle: schema.tools.searchTitle,
+          searchBody: schema.tools.searchBody,
+        })
+        .from(schema.tools);
+      for (const row of stored) {
+        expect(row.searchTitle).not.toContain("\uFFFD");
+        expect(row.searchBody).not.toContain("\uFFFD");
+      }
+
+      const astralMatches = await searchTools(db, requireParsedQuery("𠮷𠀀"), 10);
+      expect(astralMatches.map((item) => item.slug)).toEqual(["astral-a"]);
+
+      const astralPairMatches = await searchTools(db, requireParsedQuery("𠮷野"), 10);
+      expect(astralPairMatches.map((item) => item.slug)).toEqual(["astral-a"]);
+
+      for (const tricky of ["aİb", "İstanbul", "aßb"]) {
+        const parsed = parseQuery(tricky);
+        if (parsed) {
+          await expect(searchTools(db, parsed, 5)).resolves.toEqual([]);
+        }
+      }
+    },
+    30_000,
+  );
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { scoreBlogRecord } from "@/modules/blog/store";
 import { parseQuery } from "@/modules/search/relevance";
@@ -81,6 +81,126 @@ describe("查询分词分组", () => {
     expect(parsed?.tokens).toEqual(["vllm", "部署"]);
     expect(parsed?.groups).toEqual([["vllm"], ["部署"]]);
     expect(parseQuery("   ")).toBeNull();
+  });
+
+  it("按 Unicode 码点切分扩展平面汉字，不产生孤立代理项，也不在大小写折叠后混入组合音标", () => {
+    const loneSurrogateRe = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    expect(tokenize("𠮷")).toEqual(["𠮷"]);
+    expect(tokenize("𠮷野")).toEqual(["𠮷野"]);
+    expect(tokenize("𠮷𠀀")).toEqual(["𠮷𠀀"]);
+    expect(tokenize("𠮷野推理")).toEqual(["𠮷野", "野推", "推理"]);
+
+    for (const sample of ["𠮷", "𠮷野", "𠮷𠀀", "𠮷野推理", "𪚥𪛕"]) {
+      const tokens = tokenize(sample);
+      expect(tokens.length).toBeGreaterThan(0);
+      for (const token of tokens) {
+        expect(loneSurrogateRe.test(token), `lone surrogate in ${sample}`).toBe(false);
+      }
+    }
+
+    const unrelatedScore = scoreSearchRecord(
+      { searchTitle: toSearchField("𪚥田工具"), searchBody: toSearchField("包含 𪚥𪛕 的工具") },
+      queryTokenGroups("𠮷𠀀"),
+    );
+    expect(unrelatedScore).toBe(0);
+
+    // U+0130 (İ) folds to i + combining dot above (\u0307); tokens must stay pure letters/digits.
+    for (const token of [...tokenize("aİb"), ...tokenize("İstanbul")]) {
+      expect(/[\p{M}]/u.test(token)).toBe(false);
+    }
+  });
+});
+
+describe("queries.ts listTools 与 getToolFacets 边界防护", () => {
+  it("listTools 在非空但不可分词查询时返回空结果，getToolFacets 忽略非法或原型键而不产生 NaN", async () => {
+    vi.resetModules();
+    let dbSelectCalls = 0;
+    const mockToolRows = [
+      {
+        category: "inference",
+        platforms: ["macos", "unexpected_os"],
+        pricing: "open",
+        hardware: "gpu",
+        isOpenSource: true,
+      },
+      {
+        category: "toString",
+        platforms: ["linux", "toString"],
+        pricing: "unexpected_tier",
+        hardware: "unexpected_hw",
+        isOpenSource: false,
+      },
+      {
+        category: "constructor",
+        platforms: ["docker"],
+        pricing: "free",
+        hardware: "cpu",
+        isOpenSource: false,
+      },
+      {
+        category: "__proto__",
+        platforms: ["web"],
+        pricing: "paid",
+        hardware: "none",
+        isOpenSource: false,
+      },
+    ];
+
+    vi.doMock("next/cache", () => ({
+      cacheLife: () => {},
+      cacheTag: () => {},
+    }));
+    vi.doMock("@/db", async () => {
+      const actual = await vi.importActual<typeof import("@/db")>("@/db");
+      return {
+        ...actual,
+        getDatabase: () => ({
+          select: () => {
+            dbSelectCalls += 1;
+            const chain = {
+              from: () => chain,
+              where: async () => mockToolRows,
+            };
+            return chain;
+          },
+        }),
+      };
+    });
+
+    try {
+      const { getToolFacets, listTools } = await import("@/modules/content/queries");
+
+      for (const unparseable of ["R", "!!!", "的"]) {
+        const res = await listTools({ q: unparseable, sort: "recommended", page: 1 });
+        expect(res).toEqual({ items: [], total: 0 });
+      }
+      expect(dbSelectCalls).toBe(0);
+
+      const facets = await getToolFacets();
+      expect(facets.total).toBe(4);
+      expect(facets.open).toBe(1);
+      expect(facets.categories).toEqual({ inference: 1, toString: 1 });
+      expect(facets.pricing).toEqual({ open: 1, free: 1, freemium: 0, paid: 1 });
+      expect(facets.hardware).toEqual({ cpu: 1, gpu: 1, "high-end": 0, none: 1 });
+      expect(facets.platforms).toEqual({
+        macos: 1,
+        windows: 0,
+        linux: 1,
+        docker: 1,
+        ios: 0,
+        android: 0,
+        web: 1,
+      });
+      for (const group of [facets.categories, facets.pricing, facets.hardware, facets.platforms]) {
+        for (const value of Object.values(group)) {
+          expect(Number.isFinite(value)).toBe(true);
+        }
+      }
+    } finally {
+      vi.doUnmock("next/cache");
+      vi.doUnmock("@/db");
+      vi.resetModules();
+    }
   });
 });
 

@@ -236,17 +236,12 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
   const contextTier = reqInt(obj, "context_tier", 1, MAX_AGENT_CONTEXT_TIER);
 
   const actualContextMin = nullableInt(obj, "actual_context_min_tokens", 0, MAX_AGENT_CONTEXT_TIER);
-  const actualContextMedian = nullableInt(
-    obj,
-    "actual_context_median_tokens",
-    0,
-    MAX_AGENT_CONTEXT_TIER,
-  );
+  const actualContextMedian = nullableInt(obj, "actual_context_median_tokens", 0, MAX_AGENT_CONTEXT_TIER);
   const actualContextMax = nullableInt(obj, "actual_context_max_tokens", 0, MAX_AGENT_CONTEXT_TIER);
   if (
-    actualContextMin !== null &&
-    actualContextMax !== null &&
-    actualContextMax < actualContextMin
+    (actualContextMin !== null && actualContextMax !== null && actualContextMax < actualContextMin) ||
+    (actualContextMin !== null && actualContextMedian !== null && actualContextMedian < actualContextMin) ||
+    (actualContextMedian !== null && actualContextMax !== null && actualContextMedian > actualContextMax)
   ) {
     throw new Error("invalid_actual_context_range");
   }
@@ -290,6 +285,9 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
   const totalToolCalls = reqInt(obj, "total_tool_calls", 0, MAX_TOOL_CALLS);
   const validToolCallRate = nullableNumber(obj, "valid_tool_call_rate", 0, 1, false);
   const protocolErrors = reqInt(obj, "protocol_errors", 0, MAX_TOOL_CALLS);
+  if (totalToolCalls === 0 && ((validToolCallRate !== null && validToolCallRate > 0) || protocolErrors > 0)) {
+    throw new Error("invalid_tool_call_metrics");
+  }
   const compactionCount = reqInt(obj, "compaction_count", 0, MAX_TURNS);
 
   const completionStatus = obj.completion_status;
@@ -299,6 +297,9 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
 
   const wallTimeS = nullableNumber(obj, "wall_time_s", 0, MAX_WALL_TIME_S, false);
   const modelTimeS = nullableNumber(obj, "model_time_s", 0, MAX_WALL_TIME_S, false);
+  if (wallTimeS !== null && modelTimeS !== null && modelTimeS > wallTimeS) {
+    throw new Error("invalid_agent_timing");
+  }
   const agentOverheadS = nullableNumber(obj, "agent_overhead_s", 0, MAX_WALL_TIME_S, false);
 
   return {

@@ -26,8 +26,8 @@ import {
   resetStaticLoaderCacheForTests,
   searchParamsToRecord,
 } from "@/modules/static/client-loader";
-import { queryStaticTools } from "@/modules/static/client-query";
-import type { StaticToolRecord } from "@/modules/static/types";
+import { queryStaticFeed, queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
+import type { StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
 
 const OLLAMA_TOOL: ToolListItem = {
   slug: "ollama",
@@ -432,6 +432,156 @@ describe("directory search UX & parity", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("clamps non-positive pages, returns empty on unparseable non-empty q, and sorts mixed-timezone ISO dates accurately", () => {
+    const tools: StaticToolRecord[] = [
+      {
+        slug: "t1",
+        name: "Alpha",
+        tagline: "alpha",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 100,
+        featured: false,
+        verifiedAt: "2026-01-01T12:00:00+08:00", // 04:00Z (earlier)
+        searchTitle: "alpha",
+        searchBody: "alpha tool",
+      },
+      {
+        slug: "t2",
+        name: "Beta",
+        tagline: "beta",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 100,
+        featured: false,
+        verifiedAt: "2026-01-01T06:00:00Z", // 06:00Z (later)
+        searchTitle: "beta",
+        searchBody: "beta tool",
+      },
+      {
+        slug: "t3",
+        name: "Gamma",
+        tagline: "gamma",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 50,
+        featured: false,
+        verifiedAt: "not-a-date",
+        searchTitle: "gamma",
+        searchBody: "gamma tool",
+      },
+      {
+        slug: "t4",
+        name: "Delta",
+        tagline: "delta",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 10,
+        featured: false,
+        verifiedAt: null,
+        searchTitle: "delta",
+        searchBody: "delta tool",
+      },
+    ];
+
+    const page1 = queryStaticTools(tools, { q: "", sort: "popular", page: 1 }, 2);
+    for (const badPage of [0, -1, -5, Number.NaN]) {
+      const clamped = queryStaticTools(tools, { q: "", sort: "popular", page: badPage }, 2);
+      expect(clamped.items.map((i) => i.slug)).toEqual(page1.items.map((i) => i.slug));
+    }
+
+    for (const unparseable of ["x", "!!!", "的"]) {
+      const res = queryStaticTools(tools, { q: unparseable, sort: "popular", page: 1 }, 10);
+      expect(res).toEqual({ items: [], total: 0 });
+    }
+    expect(queryStaticTools(tools, { q: "   ", sort: "popular", page: 1 }, 10).total).toBe(4);
+
+    const newest = queryStaticTools(tools, { q: "", sort: "newest", page: 1 }, 10);
+    expect(newest.items.map((i) => i.slug)).toEqual(["t2", "t1", "t3", "t4"]);
+
+    const feed: StaticFeedRecord[] = [
+      {
+        id: 1,
+        sourceId: 1,
+        url: "https://example.com/1",
+        title: "Older UTC+8",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2026-01-01T12:00:00+08:00", // 04:00Z
+        itemType: "release",
+        score: 1,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+      {
+        id: 2,
+        sourceId: 1,
+        url: "https://example.com/2",
+        title: "Newer UTC",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2026-01-01T06:00:00Z", // 06:00Z
+        itemType: "release",
+        score: 2,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+      {
+        id: 3,
+        sourceId: 1,
+        url: "https://example.com/3",
+        title: "Oldest",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2025-12-31T00:00:00Z",
+        itemType: "release",
+        score: 3,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+    ];
+
+    const feedPage1 = queryStaticFeed(feed, { sort: "latest", page: 1 }, 2);
+    expect(feedPage1.items.map((i) => i.id)).toEqual([2, 1]);
+    expect(queryStaticFeed(feed, { sort: "latest", page: -1 }, 2).items.map((i) => i.id)).toEqual([2, 1]);
+    expect(queryStaticFeed(feed, { sort: "latest", page: 0 }, 2).items.map((i) => i.id)).toEqual([2, 1]);
+
+    const sitePage1 = searchStaticSite({ tools, feed }, { q: "alpha", page: 1 }, 2);
+    const siteNegPage = searchStaticSite({ tools, feed }, { q: "alpha", page: -1 }, 2);
+    expect(siteNegPage.items.map((i) => i.id)).toEqual(sitePage1.items.map((i) => i.id));
   });
 });
 

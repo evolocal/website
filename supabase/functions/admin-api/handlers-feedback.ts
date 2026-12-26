@@ -91,19 +91,14 @@ const inFlightIssueCreations = new Map<number, Promise<void>>();
 async function withTicketIssueLock<T>(ticketId: number, fn: () => Promise<T>): Promise<T> {
   const prev = inFlightIssueCreations.get(ticketId) ?? Promise.resolve();
   let release!: () => void;
-  const current = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const tail = prev.then(() => current);
+  const tail = prev.then(() => new Promise<void>((resolve) => { release = resolve; }));
   inFlightIssueCreations.set(ticketId, tail);
   await prev;
   try {
     return await fn();
   } finally {
     release();
-    if (inFlightIssueCreations.get(ticketId) === tail) {
-      inFlightIssueCreations.delete(ticketId);
-    }
+    if (inFlightIssueCreations.get(ticketId) === tail) inFlightIssueCreations.delete(ticketId);
   }
 }
 
@@ -360,11 +355,21 @@ export async function handleFeedbackAction(
       if (signErr) return fail(`生成附件访问链接失败：${signErr.message}`, 502);
 
       const urls: Record<string, string> = {};
+      const failedMap = new Map<string, string>();
       for (const entry of data ?? []) {
         const signed = entry.signedUrl ?? entry.signedURL ?? null;
-        if (entry.path && signed && !entry.error) urls[entry.path] = signed;
+        const entryPath = typeof entry.path === "string" ? entry.path : "";
+        if (entryPath && signed && !entry.error) urls[entryPath] = signed;
+        else if (entryPath) failedMap.set(entryPath, entry.error ? String(entry.error) : "missing_signed_url");
       }
-      return ok({ ticket_id: id, urls, expires_in: SIGNED_URL_EXPIRES_IN });
+      for (const p of paths) {
+        if (!Object.prototype.hasOwnProperty.call(urls, p) && !failedMap.has(p)) failedMap.set(p, "missing_signed_url");
+      }
+      const failed = Array.from(failedMap, ([path, error]) => ({ path, error }));
+      if (Object.keys(urls).length === 0) {
+        return { status: 502, body: { error: `生成附件访问链接失败：${failed[0]?.error ?? "unknown_error"}`, failed } };
+      }
+      return ok({ ticket_id: id, urls, ...(failed.length > 0 ? { failed } : {}), expires_in: SIGNED_URL_EXPIRES_IN });
     }
 
     case "feedback.create_github_issue": {

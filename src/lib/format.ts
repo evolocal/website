@@ -34,16 +34,23 @@ const fullDateTimeByLocale: Record<Locale, Intl.DateTimeFormat> = {
   }),
 };
 
+function isValidDate(date: Date): boolean {
+  return date instanceof Date && !Number.isNaN(date.getTime());
+}
+
 export function formatShortDate(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  if (!isValidDate(date)) return "";
   const formatted = shortDateByLocale[locale].format(date);
   return locale === "zh" ? formatted.replace("/", "-") : formatted;
 }
 
 export function formatFullDate(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  if (!isValidDate(date)) return "";
   return fullDateByLocale[locale].format(date);
 }
 
 export function formatDateTime(date: Date, locale: Locale = DEFAULT_LOCALE): string {
+  if (!isValidDate(date)) return "";
   return fullDateTimeByLocale[locale].format(date);
 }
 
@@ -52,6 +59,8 @@ export function formatRelativeTime(
   now: Date = new Date(),
   locale: Locale = DEFAULT_LOCALE,
 ): string {
+  if (!isValidDate(date)) return "";
+  if (!isValidDate(now)) return formatFullDate(date, locale);
   const diffMs = now.getTime() - date.getTime();
   const minutes = Math.round(diffMs / 60_000);
   if (minutes < 1) return locale === "zh" ? "刚刚" : "just now";
@@ -64,5 +73,6 @@ export function formatRelativeTime(
 }
 
 export function formatIsoDate(date: Date): string {
+  if (!isValidDate(date)) return "";
   return date.toISOString().slice(0, 10);
 }

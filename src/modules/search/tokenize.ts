@@ -8,18 +8,21 @@ export const MAX_QUERY_TOKENS = 12;
 
 function runTokens(run: string, cjk: boolean): string[] {
   if (!cjk) {
-    const word = run.toLowerCase();
-    return word.length >= 2 ? [word] : [];
+    return Array.from(run).length >= 2 ? [run] : [];
   }
-  if (run.length === 1) return STOP_SINGLE_CHARS.has(run) ? [] : [run];
+  const chars = Array.from(run);
+  if (chars.length === 1) {
+    const ch = chars[0]!;
+    return STOP_SINGLE_CHARS.has(ch) ? [] : [ch];
+  }
   const bigrams: string[] = [];
-  for (let i = 0; i < run.length - 1; i++) bigrams.push(run.slice(i, i + 2));
+  for (let i = 0; i < chars.length - 1; i++) bigrams.push(`${chars[i]}${chars[i + 1]}`);
   return bigrams;
 }
 
 export function tokenize(text: string): string[] {
   const tokens: string[] = [];
-  for (const match of text.normalize("NFKC").matchAll(CJK_RUN)) {
+  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
     tokens.push(...runTokens(match[0], match[1] !== undefined));
   }
   return tokens;
@@ -29,7 +32,7 @@ export function tokenize(text: string): string[] {
 // 避免多词查询退化成「命中任意一个词」而返回大量无关结果。
 export function tokenizeGroups(text: string): string[][] {
   const groups: string[][] = [];
-  for (const match of text.normalize("NFKC").matchAll(CJK_RUN)) {
+  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
     const tokens = [...new Set(runTokens(match[0], match[1] !== undefined))];
     if (tokens.length > 0) groups.push(tokens);
   }

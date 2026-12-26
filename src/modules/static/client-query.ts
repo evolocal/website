@@ -54,10 +54,23 @@ function compareNullableNumberDesc(a: number | null, b: number | null): number {
   return b - a;
 }
 
+function normalizePage(page: number): number {
+  return Number.isFinite(page) ? Math.max(1, Math.trunc(page)) : 1;
+}
+
 function compareIsoDateDesc(a: string | null, b: string | null): number {
   if (!a && !b) return 0;
   if (!a) return 1;
   if (!b) return -1;
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  const validA = !Number.isNaN(msA);
+  const validB = !Number.isNaN(msB);
+  if (validA && validB) {
+    return msB - msA;
+  }
+  if (validA) return -1;
+  if (validB) return 1;
   return b.localeCompare(a);
 }
 
@@ -101,8 +114,12 @@ export function queryStaticTools(
     return true;
   });
 
-  const groups = queryTokenGroups(filters.q);
-  const raw = normalizeQueryText(filters.q);
+  const trimmedQuery = filters.q?.trim() ?? "";
+  const groups = queryTokenGroups(trimmedQuery);
+  if (trimmedQuery.length > 0 && groups.length === 0) {
+    return { items: [], total: 0 };
+  }
+  const raw = normalizeQueryText(trimmedQuery);
 
   const ordered =
     groups.length > 0
@@ -127,7 +144,7 @@ export function queryStaticTools(
           }
         });
 
-  const offset = (filters.page - 1) * pageSize;
+  const offset = (normalizePage(filters.page) - 1) * pageSize;
   const pageItems = ordered.slice(offset, offset + pageSize).map(toToolListItem);
   return { items: pageItems, total: ordered.length };
 }
@@ -148,7 +165,7 @@ export function queryStaticFeed(
     return compareIsoDateDesc(a.publishedAt, b.publishedAt) || b.id - a.id;
   });
 
-  const offset = (filters.page - 1) * pageSize;
+  const offset = (normalizePage(filters.page) - 1) * pageSize;
   return {
     items: matched.slice(offset, offset + pageSize).map(toFeedListItem),
     total: matched.length,
@@ -195,7 +212,7 @@ export function searchStaticSite(
         b.record.id - a.record.id,
     );
 
-  const offset = (filters.page - 1) * pageSize;
+  const offset = (normalizePage(filters.page) - 1) * pageSize;
   const pageFeed = matchedFeed.slice(offset, offset + pageSize).map(({ record }) => toFeedListItem(record));
 
   return {

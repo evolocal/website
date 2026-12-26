@@ -166,11 +166,24 @@ export const feedbackAttachmentSchema = z.object({
 
 export type FeedbackAttachment = z.infer<typeof feedbackAttachmentSchema>;
 
+function isSafeWorkspaceUrl(value: string): boolean {
+  if (!value || /[\u0000-\u0020\u007F]/.test(value)) return false;
+  if (value.startsWith("/")) {
+    return !value.startsWith("//") && !value.startsWith("/\\");
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export const feedbackSubmitResultSchema = z.object({
   outcome: z.literal("created"),
   ticket_id: z.number().int().positive(),
   status: z.enum(FEEDBACK_STATUSES),
-  workspace_url: z.string().url(),
+  workspace_url: z.string().refine(isSafeWorkspaceUrl, { message: "invalid_workspace_url" }),
   attachments_count: z.number().int().min(0).max(MAX_FEEDBACK_ATTACHMENTS).optional(),
 });
 

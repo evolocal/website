@@ -2,12 +2,18 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { checkAmIAdmin } from "@/modules/admin/client-api";
 import {
+  ensureAndFetchMyProfile,
   fetchMySubmissions,
   fetchPublicBenchmarks,
   fetchPublicBenchmarkSvgs,
   fetchPublicUserSubmissions,
   resetPublicBenchmarksCacheForTests,
 } from "@/modules/community/client-api";
+import {
+  deleteMyFeedbackTicket,
+  fetchMyFeedbackAttachmentUrls,
+  submitFeedbackTicket,
+} from "@/modules/community/feedback-client-api";
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 
 afterEach(() => {
@@ -379,4 +385,145 @@ it("fetchAllPages validates pageSize, advances by page.length under max_rows, cl
       { pageSize: 1000, cap: 5000 },
     ),
   ).rejects.toThrow(/Pagination truncated/);
+});
+
+it("ensureAndFetchMyProfile surfaces real RPC errors and only falls back to maybeSingle on missing-RPC errors", async () => {
+  const supabaseBrowser = await import("@/lib/supabase-browser");
+  const fallbackProfile = {
+    id: 1,
+    user_id: "u-1",
+    github_id: "123",
+    github_login: "alice",
+    display_name: "Alice",
+    avatar_url: "",
+    bio: "",
+    trust_level: "standard",
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+
+  // Real permission/DB RPC error must be surfaced, not swallowed into null.
+  const maybeSingleSpy = vi.fn(async () => ({ data: null, error: null }));
+  vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
+    rpc: vi.fn(async () => ({
+      data: null,
+      error: { code: "42501", message: "permission denied for function ensure_my_profile" },
+    })),
+    from: vi.fn(() => ({ select: () => ({ maybeSingle: maybeSingleSpy }) })),
+  } as unknown as ReturnType<typeof supabaseBrowser.getSupabaseBrowserClient>);
+
+  await expect(ensureAndFetchMyProfile("en")).rejects.toThrow(
+    /permission denied for function ensure_my_profile/,
+  );
+  expect(maybeSingleSpy).not.toHaveBeenCalled();
+
+  // Missing-RPC errors (PGRST202, 42883, HTTP 404) fall back cleanly to user_profiles.maybeSingle().
+  for (const missingRes of [
+    { data: null, error: { code: "PGRST202", message: "Could not find the function" } },
+    { data: null, error: { code: "42883", message: "function ensure_my_profile() does not exist" } },
+    { data: null, error: { message: "Not Found" }, status: 404 },
+  ]) {
+    const fbSpy = vi.fn(async () => ({ data: fallbackProfile, error: null }));
+    vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
+      rpc: vi.fn(async () => missingRes),
+      from: vi.fn(() => ({ select: () => ({ maybeSingle: fbSpy }) })),
+    } as unknown as ReturnType<typeof supabaseBrowser.getSupabaseBrowserClient>);
+
+    expect(await ensureAndFetchMyProfile("en")).toEqual(fallbackProfile);
+    expect(fbSpy).toHaveBeenCalledTimes(1);
+  }
+});
+
+it("feedback-client-api surfaces per-entry signing errors, bounds request timeouts, and verifies DELETE responses", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://supabase.example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+  const supabaseBrowser = await import("@/lib/supabase-browser");
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  // 1. 100% per-entry signing failures throw instead of returning {}.
+  vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
+    auth: { getSession: async () => ({ data: { session: { access_token: "tok_test" } } }) },
+    storage: {
+      from: () => ({
+        createSignedUrls: async () => ({
+          data: [
+            { path: "u1/a.png", signedUrl: null, error: "Object not found" },
+            { path: "u1/b.png", signedUrl: null, error: "RLS denied" },
+          ],
+          error: null,
+        }),
+      }),
+    },
+  } as unknown as ReturnType<typeof supabaseBrowser.getSupabaseBrowserClient>);
+
+  await expect(fetchMyFeedbackAttachmentUrls(["u1/a.png", "u1/b.png"], "en")).rejects.toThrow(
+    /Failed to load screenshot links/,
+  );
+
+  // Partial failure logs warning and returns valid URLs.
+  vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
+    auth: { getSession: async () => ({ data: { session: { access_token: "tok_test" } } }) },
+    storage: {
+      from: () => ({
+        createSignedUrls: async () => ({
+          data: [
+            { path: "u1/a.png", signedUrl: "https://signed.example/a.png", error: null },
+            { path: "u1/b.png", signedUrl: null, error: "Object not found" },
+          ],
+          error: null,
+        }),
+      }),
+    },
+  } as unknown as ReturnType<typeof supabaseBrowser.getSupabaseBrowserClient>);
+
+  expect(await fetchMyFeedbackAttachmentUrls(["u1/a.png", "u1/b.png"], "en")).toEqual({
+    "u1/a.png": "https://signed.example/a.png",
+  });
+  expect(warnSpy).toHaveBeenCalledTimes(1);
+
+  // 2. deleteMyFeedbackTicket rejects 200 HTML proxy page and passes AbortSignal.
+  let deleteSignal: AbortSignal | null | undefined;
+  vi.stubGlobal("fetch", async (_url: RequestInfo | URL, init?: RequestInit) => {
+    deleteSignal = init?.signal;
+    return new Response("<html><body>Login Required</body></html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+  });
+  await expect(deleteMyFeedbackTicket(99, "en")).rejects.toThrow(/Failed to delete feedback/);
+  expect(deleteSignal).toBeInstanceOf(AbortSignal);
+
+  // Valid 200 JSON confirmation and 204 No Content succeed.
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(JSON.stringify({ outcome: "deleted", ticket_id: 99 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  await expect(deleteMyFeedbackTicket(99, "en")).resolves.toBeUndefined();
+
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+  await expect(deleteMyFeedbackTicket(99, "en")).resolves.toBeUndefined();
+
+  // 3. Stalled submitFeedbackTicket and deleteMyFeedbackTicket time out via AbortController.
+  const hangingFetch = (_url: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () =>
+        reject(new DOMException("Aborted", "AbortError")),
+      );
+    });
+  vi.stubGlobal("fetch", hangingFetch);
+
+  await expect(
+    submitFeedbackTicket(
+      { schema_version: "feedback-ticket.v1", source: "web", category: "bug", title: "Timeout test" },
+      "en",
+      { timeoutMs: 20 },
+    ),
+  ).rejects.toThrow(/Network request failed|Unable to reach/);
+  await expect(deleteMyFeedbackTicket(99, "en", { timeoutMs: 20 })).rejects.toThrow(
+    /Network request failed|Unable to reach/,
+  );
 });

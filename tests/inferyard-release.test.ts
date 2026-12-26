@@ -453,6 +453,80 @@ describe("fetchInferYardReleaseBrowser", () => {
       expect(typeof w.elapsed_ms).toBe("number");
     }
   });
+
+  it("decouples per-caller timeoutMs from shared inFlightCache so an 8000ms caller joining a 5ms caller succeeds", async () => {
+    const slowFetch = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            resolve(new Response(JSON.stringify(makeR2Manifest("v1.2.3")), { status: 200 }));
+          }, 40);
+          init?.signal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        }),
+    ) as unknown as typeof fetch;
+
+    const pShort = fetchInferYardReleaseBrowser({
+      manifestUrl: "https://updates.evolocal.ai/latest.json",
+      githubApiUrl: null,
+      timeoutMs: 5,
+      fetchImpl: slowFetch,
+    });
+    const pLong = fetchInferYardReleaseBrowser({
+      manifestUrl: "https://updates.evolocal.ai/latest.json",
+      githubApiUrl: null,
+      timeoutMs: 8000,
+      fetchImpl: slowFetch,
+    });
+
+    const [rShort, rLong] = await Promise.all([pShort, pLong]);
+    expect(rShort).toBeNull();
+    expect(rLong?.version).toBe("1.2.3");
+    expect(slowFetch).toHaveBeenCalledTimes(1);
+
+    // Reverse order: 8000ms caller first, 5ms caller joins second and times out without aborting first.
+    resetInferYardReleaseCache();
+    vi.mocked(slowFetch).mockClear();
+    const pLongFirst = fetchInferYardReleaseBrowser({
+      manifestUrl: "https://updates.evolocal.ai/latest.json",
+      githubApiUrl: null,
+      timeoutMs: 8000,
+      fetchImpl: slowFetch,
+    });
+    const pShortSecond = fetchInferYardReleaseBrowser({
+      manifestUrl: "https://updates.evolocal.ai/latest.json",
+      githubApiUrl: null,
+      timeoutMs: 5,
+      fetchImpl: slowFetch,
+    });
+    const [rLongFirst, rShortSecond] = await Promise.all([pLongFirst, pShortSecond]);
+    expect(rShortSecond).toBeNull();
+    expect(rLongFirst?.version).toBe("1.2.3");
+    expect(slowFetch).toHaveBeenCalledTimes(1);
+
+    // Sole caller timing out immediately aborts the underlying fetch once no waiters remain.
+    resetInferYardReleaseCache();
+    let observedSignal: AbortSignal | null | undefined;
+    const hangingFetch = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          observedSignal = init?.signal;
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    ) as unknown as typeof fetch;
+    const soloResult = await fetchInferYardReleaseBrowser({
+      manifestUrl: "https://updates.evolocal.ai/latest.json",
+      githubApiUrl: null,
+      timeoutMs: 20,
+      fetchImpl: hangingFetch,
+    });
+    expect(soloResult).toBeNull();
+    expect(observedSignal?.aborted).toBe(true);
+  });
 });
 
 describe("InferYard download components SSR & hydration safety", () => {

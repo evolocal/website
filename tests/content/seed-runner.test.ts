@@ -92,6 +92,69 @@ describe("seed-runner CLI 参数与离线校验", () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });
+
+  it("seed-sql 正确处理空工具列表预演，并拒绝非安全整数与 NUL 字节", () => {
+    const emptyPreviewPrune = renderSeedPreviewSql({ sources: [], tools: [] }, { prune: true });
+    expect(emptyPreviewPrune).toContain("SELECT NULL::text WHERE FALSE");
+    expect(emptyPreviewPrune).not.toContain("VALUES\n)");
+
+    const emptyPreviewNoPrune = renderSeedPreviewSql({ sources: [], tools: [] }, { prune: false });
+    expect(emptyPreviewNoPrune).toContain("SELECT NULL::text WHERE FALSE");
+
+    const baseSource = {
+      name: "Valid Source",
+      type: "rss" as const,
+      url: "https://example.com/feed.xml",
+      trust: "official" as const,
+      autoApprove: false,
+    };
+
+    for (const badInt of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 12.5, 1e30]) {
+      expect(() =>
+        renderSeedApplySql(
+          { sources: [{ ...baseSource, minScore: badInt }], tools: [] },
+          { update: true, prune: false },
+        ),
+      ).toThrow(/整数字段非法/);
+    }
+
+    expect(() =>
+      renderSeedApplySql(
+        { sources: [{ ...baseSource, name: "Bad\u0000Name" }], tools: [] },
+        { update: true, prune: false },
+      ),
+    ).toThrow(/NUL/);
+
+    expect(() =>
+      renderSeedPreviewSql(
+        {
+          sources: [],
+          tools: [
+            {
+              slug: "bad\u0000slug",
+              name: "Bad",
+              tagline: "Tag",
+              summary: "Summary",
+              bestFor: "Test",
+              highlights: [],
+              category: "agent",
+              platforms: ["linux"],
+              license: "MIT",
+              isOpenSource: true,
+              pricing: "open",
+              hardware: "cpu",
+              websiteUrl: "https://example.com",
+              featured: false,
+              published: true,
+              searchTitle: "",
+              searchBody: "",
+            },
+          ],
+        },
+        { prune: false },
+      ),
+    ).toThrow(/NUL/);
+  });
 });
 
 describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () => {
@@ -247,6 +310,15 @@ describe("seed-runner Postgres 事务同步、--dry-run 与 --prune 核验", () 
           .from(schema.tools)
           .where(eq(schema.tools.slug, "legacy-tool"));
         expect(remainingLegacy).toEqual([]);
+
+        const emptyPreviewSql = renderSeedPreviewSql({ sources: [], tools: [] }, { prune: true });
+        const emptyPreviewRows = await pool.query<{ target: string; action: string; slug: string }>(emptyPreviewSql);
+        expect(emptyPreviewRows.rows.length).toBe(bundle.tools.length);
+        expect(emptyPreviewRows.rows.every((row) => row.action === "prune")).toBe(true);
+
+        const emptyPreviewAddOnly = renderSeedPreviewSql({ sources: [], tools: [] }, { prune: false });
+        const emptyAddRows = await pool.query(emptyPreviewAddOnly);
+        expect(emptyAddRows.rows).toEqual([]);
       } finally {
         await pool.end();
         if (activeClients.size > 0) {

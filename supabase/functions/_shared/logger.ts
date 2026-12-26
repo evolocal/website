@@ -26,7 +26,7 @@ const MAX_DEPTH = 6;
 const MAX_CAUSE_DEPTH = 3;
 const MAX_STACK_LINES = 8;
 const MAX_STACK_CHARS = 1200;
-const MAX_REQUEST_ID_LENGTH = 128;
+const SAFE_REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 const SECRET_KEY_NAMES = new Set([
   "authorization",
@@ -129,7 +129,7 @@ export function serializeError(err: unknown, depth = 0): SerializedError {
         record.cause instanceof Error ||
         (typeof record.cause === "object" && record.cause !== null && "message" in record.cause)
           ? serializeError(record.cause, depth + 1)
-          : redactString(String(record.cause));
+          : redactString(safeFallbackString(record.cause));
     }
     if (typeof err.stack === "string" && err.stack.trim()) {
       out.stack = formatBoundedStack(err.stack);
@@ -158,23 +158,35 @@ export function serializeError(err: unknown, depth = 0): SerializedError {
         record.cause instanceof Error ||
         (typeof record.cause === "object" && record.cause !== null && "message" in record.cause)
           ? serializeError(record.cause, depth + 1)
-          : redactString(String(record.cause));
+          : redactString(safeFallbackString(record.cause));
     }
     return out;
   }
 
   return {
     name: "Error",
-    message: redactString(String(err)),
+    message: redactString(safeString(err)),
   };
 }
 
-function safeFallbackString(value: unknown): string {
+function safeString(value: unknown): string {
+  if (typeof value === "string") return value;
   try {
-    return JSON.stringify(value);
-  } catch {
     return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
   }
+}
+
+function safeFallbackString(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    const serialized = JSON.stringify(redactValue(value));
+    if (typeof serialized === "string") return serialized;
+  } catch {
+    // Fall through to safe string conversion.
+  }
+  return safeString(value);
 }
 
 export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
@@ -235,9 +247,9 @@ function readHeaderValue(
 
 function sanitizeRequestId(raw: string | null): string | null {
   if (!raw) return null;
-  const cleaned = raw.replace(/[\r\n\t]+/g, "").trim();
-  if (!cleaned) return null;
-  return cleaned.slice(0, MAX_REQUEST_ID_LENGTH);
+  const trimmed = raw.trim();
+  if (!SAFE_REQUEST_ID_RE.test(trimmed)) return null;
+  return trimmed;
 }
 
 function generateRequestId(): string {
@@ -259,7 +271,7 @@ export function resolveRequestId(
 
 export function withRequestId(response: Response, requestId: string): Response {
   const headers = new Headers(response.headers);
-  headers.set("X-Request-Id", requestId);
+  headers.set("X-Request-Id", sanitizeRequestId(requestId) ?? generateRequestId());
   const body =
     response.status === 204 || response.status === 205 || response.status === 304
       ? null

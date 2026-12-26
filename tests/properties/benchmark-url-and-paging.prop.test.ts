@@ -267,15 +267,24 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
       .record({
         tab: fc.option(fc.constantFrom(...TABS, "invalid", ""), { nil: undefined }),
         q: fc.option(fc.constantFrom("", "qwen", "llama 8b", "模型"), { nil: undefined }),
-        hw: fc.option(fc.constantFrom("all", "apple-m4-max-64gb", "  "), { nil: undefined }),
+        hw: fc.option(fc.constantFrom("all", "apple-m4-max-64gb", "Apple-M4-Max-64GB", "  "), { nil: undefined }),
         platform: fc.option(fc.constantFrom(...PLATFORMS, "github"), { nil: undefined }),
         reasoning: fc.option(fc.constantFrom(...REASONINGS, "maybe"), { nil: undefined }),
         tuning: fc.option(fc.constantFrom(...TUNINGS, "bogus"), { nil: undefined }),
-        engine: fc.option(fc.constantFrom("all", "vllm", "llama-cpp"), { nil: undefined }),
-        quant: fc.option(fc.constantFrom("all", "q4_k_m"), { nil: undefined }),
+        engine: fc.option(fc.constantFrom("all", "vllm", "llama-cpp", "Llama-Cpp"), { nil: undefined }),
+        quant: fc.option(fc.constantFrom("all", "q4_k_m", "Q4_K_M"), { nil: undefined }),
         suite: fc.option(
           fc.oneof(
-            fc.constantFrom("all", "zh-core", OS_OPS_SUITE, AGENT_INTERACTION_SUITE, "zh-smoke", "  "),
+            fc.constantFrom(
+              "all",
+              "zh-core",
+              "ZH-CORE",
+              OS_OPS_SUITE,
+              AGENT_INTERACTION_SUITE,
+              "AGENT-INTERACTION",
+              "zh-smoke",
+              "  ",
+            ),
             arbTrimmedToken,
           ),
           { nil: undefined },
@@ -306,6 +315,29 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
         expect(parseViewState(serializeViewState(parsed))).toEqual(parsed);
       }),
     );
+
+    expect(
+      parseViewState("engine=Llama-Cpp&quant=Q4_K_M&suite=ZH-CORE&hw=Apple-M4-Max&agent=DIMA"),
+    ).toMatchObject({
+      engine: "llama-cpp",
+      quant: "q4_k_m",
+      suite: "zh-core",
+      hardware: "apple-m4-max",
+      agent: "dima",
+    });
+
+    const resetFromAgentSort = parseViewState("suite=zh-core&sort=warm_ttft&dir=asc");
+    expect(resetFromAgentSort.sort).toBe(DEFAULT_VIEW_STATE.sort);
+    expect(resetFromAgentSort.dir).toBe(DEFAULT_VIEW_STATE.dir);
+
+    const resetFromOsSort = parseViewState("suite=zh-core&sort=os_linux&dir=asc");
+    expect(resetFromOsSort.sort).toBe(DEFAULT_VIEW_STATE.sort);
+    expect(resetFromOsSort.dir).toBe(DEFAULT_VIEW_STATE.dir);
+
+    const keptAgentSort = parseViewState("suite=AGENT-INTERACTION&sort=warm_ttft&dir=asc");
+    expect(keptAgentSort.suite).toBe(AGENT_INTERACTION_SUITE);
+    expect(keptAgentSort.sort).toBe("warm_ttft");
+    expect(keptAgentSort.dir).toBe("asc");
 
     fc.assert(
       fc.property(

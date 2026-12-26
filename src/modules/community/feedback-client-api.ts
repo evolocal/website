@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommunityFeedbackMessages } from "@/lib/i18n/messages/community-feedback";
+import { createLogger } from "@/lib/logger";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import {
   FEEDBACK_ATTACHMENTS_BUCKET,
@@ -44,12 +45,33 @@ const MY_FEEDBACK_COLUMNS = [
 ].join(", ");
 
 const SIGNED_URL_EXPIRES_IN = 3600;
+const FEEDBACK_REQUEST_TIMEOUT_MS = 15_000;
 const MAX_ATTACHMENT_MIB = Math.round(MAX_FEEDBACK_ATTACHMENT_BYTES / (1024 * 1024));
+const logger = createLogger("community:feedback-client-api");
 
 const errorBodySchema = z.object({
   error: z.string().optional(),
   limit_per_hour: z.number().optional(),
 });
+
+const deleteResultSchema = z.object({
+  outcome: z.literal("deleted"),
+  ticket_id: z.number().int().positive().optional(),
+});
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = FEEDBACK_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function requireClient(locale: Locale = DEFAULT_LOCALE) {
   const client = getSupabaseBrowserClient();
@@ -133,7 +155,7 @@ function mapFeedbackErrorMessage(
 export async function submitFeedbackTicket(
   input: z.input<typeof feedbackTicketInputSchema>,
   locale: Locale = DEFAULT_LOCALE,
-  options?: { screenshots?: File[] },
+  options?: { screenshots?: File[]; timeoutMs?: number },
 ): Promise<FeedbackSubmitResult> {
   const api = getCommunityFeedbackMessages(locale).api;
   const validated: FeedbackTicketInput = feedbackTicketInputSchema.parse(input);
@@ -160,7 +182,11 @@ export async function submitFeedbackTicket(
 
   let response: Response;
   try {
-    response = await fetch(endpoint, { method: "POST", headers, body });
+    response = await fetchWithTimeout(
+      endpoint,
+      { method: "POST", headers, body },
+      options?.timeoutMs,
+    );
   } catch (err) {
     throw new Error(
       err instanceof Error ? api.networkRequestFailed(err.message) : api.feedbackServiceUnavailable,
@@ -220,11 +246,36 @@ export async function fetchMyFeedbackAttachmentUrls(
   }
 
   const urls: Record<string, string> = {};
+  const failedEntries: Array<{ path: string; error: string }> = [];
   for (const entry of data ?? []) {
     const signed = entry.signedUrl ?? entry.signedURL ?? null;
-    if (entry.path && signed && !entry.error) {
-      urls[entry.path] = signed;
+    const entryPath = typeof entry.path === "string" ? entry.path : "";
+    if (entryPath && signed && !entry.error) {
+      urls[entryPath] = signed;
+    } else if (entryPath) {
+      failedEntries.push({
+        path: entryPath,
+        error: entry.error ? String(entry.error) : "missing_signed_url",
+      });
     }
+  }
+  for (const p of uniquePaths) {
+    if (
+      !Object.prototype.hasOwnProperty.call(urls, p) &&
+      !failedEntries.some((item) => item.path === p)
+    ) {
+      failedEntries.push({ path: p, error: "missing_signed_url" });
+    }
+  }
+  if (Object.keys(urls).length === 0) {
+    throw new Error(api.attachmentUrlsFailed);
+  }
+  if (failedEntries.length > 0) {
+    logger.warn("feedback_attachment_urls_partial_failed", {
+      requested: uniquePaths.length,
+      signed: Object.keys(urls).length,
+      failed: failedEntries,
+    });
   }
   return urls;
 }
@@ -243,26 +294,43 @@ export async function closeMyFeedbackTicket(
 export async function deleteMyFeedbackTicket(
   id: number,
   locale: Locale = DEFAULT_LOCALE,
+  options?: { timeoutMs?: number },
 ): Promise<void> {
   const api = getCommunityFeedbackMessages(locale).api;
   const { endpoint, token, publishableKey } = await requireFeedbackEndpointAuth(locale);
 
   let response: Response;
   try {
-    response = await fetch(`${endpoint}?id=${encodeURIComponent(String(id))}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        apikey: publishableKey,
+    response = await fetchWithTimeout(
+      `${endpoint}?id=${encodeURIComponent(String(id))}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: publishableKey,
+        },
       },
-    });
+      options?.timeoutMs,
+    );
   } catch (err) {
     throw new Error(
       err instanceof Error ? api.networkRequestFailed(err.message) : api.feedbackServiceUnavailable,
     );
   }
 
-  if (response.ok) return;
+  if (response.status === 204) return;
+
+  if (response.ok) {
+    const rawOkBody: unknown = await response.json().catch(() => null);
+    const parsedOk = deleteResultSchema.safeParse(rawOkBody);
+    if (
+      parsedOk.success &&
+      (parsedOk.data.ticket_id === undefined || parsedOk.data.ticket_id === id)
+    ) {
+      return;
+    }
+    throw new Error(api.deleteTicketFailed);
+  }
 
   const rawBody: unknown = await response.json().catch(() => ({}));
   const parsedErr = errorBodySchema.safeParse(rawBody);

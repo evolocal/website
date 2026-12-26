@@ -484,6 +484,67 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       {},
     );
     expect(errRes?.status).toBe(502);
+
+    // 100% per-entry failures must fail closed (HTTP 502) instead of returning 200 { urls: {} }.
+    const perEntryAllFailDb = {
+      ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
+      storage: {
+        from: () => ({
+          async createSignedUrls(paths: string[]) {
+            return {
+              data: paths.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })),
+              error: null,
+            };
+          },
+        }),
+      },
+    };
+    const allFailRes = await handleFeedbackAction(
+      perEntryAllFailDb,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(allFailRes?.status).toBe(502);
+    expect(allFailRes?.body).toMatchObject({
+      failed: [
+        { path: att1.path, error: "Object not found" },
+        { path: att2.path, error: "Object not found" },
+      ],
+    });
+
+    // Partial signing failure returns valid URLs plus explicit failed entries.
+    const perEntryPartialDb = {
+      ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
+      storage: {
+        from: () => ({
+          async createSignedUrls(paths: string[]) {
+            return {
+              data: [
+                { path: paths[0]!, signedUrl: `https://signed.example/${encodeURIComponent(paths[0]!)}`, error: null },
+                { path: paths[1]!, signedUrl: null, error: "RLS denied" },
+              ],
+              error: null,
+            };
+          },
+        }),
+      },
+    };
+    const partialRes = await handleFeedbackAction(
+      perEntryPartialDb,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(partialRes?.status).toBe(200);
+    expect(partialRes?.body).toEqual({
+      ticket_id: 42,
+      urls: { [att1.path]: `https://signed.example/${encodeURIComponent(att1.path)}` },
+      failed: [{ path: att2.path, error: "RLS denied" }],
+      expires_in: 3600,
+    });
   });
 
   it("redacts pasted private feedback-attachment URLs across markdown, fallback URL, and API issue creation", async () => {

@@ -295,6 +295,19 @@ describe("WEB-54-01: search_multi_term_and_groups_and_deduplicated_scoring", () 
         expect(scoreSearchRecord(record, [...groups, groups[0]!])).toBe(score);
       }),
     );
+
+    const loneSurrogateRe = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const arbAstralText = fc
+      .array(fc.constantFrom("𠮷", "𠀀", "𪚥", "𪛕", "野", "推", "理", "İ", "a", " "), { maxLength: 12 })
+      .map((parts) => parts.join(""));
+
+    fc.assert(
+      fc.property(arbAstralText, (text) => {
+        for (const tok of tokenize(text)) {
+          expect(loneSurrogateRe.test(tok)).toBe(false);
+        }
+      }),
+    );
   });
 });
 

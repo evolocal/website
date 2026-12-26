@@ -8,6 +8,7 @@ import {
   SUBMISSION_STATUSES,
   USER_TRUST_LEVELS,
   canonicalizeUrl,
+  executeMutationReturningCount,
   sha1Hex,
   toSearchField,
   validateFeedItemEdit,
@@ -31,19 +32,34 @@ const fail = (error: string, status = 400, extra?: Record<string, unknown>): Han
 });
 
 function parsePosInt(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^[1-9]\d*$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  return null;
 }
 
-function parseIdList(value: unknown): number[] {
-  if (!Array.isArray(value)) return [];
-  const out: number[] = [];
+function parseIdList(
+  value: unknown,
+  emptyError = "请先选择要操作的条目。",
+): { ok: true; ids: number[] } | { ok: false; error: string } {
+  if (!Array.isArray(value)) return { ok: false, error: "条目 ID 列表不合法。" };
+  const unique = new Set<number>();
   for (const item of value) {
     const id = parsePosInt(item);
-    if (id !== null) out.push(id);
-    if (out.length >= MAX_BULK_IDS) break;
+    if (id === null) return { ok: false, error: "包含无效的条目 ID。" };
+    unique.add(id);
+    if (unique.size > MAX_BULK_IDS) {
+      return { ok: false, error: `单次最多操作 ${MAX_BULK_IDS} 条。` };
+    }
   }
-  return [...new Set(out)];
+  if (unique.size === 0) return { ok: false, error: emptyError };
+  return { ok: true, ids: [...unique] };
 }
 
 function readWorkflowEnv() {
@@ -56,18 +72,25 @@ function readWorkflowEnv() {
   };
 }
 
-async function applyFeedStatus(db: SupabaseClient, ids: number[], status: string): Promise<string | null> {
+async function applyFeedStatus(
+  db: SupabaseClient,
+  ids: number[],
+  status: string,
+): Promise<{ updatedCount: number; error: string | null }> {
   const now = new Date().toISOString();
-  const { error } = await db
-    .from("feed_items")
-    .update({
-      status,
-      decided_at: status === "pending" ? null : now,
-      approved_at: status === "approved" ? now : null,
-      updated_at: now,
-    })
-    .in("id", ids);
-  return error ? error.message : null;
+  const { count, error } = await executeMutationReturningCount(
+    db
+      .from("feed_items")
+      .update({
+        status,
+        decided_at: status === "pending" ? null : now,
+        approved_at: status === "approved" ? now : null,
+        updated_at: now,
+      })
+      .in("id", ids),
+    "id",
+  );
+  return { updatedCount: count, error: error ? error.message : null };
 }
 
 export async function dispatchAdminAction(
@@ -104,16 +127,14 @@ export async function dispatchAdminAction(
       if (queueCountsRes.error) return fail(queueCountsRes.error.message, 500);
       if (pendingRes.error) return fail(pendingRes.error.message, 500);
       if (benchmarkCountsRes.error) return fail(benchmarkCountsRes.error.message, 500);
+      if (feedbackCountsRes.error) return fail(feedbackCountsRes.error.message, 500);
       if (runsRes.error) return fail(runsRes.error.message, 500);
 
       const pendingData = (pendingRes.data as { items?: unknown[]; total?: number } | null) ?? {};
       return ok({
         queueCounts: queueCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, archived: 0 },
         benchmarkCounts: benchmarkCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
-        feedbackCounts:
-          !feedbackCountsRes.error && feedbackCountsRes.data
-            ? feedbackCountsRes.data
-            : { open: 0, investigating: 0, resolved: 0, closed: 0 },
+        feedbackCounts: feedbackCountsRes.data ?? { open: 0, investigating: 0, resolved: 0, closed: 0 },
         pendingPreview: Array.isArray(pendingData.items) ? pendingData.items : [],
         latestRun: runsRes.data?.[0] ?? null,
         workflowConfigured,
@@ -167,28 +188,30 @@ export async function dispatchAdminAction(
     }
 
     case "queue.setStatus": {
-      const ids = parseIdList(payload.ids);
+      const parsedIds = parseIdList(payload.ids, "请先选择要操作的条目。");
+      if (!parsedIds.ok) return fail(parsedIds.error, 400);
       const status = typeof payload.status === "string" ? payload.status : "";
-      if (ids.length === 0) return fail("请先选择要操作的条目。", 400);
       if (!FEED_ITEM_STATUSES.has(status)) return fail("状态不合法。", 400);
 
-      const err = await applyFeedStatus(db, ids, status);
+      const { updatedCount, error: err } = await applyFeedStatus(db, parsedIds.ids, status);
       if (err) return fail(err, 500);
+      if (updatedCount === 0) return fail("未找到可更新的条目。", 404);
       const verb = status === "approved" ? "通过" : status === "rejected" ? "拒绝" : status === "archived" ? "归档" : "更新";
-      return ok({ message: `已${verb} ${ids.length} 条。` });
+      return ok({ message: `已${verb} ${updatedCount} 条。`, updatedCount });
     }
 
     case "queue.approveAndDeploy": {
-      const ids = parseIdList(payload.ids);
-      if (ids.length === 0) return fail("请先勾选要通过并发布的条目。", 400);
-      const err = await applyFeedStatus(db, ids, "approved");
+      const parsedIds = parseIdList(payload.ids, "请先勾选要通过并发布的条目。");
+      if (!parsedIds.ok) return fail(parsedIds.error, 400);
+      const { updatedCount, error: err } = await applyFeedStatus(db, parsedIds.ids, "approved");
       if (err) return fail(err, 500);
+      if (updatedCount === 0) return fail("未找到可发布的条目，未触发线上发布。", 404);
 
       const deploy = await triggerGitHubWorkflow("deploy", workflowEnv);
       if (!deploy.ok) {
-        return fail(`已通过 ${ids.length} 条，但触发线上发布失败：${deploy.message}`, 502);
+        return fail(`已通过 ${updatedCount} 条，但触发线上发布失败：${deploy.message}`, 502);
       }
-      return ok({ message: `已通过 ${ids.length} 条。${deploy.message}` });
+      return ok({ message: `已通过 ${updatedCount} 条。${deploy.message}`, updatedCount });
     }
 
     case "queue.update": {
@@ -208,21 +231,24 @@ export async function dispatchAdminAction(
 
       const canonicalUrl = canonicalizeUrl(input.url);
       const dedupeKey = await sha1Hex(canonicalUrl);
-      const { error } = await db
-        .from("feed_items")
-        .update({
-          title_zh: input.titleZh,
-          summary_zh: input.summaryZh,
-          url: input.url,
-          canonical_url: canonicalUrl,
-          dedupe_key: dedupeKey,
-          item_type: input.itemType,
-          is_featured: input.isFeatured,
-          search_title: toSearchField(current.title, input.titleZh),
-          search_body: toSearchField(current.excerpt, input.summaryZh),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("feed_items")
+          .update({
+            title_zh: input.titleZh,
+            summary_zh: input.summaryZh,
+            url: input.url,
+            canonical_url: canonicalUrl,
+            dedupe_key: dedupeKey,
+            item_type: input.itemType,
+            is_featured: input.isFeatured,
+            search_title: toSearchField(current.title, input.titleZh),
+            search_body: toSearchField(current.excerpt, input.summaryZh),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id),
+        "id",
+      );
 
       if (error) {
         if (error.code === "23505") {
@@ -232,14 +258,19 @@ export async function dispatchAdminAction(
         }
         return fail(error.message, 500);
       }
+      if (count === 0) return fail("这条内容不存在。", 404);
       return ok({ message: "已保存。" });
     }
 
     case "queue.delete": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的条目 ID", 400);
-      const { error } = await db.from("feed_items").delete().eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db.from("feed_items").delete().eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("条目不存在", 404);
       return ok({ deleted: true });
     }
 
@@ -303,11 +334,15 @@ export async function dispatchAdminAction(
       const trustLevel = typeof payload.trustLevel === "string" ? payload.trustLevel : "";
       if (!userId) return fail("无效的用户 ID", 400);
       if (!USER_TRUST_LEVELS.has(trustLevel)) return fail("信任等级不合法", 400);
-      const { error } = await db
-        .from("user_profiles")
-        .update({ trust_level: trustLevel, updated_at: new Date().toISOString() })
-        .eq("user_id", userId);
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("user_profiles")
+          .update({ trust_level: trustLevel, updated_at: new Date().toISOString() })
+          .eq("user_id", userId),
+        "user_id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("用户不存在", 404);
       return ok({ message: "已更新用户信任等级。" });
     }
 
@@ -329,7 +364,10 @@ export async function dispatchAdminAction(
     }
 
     case "workflows.triggerIngest": {
-      const forceDeploy = Boolean(payload.forceDeploy);
+      if (payload.forceDeploy !== undefined && typeof payload.forceDeploy !== "boolean") {
+        return fail("forceDeploy 必须为布尔值。", 400);
+      }
+      const forceDeploy = payload.forceDeploy === true;
       const result = await triggerGitHubWorkflow("ingest", workflowEnv, { forceDeploy });
       if (!result.ok) return fail(result.message, 502);
       return ok({ message: result.message });
@@ -394,7 +432,8 @@ export async function dispatchAdminAction(
     case "admins.toggle": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的管理员记录 ID", 400);
-      const enabled = Boolean(payload.enabled);
+      if (typeof payload.enabled !== "boolean") return fail("enabled 必须为布尔值。", 400);
+      const enabled = payload.enabled;
       const { data: target, error: readErr } = await db
         .from("admin_github_accounts")
         .select("id, github_id")
@@ -405,11 +444,15 @@ export async function dispatchAdminAction(
       if (!enabled && target.github_id === admin.githubId) {
         return fail("不能停用当前正在使用的管理员账号。", 400);
       }
-      const { error } = await db
-        .from("admin_github_accounts")
-        .update({ enabled, updated_at: new Date().toISOString() })
-        .eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("admin_github_accounts")
+          .update({ enabled, updated_at: new Date().toISOString() })
+          .eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("管理员记录不存在", 404);
       return ok({ enabled });
     }
 
