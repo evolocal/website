@@ -164,12 +164,16 @@ export function matchBlockedModelAdvisory(policy: ModelSecurityPolicy | null | u
   if (!policy || policy.advisories.length === 0) return null;
   const repos = new Set<string>();
   const publishers = new Set<string>();
+  const explicitPublishers = new Set<string>();
+  const singleSegments = new Set<string>();
   const revisions = new Set<string>();
   const fileHashes = new Set<string>();
   const templateHashes = new Set<string>();
   for (const rawRef of [target.modelSourceRef, target.modelName, target.artifactId, ...(target.sources ?? []).flatMap((s) => [s.repo, s.url])]) {
     const rev = extractRevisionFromRef(rawRef);
     if (rev) revisions.add(rev);
+    const trimmed = asNonEmptyString(rawRef);
+    if (trimmed && !trimmed.includes("/") && !trimmed.includes("\\")) singleSegments.add(trimmed);
     const norm = normalizeSecurityRepoRef(rawRef);
     if (!norm) continue;
     repos.add(norm);
@@ -178,7 +182,19 @@ export function matchBlockedModelAdvisory(policy: ModelSecurityPolicy | null | u
   }
   const explicitRev = normalizeRevisionHex(target.revision);
   if (explicitRev) revisions.add(explicitRev);
-  for (const pub of [target.modelPublisher, target.artifactPublisher]) { const c = asNonEmptyString(pub); if (c) publishers.add(c.toLowerCase()); }
+  for (const pub of [target.modelPublisher, target.artifactPublisher]) {
+    const c = asNonEmptyString(pub);
+    if (!c) continue;
+    const low = c.toLowerCase();
+    publishers.add(low);
+    explicitPublishers.add(low);
+  }
+  for (const pub of explicitPublishers) {
+    for (const seg of singleSegments) {
+      const combined = normalizeSecurityRepoRef(`${pub}/${seg}`);
+      if (combined) repos.add(combined);
+    }
+  }
   for (const h of [target.sourceManifestSha256, target.artifactSha256]) { const n = normalizeSha256Hex(h); if (n) fileHashes.add(n); }
   const tmpl = normalizeSha256Hex(target.templateSha256);
   if (tmpl) templateHashes.add(tmpl);

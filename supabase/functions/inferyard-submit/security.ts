@@ -1,4 +1,4 @@
-import { createLogger, redactString, serializeError, type Logger } from "../_shared/logger.ts";
+import { createLogger, redactString, type Logger } from "../_shared/logger.ts";
 
 export const DEFAULT_CATALOG_BUNDLE_URL =
   "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json";
@@ -179,9 +179,12 @@ function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): s
   return [...new Set(out)];
 }
 
-function parseAdvisory(rawItem: unknown): EdgeSecurityAdvisory | null {
+function parseAdvisory(rawItem: unknown, index: number, log: Logger): EdgeSecurityAdvisory | null {
   const e = asObj(rawItem);
-  if (!e) return null;
+  if (!e) {
+    log.warn("inferyard_submit_security_advisory_malformed", { index, reason: "not_an_object" });
+    return null;
+  }
   const id = asStr(e.id);
   const status = asStr(e.status);
   const rawAction = asStr(e.action) ?? asStr(e.severity);
@@ -201,6 +204,7 @@ function parseAdvisory(rawItem: unknown): EdgeSecurityAdvisory | null {
   const rawRev = asStr(e.revision);
   const revision = rawRev && REV_RE.test(rawRev) ? rawRev.toLowerCase() : undefined;
   if (!id || !status || !VALID_STATUSES.has(status) || !action || !severity || !summary || (scope === "revision" && (!revision || repos.length === 0)) || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
+    log.warn("inferyard_submit_security_advisory_malformed", { index, advisory_id: id ?? undefined, reason: "invalid_fields" });
     return null;
   }
   return {
@@ -223,18 +227,34 @@ function matchPolicyTarget(
   if (!policy || policy.advisories.length === 0) return null;
   const repoSet = new Set<string>();
   const publisherSet = new Set<string>();
+  const explicitPublishers = new Set<string>();
+  const singleSegments = new Set<string>();
   const revSet = new Set<string>();
   const hashSet = new Set<string>();
   for (const val of reposInput) {
     const rev = extractRevFromRef(val);
     if (rev) revSet.add(rev);
+    const trimmed = asStr(val);
+    if (trimmed && !trimmed.includes("/") && !trimmed.includes("\\")) singleSegments.add(trimmed);
     const norm = normalizeEdgeRepoRef(val);
     if (!norm) continue;
     repoSet.add(norm);
     const slashIdx = norm.indexOf("/");
     if (slashIdx > 0) publisherSet.add(norm.slice(0, slashIdx));
   }
-  for (const val of publishersInput) { const c = asStr(val); if (c) publisherSet.add(c.toLowerCase()); }
+  for (const val of publishersInput) {
+    const c = asStr(val);
+    if (!c) continue;
+    const low = c.toLowerCase();
+    publisherSet.add(low);
+    explicitPublishers.add(low);
+  }
+  for (const pub of explicitPublishers) {
+    for (const seg of singleSegments) {
+      const combined = normalizeEdgeRepoRef(`${pub}/${seg}`);
+      if (combined) repoSet.add(combined);
+    }
+  }
   for (const val of hashesInput) { const n = normalizeSha256(val); if (n) hashSet.add(n); }
   if (repoSet.size + publisherSet.size + hashSet.size === 0) return null;
 
@@ -277,21 +297,36 @@ function indexBlockedCatalogArtifacts(catalogRaw: unknown, policy: EdgeModelSecu
   return blocked;
 }
 
-export function parseEdgeSecurityBundle(raw: unknown): EdgeSecurityBundleSnapshot {
+export function parseEdgeSecurityBundle(
+  raw: unknown,
+  log: Logger = defaultLogger,
+): EdgeSecurityBundleSnapshot & { malformed?: boolean } {
   const doc = asObj(raw);
-  const sec = asObj(doc?.security);
-  const definition = asStr(sec?.definition) ?? undefined;
-  const policyVersion = asStr(sec?.policy_version) ?? definition;
-  if (!doc || !sec || typeof sec.schema_version !== "number" || !policyVersion || !Array.isArray(sec.advisories)) {
+  if (!doc || doc.security === undefined || doc.security === null) {
     return { policy: null, blockedArtifactIds: new Map() };
   }
-  const advisories = sec.advisories.map(parseAdvisory).filter((item): item is EdgeSecurityAdvisory => item !== null);
+  const sec = asObj(doc.security);
+  const definition = asStr(sec?.definition) ?? undefined;
+  const policyVersion = asStr(sec?.policy_version) ?? definition;
+  if (!sec || typeof sec.schema_version !== "number" || !Number.isInteger(sec.schema_version) || sec.schema_version < 1 || !policyVersion || !Array.isArray(sec.advisories)) {
+    log.warn("inferyard_submit_security_policy_malformed", { reason: !sec ? "not_an_object" : "invalid_header_or_advisories" });
+    return { policy: null, blockedArtifactIds: new Map(), malformed: true };
+  }
+  const advisories = sec.advisories
+    .map((item, idx) => parseAdvisory(item, idx, log))
+    .filter((item): item is EdgeSecurityAdvisory => item !== null);
   const updatedAt = asStr(sec.updated_at);
   const policy: EdgeModelSecurityPolicy = {
     schema_version: sec.schema_version, ...(definition ? { definition } : {}), policy_version: policyVersion,
     ...(updatedAt ? { updated_at: updatedAt } : {}), advisories,
   };
   return { policy, blockedArtifactIds: indexBlockedCatalogArtifacts(doc.catalog, policy) };
+}
+
+function classifyFetchError(err: unknown): { reason: string; error_name: string } {
+  const name = err instanceof Error && err.name ? err.name : "unknown";
+  if (name === "AbortError" || name === "TimeoutError") return { reason: "timeout", error_name: name };
+  return { reason: "network_error", error_name: name };
 }
 
 function resolveCatalogBundleUrl(explicitUrl?: string): string | null {
@@ -332,11 +367,13 @@ export async function getCachedSecuritySnapshot(options?: {
       log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, status: res.status, elapsed_ms: Math.max(0, nowFn() - startedAt) });
       return null;
     }
-    const snapshot = parseEdgeSecurityBundle((await res.json()) as unknown);
-    policyCache.set(bundleUrl, { snapshot, expiresAt: nowFn() + SECURITY_POLICY_CACHE_TTL_MS });
-    return snapshot;
+    const parsed = parseEdgeSecurityBundle((await res.json()) as unknown, log);
+    if (!parsed.malformed) {
+      policyCache.set(bundleUrl, { snapshot: parsed, expiresAt: nowFn() + SECURITY_POLICY_CACHE_TTL_MS });
+    }
+    return parsed;
   } catch (err) {
-    log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, elapsed_ms: Math.max(0, nowFn() - startedAt), error: serializeError(err) });
+    log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, elapsed_ms: Math.max(0, nowFn() - startedAt), ...classifyFetchError(err) });
     return null;
   } finally {
     clearTimeout(timer);
