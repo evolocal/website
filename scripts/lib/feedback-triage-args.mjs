@@ -1,4 +1,3 @@
-// @ts-check
 import {
   CATEGORY_SET,
   DEFAULT_FEEDBACK_OUT_DIR,
@@ -72,11 +71,6 @@ const REPLY_COMMAND_FLAGS = new Set([
   "--json",
 ]);
 
-/**
- * @param {string[]} argv
- * @param {number} index
- * @param {string} flag
- */
 function readFlagValue(argv, index, flag) {
   const token = argv[index] ?? "";
   const eqIdx = token.indexOf("=");
@@ -92,12 +86,6 @@ function readFlagValue(argv, index, flag) {
   return { value: next.trim(), nextIndex: index + 1 };
 }
 
-/**
- * Allows reply text starting with `-` (e.g. markdown bullet lists) while still catching missing values.
- * @param {string[]} argv
- * @param {number} index
- * @param {string} flag
- */
 function readRawReplyFlagValue(argv, index, flag) {
   const token = argv[index] ?? "";
   const eqIdx = token.indexOf("=");
@@ -115,18 +103,17 @@ function readRawReplyFlagValue(argv, index, flag) {
   return { value: next, nextIndex: index + 1 };
 }
 
-/** @param {string[]} argv */
 export function parseFeedbackTriageArgs(argv) {
   if (argv.length === 0 || argv[0] === "-h" || argv[0] === "--help") {
     return {
-      command: /** @type {const} */ ("pull"),
+      command: ("pull"),
       help: true,
       statuses: ["open"],
       sources: [...INFERYARD_FEEDBACK_SOURCES],
-      categories: /** @type {string[]} */ ([]),
+      categories: ([]),
       limit: DEFAULT_PULL_LIMIT,
       outDir: DEFAULT_FEEDBACK_OUT_DIR,
-      projectRef: /** @type {string | undefined} */ (undefined),
+      projectRef: (undefined),
       projectName: DEFAULT_SUPABASE_PROJECT_NAME,
       json: false,
     };
@@ -134,21 +121,18 @@ export function parseFeedbackTriageArgs(argv) {
   const subcommand = argv[0];
   if (subcommand === "pull") return parsePullArgs(argv.slice(1));
   if (subcommand === "mark-investigating") return parseMarkInvestigatingArgs(argv.slice(1));
-  if (subcommand === "resolve") return parseReplyWriteArgs(/** @type {const} */ ("resolve"), argv.slice(1));
-  if (subcommand === "reply") return parseReplyWriteArgs(/** @type {const} */ ("reply"), argv.slice(1));
+  if (subcommand === "resolve") return parseReplyWriteArgs(("resolve"), argv.slice(1));
+  if (subcommand === "reply") return parseReplyWriteArgs(("reply"), argv.slice(1));
   throw new Error(`未知子命令：${subcommand}（仅支持 pull、mark-investigating、resolve 或 reply）`);
 }
 
-/** @param {string[]} argv */
 function parsePullArgs(argv) {
   let help = false;
   let statuses = ["open"];
   let sources = [...INFERYARD_FEEDBACK_SOURCES];
-  /** @type {string[]} */
   let categories = [];
   let limit = DEFAULT_PULL_LIMIT;
   let outDir = DEFAULT_FEEDBACK_OUT_DIR;
-  /** @type {string | undefined} */
   let projectRef;
   let projectName = DEFAULT_SUPABASE_PROJECT_NAME;
   let json = false;
@@ -173,7 +157,7 @@ function parsePullArgs(argv) {
           const parsed = parseCsvList(res.value);
           if (parsed.length === 0) throw new Error("--status 不能为空");
           for (const item of parsed) {
-            if (!STATUS_SET.has(/** @type {any} */ (item))) throw new Error(`不支持的 --status 值：${item}`);
+            if (!STATUS_SET.has((item))) throw new Error(`不支持的 --status 值：${item}`);
           }
           statuses = [...new Set(parsed)];
         }
@@ -185,11 +169,11 @@ function parsePullArgs(argv) {
         const parsed = parseCsvList(res.value);
         if (parsed.length === 0) throw new Error("--source 不能为空");
         for (const item of parsed) {
-          if (!SOURCE_SET.has(/** @type {any} */ (item))) {
+          if (!SOURCE_SET.has((item))) {
             throw new Error(`当前流程仅收集 InferYard 反馈（studio、cli），不支持 --source=${item}`);
           }
         }
-        sources = /** @type {any} */ ([...new Set(parsed)]);
+        sources = ([...new Set(parsed)]);
         break;
       }
       case "--category": {
@@ -198,7 +182,7 @@ function parsePullArgs(argv) {
         const parsed = parseCsvList(res.value);
         if (parsed.length === 0) throw new Error("--category 不能为空");
         for (const item of parsed) {
-          if (!CATEGORY_SET.has(/** @type {any} */ (item))) throw new Error(`不支持的 --category 值：${item}`);
+          if (!CATEGORY_SET.has((item))) throw new Error(`不支持的 --category 值：${item}`);
         }
         categories = [...new Set(parsed)];
         break;
@@ -234,7 +218,7 @@ function parsePullArgs(argv) {
     }
   }
   return {
-    command: /** @type {const} */ ("pull"),
+    command: ("pull"),
     help,
     statuses,
     sources,
@@ -250,22 +234,15 @@ function parsePullArgs(argv) {
 function createWriteState() {
   return {
     help: false,
-    idSet: /** @type {Set<number>} */ (new Set()),
-    issueUrl: /** @type {ReturnType<typeof parseInferYardIssueUrl> | undefined} */ (undefined),
+    idSet: (new Set()),
+    issueUrl: (undefined),
     dryRun: false,
-    projectRef: /** @type {string | undefined} */ (undefined),
+    projectRef: (undefined),
     projectName: DEFAULT_SUPABASE_PROJECT_NAME,
     json: false,
   };
 }
 
-/**
- * @param {string} flag
- * @param {string[]} argv
- * @param {number} index
- * @param {ReturnType<typeof createWriteState>} state
- * @returns {number | null}
- */
 function parseCommonWriteFlag(flag, argv, index, state) {
   switch (flag) {
     case "-h":
@@ -305,7 +282,6 @@ function parseCommonWriteFlag(flag, argv, index, state) {
   }
 }
 
-/** @param {string[]} argv */
 function parseMarkInvestigatingArgs(argv) {
   const state = createWriteState();
   for (let i = 0; i < argv.length; i += 1) {
@@ -322,7 +298,7 @@ function parseMarkInvestigatingArgs(argv) {
     throw new Error("--issue-url 仅允许在传入单个 --id 时使用，避免多个工单误绑同一 Issue");
   }
   return {
-    command: /** @type {const} */ ("mark-investigating"),
+    command: ("mark-investigating"),
     help: state.help,
     ids,
     issueUrl: state.issueUrl,
@@ -333,18 +309,10 @@ function parseMarkInvestigatingArgs(argv) {
   };
 }
 
-/**
- * @template {"resolve" | "reply"} T
- * @param {T} command
- * @param {string[]} argv
- */
 function parseReplyWriteArgs(command, argv) {
   const state = createWriteState();
-  /** @type {string | undefined} */
   let rawReply;
-  /** @type {string | undefined} */
   let replyFile;
-  /** @type {string | undefined} */
   let repliedBy;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -394,7 +362,7 @@ function parseReplyWriteArgs(command, argv) {
     if (rawReply === undefined && replyFile === undefined) {
       throw new Error("必须通过 --reply 或 --reply-file 提供管理员回复");
     }
-    const replyContent = replyFile !== undefined ? readReplyFile(replyFile) : /** @type {string} */ (rawReply);
+    const replyContent = replyFile !== undefined ? readReplyFile(replyFile) : (rawReply);
     reply = normalizeAdminReply(replyContent);
   }
 

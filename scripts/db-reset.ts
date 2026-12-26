@@ -21,7 +21,6 @@ async function main() {
   const client = new Client({ connectionString: url });
   await client.connect();
   try {
-    // Drizzle 迁移历史存在独立的 drizzle schema 中，须一并清空否则表不会重建。
     await client.query("DROP SCHEMA public CASCADE");
     await client.query("DROP SCHEMA IF EXISTS drizzle CASCADE");
     await client.query("CREATE SCHEMA public");

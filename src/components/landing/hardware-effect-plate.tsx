@@ -120,7 +120,6 @@ export function HardwareEffectPlate({
         onPointerMove={(event) => updateInspection(event, true)}
         onPointerLeave={(event) => updateInspection(event, false)}
       >
-        {/* Image layers need identical intrinsic pixels and preserved alpha for Canvas sampling. */}
         <EffectLayer
           settings={settings}
           objectPosition={objectPosition}

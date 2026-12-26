@@ -1,5 +1,3 @@
-/* Article figures, editorial flowchart plates, and structured reference lists */
-
 .article-body > .article-figure,
 .article-body > .article-diagram {
   max-width: none;
@@ -26,7 +24,6 @@
   color: var(--ink-3);
 }
 
-/* Flowchart plate container: square frame, registration crop marks, subtle dot-matrix bed */
 .article-diagram {
   position: relative;
   border: 1px solid var(--rule-strong);
@@ -37,7 +34,6 @@
   padding: var(--space-inset-surface);
 }
 
-/* Pipeline layout: compact input bar -> side-by-side core stages -> compact output bar */
 .article-pipeline {
   display: flex;
   flex-direction: column;
@@ -107,7 +103,6 @@
   margin-top: 0;
 }
 
-/* Standard linear flow layout */
 .article-flow {
   list-style: none;
   margin: 0;
@@ -144,7 +139,6 @@
   margin-top: 0;
 }
 
-/* Node & stage card typography */
 .article-flow__node {
   flex: 1 1 auto;
   min-width: 0;
@@ -231,7 +225,6 @@
   text-align: right;
 }
 
-/* Directional SVG connectors */
 .article-flow__connector {
   flex: 0 0 auto;
   display: flex;
@@ -266,7 +259,6 @@
   color: var(--ink-3);
 }
 
-/* Structured reference list and inline citation markers */
 .article-body a.article-cite {
   margin-left: var(--space-rel-atomic);
   font-family: var(--font-mono);

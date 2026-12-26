@@ -4,7 +4,6 @@ import { admins, type Database } from "@/db";
 
 import { hashPassword, verifyPassword } from "./password";
 
-// 邮箱不存在时也执行同等 scrypt 耗时，防止通过响应时间枚举账号。
 const DUMMY_HASH = `scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$${"A".repeat(86)}`;
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();

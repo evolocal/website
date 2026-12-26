@@ -155,7 +155,6 @@ describe("BenchmarkRowDetail", () => {
     );
     const text = $.root().text();
 
-    // Test conditions & scope fields
     expect(text).toContain("测试条件与口径摘要");
     expect(text).toContain("zh-core · 3.1.0");
     expect(text).toContain("phase2.v3");
@@ -171,7 +170,6 @@ describe("BenchmarkRowDetail", () => {
     expect(text).toContain("qwen3-8b-q4_k_m");
     expect(text).toContain("2026-12-16 11:45");
 
-    // Category breakdown in fixed order + fallback unknown key
     const categoryLabels = $("dl")
       .eq(1)
       .find("dt")
@@ -195,7 +193,6 @@ describe("BenchmarkRowDetail", () => {
     expect(categoryText).toContain("7/10");
     expect(categoryText).toContain("4/5");
 
-    // Summary boundary note without forbidden review wording
     expect(text).toContain("当前页展示经核实的测评摘要，完整逐题明细与本地报告保留在运行设备本机。");
     expect(text).not.toMatch(/人工|签审|审核人|签字/);
   });
@@ -231,7 +228,6 @@ describe("BenchmarkRowDetail", () => {
       "Classification",
       "Structured",
     ]);
-    // Medians have no passed/total fractions, only percentages
     expect($("dl").eq(1).text()).not.toContain("/10");
   });
 
@@ -379,7 +375,6 @@ describe("BenchmarkTable row detail expansion & InferYardGuide project details l
           }),
         ),
       );
-      // Desktop: data row + detail row; data-sb-match-row remains 1 on desktop + 1 on mobile
       expect($expanded("tbody tr")).toHaveLength(2);
       expect($expanded("tbody tr[data-sb-match-row]")).toHaveLength(1);
       const desktopBtn = $expanded('tbody button[aria-expanded="true"]');

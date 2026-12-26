@@ -302,7 +302,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
           diagnostics: { exit_code: 1 },
         });
 
-      // Blocked user rejected with 403 account_blocked
       const blockedRes = await runAs("service_role", null, (c) =>
         c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 2) AS r", [
           BLOCKED_USER,
@@ -315,7 +314,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         http_status: 403,
       });
 
-      // User A ingests 2 tickets within hourly limit=2, 3rd returns 429 rate_limit_exceeded
       const t1 = await runAs("service_role", null, (c) =>
         c.query("SELECT public.ingest_feedback_ticket($1, $2::jsonb, 2) AS r", [USER_A, payload("First bug")]),
       );
@@ -337,7 +335,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         http_status: 429,
       });
 
-      // Deleting a ticket removes it physically without resetting the hourly rate limit (limit=10)
       const userBIds: number[] = [];
       for (let i = 1; i <= 10; i++) {
         const res = await runAs("service_role", null, (c) =>
@@ -388,7 +385,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         http_status: 429,
       });
 
-      // anon has zero privileges on tables and functions
       for (const q of [
         ["SELECT * FROM public.feedback_tickets", []],
         ["SELECT * FROM public.feedback_rate_events", []],
@@ -399,7 +395,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         await expect(runAs("anon", null, (c) => c.query(q[0], [...q[1]]))).rejects.toThrow(/permission denied/);
       }
 
-      // authenticated sees only own rows and has zero write/admin/rollback privileges
       for (const q of [
         ["SELECT * FROM public.feedback_rate_events", []],
         ["DELETE FROM public.feedback_rate_events", []],
@@ -416,7 +411,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
       );
       expect(aRows.rows.map((r) => r.id)).toEqual([id1, id2]);
 
-      // Cross-user close/delete blocked; owner close & delete succeed
       await expect(
         runAs("authenticated", USER_B, (c) => c.query("SELECT public.close_my_feedback_ticket($1)", [id1])),
       ).rejects.toThrow(/not_found_or_forbidden/);
@@ -436,7 +430,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
       );
       expect(delOwn.rows[0].ok).toBe(true);
 
-      // service_role counts reflect 9 open (Bob, after deleting 1 of 10) and 1 closed (Alice #id1)
       const countsRes = await runAs("service_role", null, (c) =>
         c.query("SELECT public.admin_feedback_counts() AS counts"),
       );
@@ -447,7 +440,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         closed: 1,
       });
 
-      // Expired rate events (> 1h old) are pruned automatically and allow fresh submissions
       await admin.query(
         "UPDATE public.feedback_rate_events SET created_at = now() - interval '2 hours' WHERE user_id = $1",
         [USER_A],
@@ -465,7 +457,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
       );
       expect(rateEventsRemaining.rows[0].c).toBe(1);
 
-      // 0012: private feedback-attachments bucket, owner-only Storage SELECT RLS, attachments CHECK & rollback RPC
       const bucketRow = await admin.query(
         "SELECT id, public, file_size_limit::int AS lim, allowed_mime_types FROM storage.buckets WHERE id = 'feedback-attachments'",
       );
@@ -487,7 +478,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
       );
       expect(userAStorage.rows.map((r) => r.name)).toEqual([`${USER_A}/${id1}/shot.png`]);
 
-      // attachments default [] and CHECK constraint (must be array with length <= 3)
       const defaultAtt = await admin.query(
         "SELECT attachments FROM public.feedback_tickets WHERE id = $1",
         [id1],
@@ -503,14 +493,12 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
         ),
       ).rejects.toThrow(/feedback_tickets_attachments_array_check/);
 
-      // legacy delete_my_feedback_ticket rejects tickets with attachments and leaves the row intact
       const sampleAtt = [{ path: `${USER_A}/${id1}/shot.png`, filename: "shot.png", content_type: "image/png", size_bytes: 123, width: 100, height: 100 }];
       await admin.query("UPDATE public.feedback_tickets SET attachments = $2::jsonb WHERE id = $1", [id1, JSON.stringify(sampleAtt)]);
       await expect(runAs("authenticated", USER_A, (c) => c.query("SELECT public.delete_my_feedback_ticket($1)", [id1]))).rejects.toThrow(/attachments_require_edge_delete/);
       const stillIntact = await admin.query("SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1", [id1]);
       expect(stillIntact.rows[0].c).toBe(1);
 
-      // rollback_feedback_ticket is service_role-only and refunds ticket + latest rate event
       const wrongOwnerRollback = await runAs("service_role", null, (c) =>
         c.query("SELECT public.rollback_feedback_ticket($1, $2) AS ok", [USER_B, id1]),
       );
@@ -542,7 +530,6 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
       expect(afterRbTicket.rows[0].c).toBe(0);
       expect(afterRbRate.rows[0].c).toBe((beforeRbRate.rows[0].c as number) - 1);
 
-      // Deleting auth user cascades feedback_tickets and feedback_rate_events
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_B]);
       const bobLeft = await admin.query("SELECT count(*)::int AS c FROM public.feedback_tickets WHERE id = $1", [idB]);
       expect(bobLeft.rows[0].c).toBe(0);

@@ -33,7 +33,6 @@ export const DEFAULT_CATALOG_META_URL =
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 const logger = createLogger("community:official-catalog");
 
-// Use performance.now() for telemetry elapsed timing (Next.js 16 prerender-safe).
 function monotonicNow(): number {
   return typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now()
@@ -82,7 +81,6 @@ export async function fetchOfficialCatalogSha256(options?: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    // Browser calls omit custom headers so R2 serves them as CORS simple requests without OPTIONS preflight.
     const init: RequestInit = browser
       ? {
           mode: "cors",
@@ -260,7 +258,6 @@ export async function fetchOfficialCatalogBrowser(options?: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    // Keep as a CORS simple request (no custom headers) to avoid OPTIONS preflight against R2.
     const res = await fetchFn(url, {
       mode: "cors",
       credentials: "omit",

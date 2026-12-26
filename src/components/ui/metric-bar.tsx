@@ -12,15 +12,11 @@ const FILL_TONE_CLASS: Record<MetricBarTone, string> = {
 };
 
 export interface MetricBarProps {
-  /** Ratio in [0, 1] (e.g. 0.875 renders as 87.5%). Ignored when `percent` is provided. */
   rate?: number | null;
-  /** Percentage in [0, 100] (e.g. 87.5 renders as 87.5%). Takes precedence over `rate`. */
   percent?: number | null;
-  /** Explicit text replacing the formatted `XX.X%` value. */
   label?: ReactNode;
   passed?: number | null;
   total?: number | null;
-  /** Explicit secondary text replacing `passed/total`. */
   ratioLabel?: ReactNode;
   align?: "start" | "end";
   size?: "sm" | "md";

@@ -115,7 +115,6 @@ function failValidation(label: string, issues: Array<{ path: PropertyKey[]; mess
   throw new Error(`${label} 不合法：\n  ${detail}`);
 }
 
-// 在开启数据库事务之前完成全部磁盘读取与 Zod 校验，确保事务短小不占连接。
 export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
   const parsedSources = seedSourcesFileSchema.safeParse(readJson<unknown>(join(seedDir, "sources.json")));
   if (!parsedSources.success) failValidation("sources.json", parsedSources.error.issues);
@@ -159,7 +158,6 @@ type ReadExecutor = Pick<Database, "select">;
 type WriteExecutor = Pick<Database, "select" | "insert" | "delete">;
 
 async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: Pick<SeedOptions, "update" | "prune">) {
-  // 在事务内 db 对应单个 pg.Client，顺序执行避免单连接并发查询触发 pg 弃用告警。
   const existingSources = await db.select({ type: sources.type, url: sources.url, query: sources.query }).from(sources);
   const existingTools = await db.select({ slug: tools.slug }).from(tools);
 

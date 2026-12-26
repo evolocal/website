@@ -85,7 +85,6 @@ export function BenchmarkQuickLaunchActions({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard may be unavailable in restricted contexts.
     }
   };
 
@@ -238,7 +237,6 @@ export function BenchmarkLaunchBar({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard may be unavailable in restricted contexts.
     }
   };
 

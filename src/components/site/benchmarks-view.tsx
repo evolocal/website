@@ -106,7 +106,6 @@ function buildBenchmarkMatchMeta(
     }
   }
 
-  // Row already passed filterRows() (e.g., matched via platform alias hf/ms/魔搭 or normalized hardwareKey).
   if (
     row.hardwareKey.toLowerCase().includes(queryLower) ||
     row.hardwareLabel.toLowerCase().includes(queryLower)
@@ -287,7 +286,6 @@ export function BenchmarksView({
     return map;
   }, [activeSorted]);
 
-  // Section 7: Position bubble reading visible group headings (or model rows) while dragging.
   const resolveVisibleGroup = useCallback((viewportCenterY: number): string | null => {
     const panel = panelRef.current;
     if (!panel) return null;
@@ -318,7 +316,6 @@ export function BenchmarksView({
 
   usePageScrollbarGroupResolver(resolveVisibleGroup);
 
-  // Section 5: Search match marks on page track when query is non-empty.
   useEffect(() => {
     if (!pageScrollbarActions) return;
     const trimmed = query.trim();

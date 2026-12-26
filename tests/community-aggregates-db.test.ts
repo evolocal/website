@@ -84,7 +84,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
       `);
 
-      // 1. Run migrations 0000..0014 first to exercise the real production upgrade backfill path.
       await runMigrations(connectionString, pre0015Dir);
 
       const runAs = async <T>(
@@ -170,7 +169,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         qa: { passed: 7, total: 10, pass_rate: 0.7 },
         math: { passed: 9, total: 10, pass_rate: 0.9 },
         classification: { passed: 6, total: 10, pass_rate: 0.6 },
-        // structured intentionally omitted on B to test single-value median
       };
       const osScoresB = {
         os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
@@ -187,12 +185,10 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         return res.rows[0].r.submission_id as number;
       };
 
-      // Pre-0015 data:
       const idA1 = await ingest(USER_A, makePayload("a", { speed_tps: 60, pass_rate: 0.8, peak_mem_bytes: 4_000_000_000, peak_gpu_mem_bytes: 5_000_000_000, latency_p50_ms: 800, category_scores: zhCoreScoresA }));
       await ingest(USER_B, makePayload("b", { speed_tps: 80, pass_rate: 0.9, peak_mem_bytes: 6_000_000_000, peak_gpu_mem_bytes: 7_000_000_000, latency_p50_ms: 1200, category_scores: zhCoreScoresB }));
       const idBOs = await ingest(USER_B, makePayload("c", { suite: "zh-os-ops", bundle_version: "1.0.0", speed_tps: 55, category_scores: osScoresB }));
-      // Excluded rows: pending, unmatched_local, null speed_tps, blocked user, unknown hardware
-      await ingest(USER_A, makePayload("d", { speed_tps: 999 })); // stays pending
+      await ingest(USER_A, makePayload("d", { speed_tps: 999 }));
       const idUnmatched = await ingest(USER_B, makePayload("e", { binding_confidence: "unmatched_local", speed_tps: 999 }));
       const idNullSpeed = await ingest(USER_B, makePayload("f", { speed_tps: null }));
       await ingest(USER_B, makePayload("0", { hardware_class: "unknown", hardware_label: "Apple M4 Max 64GB", speed_tps: 999, pass_rate: 0.1 }));
@@ -216,7 +212,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         [[idA1, idUnmatched, idNullSpeed]],
       );
 
-      // Capture exact pre-0015 view schema (column names + data types) before applying 0015.
       const preCols = await admin.query(`
         SELECT column_name, data_type, ordinal_position
         FROM information_schema.columns
@@ -224,11 +219,8 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         ORDER BY ordinal_position
       `);
 
-      // 2. Apply migration 0015 on top of existing pre-0015 rows!
       await runMigrations(connectionString, path.resolve("drizzle"));
 
-      // Verify backward-compatible column prefix (exact names, order, and Postgres types)
-      // plus additive migration 0016 (`recommended_launch_config`) and 0017 (`agent_id`, `median_agent_metrics`).
       const postCols = await admin.query(`
         SELECT column_name, data_type, ordinal_position
         FROM information_schema.columns
@@ -254,8 +246,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         },
       ]);
 
-      // Verify migration 0015 backfilled both buckets accurately with all 6 zh-core + 3 OS categories
-      // and excluded unknown-hardware rows.
       const backfilled = await runAs("anon", null, (c) =>
         c.query("SELECT * FROM public.public_community_aggregates ORDER BY suite"),
       );
@@ -293,8 +283,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         },
       });
 
-      // 3. Trusted user INSERT approved via ingest RPC -> trigger updates cache immediately,
-      // including BEFORE INSERT trigger-populated category_scores & peak_gpu_mem_bytes.
       const idB2 = await ingest(
         USER_B,
         makePayload("h", {
@@ -323,7 +311,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       });
       expect(afterTrustedInsert.rows[0].median_category_pass_rates.structured).toBeCloseTo(0.7, 6);
 
-      // 4. Standard user INSERT pending -> cache unchanged; pending -> approved -> cache updates.
       const idAPending = await ingest(USER_A, makePayload("i", { speed_tps: 120, pass_rate: 0.95 }));
       const whilePending = await runAs("anon", null, (c) =>
         c.query("SELECT sample_count FROM public.public_community_aggregates WHERE suite = 'zh-core'"),
@@ -339,7 +326,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(afterApprove.rows[0]).toEqual({ sample_count: 4, median_tps: 90 });
 
-      // 5. Authenticated visibility/note update works with no permission error and leaves cache intact.
       await runAs("authenticated", USER_A, (c) =>
         c.query(
           "UPDATE public.benchmark_submissions SET visibility = 'anonymous', note = 'quiet fan' WHERE id = $1",
@@ -351,7 +337,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(afterNoteEdit.rows[0]).toEqual({ sample_count: 4, median_tps: 90 });
 
-      // 6. Withdraw RPC decrements bucket; delete_withdrawn_submission leaves cache unchanged.
       await runAs("authenticated", USER_A, (c) =>
         c.query("SELECT public.withdraw_submission($1)", [idAPending]),
       );
@@ -369,7 +354,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(afterDeleteWithdrawn.rows[0].sample_count).toBe(3);
 
-      // 7. Bucket key mutation moves row across buckets and deletes emptied bucket.
       await admin.query(
         "UPDATE public.benchmark_submissions SET hardware_class = 'apple-m5-max-128g' WHERE id = $1",
         [idB2],
@@ -394,7 +378,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(afterMoveBack.rows).toEqual([{ hardware_class: "apple-m4-max-64g", sample_count: 3 }]);
 
-      // 7b. Unknown-hardware rows are excluded across INSERT and UPDATE triggers (both hardware_class & hardware_label).
       await ingest(
         USER_B,
         makePayload("7", {
@@ -420,7 +403,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         { hardware_class: "apple-m4-max-64g", sample_count: 3, median_tps: 80 },
       ]);
 
-      // Updating hardware_class to 'unknown' removes the row from aggregates; restoring re-includes it.
       await admin.query(
         "UPDATE public.benchmark_submissions SET hardware_class = 'unknown' WHERE id = $1",
         [idB2],
@@ -438,7 +420,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         [idB2],
       );
 
-      // Updating hardware_label to 'Unknown Hardware' (keeping hardware_class valid) also excludes the row.
       await admin.query(
         "UPDATE public.benchmark_submissions SET hardware_label = 'Unknown Hardware' WHERE id = $1",
         [idB2],
@@ -464,14 +445,12 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         { hardware_class: "apple-m4-max-64g", sample_count: 3, median_tps: 80 },
       ]);
 
-      // 8. Direct SQL DELETE of the last approved row in a bucket removes the bucket row completely.
       await admin.query("DELETE FROM public.benchmark_submissions WHERE id = $1", [idBOs]);
       const osAfterDelete = await runAs("anon", null, (c) =>
         c.query("SELECT * FROM public.public_community_aggregates WHERE suite = 'zh-os-ops'"),
       );
       expect(osAfterDelete.rows).toHaveLength(0);
 
-      // 9. User trust_level blocked <-> unblocked automatically syncs all affected buckets.
       await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_C]);
       const afterUnblockC = await runAs("anon", null, (c) =>
         c.query(
@@ -497,7 +476,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         median_tps: 80,
       });
 
-      // Blocking User B leaves only User A in zh-core; unblocking restores User B.
       await admin.query("UPDATE public.user_profiles SET trust_level = 'blocked' WHERE user_id = $1", [USER_B]);
       const afterBlockB = await runAs("anon", null, (c) =>
         c.query(
@@ -511,7 +489,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       });
       await admin.query("UPDATE public.user_profiles SET trust_level = 'trusted' WHERE user_id = $1", [USER_B]);
 
-      // Toggling standard <-> trusted does not disturb aggregates.
       await admin.query("UPDATE public.user_profiles SET trust_level = 'trusted' WHERE user_id = $1", [USER_A]);
       await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
       const afterTrustToggle = await runAs("anon", null, (c) =>
@@ -521,7 +498,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(afterTrustToggle.rows[0]).toEqual({ sample_count: 3, contributor_count: 2 });
 
-      // 10. All 9 category keys together & all-null category_scores bucket semantics.
       await ingest(
         USER_B,
         makePayload("1", {
@@ -591,7 +567,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(nullCat.rows[0].median_category_pass_rates).toBeNull();
 
-      // 11. Concurrent READ COMMITTED writers from two different users to the same bucket must not lose updates.
       await admin.query("UPDATE public.user_profiles SET trust_level = 'trusted' WHERE user_id = $1", [USER_A]);
       const tx1 = new Client({ connectionString });
       const tx2 = new Client({ connectionString });
@@ -609,7 +584,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
           USER_B,
           makePayload("5", { artifact_id: "concurrent-bucket", speed_tps: 80 }),
         ]);
-        // Give tx2 a moment to hit the bucket advisory lock before tx1 commits.
         await new Promise((resolve) => setTimeout(resolve, 60));
         await tx1.query("COMMIT");
         await tx2Insert;
@@ -625,7 +599,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       );
       expect(concurrentAgg.rows[0]).toEqual({ sample_count: 2, contributor_count: 2, median_tps: 60 });
 
-      // 12. Deleting auth.users cascades to benchmark_submissions and updates aggregates via trigger.
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_A]);
       const afterCascadeDelete = await runAs("anon", null, (c) =>
         c.query(
@@ -638,7 +611,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         median_tps: 90,
       });
 
-      // 13. Full refresh idempotency & exact parity with incremental trigger state and live SQL reference.
       const orderByKey =
         "ORDER BY artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric";
       const incrementalSnapshot = await runAs("anon", null, (c) =>
@@ -751,7 +723,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       expect(afterFirstRefresh.rows).toEqual(incrementalSnapshot.rows);
       expect(afterSecondRefresh.rows).toEqual(incrementalSnapshot.rows);
 
-      // 14. RLS & function grant enforcement.
       for (const role of ["anon", "authenticated"] as const) {
         const uid = role === "authenticated" ? USER_B : null;
         await expect(
@@ -777,7 +748,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         ).rejects.toThrow(/permission denied/);
       }
 
-      // 15. Verify partial indexes exist and PostgreSQL selects them without extra Sort / full scans.
       const idxRes = await admin.query(`
         SELECT indexname
         FROM pg_indexes
@@ -795,7 +765,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         ]),
       );
 
-      // Add a pelican row so pelican view also has data to analyze.
       await ingest(
         USER_B,
         makePayload("6", {
@@ -847,8 +816,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       expect(aggSimpleOrderNodes.some((n) => n["Index Name"] === "community_aggregates_cache_order_idx")).toBe(true);
       expect(aggSimpleOrderNodes.some((n) => n["Node Type"] === "Sort")).toBe(false);
 
-      // On a tiny 9-row test table with LIMIT > rows, Postgres may pick Bitmap Index Scan + in-memory
-      // Sort over Index Scan; testing top-N pagination (LIMIT 2) verifies the index order eliminates Sort.
       const directVerifiedNodes = await explainNodes(`
         SELECT id, COALESCE(reviewed_at, created_at) AS verified_at
         FROM public.benchmark_submissions
@@ -859,9 +826,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       expect(directVerifiedNodes.some((n) => n["Index Name"] === "benchmark_submissions_public_verified_idx")).toBe(true);
       expect(directVerifiedNodes.some((n) => n["Node Type"] === "Sort")).toBe(false);
 
-      // With only 2 user_profiles rows in the test DB, Postgres may prefer Hash Join + Sort over
-      // Nested Loop; disabling hash/merge joins verifies the view's verified_at/id ordering matches
-      // the partial expression index directly without any Sort node.
       const pubSubsNodes = await explainNodes(
         `
         SELECT id, verified_at
@@ -1052,7 +1016,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
 
       const targetId = await ingest("a", "race-target-model");
 
-      // 1. Deterministic interleaving (Approve runs first, Block runs concurrently before Approve commits).
       await connA.query("BEGIN");
       const approve1 = await connA.query(approveSql, [targetId]);
       expect(approve1.rowCount).toBe(1);
@@ -1075,7 +1038,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
       expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
 
-      // 2. Deterministic reverse interleaving (Block runs first, Approve runs concurrently before Block commits).
       await admin.query("UPDATE public.benchmark_submissions SET status = 'pending', reviewed_at = NULL WHERE id = $1", [
         targetId,
       ]);
@@ -1103,7 +1065,6 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
       expect(await readPublicCounts()).toEqual({ visible: 0, cached: 0 });
 
-      // 3. 20 consecutive auto-commit concurrent races when the user already has another approved bucket.
       await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
       const otherId = await ingest("b", "race-other-model");
       await admin.query(approveSql, [otherId]);

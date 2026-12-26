@@ -5,7 +5,6 @@ export interface ToolLogoAsset {
   readonly tone?: ToolLogoTone;
 }
 
-// 仅收录对应项目自身真实官方 Logo；无独立官方 Logo 的条目不填，避免误用母公司或组织图标。
 export const TOOL_LOGOS: Readonly<Record<string, ToolLogoAsset>> = {
   "agent-zero": { src: "/images/tools/agent-zero.svg" },
   alpaca: { src: "/images/tools/alpaca.svg" },

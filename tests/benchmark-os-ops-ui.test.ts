@@ -106,7 +106,6 @@ describe("zh-os-ops adaptive table, sorting & URL state", () => {
     expect($all("tbody tr").eq(1).text()).toMatch(/Windows.*9\/10.*Linux.*—.*macOS.*—/);
     expect($all("ul").first().text()).toContain("Windows");
 
-    // All-missing zh-os-ops row still renders 3-OS placeholders ("—") on both desktop & mobile.
     const $missingAll = load(
       renderToStaticMarkup(
         createElement(BenchmarkTable, {

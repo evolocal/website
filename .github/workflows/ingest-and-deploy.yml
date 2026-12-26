@@ -2,7 +2,6 @@ name: Website Daily CI, Ingest & Deploy
 
 on:
   schedule:
-    # 03:17 BJT（避开整点拥堵，紧随 inferyard daily 后、早于 04:45 巡检与 06:30 开发时段）
     - cron: "17 19 * * *"
   workflow_dispatch:
     inputs:
@@ -223,7 +222,6 @@ jobs:
 
       - name: Run daily content ingest
         env:
-          # 请配置 Supabase IPv4 Session Pooler（5432 端口）的运营账号连接串
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GITHUB_TOKEN: ${{ secrets.INGEST_GITHUB_TOKEN || github.token }}
           INGEST_TRIGGER: cron

@@ -95,7 +95,6 @@ ${"正文内容测试。".repeat(25)}
       ),
     ).toThrow(/元数据不合法/);
 
-    // Trailing horizontal whitespace on --- delimiters must not swallow body or let later lines hijack metadata
     const withTrailingSpace = [
       "--- ",
       "title: Real Title",
@@ -116,7 +115,6 @@ ${"正文内容测试。".repeat(25)}
     expect(parsedTrailing.publishedAt.toISOString().slice(0, 10)).toBe("2026-06-01");
     expect(parsedTrailing.body).toContain("CRITICAL INTRO PARAGRAPH THAT MUST NOT BE LOST.");
 
-    // Duplicate frontmatter keys must be rejected
     expect(() =>
       parseBlogPostSource(
         `---
@@ -132,7 +130,6 @@ ${"A".repeat(120)}
       ),
     ).toThrow(/重复字段/);
 
-    // Quoted YAML list items with commas must not be split mid-string
     const parsedQuotedTags = parseBlogPostSource(
       `---
 title: "Quoted Tags"
@@ -147,7 +144,6 @@ ${"A".repeat(120)}
     );
     expect(parsedQuotedTags.tags).toEqual(["local, ai", "it's, quoted", "gguf, v2", "plain"]);
 
-    // Unclosed quotes and malformed trailing tokens in YAML list must be rejected
     expect(() =>
       parseBlogPostSource(
         `---

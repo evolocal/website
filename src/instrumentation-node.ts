@@ -23,7 +23,6 @@ async function setup() {
     if (result === "created") console.log(`[启动] 已创建管理员 ${email}。`);
   }
 
-  // Next.js instrumentation 运行在独立打包上下文中，连接池不会与路由处理器共享。
   await closeDatabase();
 }
 

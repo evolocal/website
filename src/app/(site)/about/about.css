@@ -1,5 +1,3 @@
-/* Standalone editorial hero, motion choreography, seal, and index bands for /about (aligned to DESIGN.md scale) */
-
 @keyframes ab-line-rise {
   from {
     opacity: 0;
@@ -50,7 +48,6 @@
   padding: var(--space-7) var(--ab-gutter) 0;
 }
 
-/* Scroll reveal (visible by default for SSR / no-JS; activates once client controller mounts) */
 .ab-page[data-motion="ready"] [data-reveal] {
   opacity: 0;
   transform: translateY(20px);
@@ -70,7 +67,6 @@
   transform: translateY(0);
 }
 
-/* 1. Opening Hero (H1 follows DESIGN.md display 28–44px) */
 .ab-hero {
   position: relative;
   display: grid;
@@ -171,7 +167,6 @@
   animation: stamp-turn 28s linear infinite;
 }
 
-/* Shared chapters (H2 follows DESIGN.md headline 22px) */
 .ab-chapter {
   margin-top: var(--space-18);
 }
@@ -229,7 +224,6 @@
   text-box-edge: cap alphabetic;
 }
 
-/* 2. Full-width Typographic Index Bands with left-to-right tint sweep */
 .ab-bands {
   list-style: none;
   margin: 0;

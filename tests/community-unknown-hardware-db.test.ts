@@ -137,7 +137,6 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
         speed_tps: number;
         pass_rate: number;
       }> = [
-        // Real hardware records (should aggregate to median_tps = 70, median_pass_rate = 0.85)
         {
           user: USER_A,
           sha: "1".repeat(64),
@@ -154,7 +153,6 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
           speed_tps: 80,
           pass_rate: 0.9,
         },
-        // Unknown hardware variants (must stay in public_benchmark_submissions, excluded from aggregates)
         {
           user: USER_A,
           sha: "3".repeat(64),
@@ -204,7 +202,6 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
         [ids],
       );
 
-      // 1. All 6 approved records remain visible in public_benchmark_submissions (history preserved)
       const anonSubs = await runAs("anon", null, (c) =>
         c.query(
           "SELECT id::int, hardware_label, hardware_class FROM public.public_benchmark_submissions ORDER BY id",
@@ -220,7 +217,6 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
         "apple-m4-max-64g",
       ]);
 
-      // 2 & 3. public_community_aggregates excludes every unknown hardware row and preserves real medians
       for (const role of ["anon", "authenticated"] as const) {
         const agg = await runAs(role, role === "authenticated" ? USER_A : null, (c) =>
           c.query(
@@ -235,7 +231,6 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
         expect(agg.rows[0].median_pass_rate).toBeCloseTo(0.85, 6);
       }
 
-      // Base table access control remains intact for anon
       await expect(
         runAs("anon", null, (c) => c.query("SELECT * FROM public.benchmark_submissions")),
       ).rejects.toThrow(/permission denied/);

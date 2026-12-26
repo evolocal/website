@@ -1,5 +1,3 @@
-/* Unified homepage-style Header & Mast Footer shared across / and all (site) pages */
-
 .v-nav-slot,
 .v-nav,
 .v-footer {
@@ -34,14 +32,12 @@
   padding-inline: var(--vc-gutter);
 }
 
-/* Slot preserves document flow height so switching header to fixed never causes layout shift */
 .v-nav-slot {
   position: relative;
   height: var(--vc-nav-height);
   flex-shrink: 0;
 }
 
-/* Header belongs to the page at the top (clear, no background) and floats once the opening leaves */
 .v-nav {
   position: relative;
   z-index: 300;
@@ -233,7 +229,6 @@
   border-bottom: 1px solid var(--vc-rule);
 }
 
-/* Editorial multi-column footer + interactive stippled giant wordmark */
 .v-footer {
   margin-top: var(--space-footer-gap);
   padding-top: var(--space-14);

@@ -1,8 +1,3 @@
-// Pure Web Standards handler for the public anonymous community benchmarks Edge Function.
-// Strict public-only boundary:
-// - Queries ONLY public_community_aggregates and public_benchmark_submissions via SUPABASE_ANON_KEY.
-// - Never reads Authorization or Cookie request headers so CDN/shared caches are safe for all visitors.
-
 import {
   createLogger,
   resolveRequestId,
@@ -187,7 +182,6 @@ function stripWeakPrefix(entityTag: string): string {
   return entityTag.startsWith("W/") ? entityTag.slice(2) : entityTag;
 }
 
-// RFC 9110 §8.8.3.2 weak comparison for If-None-Match (§13.1.2).
 export function matchesIfNoneMatch(headerValue: string | null, currentEtag: string): boolean {
   if (!headerValue) return false;
   const trimmed = headerValue.trim();
@@ -217,14 +211,14 @@ export function matchesIfNoneMatch(headerValue: string | null, currentEtag: stri
     }
 
     const start = i;
-    i++; // consume opening quote
+    i++;
     while (i < len && trimmed[i] !== '"') {
       i++;
     }
     if (i >= len) {
       break;
     }
-    i++; // consume closing quote
+    i++;
     const opaqueTag = trimmed.slice(start, i);
 
     while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) {
@@ -320,7 +314,6 @@ async function fetchPostgrestPage(params: {
         }
       }
     } catch {
-      // Keep rawText fallback for logging; never returned to client.
     }
     throw new UpstreamQueryError(message, {
       isMissingColumn: isMissingColumnErrorPayload(code, message),

@@ -33,10 +33,6 @@ function shellQuotePosix(token: string): string {
   return `'${token.replace(/'/g, "'\"'\"'")}'`;
 }
 
-/**
- * Declarative command preview prefixes matching `inferyard engine list --json`
- * (`DetectionSpec.CommandPreviewPrefix`).
- */
 export const ENGINE_COMMAND_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   "llama-cpp": ["llama-server", "-m", "<model>"],
   "mlx-lm": ["python", "-m", "mlx_lm.server", "--model", "<model>"],

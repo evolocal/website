@@ -448,7 +448,6 @@ const worker = {
       try {
         pathname = new URL(request.url).pathname;
       } catch {
-        // Keep raw URL string when request.url is malformed.
       }
       logger.error("worker_unhandled_error", {
         request_id: requestId,

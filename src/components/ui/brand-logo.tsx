@@ -15,9 +15,7 @@ export const BRAND_LOGO_ASSETS = {
 } as const;
 
 export interface BrandLogoProps {
-  /** Accessible label; leave empty when a parent Link already provides aria-label. */
   alt?: string;
-  /** Load eagerly for above-the-fold chrome (default true). */
   eager?: boolean;
   className?: string;
 }

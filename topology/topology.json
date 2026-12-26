@@ -1,0 +1,660 @@
+{
+  "schema_version": 1,
+  "system": "evolocal-lab",
+  "repository": "evolocal/website",
+  "nodes": [
+    {
+      "id": "browser-client",
+      "kind": "client",
+      "runtime": "web-browser",
+      "exposure": "public",
+      "endpoints": [
+        "https://evolocal.ai"
+      ],
+      "source_refs": [
+        "src/app/layout.tsx",
+        "src/components/site/webmcp-registrar.tsx"
+      ]
+    },
+    {
+      "id": "agent-client",
+      "kind": "client",
+      "runtime": "mcp-and-http-agent",
+      "exposure": "public",
+      "endpoints": [
+        "https://evolocal.ai/mcp",
+        "https://evolocal.ai/.well-known/search",
+        "https://evolocal.ai/llms.txt"
+      ],
+      "source_refs": [
+        "src/modules/agent-ready/mcp.ts",
+        "src/modules/agent-ready/search.ts",
+        "worker/index.ts"
+      ]
+    },
+    {
+      "id": "inferyard-client",
+      "kind": "desktop_app",
+      "runtime": "inferyard-studio-and-cli",
+      "exposure": "public",
+      "endpoints": [
+        "/functions/v1/inferyard-submit",
+        "/functions/v1/inferyard-feedback",
+        "/functions/v1/public-benchmarks"
+      ],
+      "source_refs": [
+        "supabase/functions/inferyard-submit/index.ts",
+        "supabase/functions/inferyard-feedback/index.ts",
+        "supabase/functions/public-benchmarks/index.ts"
+      ]
+    },
+    {
+      "id": "cloudflare-edge-worker",
+      "kind": "edge_worker",
+      "runtime": "cloudflare-workers",
+      "exposure": "public",
+      "endpoints": [
+        "https://evolocal.ai",
+        "https://evolocal.ai/mcp",
+        "https://evolocal.ai/mcp/server-card",
+        "https://evolocal.ai/.well-known/search"
+      ],
+      "source_refs": [
+        "cloudflare.config.ts",
+        "worker/index.ts",
+        "scripts/build-cf-worker.ts"
+      ]
+    },
+    {
+      "id": "nextjs-web-server",
+      "kind": "web_server",
+      "runtime": "node-24-nextjs-16-standalone",
+      "exposure": "loopback",
+      "endpoints": [
+        "http://127.0.0.1:3000",
+        "http://app:3000/api/cron/ingest"
+      ],
+      "source_refs": [
+        "Dockerfile",
+        "docker-compose.yml",
+        "next.config.ts",
+        "src/app/api/cron/ingest/route.ts"
+      ]
+    },
+    {
+      "id": "docker-postgres",
+      "kind": "database",
+      "runtime": "postgres-18-alpine",
+      "exposure": "private_network",
+      "endpoints": [
+        "postgres://db:5432/local_ai_hub",
+        "127.0.0.1:5432"
+      ],
+      "source_refs": [
+        "docker-compose.yml",
+        "src/db/client.ts",
+        "src/db/schema.ts"
+      ]
+    },
+    {
+      "id": "docker-cron-ingest",
+      "kind": "cron_job",
+      "runtime": "curlimages-curl-loop",
+      "exposure": "private_network",
+      "endpoints": [
+        "http://app:3000/api/cron/ingest"
+      ],
+      "source_refs": [
+        "docker-compose.yml",
+        "src/app/api/cron/ingest/route.ts"
+      ]
+    },
+    {
+      "id": "supabase-postgres",
+      "kind": "database",
+      "runtime": "supabase-postgres-ipv4-session-pooler",
+      "exposure": "private_network",
+      "endpoints": [
+        "postgres://<project-ref>.pooler.supabase.com:5432/postgres"
+      ],
+      "source_refs": [
+        "src/db/client.ts",
+        "src/db/schema.ts",
+        "src/db/migrate.ts",
+        "scripts/verify-prod-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-auth",
+      "kind": "external_service",
+      "runtime": "supabase-auth-github-oauth",
+      "exposure": "public",
+      "endpoints": [
+        "https://<project-ref>.supabase.co/auth/v1"
+      ],
+      "source_refs": [
+        "src/lib/supabase-browser.ts",
+        "src/modules/community/client-api.ts",
+        "supabase/functions/_shared/edge-auth.ts"
+      ]
+    },
+    {
+      "id": "supabase-fn-admin-api",
+      "kind": "edge_function",
+      "runtime": "supabase-edge-deno",
+      "exposure": "public",
+      "endpoints": [
+        "/functions/v1/admin-api"
+      ],
+      "source_refs": [
+        "supabase/functions/admin-api/index.ts",
+        "supabase/functions/admin-api/handlers.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-fn-inferyard-submit",
+      "kind": "edge_function",
+      "runtime": "supabase-edge-deno",
+      "exposure": "public",
+      "endpoints": [
+        "/functions/v1/inferyard-submit"
+      ],
+      "source_refs": [
+        "supabase/functions/inferyard-submit/index.ts",
+        "supabase/functions/inferyard-submit/handler.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-fn-inferyard-feedback",
+      "kind": "edge_function",
+      "runtime": "supabase-edge-deno",
+      "exposure": "public",
+      "endpoints": [
+        "/functions/v1/inferyard-feedback"
+      ],
+      "source_refs": [
+        "supabase/functions/inferyard-feedback/index.ts",
+        "supabase/functions/inferyard-feedback/handler.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-fn-public-benchmarks",
+      "kind": "edge_function",
+      "runtime": "supabase-edge-deno",
+      "exposure": "public",
+      "endpoints": [
+        "/functions/v1/public-benchmarks"
+      ],
+      "source_refs": [
+        "supabase/functions/public-benchmarks/index.ts",
+        "supabase/functions/public-benchmarks/handler.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "cloudflare-r2-updates",
+      "kind": "object_storage",
+      "runtime": "cloudflare-r2-public-cdn",
+      "exposure": "public",
+      "endpoints": [
+        "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
+        "https://updates.evolocal.ai/catalog/v1/catalog-meta.json",
+        "https://updates.evolocal.ai/latest.json"
+      ],
+      "source_refs": [
+        "src/modules/community/official-catalog.ts",
+        "src/lib/site.ts",
+        "src/modules/community/inferyard-release.ts"
+      ]
+    },
+    {
+      "id": "github-actions-ci",
+      "kind": "ci_workflow",
+      "runtime": "github-actions-ubuntu-latest",
+      "exposure": "ci_ephemeral",
+      "endpoints": [
+        "https://api.github.com/repos/evolocal/website/actions/workflows/deploy-static.yml/dispatches"
+      ],
+      "source_refs": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy-static.yml",
+        ".github/workflows/deploy-supabase.yml",
+        ".github/workflows/ingest-and-deploy.yml"
+      ]
+    },
+    {
+      "id": "github-releases-api",
+      "kind": "external_service",
+      "runtime": "github-rest-api",
+      "exposure": "public",
+      "endpoints": [
+        "https://api.github.com/repos/evolocal/inferyard/releases/latest"
+      ],
+      "source_refs": [
+        "src/lib/site.ts",
+        "src/modules/community/inferyard-release.ts"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "browser-to-edge-site",
+      "from": "browser-client",
+      "to": "cloudflare-edge-worker",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "static-html-and-json-snapshots.v1",
+      "source_refs": [
+        "cloudflare.config.ts",
+        "worker/index.ts"
+      ]
+    },
+    {
+      "id": "agent-to-edge-mcp-and-markdown",
+      "from": "agent-client",
+      "to": "cloudflare-edge-worker",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "agent-ready-mcp-and-markdown.v1",
+      "source_refs": [
+        "worker/index.ts",
+        "src/modules/agent-ready/mcp.ts",
+        "src/modules/agent-ready/search.ts"
+      ]
+    },
+    {
+      "id": "browser-to-supabase-auth",
+      "from": "browser-client",
+      "to": "supabase-auth",
+      "protocol": "https",
+      "auth": "oauth_github",
+      "data_contract": "supabase-github-oauth-session.v1",
+      "source_refs": [
+        "src/lib/supabase-browser.ts",
+        "src/modules/community/client-api.ts"
+      ]
+    },
+    {
+      "id": "browser-to-admin-api",
+      "from": "browser-client",
+      "to": "supabase-fn-admin-api",
+      "protocol": "https",
+      "auth": "bearer_jwt",
+      "data_contract": "admin-api-actions.v1",
+      "source_refs": [
+        "src/modules/admin/client-api.ts",
+        "supabase/functions/admin-api/index.ts"
+      ]
+    },
+    {
+      "id": "browser-to-feedback-api",
+      "from": "browser-client",
+      "to": "supabase-fn-inferyard-feedback",
+      "protocol": "https",
+      "auth": "bearer_jwt",
+      "data_contract": "inferyard-feedback.v1",
+      "source_refs": [
+        "src/modules/community/feedback-client-api.ts",
+        "supabase/functions/inferyard-feedback/index.ts"
+      ]
+    },
+    {
+      "id": "browser-to-public-benchmarks",
+      "from": "browser-client",
+      "to": "supabase-fn-public-benchmarks",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "public-benchmarks.v1",
+      "source_refs": [
+        "src/modules/community/client-api.ts",
+        "supabase/functions/public-benchmarks/index.ts"
+      ]
+    },
+    {
+      "id": "browser-to-r2-catalog",
+      "from": "browser-client",
+      "to": "cloudflare-r2-updates",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "catalog-bundle.v1",
+      "source_refs": [
+        "src/modules/community/official-catalog.ts"
+      ]
+    },
+    {
+      "id": "browser-to-r2-release-manifest",
+      "from": "browser-client",
+      "to": "cloudflare-r2-updates",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "inferyard-release-manifest.v1",
+      "source_refs": [
+        "src/modules/community/inferyard-release.ts"
+      ]
+    },
+    {
+      "id": "browser-to-github-releases-fallback",
+      "from": "browser-client",
+      "to": "github-releases-api",
+      "protocol": "github_api",
+      "auth": "none",
+      "data_contract": "github-release-latest.v1",
+      "source_refs": [
+        "src/lib/site.ts",
+        "src/modules/community/inferyard-release.ts"
+      ]
+    },
+    {
+      "id": "inferyard-to-benchmark-submit",
+      "from": "inferyard-client",
+      "to": "supabase-fn-inferyard-submit",
+      "protocol": "https",
+      "auth": "bearer_jwt",
+      "data_contract": "studio-report.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-submit/index.ts",
+        "supabase/functions/inferyard-submit/handler.ts"
+      ]
+    },
+    {
+      "id": "inferyard-to-feedback-submit",
+      "from": "inferyard-client",
+      "to": "supabase-fn-inferyard-feedback",
+      "protocol": "https",
+      "auth": "bearer_jwt",
+      "data_contract": "inferyard-feedback.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-feedback/index.ts",
+        "supabase/functions/inferyard-feedback/handler.ts"
+      ]
+    },
+    {
+      "id": "inferyard-to-public-benchmarks",
+      "from": "inferyard-client",
+      "to": "supabase-fn-public-benchmarks",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "public-benchmarks.v1",
+      "source_refs": [
+        "supabase/functions/public-benchmarks/index.ts",
+        "supabase/functions/public-benchmarks/handler.ts"
+      ]
+    },
+    {
+      "id": "admin-api-to-supabase-db",
+      "from": "supabase-fn-admin-api",
+      "to": "supabase-postgres",
+      "protocol": "https",
+      "auth": "service_role_key",
+      "data_contract": "supabase-postgrest-admin.v1",
+      "source_refs": [
+        "supabase/functions/admin-api/index.ts",
+        "supabase/functions/admin-api/handlers.ts"
+      ]
+    },
+    {
+      "id": "admin-api-to-github-actions",
+      "from": "supabase-fn-admin-api",
+      "to": "github-actions-ci",
+      "protocol": "github_api",
+      "auth": "bearer_secret",
+      "data_contract": "github-workflow-dispatch.v1",
+      "source_refs": [
+        "supabase/functions/admin-api/workflows.ts",
+        "src/modules/admin/deploy.ts"
+      ]
+    },
+    {
+      "id": "submit-fn-to-supabase-db",
+      "from": "supabase-fn-inferyard-submit",
+      "to": "supabase-postgres",
+      "protocol": "https",
+      "auth": "service_role_key",
+      "data_contract": "benchmark-submissions-insert.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-submit/index.ts",
+        "supabase/functions/inferyard-submit/handler.ts"
+      ]
+    },
+    {
+      "id": "feedback-fn-to-supabase-db",
+      "from": "supabase-fn-inferyard-feedback",
+      "to": "supabase-postgres",
+      "protocol": "https",
+      "auth": "service_role_key",
+      "data_contract": "feedback-tickets-crud.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-feedback/index.ts",
+        "supabase/functions/inferyard-feedback/handler.ts"
+      ]
+    },
+    {
+      "id": "public-benchmarks-fn-to-supabase-db",
+      "from": "supabase-fn-public-benchmarks",
+      "to": "supabase-postgres",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "public-benchmarks-views-read.v1",
+      "source_refs": [
+        "supabase/functions/public-benchmarks/index.ts",
+        "supabase/functions/public-benchmarks/handler.ts"
+      ]
+    },
+    {
+      "id": "nextjs-to-docker-postgres",
+      "from": "nextjs-web-server",
+      "to": "docker-postgres",
+      "protocol": "postgres",
+      "auth": "bearer_secret",
+      "data_contract": "drizzle-postgres-schema.v1",
+      "source_refs": [
+        "docker-compose.yml",
+        "src/db/client.ts",
+        "src/db/schema.ts"
+      ]
+    },
+    {
+      "id": "docker-cron-to-nextjs-ingest",
+      "from": "docker-cron-ingest",
+      "to": "nextjs-web-server",
+      "protocol": "http",
+      "auth": "bearer_secret",
+      "data_contract": "cron-ingest-trigger.v1",
+      "source_refs": [
+        "docker-compose.yml",
+        "src/app/api/cron/ingest/route.ts"
+      ]
+    },
+    {
+      "id": "ci-to-supabase-postgres",
+      "from": "github-actions-ci",
+      "to": "supabase-postgres",
+      "protocol": "postgres",
+      "auth": "bearer_secret",
+      "data_contract": "drizzle-migrations-and-static-export.v1",
+      "source_refs": [
+        ".github/workflows/deploy-static.yml",
+        ".github/workflows/deploy-supabase.yml",
+        ".github/workflows/ingest-and-deploy.yml",
+        "scripts/build-static.ts"
+      ]
+    },
+    {
+      "id": "ci-to-cloudflare-edge",
+      "from": "github-actions-ci",
+      "to": "cloudflare-edge-worker",
+      "protocol": "https",
+      "auth": "bearer_secret",
+      "data_contract": "cf-prebuilt-worker-deploy.v1",
+      "source_refs": [
+        ".github/workflows/deploy-static.yml",
+        ".github/workflows/ingest-and-deploy.yml",
+        "cloudflare.config.ts"
+      ]
+    },
+    {
+      "id": "ci-to-r2-catalog",
+      "from": "github-actions-ci",
+      "to": "cloudflare-r2-updates",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "catalog-bundle.v1",
+      "source_refs": [
+        "scripts/build-static.ts",
+        "scripts/verify-inferyard-contract.ts",
+        "src/modules/community/official-catalog.ts"
+      ]
+    }
+  ],
+  "deployments": [
+    {
+      "id": "static-edge",
+      "mode": "static_edge",
+      "trigger": "Cloudflare Workers Builds on main/PR, workflow_dispatch on deploy-static.yml, and scheduled daily ingest-and-deploy.yml",
+      "target": "Cloudflare Workers Assets (evolocal.ai)",
+      "workflows": [
+        ".github/workflows/deploy-static.yml",
+        ".github/workflows/ingest-and-deploy.yml"
+      ],
+      "source_refs": [
+        "cloudflare.config.ts",
+        "worker/index.ts",
+        "scripts/build-static.ts",
+        "scripts/build-cf-worker.ts",
+        "next.config.ts"
+      ]
+    },
+    {
+      "id": "dynamic-standalone",
+      "mode": "dynamic_standalone",
+      "trigger": "Self-hosted Docker Compose startup or standalone Next.js build",
+      "target": "Docker Compose standalone server (app:3000, db:5432, cron)",
+      "workflows": [],
+      "source_refs": [
+        "Dockerfile",
+        "docker-compose.yml",
+        "next.config.ts",
+        "scripts/preview-standalone.sh"
+      ]
+    },
+    {
+      "id": "supabase-backend",
+      "mode": "supabase_backend",
+      "trigger": "Push to main modifying drizzle/**, supabase/functions/**, or content/seed/**, or manual workflow_dispatch",
+      "target": "Supabase PostgreSQL & Edge Functions (admin-api, inferyard-feedback, inferyard-submit, public-benchmarks)",
+      "workflows": [
+        ".github/workflows/deploy-supabase.yml"
+      ],
+      "source_refs": [
+        "scripts/lib/supabase-sync.ts",
+        "scripts/deploy-supabase-functions.ts",
+        "scripts/verify-prod-sync.ts",
+        "src/db/schema.ts"
+      ]
+    },
+    {
+      "id": "ci-verification",
+      "mode": "ci_verification",
+      "trigger": "Pull request, push to main, daily cron 17 19 * * *, and manual workflow_dispatch",
+      "target": "GitHub Actions verification & cross-repo contract checks",
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/ingest-and-deploy.yml"
+      ],
+      "source_refs": [
+        "package.json",
+        ".pluvy/pluvy.json",
+        "scripts/ci-static-smoke.ts",
+        "scripts/verify-inferyard-contract.ts"
+      ]
+    }
+  ],
+  "cross_repo_contracts": [
+    {
+      "id": "r2-official-catalog-bundle",
+      "producer": "evolocal/inferyard",
+      "consumer": "evolocal/website",
+      "endpoint": "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
+      "artifact_contract": "catalog-bundle.v1",
+      "source_refs": [
+        "src/modules/community/official-catalog.ts",
+        "scripts/verify-inferyard-contract.ts"
+      ]
+    },
+    {
+      "id": "r2-official-catalog-meta",
+      "producer": "evolocal/inferyard",
+      "consumer": "evolocal/website",
+      "endpoint": "https://updates.evolocal.ai/catalog/v1/catalog-meta.json",
+      "artifact_contract": "catalog-bundle-meta.v1",
+      "source_refs": [
+        "src/modules/community/official-catalog.ts",
+        "scripts/verify-inferyard-contract.ts"
+      ]
+    },
+    {
+      "id": "r2-inferyard-release-manifest",
+      "producer": "evolocal/inferyard",
+      "consumer": "evolocal/website",
+      "endpoint": "https://updates.evolocal.ai/latest.json",
+      "artifact_contract": "inferyard-release-manifest.v1",
+      "source_refs": [
+        "src/lib/site.ts",
+        "src/modules/community/inferyard-release.ts",
+        "scripts/verify-inferyard-contract.ts"
+      ]
+    },
+    {
+      "id": "catalog-publish-triggers-website-deploy",
+      "producer": "evolocal/inferyard",
+      "consumer": "evolocal/website",
+      "endpoint": "https://api.github.com/repos/evolocal/website/actions/workflows/deploy-static.yml/dispatches",
+      "artifact_contract": "github-workflow-dispatch.v1",
+      "source_refs": [
+        ".github/workflows/deploy-static.yml",
+        "src/modules/admin/deploy.ts"
+      ]
+    },
+    {
+      "id": "supabase-community-benchmark-submit",
+      "producer": "evolocal/website",
+      "consumer": "evolocal/inferyard",
+      "endpoint": "/functions/v1/inferyard-submit",
+      "artifact_contract": "studio-report.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-submit/index.ts",
+        "supabase/functions/inferyard-submit/handler.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-community-feedback",
+      "producer": "evolocal/website",
+      "consumer": "evolocal/inferyard",
+      "endpoint": "/functions/v1/inferyard-feedback",
+      "artifact_contract": "inferyard-feedback.v1",
+      "source_refs": [
+        "supabase/functions/inferyard-feedback/index.ts",
+        "supabase/functions/inferyard-feedback/handler.ts",
+        "src/modules/community/feedback-client-api.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    },
+    {
+      "id": "supabase-public-benchmarks",
+      "producer": "evolocal/website",
+      "consumer": "evolocal/inferyard",
+      "endpoint": "/functions/v1/public-benchmarks",
+      "artifact_contract": "public-benchmarks.v1",
+      "source_refs": [
+        "supabase/functions/public-benchmarks/index.ts",
+        "supabase/functions/public-benchmarks/handler.ts",
+        "src/modules/community/client-api.ts",
+        "scripts/lib/supabase-sync.ts"
+      ]
+    }
+  ]
+}

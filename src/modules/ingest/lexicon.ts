@@ -1,4 +1,3 @@
-// ~ 前缀在 score.ts 中强制整词匹配。
 export interface LexiconRule {
   weight: 1 | 2;
   terms: string[];

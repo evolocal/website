@@ -55,8 +55,6 @@ function addOrgAliases(
   }
 }
 
-// Strict publishing-organization logo lookup: exact normalized org/publisher aliases only,
-// preventing community handles (e.g. LiquidYurii) from substring-matching official org logos.
 const ORG_LOGO_BY_ALIAS: ReadonlyMap<string, ModelOrgLogoAsset> = (() => {
   const map = new Map<string, ModelOrgLogoAsset>();
   addOrgAliases(map, "unsloth-color.svg", false, "unsloth|unsloth ai|unslothai");
@@ -106,7 +104,6 @@ const ORG_LOGO_BY_ALIAS: ReadonlyMap<string, ModelOrgLogoAsset> = (() => {
   return map;
 })();
 
-// Base-model icon rules: used exclusively for the secondary "Based on <model>" badge.
 const BASE_MODEL_LOGO_RULES: readonly BrandRule[] = [
   rule("deepseek-color.svg", false, "deepseek|janus|dsv3|dsv4"),
   rule("nvidia-color.svg", false, "nemotron|nvidia"),

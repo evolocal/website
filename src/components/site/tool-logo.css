@@ -66,7 +66,6 @@
   opacity: 0.92;
 }
 
-/* 使用 :where 保持 (0,2,0) 优先级，确保下方悬停/聚焦重置规则 (0,3,0) 能统一还原原色。 */
 .dark
   :where(
     .tool-logo[data-tone="dark"],

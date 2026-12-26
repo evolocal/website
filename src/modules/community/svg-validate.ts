@@ -239,7 +239,6 @@ function isValidSvgDocument(svg: string): boolean {
     if (lt + 1 >= len) return false;
 
     if (svg.startsWith("<!--", lt)) {
-      // Reject HTML5 abrupt comments (<!-->, <!--->) and --!> comment close differentials.
       if (svg.startsWith("<!-->", lt) || svg.startsWith("<!--->", lt)) return false;
       const end = svg.indexOf("-->", lt + 4);
       if (end === -1) return false;
@@ -258,7 +257,6 @@ function isValidSvgDocument(svg: string): boolean {
 
     const nextCode = svg.charCodeAt(lt + 1);
     if (nextCode === 33) {
-      // Reject DOCTYPE, ENTITY, and any non-comment/non-CDATA markup declarations.
       return false;
     }
 
@@ -390,7 +388,6 @@ function isValidSvgDocument(svg: string): boolean {
     }
 
     if (tagLocal === "style" && !selfClosing) {
-      // First '<' inside <style> must be the exact closing tag; rejects embedded tags and malformed end tags.
       const closeLt = svg.indexOf("<", pos);
       if (closeLt === -1) return false;
       if (hasUnsafeCss(svg.slice(pos, closeLt))) return false;

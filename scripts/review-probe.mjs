@@ -159,7 +159,6 @@ function collectCandidateDirs(repoRoot, explicitDir) {
       if (line.startsWith("worktree ")) dirs.add(line.slice("worktree ".length).trim());
     }
   } catch {
-    // Ignore when git worktree metadata is unavailable.
   }
   const base = basename(repoRoot);
   const parent = dirname(repoRoot);
@@ -169,7 +168,6 @@ function collectCandidateDirs(repoRoot, explicitDir) {
         if (entry.isDirectory()) dirs.add(dir === parent ? join(dir, entry.name) : join(dir, entry.name, base));
       }
     } catch {
-      // Ignore unreadable sibling directories.
     }
   }
   return [...dirs];

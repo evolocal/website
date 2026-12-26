@@ -250,7 +250,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       ),
     );
 
-    // One compact status badge and one gain badge in desktop tbody and mobile ul cards
     expect($("tbody [data-tuning-class='exact']")).toHaveLength(1);
     expect($("ul [data-tuning-class='exact']")).toHaveLength(1);
     expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Exact");
@@ -318,7 +317,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect($zh.root().text()).toContain("将 <model> 替换为本机模型文件路径即可运行。");
     expect($zh('a[href^="inferyard://launch?"]').attr("href")).toBe(enHref);
 
-    // Explicit Splash command with --model-dir <model> renders unquoted <model> and keeps the hint.
     const explicitRow = submissionToRow(
       makeStrataSubmission(
         {
@@ -364,7 +362,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       gain_pct: 14.2,
     };
 
-    // Direct TuningBadge & TuningSummaryChip rendering for splash_auto (full & source-only) in EN & ZH.
     const $badgeEn = load(
       renderToStaticMarkup(createElement(TuningBadge, { tuning, locale: "en" })),
     );
@@ -591,7 +588,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     ];
 
     for (const c of engineCases) {
-      // Direct TuningBadge checks in EN & ZH
       const $badgeEn = load(
         renderToStaticMarkup(createElement(TuningBadge, { tuning: c.tuning, locale: "en" })),
       );
@@ -612,7 +608,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
         c.zhTooltipMeta,
       );
 
-      // Direct TuningSummaryChip checks (source-only) in EN & ZH
       const $chipMinEn = load(
         renderToStaticMarkup(
           createElement(TuningSummaryChip, {
@@ -637,7 +632,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
         c.zhSourceOnly,
       );
 
-      // Direct BenchmarkLaunchBar rendering in EN & ZH (chip spans, summary chip, pre code, deep link)
       const sub = makeStrataSubmission(
         { ...c.launchConfig, tuning: c.tuning },
         {
@@ -986,7 +980,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect($toolbarEn.root().text()).toContain("Tuning: Tuned");
     expect($toolbarEn.root().text()).toContain("Tuning gain");
 
-    // Ensure English tuning/summary/toolbar copy contains zero CJK characters.
     const enMsg = getBenchmarksMessages("en");
     const cjkRe = /[\u4e00-\u9fff]/;
     const enStrings = [

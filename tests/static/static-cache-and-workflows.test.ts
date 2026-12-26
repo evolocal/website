@@ -14,6 +14,7 @@ import {
   verifyCatalogMetaPayload,
   verifyLiveBenchmarksHtml,
   verifyStudioReportSchema,
+  verifyTopologyCrossRepoContracts,
   verifyVersionsPayload,
 } from "../../scripts/verify-inferyard-contract";
 
@@ -161,5 +162,87 @@ describe("verify-inferyard-contract pure helpers", () => {
     expect(() =>
       verifyLiveBenchmarksHtml(`<html lang="en"><title>Benchmarks · EvoLocal Lab</title>${pad}</html>`, "zh"),
     ).toThrow();
+  });
+
+  it("verifies topology schema and cross_repo_contracts parity between website and inferyard", async () => {
+    const work = await mkdtemp(path.join(tmpdir(), "evolocal-topology-cross-repo-"));
+    try {
+      const websiteTopoDir = path.join(work, "website", "topology");
+      const inferyardTopoDir = path.join(work, "inferyard", "topology");
+      await mkdir(websiteTopoDir, { recursive: true });
+      await mkdir(inferyardTopoDir, { recursive: true });
+
+      const realSchema = await readFile(path.join(ROOT, "topology", "topology.schema.json"), "utf8");
+      const realTopology = JSON.parse(
+        await readFile(path.join(ROOT, "topology", "topology.json"), "utf8"),
+      ) as {
+        cross_repo_contracts: Array<{
+          id: string;
+          producer: string;
+          consumer: string;
+          endpoint: string;
+          artifact_contract: string;
+          source_refs: string[];
+        }>;
+      };
+
+      await writeFile(path.join(websiteTopoDir, "topology.schema.json"), realSchema, "utf8");
+      await writeFile(path.join(inferyardTopoDir, "topology.schema.json"), realSchema, "utf8");
+      await writeFile(
+        path.join(websiteTopoDir, "topology.json"),
+        JSON.stringify(realTopology, null, 2),
+        "utf8",
+      );
+      const inferyardTopo = {
+        ...realTopology,
+        repository: "evolocal/inferyard",
+        cross_repo_contracts: realTopology.cross_repo_contracts.map((c) => ({
+          ...c,
+          source_refs: ["cmd/inferyard/main.go"],
+        })),
+      };
+      await writeFile(
+        path.join(inferyardTopoDir, "topology.json"),
+        JSON.stringify(inferyardTopo, null, 2),
+        "utf8",
+      );
+
+      const ok = await verifyTopologyCrossRepoContracts(
+        path.join(work, "website"),
+        path.join(work, "inferyard"),
+      );
+      expect(ok.contractCount).toBe(7);
+
+      const driftedEndpoint = {
+        ...inferyardTopo,
+        cross_repo_contracts: inferyardTopo.cross_repo_contracts.map((c) =>
+          c.id === "r2-official-catalog-meta" ? { ...c, endpoint: "https://example.com/wrong" } : c,
+        ),
+      };
+      await writeFile(
+        path.join(inferyardTopoDir, "topology.json"),
+        JSON.stringify(driftedEndpoint, null, 2),
+        "utf8",
+      );
+      await expect(
+        verifyTopologyCrossRepoContracts(path.join(work, "website"), path.join(work, "inferyard")),
+      ).rejects.toThrow(/r2-official-catalog-meta/);
+
+      await writeFile(
+        path.join(inferyardTopoDir, "topology.json"),
+        JSON.stringify(inferyardTopo, null, 2),
+        "utf8",
+      );
+      await writeFile(
+        path.join(inferyardTopoDir, "topology.schema.json"),
+        `${realSchema}\n`,
+        "utf8",
+      );
+      await expect(
+        verifyTopologyCrossRepoContracts(path.join(work, "website"), path.join(work, "inferyard")),
+      ).rejects.toThrow(/topology\.schema\.json differs/);
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
   });
 });

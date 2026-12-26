@@ -54,7 +54,6 @@ interface DynamicToolRow {
   searchBody: string;
 }
 
-// Evaluates the exact tsquery expression produced by parseQuery() with PostgreSQL 'simple' prefix matching.
 function matchesTsquery(row: { searchTitle: string; searchBody: string }, tsquery: string): boolean {
   const lexemes = `${row.searchTitle} ${row.searchBody}`.split(/\s+/).filter(Boolean);
   const clauses = tsquery.split(" & ");
@@ -73,7 +72,6 @@ function isExactDynamicMatch(row: Pick<DynamicToolRow, "name" | "slug">, raw: st
   return raw.length > 0 && (normalizeQueryText(row.name) === raw || row.slug === raw);
 }
 
-// Mirrors nameFamilyMatch / toolSearchCondition / toolOrder in src/modules/search/search-queries.ts.
 function runDynamicSemanticSearch(
   rows: readonly DynamicToolRow[],
   filters: ToolFilters,
@@ -282,7 +280,6 @@ describe("real-seed dynamic vs static search parity", () => {
       );
     }
 
-    // Verify multi-word AND narrows strictly compared with each individual broad term.
     const servingOnly = queryStaticTools(staticTools, { q: "serving", sort: "recommended", page: 1 }, 200);
     const vllmServing = queryStaticTools(staticTools, { q: "vllm serving", sort: "recommended", page: 1 }, 200);
     expect(vllmServing.total).toBeGreaterThan(0);

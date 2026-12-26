@@ -16,10 +16,6 @@ export function clamp(value: number, min: number, max: number): number {
   return value;
 }
 
-/**
- * Computes thumb length capped at `maxRatio` of the track (default 40%)
- * with a `minLen` floor (default 32px), clamped to `trackLen` when track is tiny.
- */
 export function computeThumbLength(
   trackLen: number,
   viewLen: number,
@@ -34,9 +30,6 @@ export function computeThumbLength(
   return Math.min(trackLen, Math.min(Math.max(proportional, floor), cap));
 }
 
-/**
- * Maps a scroll offset into thumb position along the track, inset by `endInset` at both ends.
- */
 export function computeThumbOffset(
   trackLen: number,
   thumbLen: number,
@@ -50,9 +43,6 @@ export function computeThumbOffset(
   return endInset + ratio * travel;
 }
 
-/**
- * Inverse of `computeThumbOffset`: converts thumb track offset back to scroll offset.
- */
 export function computeScrollFromThumbPos(
   thumbOffset: number,
   trackLen: number,
@@ -66,26 +56,16 @@ export function computeScrollFromThumbPos(
   return ratio * maxScroll;
 }
 
-/**
- * Exponential smoothing toward `target` thumb length: current + (target - current) * (1 - e^(-14 * dt)).
- */
 export function easeThumbLength(current: number, target: number, dtSeconds: number): number {
   if (dtSeconds <= 0) return current;
   return current + (target - current) * (1 - Math.exp(-THUMB_EASE_RATE * dtSeconds));
 }
 
-/**
- * Cubic ease-out curve for track-click paging and match/landmark jumps.
- */
 export function easeOutCubic(t: number): number {
   const clamped = clamp(t, 0, 1);
   return 1 - Math.pow(1 - clamped, 3);
 }
 
-/**
- * Dock magnification width for landmark ticks near pointer Y:
- * width = 6 + 20 * k^1.6, where k = max(0, 1 - |pointerY - tickY| / 100).
- */
 export function computeDockTickWidth(pointerY: number, tickY: number): number {
   const k = Math.max(0, 1 - Math.abs(pointerY - tickY) / DOCK_RADIUS);
   return 6 + 20 * Math.pow(k, 1.6);
@@ -95,10 +75,6 @@ function normalizeInlineWhitespace(value: string): string {
   return value.replace(/\s+/g, " ");
 }
 
-/**
- * Extracts a match snippet (~30 chars before, ~44 chars after), cutting on word boundaries
- * with "..." where truncated.
- */
 export function extractMatchSnippet(
   text: string,
   matchStart: number,

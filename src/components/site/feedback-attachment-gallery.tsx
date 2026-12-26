@@ -104,7 +104,6 @@ export function FeedbackAttachmentGallery({
                 {loading && !url ? (
                   <span className="font-mono text-[11px] text-ink-3">{t.loading}</span>
                 ) : canPreview ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={url}
                     alt={item.filename}

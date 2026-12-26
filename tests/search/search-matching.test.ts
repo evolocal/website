@@ -104,7 +104,6 @@ describe("查询分词分组", () => {
     );
     expect(unrelatedScore).toBe(0);
 
-    // U+0130 (İ) folds to i + combining dot above (\u0307); tokens must stay pure letters/digits.
     for (const token of [...tokenize("aİb"), ...tokenize("İstanbul")]) {
       expect(/[\p{M}]/u.test(token)).toBe(false);
     }

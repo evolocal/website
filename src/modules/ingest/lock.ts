@@ -2,7 +2,6 @@ import { Client } from "pg";
 
 import { createLogger, serializeError } from "@/lib/logger";
 
-// Next.js 会分开打包 Server Action 与 Route Handler，进程内标志挂在 globalThis 上共享；跨进程靠 Postgres 会话级 advisory lock 互斥。
 const LOCK_KEY = Symbol.for("local-ai-hub.ingest-lock");
 const INGEST_ADVISORY_LOCK_KEY = 7_312_577_412;
 const LOCK_STATEMENT_TIMEOUT_MS = 30_000;

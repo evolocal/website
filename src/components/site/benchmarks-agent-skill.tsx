@@ -36,7 +36,6 @@ export function BenchmarksAgentSkillBar({ locale = DEFAULT_LOCALE }: { locale?: 
       setCopiedMode(mode);
       setTimeout(() => setCopiedMode((cur) => (cur === mode ? null : cur)), 1800);
     } catch {
-      // Clipboard may be unavailable in restricted contexts.
     }
   };
 

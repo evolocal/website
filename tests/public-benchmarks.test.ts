@@ -225,7 +225,6 @@ it("prevents out-of-order concurrent ETag responses from poisoning the public be
   const resC = await fetchPublicBenchmarks();
   expect(resC.aggregates[0]?.artifact_id).toBe("fresh-v2");
 
-  // Slow 200 V1 resolving after fast 200 V2 must not overwrite cached V2.
   resetPublicBenchmarksCacheForTests();
   let releaseSlow200!: (res: Response) => void;
   let seqCall = 0;
@@ -250,7 +249,6 @@ it("prevents out-of-order concurrent ETag responses from poisoning the public be
   expect((await slowReq).aggregates[0]?.artifact_id).toBe("fresh-v2");
   expect((await fetchPublicBenchmarks()).aggregates[0]?.artifact_id).toBe("fresh-v2");
 
-  // Single-request 304 with mismatched ETag must not poison cache; falls back to PostgREST.
   resetPublicBenchmarksCacheForTests();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "test-key");
   let mismatchCall = 0;
@@ -299,7 +297,6 @@ it("times out stalled Edge fetches via AbortSignal, rejects truncated/malformed 
   expect(observedSignal?.aborted).toBe(true);
   expect(timedOut.aggregates).toEqual([fallbackAgg]);
 
-  // Truncated/contradictory & non-object Edge payloads must be rejected and fall back to PostgREST.
   for (const badPayload of [
     { aggregates: [], submissions: [], aggregateTotal: 500, submissionTotal: 0 },
     { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 12 },
@@ -322,7 +319,6 @@ it("times out stalled Edge fetches via AbortSignal, rejects truncated/malformed 
     expect(res.aggregates).toEqual([fallbackAgg]);
   }
 
-  // Without publishable key (client === null), an Edge 500 surfaces an error instead of returning empty data.
   const supabaseBrowser = await import("@/lib/supabase-browser");
   vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue(null);
   resetPublicBenchmarksCacheForTests();
@@ -330,7 +326,6 @@ it("times out stalled Edge fetches via AbortSignal, rejects truncated/malformed 
   vi.stubGlobal("fetch", async () => new Response("Internal Server Error", { status: 500 }));
   await expect(fetchPublicBenchmarks()).rejects.toThrow(/Failed to fetch public benchmarks \(http_500\)/);
 
-  // Static-only mode (no Supabase URL configured) still returns empty data cleanly.
   resetPublicBenchmarksCacheForTests();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
   expect(await fetchPublicBenchmarks()).toEqual({
@@ -402,7 +397,6 @@ it("ensureAndFetchMyProfile surfaces real RPC errors and only falls back to mayb
     updated_at: "2026-01-01T00:00:00Z",
   };
 
-  // Real permission/DB RPC error must be surfaced, not swallowed into null.
   const maybeSingleSpy = vi.fn(async () => ({ data: null, error: null }));
   vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
     rpc: vi.fn(async () => ({
@@ -417,7 +411,6 @@ it("ensureAndFetchMyProfile surfaces real RPC errors and only falls back to mayb
   );
   expect(maybeSingleSpy).not.toHaveBeenCalled();
 
-  // Missing-RPC errors (PGRST202, 42883, HTTP 404) fall back cleanly to user_profiles.maybeSingle().
   for (const missingRes of [
     { data: null, error: { code: "PGRST202", message: "Could not find the function" } },
     { data: null, error: { code: "42883", message: "function ensure_my_profile() does not exist" } },
@@ -440,7 +433,6 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   const supabaseBrowser = await import("@/lib/supabase-browser");
   const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-  // 1. 100% per-entry signing failures throw instead of returning {}.
   vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
     auth: { getSession: async () => ({ data: { session: { access_token: "tok_test" } } }) },
     storage: {
@@ -460,7 +452,6 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
     /Failed to load screenshot links/,
   );
 
-  // Partial failure logs warning and returns valid URLs.
   vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({
     auth: { getSession: async () => ({ data: { session: { access_token: "tok_test" } } }) },
     storage: {
@@ -481,7 +472,6 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   });
   expect(warnSpy).toHaveBeenCalledTimes(1);
 
-  // 2. deleteMyFeedbackTicket rejects 200 HTML proxy page and passes AbortSignal.
   let deleteSignal: AbortSignal | null | undefined;
   vi.stubGlobal("fetch", async (_url: RequestInfo | URL, init?: RequestInit) => {
     deleteSignal = init?.signal;
@@ -493,7 +483,6 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   await expect(deleteMyFeedbackTicket(99, "en")).rejects.toThrow(/Failed to delete feedback/);
   expect(deleteSignal).toBeInstanceOf(AbortSignal);
 
-  // Valid 200 JSON confirmation and 204 No Content succeed.
   vi.stubGlobal(
     "fetch",
     async () =>
@@ -507,7 +496,6 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
   await expect(deleteMyFeedbackTicket(99, "en")).resolves.toBeUndefined();
 
-  // 3. Stalled submitFeedbackTicket and deleteMyFeedbackTicket time out via AbortController.
   const hangingFetch = (_url: RequestInfo | URL, init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () =>

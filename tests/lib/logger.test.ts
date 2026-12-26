@@ -74,7 +74,6 @@ describe("structured logger", () => {
     });
     expect(resolveRequestId(both)).toBe("91234abcd-SJC");
 
-    // Malformed CRLF, spaces, ANSI/control chars, non-ByteString Unicode, and >128-char IDs fall back to UUID.
     for (const badHeader of [
       "  trace-42\r\nEvil: 1  ",
       "req-测试-123",
@@ -89,7 +88,6 @@ describe("structured logger", () => {
       expect(edgeWithRequestId(new Response("ok"), edgeId).headers.get("X-Request-Id")).toBe(edgeId);
     }
 
-    // Even direct calls to withRequestId with non-ByteString values never throw TypeError.
     const safeWebRes = withRequestId(new Response("ok"), "req-测试-123");
     expect(safeWebRes.headers.get("X-Request-Id")).toMatch(uuidRe);
     const safeEdgeRes = edgeWithRequestId(new Response("ok"), "req-测试-123");
@@ -150,7 +148,6 @@ describe("structured logger", () => {
       message: "raw failure [REDACTED]",
     });
 
-    // Circular null-prototype objects (direct and as Error.cause) must not throw TypeError.
     const nullProto: Record<string, unknown> = Object.create(null);
     nullProto.self = nullProto;
     nullProto.api_key = "sk-proj-secret123456";

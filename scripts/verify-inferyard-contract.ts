@@ -21,6 +21,20 @@ const execFileAsync = promisify(execFile);
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 const LIVE_TIMEOUT_MS = 15_000;
 const LIVE_SITE_ORIGIN = "https://evolocal.ai";
+const WEBSITE_ROOT = path.resolve(path.dirname(import.meta.filename), "..");
+
+export interface CrossRepoContractSummary {
+  id: string;
+  producer: string;
+  consumer: string;
+  endpoint: string;
+  artifact_contract: string;
+}
+
+export interface TopologyCrossRepoResult {
+  contractCount: number;
+  contractIds: string[];
+}
 
 export interface VerifyContractOptions {
   inferyardDir: string | null;
@@ -131,9 +145,95 @@ async function runGo(inferyardDir: string, args: string[]): Promise<string> {
   return stdout;
 }
 
+function extractCrossRepoContracts(raw: unknown, label: string): Map<string, CrossRepoContractSummary> {
+  const doc = asObject(raw, label);
+  if (!Array.isArray(doc.cross_repo_contracts) || doc.cross_repo_contracts.length === 0) {
+    throw new Error(`${label} missing non-empty cross_repo_contracts array`);
+  }
+  const map = new Map<string, CrossRepoContractSummary>();
+  for (const item of doc.cross_repo_contracts) {
+    const rec = asObject(item, `${label} contract entry`);
+    const id = typeof rec.id === "string" ? rec.id.trim() : "";
+    const producer = typeof rec.producer === "string" ? rec.producer.trim() : "";
+    const consumer = typeof rec.consumer === "string" ? rec.consumer.trim() : "";
+    const endpoint = typeof rec.endpoint === "string" ? rec.endpoint.trim() : "";
+    const artifactContract = typeof rec.artifact_contract === "string" ? rec.artifact_contract.trim() : "";
+    if (!id || !producer || !consumer || !endpoint || !artifactContract) {
+      throw new Error(`${label} contract entry missing required fields (id=${id || "<empty>"})`);
+    }
+    if (map.has(id)) {
+      throw new Error(`${label} duplicate cross_repo_contracts id: ${id}`);
+    }
+    map.set(id, {
+      id,
+      producer,
+      consumer,
+      endpoint,
+      artifact_contract: artifactContract,
+    });
+  }
+  return map;
+}
+
+export async function verifyTopologyCrossRepoContracts(
+  websiteDir: string,
+  inferyardDir: string,
+): Promise<TopologyCrossRepoResult> {
+  const websiteSchemaPath = path.join(websiteDir, "topology", "topology.schema.json");
+  const inferyardSchemaPath = path.join(inferyardDir, "topology", "topology.schema.json");
+  const websiteTopologyPath = path.join(websiteDir, "topology", "topology.json");
+  const inferyardTopologyPath = path.join(inferyardDir, "topology", "topology.json");
+
+  const [websiteSchema, inferyardSchema, websiteTopoText, inferyardTopoText] = await Promise.all([
+    readFile(websiteSchemaPath),
+    readFile(inferyardSchemaPath),
+    readFile(websiteTopologyPath, "utf8"),
+    readFile(inferyardTopologyPath, "utf8"),
+  ]);
+
+  if (Buffer.compare(websiteSchema, inferyardSchema) !== 0) {
+    throw new Error("topology/topology.schema.json differs between website and inferyard repositories");
+  }
+
+  const websiteContracts = extractCrossRepoContracts(
+    JSON.parse(websiteTopoText),
+    "website topology.json",
+  );
+  const inferyardContracts = extractCrossRepoContracts(
+    JSON.parse(inferyardTopoText),
+    "inferyard topology.json",
+  );
+
+  for (const id of websiteContracts.keys()) {
+    if (!inferyardContracts.has(id)) {
+      throw new Error(`cross_repo_contracts mismatch: "${id}" missing in inferyard topology.json`);
+    }
+  }
+  for (const id of inferyardContracts.keys()) {
+    if (!websiteContracts.has(id)) {
+      throw new Error(`cross_repo_contracts mismatch: "${id}" missing in website topology.json`);
+    }
+  }
+
+  for (const [id, left] of websiteContracts.entries()) {
+    const right = inferyardContracts.get(id)!;
+    for (const field of ["producer", "consumer", "endpoint", "artifact_contract"] as const) {
+      if (left[field] !== right[field]) {
+        throw new Error(
+          `cross_repo_contracts "${id}" field "${field}" mismatch: website="${left[field]}" vs inferyard="${right[field]}"`,
+        );
+      }
+    }
+  }
+
+  const contractIds = [...websiteContracts.keys()].sort();
+  return { contractCount: contractIds.length, contractIds };
+}
+
 async function verifyInferyardRepo(inferyardDir: string): Promise<string[]> {
   const resolved = path.resolve(inferyardDir);
   if (!(await stat(resolved)).isDirectory()) throw new Error(`inferyard directory not found: ${resolved}`);
+  const topology = await verifyTopologyCrossRepoContracts(WEBSITE_ROOT, resolved);
   const commit = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: resolved })
     .then(({ stdout }) => stdout.trim())
     .catch(() => "0".repeat(40));
@@ -161,6 +261,7 @@ async function verifyInferyardRepo(inferyardDir: string): Promise<string[]> {
     const families = asObject(asObject(JSON.parse(engineOut), "engine verify-catalog").details, "engine details").families;
     if (typeof families !== "number" || families <= 0) throw new Error(`Invalid engine families: ${String(families)}`);
     return [
+      `local topology: schema parity OK, ${topology.contractCount} cross-repo contracts verified`,
       `local catalog: ${cat.artifactCount} artifacts, ${cat.benchmarkCount} benchmarks, ${cat.familyCount} families (sha256=${cat.sha256.slice(0, 12)})`,
       `local cli: tool_version=${versions.toolVersion}, studio_report=${schema.id}, engine_families=${families}`,
     ];

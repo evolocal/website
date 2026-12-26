@@ -108,7 +108,6 @@ export async function computePublicContentHash(
     tools: toolRows.map((row) => ({
       ...row,
       enOverlay: getToolEnOverlay(row.slug),
-      // starsFetchedAt 按页面展示的日期粒度入哈希，同日重复刷新星标不触发重构建。
       starsFetchedAt: row.starsFetchedAt ? formatIsoDate(row.starsFetchedAt) : null,
       verifiedAt: row.verifiedAt?.toISOString() ?? null,
       updatedAt: row.updatedAt.toISOString(),

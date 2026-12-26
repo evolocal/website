@@ -143,7 +143,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
     await admin.connect();
 
     try {
-      // Simulate Supabase roles + auth.users + auth.identities + auth.uid()
       await admin.query(`
         CREATE ROLE anon NOLOGIN;
         CREATE ROLE authenticated NOLOGIN;
@@ -184,7 +183,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
         }
       };
 
-      // 1. Insert verified GitHub identities; user-editable raw_user_meta_data tries to spoof "torvalds"
       await admin.query(`
         INSERT INTO auth.users (id, raw_user_meta_data)
         VALUES
@@ -197,18 +195,15 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
           ('${USER_B}', 'github', 'gh-1002', '{"user_name":"bob","name":"Bob","avatar_url":"https://avatars.githubusercontent.com/u/1002"}'::jsonb);
       `);
 
-      // Verify profile derived from auth.identities ("alice"), NOT spoofed metadata ("torvalds")
       const profA = await runAs("authenticated", USER_A, (c) => c.query("SELECT * FROM public.ensure_my_profile()"));
       expect(profA.rows[0].github_login).toBe("alice");
 
-      // 2. Profile self-update & admin trust_level update must succeed (no 42703 trigger error!)
       await runAs("authenticated", USER_A, (c) =>
         c.query("UPDATE public.user_profiles SET display_name = 'Alice Lab', bio = 'M4 Max' WHERE user_id = $1", [USER_A]),
       );
       await admin.query("UPDATE public.user_profiles SET trust_level = 'trusted' WHERE user_id = $1", [USER_A]);
       await admin.query("UPDATE public.user_profiles SET trust_level = 'standard' WHERE user_id = $1", [USER_A]);
 
-      // 3. Atomic ingest RPC: create, duplicate, withdraw + no-resurrection, and hourly rate limit
       const makePayload = (sha: string, mode: "off" | "on" = "off", visibility: "public" | "anonymous" = "public") =>
         JSON.stringify({
           schema_version: "community-submission.v1",
@@ -237,7 +232,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
           note: "",
         });
 
-      // Verify service_role can explicitly execute both Edge RPCs (not just DB owner)
       const svcSync = await runAs("service_role", null, (c) =>
         c.query("SELECT github_login FROM public.sync_profile_from_github_identity($1)", [USER_A]),
       );
@@ -253,7 +247,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(ing1.rows[0].r.http_status).toBe(201);
       const id1 = ing1.rows[0].r.submission_id as number;
 
-      // Duplicate retry returns 200 duplicate
       const dup1 = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 3) AS r", [
         USER_A,
         makePayload("a".repeat(64), "off", "anonymous"),
@@ -273,7 +266,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       ]);
       expect(ing3.rows[0].r.outcome).toBe("created");
 
-      // 4th submission within hourly limit=3 is rejected with 429
       const limited = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 3) AS r", [
         USER_A,
         makePayload("d".repeat(64), "off", "public"),
@@ -281,19 +273,16 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(limited.rows[0].r.error).toBe("rate_limit_exceeded");
       expect(limited.rows[0].r.http_status).toBe(429);
 
-      // User B submits 1 record
       const ingB = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20) AS r", [
         USER_B,
         makePayload("e".repeat(64), "off", "public"),
       ]);
       const idB = ingB.rows[0].r.submission_id as number;
 
-      // Admin approves id1, id2, idB
       await admin.query("UPDATE public.benchmark_submissions SET status = 'approved', reviewed_at = now() WHERE id = ANY($1::bigint[])", [
         [id1, id2, idB],
       ]);
 
-      // 4. RLS & public views enforcement
       await expect(runAs("anon", null, (c) => c.query("SELECT * FROM public.benchmark_submissions"))).rejects.toThrow(/permission denied/);
       const pub = await runAs("anon", null, (c) => c.query("SELECT * FROM public.public_benchmark_submissions ORDER BY id"));
       expect(pub.rows).toHaveLength(3);
@@ -318,7 +307,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(agg.rows[0].median_peak_mem_bytes).toBe(5_000_000_000);
       expect(agg.rows[0].median_latency_p50_ms).toBe(1200);
 
-      // Pelican SVG gallery exposes only approved zh-svg-pelican artworks with submitted model identity
       const pelicanSvg = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
       const makePelican = (sha: string) =>
         JSON.stringify({
@@ -359,7 +347,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(galleryCols).not.toContain("user_id");
       expect(galleryCols).not.toContain("payload");
 
-      // Column grants block status/score tampering
       await expect(
         runAs("authenticated", USER_A, (c) => c.query("UPDATE public.benchmark_submissions SET status = 'approved' WHERE id = $1", [ing3.rows[0].r.submission_id])),
       ).rejects.toThrow(/permission denied/);
@@ -367,12 +354,10 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
         runAs("authenticated", USER_A, (c) => c.query("UPDATE public.benchmark_submissions SET speed_tps = 999 WHERE id = $1", [id2])),
       ).rejects.toThrow(/permission denied/);
 
-      // Self update visibility & note works + populates note_updated_at
       await runAs("authenticated", USER_A, (c) =>
         c.query("UPDATE public.benchmark_submissions SET visibility = 'anonymous', note = 'AC mode' WHERE id = $1", [id2]),
       );
 
-      // Cross-user withdraw blocked; self withdraw idempotent & blocks resurrection on re-ingest
       await expect(runAs("authenticated", USER_B, (c) => c.query("SELECT public.withdraw_submission($1)", [id2]))).rejects.toThrow(/not_found_or_forbidden/);
       await runAs("authenticated", USER_A, (c) => c.query("SELECT public.withdraw_submission($1)", [id2]));
       const resurrect = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20) AS r", [
@@ -413,7 +398,6 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
       expect(resubmitted.rows[0].r).toMatchObject({ outcome: "created", status: "pending" });
       expect(resubmitted.rows[0].r.submission_id).not.toBe(id2);
 
-      // 5. Deleting auth.users cascades profile & allows same GitHub user to re-register with a new UUID
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_A]);
       const orphanProfiles = await admin.query("SELECT count(*)::int AS c FROM public.user_profiles WHERE github_id = 'gh-1001'");
       expect(orphanProfiles.rows[0].c).toBe(0);

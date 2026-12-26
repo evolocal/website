@@ -240,7 +240,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(row0Text).toContain("92.4%");
     expect(row0Text).toContain("95.5%");
     expect(row0Text).toContain("-25.0% vs 128K");
-    // Context Depth cell uses text status cue instead of unlabeled 7px circular dot
     expect(row0.find("td").eq(3).find(".rounded-full").length).toBe(0);
 
     const row1 = $("tbody tr").eq(1);
@@ -256,7 +255,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(row2Text).toContain("Tool —");
     expect(row2Text).not.toMatch(/(?:Tool|Cache)\s*0/);
 
-    // Mobile cards replace the generic 3-item grid with a single 6-item AgentMobileGrid (zero duplication)
     const mobileGrids = $("[data-agent-mobile-grid='true']");
     expect(mobileGrids.length).toBe(3);
     expect($("ul dl").length).toBe(3);
@@ -277,7 +275,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect(mobile0Text.match(/820 ms/g)?.length).toBe(1);
     expect(mobile0Text.match(/42\.3/g)?.length).toBe(1);
 
-    // All-suites mode keeps standard headers while displaying agent badges & suite tag
     const $all = load(
       renderToStaticMarkup(
         createElement(BenchmarkTable, {
@@ -298,7 +295,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($all("tbody").text()).toContain("agent-interaction");
     expect($all("tbody").text()).not.toContain("128K ctx");
 
-    // Chinese locale: localized Bridge badge, sweet-spot cue, uppercase decay, atomic protocol error & model group copy
     const codexSameModel = officialToRow(
       makeOfficial({
         id: "ag-codex-same",
@@ -450,7 +446,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     );
     expect(hasActiveFilters(parsed)).toBe(true);
 
-    // Agent sort keys reset when suite !== agent-interaction
     expect(parseViewState("sort=cold_prefill")).toMatchObject({
       suite: "all",
       sort: "pass_rate",
@@ -461,7 +456,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       dir: "desc",
     });
 
-    // Toolbar renders active chips for agent & context tier
     const toolbarHtml = renderToStaticMarkup(
       createElement(BenchmarksToolbar, {
         state: {

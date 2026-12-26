@@ -222,7 +222,6 @@ async function fetchReleaseFromUrl(
   const startedAt = Date.now();
   let status: number | undefined;
   try {
-    // Keep as a CORS simple request (no custom headers) so R2 serves latest.json without OPTIONS preflight.
     const res = await fetchFn(url, {
       mode: "cors",
       credentials: "omit",

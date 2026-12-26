@@ -130,7 +130,6 @@ async function main(): Promise<void> {
     await postgres.createDatabase("local_ai_hub");
 
     const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${port}/local_ai_hub`;
-    // 显式覆写隔离环境变量，防止本地 .env.local 泄漏生产连接串或触发非确定性外网请求。
     const smokeEnv: NodeJS.ProcessEnv = {
       ...process.env,
       DATABASE_URL: databaseUrl,

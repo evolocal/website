@@ -54,7 +54,6 @@ function searchVectors() {
     searchVector: tsvector("search_vector").generatedAlwaysAs(
       sql`(setweight(to_tsvector('simple', "search_title"), 'A') || setweight(to_tsvector('simple', "search_body"), 'B'))`,
     ),
-    // 单独维护 search_title_vector，因为 Postgres 的 @@ 无法按单个 tsvector 权重过滤。
     searchTitleVector: tsvector("search_title_vector").generatedAlwaysAs(
       sql`to_tsvector('simple', "search_title")`,
     ),

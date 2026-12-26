@@ -77,5 +77,7 @@ npm run typecheck && npm run lint && npm run lint:arch && npm run test
 
 | 主题 | 链接 |
 | --- | --- |
-| 视觉系统、色彩、排版与组件规范 | [DESIGN.md](DESIGN.md) |
-| 架构约束、双模式构建与校验说明 | [AGENTS.md](AGENTS.md) |
+| 百年维护宪章 | [MAINTENANCE.md](MAINTENANCE.md) |
+| 网络与部署拓扑清单 | [topology/topology.json](topology/topology.json) |
+| 视觉设计哲学与美学原则 | [DESIGN.md](DESIGN.md) |
+| Agent 协作宪章与安全边界 | [AGENTS.md](AGENTS.md) |

@@ -1,7 +1,3 @@
-// Supabase Edge Function: authenticated GitHub admin gateway for online /admin console.
-// Deploy with: supabase functions deploy admin-api --no-verify-jwt
-// (JWT, verified auth.identities GitHub provider, and admin_github_accounts whitelist are enforced inside.)
-
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 import { authenticateGitHubUser, readBoundedBytes } from "../_shared/edge-auth.ts";
@@ -114,7 +110,6 @@ async function handleAdminRequest(req: Request): Promise<Response> {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // 1. Validate JWT directly against Supabase Auth (rejects revoked/deleted sessions).
   const auth = await authenticateGitHubUser(req, adminClient);
   if (!auth.ok) {
     log.warn("admin_api_auth_failed", {
@@ -125,7 +120,6 @@ async function handleAdminRequest(req: Request): Promise<Response> {
     return jsonResponse({ error: auth.error }, auth.status, requestId);
   }
 
-  // 2. Sync & read verified GitHub identity from auth.identities (never raw_user_meta_data).
   const { data: profile, error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
     p_user_id: auth.userId,
   });
@@ -153,7 +147,6 @@ async function handleAdminRequest(req: Request): Promise<Response> {
     return jsonResponse({ error: "github_identity_incomplete" }, 403, requestId);
   }
 
-  // 3. Enforce immutable github_id whitelist in admin_github_accounts.
   const { data: adminRow, error: adminErr } = await adminClient
     .from("admin_github_accounts")
     .select("id, github_id, github_login, enabled")
@@ -206,7 +199,6 @@ async function handleAdminRequest(req: Request): Promise<Response> {
     avatarUrl: p.avatar_url ?? "",
   };
 
-  // 4. Parse bounded JSON action payload.
   const rawBytes = await readBoundedBytes(req, MAX_BODY_BYTES);
   if (rawBytes === null) {
     log.warn("admin_api_payload_too_large", {

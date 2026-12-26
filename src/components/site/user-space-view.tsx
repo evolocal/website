@@ -129,7 +129,6 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-rule-strong pb-6">
         <div className="flex items-center gap-4">
           {profile.avatar_url && (
-            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={profile.avatar_url}
               alt={profile.github_login}

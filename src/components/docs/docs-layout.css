@@ -1,5 +1,3 @@
-/* Sticky right outline used by article reading layouts (e.g. /blog/[slug]) */
-
 .docs-outline {
   position: sticky;
   top: var(--docs-sticky-top);

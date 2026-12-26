@@ -62,7 +62,6 @@ export function ArticleFigure({ src, alt, title, locale: explicitLocale }: Artic
         aria-haspopup="dialog"
         aria-label={t.zoomFigureAria(alt)}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} title={title} loading="lazy" className="article-figure__img" />
         <span className="article-figure__zoom-hint" aria-hidden="true">
           <Maximize2 size={12} strokeWidth={1.5} />
@@ -97,7 +96,6 @@ export function ZoomableImage({ src, alt, title, locale: explicitLocale }: Artic
         aria-haspopup="dialog"
         aria-label={t.zoomFigureAria(alt)}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} title={title} loading="lazy" className="article-figure__img" />
       </button>
       {open && <ImageLightbox src={src} alt={alt} title={title} locale={locale} onClose={handleClose} />}

@@ -59,7 +59,6 @@ describe("inferyard-submit cross-field & normalization validation parity", () =>
       total: 10,
       pass_rate: 1,
     });
-    // Exact 1e-4 boundary where 0.3001 - 0.3 has IEEE-754 rounding noise.
     expectBothAccept({
       ...basePayload,
       passed: 3,
@@ -399,7 +398,6 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
     });
 
-    // Empty env / request_params objects normalize away; empty launch_config normalizes to null.
     expect(
       expectBothAccept({
         ...basePayload,
@@ -407,7 +405,6 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       }).launch_config,
     ).toBeNull();
 
-    // All tuning enum combinations & gain_pct bounds.
     for (const source of [
       "strata_auto",
       "splash_auto",

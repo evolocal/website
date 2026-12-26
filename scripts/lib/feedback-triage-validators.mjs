@@ -1,10 +1,9 @@
-// @ts-check
 import { readFileSync, statSync } from "node:fs";
 
-export const INFERYARD_FEEDBACK_SOURCES = /** @type {const} */ (["studio", "cli"]);
-export const FEEDBACK_STATUSES = /** @type {const} */ (["open", "investigating", "resolved", "closed"]);
-export const REPLYABLE_FEEDBACK_STATUSES = /** @type {const} */ (["open", "investigating"]);
-export const FEEDBACK_CATEGORIES = /** @type {const} */ (["bug", "feature", "model_request", "other"]);
+export const INFERYARD_FEEDBACK_SOURCES = (["studio", "cli"]);
+export const FEEDBACK_STATUSES = (["open", "investigating", "resolved", "closed"]);
+export const REPLYABLE_FEEDBACK_STATUSES = (["open", "investigating"]);
+export const FEEDBACK_CATEGORIES = (["bug", "feature", "model_request", "other"]);
 
 export const DEFAULT_FEEDBACK_OUT_DIR = ".feedback-triage";
 export const DEFAULT_SUPABASE_PROJECT_NAME = "local-ai";
@@ -22,10 +21,6 @@ export const SOURCE_SET = new Set(INFERYARD_FEEDBACK_SOURCES);
 export const STATUS_SET = new Set(FEEDBACK_STATUSES);
 export const CATEGORY_SET = new Set(FEEDBACK_CATEGORIES);
 
-/**
- * @param {unknown} raw
- * @param {string} label
- */
 export function parsePositiveInt(raw, label) {
   const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
   if (!/^[1-9]\d*$/.test(text)) {
@@ -38,7 +33,6 @@ export function parsePositiveInt(raw, label) {
   return n;
 }
 
-/** @param {string} raw */
 export function parseCsvList(raw) {
   return raw
     .split(",")
@@ -46,7 +40,6 @@ export function parseCsvList(raw) {
     .filter((part) => part.length > 0);
 }
 
-/** @param {string} raw */
 export function validateProjectRef(raw) {
   const trimmed = raw.trim().toLowerCase();
   if (!PROJECT_REF_RE.test(trimmed)) {
@@ -55,14 +48,12 @@ export function validateProjectRef(raw) {
   return trimmed;
 }
 
-/** @param {string | undefined} rawUrl */
 export function extractProjectRefFromUrl(rawUrl) {
   if (!rawUrl) return null;
   const match = SUPABASE_URL_REF_RE.exec(rawUrl.trim());
   return match ? match[1].toLowerCase() : null;
 }
 
-/** @param {string} raw */
 export function parseInferYardIssueUrl(raw) {
   const match = INFERYARD_ISSUE_URL_RE.exec(raw.trim());
   if (!match) {
@@ -72,13 +63,12 @@ export function parseInferYardIssueUrl(raw) {
   }
   const issueNumber = parsePositiveInt(match[1], "GitHub Issue 编号");
   return {
-    repo: /** @type {const} */ ("evolocal/inferyard"),
+    repo: ("evolocal/inferyard"),
     issueNumber,
     url: `https://github.com/evolocal/inferyard/issues/${issueNumber}`,
   };
 }
 
-/** @param {string} raw */
 export function validateGitHubLogin(raw) {
   const trimmed = raw.trim();
   if (!GITHUB_LOGIN_RE.test(trimmed)) {
@@ -89,7 +79,6 @@ export function validateGitHubLogin(raw) {
   return trimmed;
 }
 
-/** @param {string} raw */
 export function normalizeAdminReply(raw) {
   if (typeof raw !== "string") {
     throw new Error("管理员回复必须为文本");
@@ -108,13 +97,11 @@ export function normalizeAdminReply(raw) {
   return normalized;
 }
 
-/** @param {string} filePath */
 export function readReplyFile(filePath) {
   const trimmedPath = filePath.trim();
   if (!trimmedPath) {
     throw new Error("--reply-file 路径不能为空");
   }
-  /** @type {Buffer} */
   let rawBytes;
   try {
     const stat = statSync(trimmedPath);

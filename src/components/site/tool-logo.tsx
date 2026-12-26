@@ -42,7 +42,6 @@ export function ToolLogo({ slug, name, size = "md", eager = false, className }: 
       data-tone={asset.tone ?? "normal"}
       aria-hidden="true"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={asset.src}
         alt=""

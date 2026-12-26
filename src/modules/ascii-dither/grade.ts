@@ -1,10 +1,6 @@
 import type { EffectMotionState, RenderScratch } from "./renderer";
 import { clamp, luminance, maskStopOpacity } from "./types";
 
-/**
- * Inspect perimeter border samples to distinguish clean light-sweep studio photos
- * (e.g. pearl-gray cyclorama) from native dark-studio photos.
- */
 export function detectLightBackdrop(data: Uint8ClampedArray, sw: number, sh: number): boolean {
   if (sw < 8 || sh < 8) return false;
   const pts: [number, number][] = [
@@ -25,10 +21,6 @@ export function detectLightBackdrop(data: Uint8ClampedArray, sw: number, sh: num
   return sum / pts.length > 0.62;
 }
 
-/**
- * Spatially uniform gallery tonal calibration for original-palette plates.
- * Keeps background luminance uniform so ASCII sampling never spawns corner artifacts.
- */
 export function gradeSampleForTheme(
   data: Uint8ClampedArray,
   isDark: boolean,
@@ -41,8 +33,6 @@ export function gradeSampleForTheme(
     const L = luminance(r, g, b);
 
     if (isDark && isLightBackdrop) {
-      // Low-key dark studio grade: dims glaring white cyclorama into refined studio slate
-      // while keeping Mac mini anodized silver and DGX champagne-gold mesh crisp and luminous
       const targetL = 0.032 + 0.64 * Math.pow(L, 1.18);
       const gain = L > 0.005 ? targetL / L : 1;
       const luma255 = targetL * 255;
@@ -51,7 +41,6 @@ export function gradeSampleForTheme(
       data[i + 1] = clamp(Math.round(luma255 + (g * gain - luma255) * sat), 0, 255);
       data[i + 2] = clamp(Math.round(luma255 + (b * gain - luma255) * sat + 2), 0, 255);
     } else if (isDark) {
-      // Native dark-studio plate: anchor obsidian sweep to #121214 with crisp metallic midtones
       const centered = L - 0.14;
       const targetL =
         centered <= 0
@@ -64,7 +53,6 @@ export function gradeSampleForTheme(
       data[i + 1] = clamp(Math.round(luma255 + (g * gain - luma255) * sat), 0, 255);
       data[i + 2] = clamp(Math.round(luma255 + (b * gain - luma255) * sat + 1.5), 0, 255);
     } else if (isLightBackdrop) {
-      // Gently align pearl studio sweep toward #f5f4f6 while keeping shadows crisp
       const targetL = clamp(L <= 0.18 ? L * 0.94 : 0.17 + 0.83 * Math.pow((L - 0.18) / 0.82, 0.9), 0, 0.975);
       const gain = L > 0.005 ? targetL / L : 1;
       data[i] = clamp(Math.round(r * gain), 0, 255);
@@ -108,8 +96,6 @@ export function drawMaskGradient(
 
     if (isDark && maskValue > 0) {
       if (isLightBackdrop) {
-        // Sculpted dark-studio spotlight: keeps center hardware luminous while dissolving
-        // outer pearl backdrop edges seamlessly into #121214 dark paper.
         const edgeAlpha = clamp(0.78 + (maskValue / 100) * 0.2, 0.68, 0.96);
         target.save();
         target.translate(w * 0.5, h * 0.52);
@@ -145,7 +131,6 @@ export function drawMaskGradient(
     return;
   }
 
-  // Carve a soft radial inspection aperture into the veil under the pointer
   const mw = Math.max(1, Math.round(boxW * 0.5));
   const mh = Math.max(1, Math.round(boxH * 0.5));
   if (scratch.maskCanvas.width !== mw || scratch.maskCanvas.height !== mh) {

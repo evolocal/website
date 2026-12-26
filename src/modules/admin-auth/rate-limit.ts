@@ -16,7 +16,6 @@ function evictForNewKey(now: number): void {
   }
   if (failures.size < MAX_TRACKED_KEYS) return;
 
-  // Prefer evicting the oldest lowest-count unlocked key so filler floods cannot displace lockouts.
   let victimKey: string | undefined;
   let victimCount = Infinity;
   for (const [key, record] of failures) {
@@ -31,7 +30,6 @@ function evictForNewKey(now: number): void {
     return;
   }
 
-  // All tracked keys are actively locked: evict only the entry closest to expiring.
   let earliestResetAt = Infinity;
   for (const [key, record] of failures) {
     if (record.resetAt < earliestResetAt) {

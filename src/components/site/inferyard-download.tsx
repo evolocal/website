@@ -63,7 +63,6 @@ function useInferYardDownload() {
     };
   }, []);
 
-  // Gate browser OS detection and cached release lookup behind useMounted() to avoid SSR hydration mismatches.
   const platform = mounted ? detectClientStudioPlatform() : null;
   const release = mounted ? (fetchedRelease ?? getCachedInferYardRelease()) : null;
 

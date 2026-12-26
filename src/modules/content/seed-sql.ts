@@ -12,7 +12,6 @@ function pgText(value: string | null | undefined): string {
   if (value.includes("\u0000")) {
     throw new Error("SQL 文本字段包含非法 NUL (\\u0000) 字节");
   }
-  // 使用标准单引号转义，并用 E'' 仅在包含换行或反斜杠时保证可移植与清晰可读。
   if (/[\r\n\\]/.test(value)) {
     const escaped = value
       .replaceAll("\\", "\\\\")

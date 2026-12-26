@@ -28,7 +28,6 @@ const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DISABLE_TRANSITION_CSS =
   "*,*::before,*::after{-webkit-transition:none!important;-moz-transition:none!important;-o-transition:none!important;-ms-transition:none!important;transition:none!important}";
 
-// 首屏同步脚本：在首次绘制前恢复主题类与 color-scheme，避免暗色模式闪烁。
 export const THEME_INIT_SCRIPT =
   'try{var d=document.documentElement,t;try{t=localStorage.getItem("theme")}catch(e){}var r=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.classList.toggle("dark",r==="dark");d.style.colorScheme=r}catch(e){}';
 
@@ -57,7 +56,6 @@ function readStoredTheme(): Theme {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (isTheme(raw)) return raw;
   } catch {
-    // 隐私模式或禁用存储时回退到内存状态。
   }
   return DEFAULT_THEME;
 }

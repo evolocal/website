@@ -484,10 +484,8 @@ describe("fetchInferYardReleaseBrowser", () => {
     const [rShort, rLong] = await Promise.all([pShort, pLong]);
     expect(rShort).toBeNull();
     expect(rLong?.version).toBe("1.2.3");
-    // 8000ms caller does not join an already-in-flight 5ms entry (attemptTimeoutMs < callerTimeoutMs).
     expect(slowFetch).toHaveBeenCalledTimes(2);
 
-    // Reverse order: 8000ms caller first, 5ms caller joins second and times out without aborting first.
     resetInferYardReleaseCache();
     vi.mocked(slowFetch).mockClear();
     const pLongFirst = fetchInferYardReleaseBrowser({
@@ -507,7 +505,6 @@ describe("fetchInferYardReleaseBrowser", () => {
     expect(rLongFirst?.version).toBe("1.2.3");
     expect(slowFetch).toHaveBeenCalledTimes(1);
 
-    // Sole caller timing out immediately aborts the underlying fetch once no waiters remain.
     resetInferYardReleaseCache();
     let observedSignal: AbortSignal | null | undefined;
     const hangingFetch = vi.fn(
@@ -572,7 +569,6 @@ describe("fetchInferYardReleaseBrowser", () => {
     expect(fallbackSignal?.aborted).toBe(false);
     expect(getCachedInferYardRelease()?.version).toBe("0.10.9");
 
-    // Also verify bypassCache mode preserves fallback budget when primary hangs.
     calls.length = 0;
     const bypassed = await fetchInferYardReleaseBrowser({
       manifestUrl: INFERYARD_RELEASE_MANIFEST_URL,

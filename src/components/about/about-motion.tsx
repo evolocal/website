@@ -38,7 +38,6 @@ export function AboutMotionController() {
       }
     }
 
-    // Subtle magnetic parallax for the editorial seal inside the hero
     const hero = root.querySelector<HTMLElement>(".ab-hero");
     const sealWrap = root.querySelector<HTMLElement>(".ab-hero__seal-wrap");
     let frame = 0;

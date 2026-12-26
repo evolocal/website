@@ -15,8 +15,6 @@ export function useBenchmarkUrlState() {
   const [hydrated, setHydrated] = useState(false);
   const hydratedRef = useRef(false);
 
-  // Only the first emission is applied: later ones echo our own replaceState writes and
-  // could arrive after newer keystrokes, rolling the search box back.
   const handleQueryString = useCallback((queryString: string) => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;

@@ -294,7 +294,6 @@ export function LightboxDialog({
           )}
         >
           {canDisplayImage ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               ref={imgRef}
               key={itemKey}

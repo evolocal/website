@@ -72,7 +72,6 @@ function ScreenshotPreviewCard({
   return (
     <div className="relative border border-rule bg-paper">
       <div className="relative flex h-28 w-full items-center justify-center overflow-hidden border-b border-rule bg-surface-subtle">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={imgRef}
           alt={file.name}

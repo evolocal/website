@@ -41,7 +41,6 @@ describe("i18n routing & config helpers", () => {
     expect(localizePath("/feed.xml", "zh")).toBe("/zh/feed.xml");
     expect(localizePath("/blog/feed.xml", "zh")).toBe("/zh/blog/feed.xml");
 
-    // Non-localized routes stay unprefixed
     expect(localizePath("/admin/feedback", "zh")).toBe("/admin/feedback");
     expect(localizePath("/auth/callback?next=/zh/me", "zh")).toBe("/auth/callback?next=/zh/me");
     expect(localizePath("/sitemap.xml", "zh")).toBe("/sitemap.xml");

@@ -137,7 +137,6 @@
     font-style: normal;
   }
 
-  /* SchibstedGrotesk 仅声明 400 字重且全局关闭 font-synthesis，此处单独允许加粗合成。 */
   strong, b {
     font-synthesis: weight;
   }
@@ -255,7 +254,6 @@ em, i, cite, var, address, dfn { font-style: normal; }
   line-height: 1.8;
 }
 
-/* 锚点滚动偏移需避开浮现后的固定顶栏（72px + 24px 留白）。 */
 .article-body h2,
 .article-body h3,
 .article-body h4 {

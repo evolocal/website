@@ -185,7 +185,6 @@ describe("public-benchmarks Edge Function handler", () => {
     const subReq = seenRequests.find((r) => r.url.pathname.endsWith("public_benchmark_submissions"));
     expect(subReq?.url.searchParams.get("order")).toBe("verified_at.desc,id.desc");
 
-    // Reordered keys inside upstream objects still produce the exact same strong ETag.
     const reorderedSubmission = {
       category_scores: { reasoning: { pass_rate: 0.9, total: 20, passed: 18 } },
       ...Object.fromEntries(Object.entries(SAMPLE_SUBMISSION).reverse()),
@@ -238,7 +237,6 @@ describe("public-benchmarks Edge Function handler", () => {
       expect(res.headers.get("Access-Control-Expose-Headers")).toBe("ETag, Cache-Control");
     }
 
-    // Mismatch & case-sensitive lowercase weak prefix ("w/") return 200 with full body.
     for (const nonMatching of ['"deadbeef"', `w/${etag}`, `"a", "b"`]) {
       const res = await handlePublicBenchmarksRequest(
         new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
@@ -502,7 +500,6 @@ describe("public-benchmarks Edge Function handler", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      // 1. Column fallback + row cap warnings
       const subs = Array.from({ length: 3 }, (_, idx) => ({ ...SAMPLE_SUBMISSION, id: 100 - idx }));
       const res = await handlePublicBenchmarksRequest(
         new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
@@ -551,7 +548,6 @@ describe("public-benchmarks Edge Function handler", () => {
         ),
       ).toBe(true);
 
-      // 2. Deterministic upstream timeout via AbortSignal.timeout(timeoutMs)
       const slowFetch: typeof fetch = (_input, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => {
@@ -741,7 +737,6 @@ describe("public-benchmarks Edge Function handler", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      // 1. Persistent concurrent insert drift across both attempts
       let nextId = 10;
       const persistentRows = [4, 3, 2, 1].map((id) => ({ ...SAMPLE_SUBMISSION, id }));
       const persistentDriftFetch: typeof fetch = (async (input: RequestInfo | URL) => {
@@ -779,7 +774,6 @@ describe("public-benchmarks Edge Function handler", () => {
       expect(driftRes.headers.get("X-Request-Id")).toBe("pb-persist-drift");
       expect(await driftRes.json()).toEqual({ error: "snapshot_inconsistent" });
 
-      // 2. Premature EOF truncation (Content-Range claims 10 rows, page 2 returns [])
       const prematureEofFetch: typeof fetch = (async (input: RequestInfo | URL) => {
         const u = new URL(String(input));
         if (u.pathname.endsWith("public_community_aggregates")) {
@@ -909,14 +903,12 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
       });
     });
 
-    // 1. Cold call: no If-None-Match, no Authorization, no cookies.
     const first = await fetchPublicBenchmarks();
     expect(first).toEqual(v1Payload);
     expect(calls[0]?.url).toBe(`${SUPABASE_URL}/functions/v1/public-benchmarks`);
     expect(calls[0]?.init?.credentials).toBe("omit");
     expect(calls[0]?.init?.headers).toBeUndefined();
 
-    // 2. Revalidation: sends If-None-Match v1, receives 304, returns exact cached object without reparsing.
     const second = await fetchPublicBenchmarks();
     expect(second).toBe(first);
     const secondHeaders = new Headers(calls[1]?.init?.headers);
@@ -924,12 +916,10 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
     expect(secondHeaders.get("Authorization")).toBeNull();
     expect(calls[1]?.init?.credentials).toBe("omit");
 
-    // 3. Updated data: sends If-None-Match v1, receives 200 with new ETag v2, updates cache.
     const third = await fetchPublicBenchmarks();
     expect(third).toEqual(v2Payload);
     expect(new Headers(calls[2]?.init?.headers).get("If-None-Match")).toBe(etagV1);
 
-    // 4. Subsequent revalidation sends updated ETag v2 and returns v2 cached object on 304.
     const fourth = await fetchPublicBenchmarks();
     expect(fourth).toBe(third);
     expect(new Headers(calls[3]?.init?.headers).get("If-None-Match")).toBe(etagV2);

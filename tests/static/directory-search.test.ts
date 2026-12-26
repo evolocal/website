@@ -64,7 +64,6 @@ describe("directory search UX & parity", () => {
     let state = createSearchDraftState("");
     state = { ...state, value: "olla" };
     state = recordSearchEmission(state, "olla");
-    // User keeps typing before the debounced URL update echoes back.
     state = { ...state, value: "ollam" };
 
     const afterEcho = reconcileSearchDraft(state, "olla");
@@ -73,7 +72,6 @@ describe("directory search UX & parity", () => {
     expect(afterEcho.pendingEchoes).toEqual([]);
     expect(afterEcho.externalSyncCount).toBe(0);
 
-    // Trailing space stays intact when trimmed query echoes back.
     let trailingState = createSearchDraftState("");
     trailingState = { ...trailingState, value: "ollama " };
     trailingState = recordSearchEmission(trailingState, "ollama");
@@ -81,13 +79,11 @@ describe("directory search UX & parity", () => {
     expect(afterTrailingEcho.value).toBe("ollama ");
     expect(afterTrailingEcho.externalSyncCount).toBe(0);
 
-    // Clicking the query filter chip clears URL externally -> input resets to "".
     const afterChipClear = reconcileSearchDraft(afterTrailingEcho, "");
     expect(afterChipClear.value).toBe("");
     expect(afterChipClear.syncedDefault).toBe("");
     expect(afterChipClear.externalSyncCount).toBe(1);
 
-    // Clearing immediately after an in-flight debounced emission ignores the stale echo.
     let raceState = createSearchDraftState("");
     raceState = { ...raceState, value: "a" };
     raceState = recordSearchEmission(raceState, "a");
@@ -100,7 +96,6 @@ describe("directory search UX & parity", () => {
     expect(afterClearEcho.pendingEchoes).toEqual([]);
     expect(afterClearEcho.externalSyncCount).toBe(0);
 
-    // Duplicate emission does not bloat pendingEchoes.
     const deduped = recordSearchEmission(recordSearchEmission(createSearchDraftState(""), "gguf"), "gguf");
     expect(deduped.pendingEchoes).toEqual(["gguf"]);
   });
@@ -141,28 +136,22 @@ describe("directory search UX & parity", () => {
   });
 
   it("detects visible name/tagline matches vs details-only matches across en/zh and avoids mid-word false positives", () => {
-    // Visible name prefix match
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "oll", "zh")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "OLLAMA", "en")).toBe(true);
 
-    // Visible Chinese tagline match (bigram and trailing single CJK char)
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "推理", "zh")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "具", "zh")).toBe(true);
 
-    // Visible English overlay tagline match vs details-only match
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "runtime", "en")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "GGUF", "en")).toBe(false);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "量化", "zh")).toBe(false);
 
-    // Latin mid-word substring ("rag" in "storage") must not count as a visible token match
     expect(hasVisibleToolMatch(CUSTOM_RAG_TOOL, "rag", "en")).toBe(false);
     expect(hasVisibleToolMatch(CUSTOM_RAG_TOOL, "storage", "en")).toBe(true);
 
-    // Multi-word OR query: any visible token match suppresses details-only hint
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "ollama gguf", "en")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "gguf quantization", "en")).toBe(false);
 
-    // Empty or non-tokenizable queries should not trigger details-only hints
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "", "en")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "   ", "zh")).toBe(true);
     expect(hasVisibleToolMatch(OLLAMA_TOOL, "!!!", "en")).toBe(true);
@@ -226,7 +215,6 @@ describe("directory search UX & parity", () => {
     expect(bySlug.get("llama-cpp")).toBe(true);
     expect(bySlug.get("ollama")).toBe(false);
 
-    // Query chip clears q and resets page while preserving other filters.
     const base = toolFiltersToParams(filters);
     const clearQ: Record<string, string | number | undefined> = { ...base, page: undefined };
     delete clearQ.q;
@@ -448,7 +436,7 @@ describe("directory search UX & parity", () => {
         hardware: "cpu",
         stars: 100,
         featured: false,
-        verifiedAt: "2026-01-01T12:00:00+08:00", // 04:00Z (earlier)
+        verifiedAt: "2026-01-01T12:00:00+08:00",
         searchTitle: "alpha",
         searchBody: "alpha tool",
       },
@@ -464,7 +452,7 @@ describe("directory search UX & parity", () => {
         hardware: "cpu",
         stars: 100,
         featured: false,
-        verifiedAt: "2026-01-01T06:00:00Z", // 06:00Z (later)
+        verifiedAt: "2026-01-01T06:00:00Z",
         searchTitle: "beta",
         searchBody: "beta tool",
       },
@@ -527,7 +515,7 @@ describe("directory search UX & parity", () => {
         excerpt: "alpha",
         summaryZh: null,
         author: null,
-        publishedAt: "2026-01-01T12:00:00+08:00", // 04:00Z
+        publishedAt: "2026-01-01T12:00:00+08:00",
         itemType: "release",
         score: 1,
         isFeatured: false,
@@ -545,7 +533,7 @@ describe("directory search UX & parity", () => {
         excerpt: "alpha",
         summaryZh: null,
         author: null,
-        publishedAt: "2026-01-01T06:00:00Z", // 06:00Z
+        publishedAt: "2026-01-01T06:00:00Z",
         itemType: "release",
         score: 2,
         isFeatured: false,
