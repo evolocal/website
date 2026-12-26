@@ -6,16 +6,17 @@ import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/db/migrate";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
 
 async function withEmbeddedPg(
   prefix: string,
-  port: number,
   fn: (admin: Client, connectionString: string) => Promise<void>,
 ): Promise<void> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const port = await allocateFreeLoopbackPort();
   const pg = new EmbeddedPostgres({
     databaseDir: dataDir,
     user: "postgres",
@@ -41,7 +42,7 @@ async function withEmbeddedPg(
 
 describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", () => {
   it("preserves unknown-hardware runs in public_benchmark_submissions while excluding them from public_community_aggregates", async () => {
-    await withEmbeddedPg("website-unknown-hw-rls-", 54536, async (admin, connectionString) => {
+    await withEmbeddedPg("website-unknown-hw-rls-", async (admin, connectionString) => {
       await admin.query(`
         CREATE ROLE anon NOLOGIN;
         CREATE ROLE authenticated NOLOGIN;
@@ -238,7 +239,7 @@ describe("0013_exclude_unknown_hardware_aggregates migration & view behavior", (
   }, 60_000);
 
   it("migrates cleanly on plain local embedded Postgres without Supabase roles or auth schema", async () => {
-    await withEmbeddedPg("website-unknown-hw-plain-", 54537, async (client, connectionString) => {
+    await withEmbeddedPg("website-unknown-hw-plain-", async (client, connectionString) => {
       await runMigrations(connectionString, path.resolve("drizzle"));
 
       await client.query(

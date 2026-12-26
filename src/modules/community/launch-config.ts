@@ -80,6 +80,9 @@ const ENGINE_COMMAND_FLAGS: Readonly<Record<string, EngineCommandFlagSpec>> = {
   vllm: {
     contextFlag: "--max-model-len",
   },
+  ninfer: {
+    contextFlag: "--max-context",
+  },
   splash: {
     contextFlag: "--max-context",
   },

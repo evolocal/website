@@ -11,17 +11,15 @@ import {
   redactSecretString,
   sanitizeDiagnostics,
 } from "../supabase/functions/inferyard-feedback/validate";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_A = "44444444-4444-4444-4444-444444444444";
 const USER_B = "55555555-5555-5555-5555-555555555555";
 const BLOCKED_USER = "66666666-6666-6666-6666-666666666666";
 
-async function withEmbeddedPg(
-  prefix: string,
-  port: number,
-  fn: (client: Client, connectionString: string) => Promise<void>,
-) {
+async function withEmbeddedPg(prefix: string, fn: (client: Client, connectionString: string) => Promise<void>) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const port = await allocateFreeLoopbackPort();
   const pg = new EmbeddedPostgres({
     databaseDir: dataDir,
     user: "postgres",
@@ -204,7 +202,7 @@ describe("inferyard-feedback edge validator & secret redaction", () => {
 
 describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres compatibility", () => {
   it("enforces ingest rate limit, blocked check, strict RLS, Storage bucket/RLS, rollback RPC & attachments check", async () => {
-    await withEmbeddedPg("website-feedback-rls-", 54533, async (admin, connectionString) => {
+    await withEmbeddedPg("website-feedback-rls-", async (admin, connectionString) => {
       await admin.query(`
         CREATE ROLE anon NOLOGIN;
         CREATE ROLE authenticated NOLOGIN;
@@ -542,7 +540,7 @@ describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres c
   }, 45_000);
 
   it("migrates cleanly on plain local embedded Postgres without Supabase roles or auth schema", async () => {
-    await withEmbeddedPg("website-feedback-plain-", 54534, async (client, connectionString) => {
+    await withEmbeddedPg("website-feedback-plain-", async (client, connectionString) => {
       await runMigrations(connectionString, path.resolve("drizzle"));
       const checkTable = await client.query(
         "SELECT to_regclass('public.feedback_tickets') AS tickets, to_regclass('public.feedback_rate_events') AS rate_events, to_regprocedure('public.rollback_feedback_ticket(uuid,bigint)') AS rb_fn",

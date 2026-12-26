@@ -25,10 +25,10 @@ import {
 import { mergeSearchFields, toSearchField } from "@/modules/search/tokenize";
 import { queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
 import type { StaticToolRecord } from "@/modules/static/types";
+import { allocateFreeLoopbackPort } from "../helpers/loopback-port";
 
 const MIGRATIONS_DIR = path.join(process.cwd(), "drizzle");
 const SEED_DIR = path.join(process.cwd(), "content/seed");
-const PORT = 54538;
 
 type ToolInsert = typeof schema.tools.$inferInsert;
 
@@ -74,18 +74,13 @@ describe("PostgreSQL 工具搜索回归测试", () => {
 
   beforeAll(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-search-queries-"));
-    pg = new EmbeddedPostgres({
-      databaseDir: dataDir,
-      user: "postgres",
-      password: "postgres",
-      port: PORT,
-      persistent: false,
-    });
+    const port = await allocateFreeLoopbackPort();
+    pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false });
 
     await pg.initialise();
     await pg.start();
     await pg.createDatabase("search_test");
-    const url = `postgres://postgres:postgres@127.0.0.1:${PORT}/search_test`;
+    const url = `postgres://postgres:postgres@127.0.0.1:${port}/search_test`;
 
     pool = new Pool({ connectionString: url, max: 2 });
     pool.on("connect", (client) => {

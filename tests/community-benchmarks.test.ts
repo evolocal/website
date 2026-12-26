@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { runMigrations } from "@/db/migrate";
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -127,7 +128,7 @@ describe("community submission schema & edge validator parity", () => {
 describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
   it("covers profile sync, ingest, withdrawal, owner-only deletion, and rejoining", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-community-rls-"));
-    const port = 54529;
+    const port = await allocateFreeLoopbackPort();
     const pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: "postgres",

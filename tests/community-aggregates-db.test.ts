@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/db/migrate";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -44,14 +45,8 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
   it("backfills on upgrade, excludes unknown hardware, maintains exact aggregates via triggers & concurrency locks, computes all 9 categories, enforces RLS, and uses partial indexes", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-agg-mat-"));
     const pre0015Dir = createPre0015MigrationsDir(path.resolve("drizzle"));
-    const port = 54539;
-    const pg = new EmbeddedPostgres({
-      databaseDir: dataDir,
-      user: "postgres",
-      password: "postgres",
-      port,
-      persistent: false,
-    });
+    const port = await allocateFreeLoopbackPort();
+    const pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false });
 
     await pg.initialise();
     await pg.start();
@@ -892,14 +887,8 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
 
   it("serializes concurrent submission approval and user blocking across both transaction orders and 20 auto-commit races with zero drift", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-agg-race-"));
-    const port = 54540;
-    const pg = new EmbeddedPostgres({
-      databaseDir: dataDir,
-      user: "postgres",
-      password: "postgres",
-      port,
-      persistent: false,
-    });
+    const port = await allocateFreeLoopbackPort();
+    const pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false });
 
     await pg.initialise();
     await pg.start();

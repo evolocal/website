@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,7 +11,9 @@ import {
   formatShortDate,
 } from "@/lib/format";
 import { htmlLang, ogLocale, rssLanguage } from "@/lib/i18n/config";
-import { resolveRememberedLocaleRedirect } from "@/lib/i18n/preference";
+import { resolveActiveHtmlLang } from "@/lib/i18n/context";
+import { LOCALE_ENTRY_SCRIPT } from "@/lib/i18n/entry-script";
+import { LOCALE_PREFERENCE_KEY, resolveRememberedLocaleRedirect } from "@/lib/i18n/preference";
 import {
   buildLocaleAlternates,
   detectLocaleFromPathname,
@@ -166,6 +169,67 @@ describe("remembered locale", () => {
     expect(resolveRememberedLocaleRedirect("/directory", "", "", "zh")).toBeNull();
     expect(resolveRememberedLocaleRedirect("/tools/ollama", "", "", "zh")).toBeNull();
   });
+
+  it("synchronizes documentElement.lang in LOCALE_ENTRY_SCRIPT for /zh and /admin before hydration", () => {
+    const runEntryScript = (options: {
+      pathname: string;
+      search?: string;
+      hash?: string;
+      stored?: string | null;
+      throwStorage?: boolean;
+    }) => {
+      const documentElement = { lang: "en" };
+      let replacedTo: string | null = null;
+      const sandbox = {
+        document: { documentElement },
+        location: {
+          pathname: options.pathname,
+          search: options.search ?? "",
+          hash: options.hash ?? "",
+          replace(next: string) {
+            replacedTo = next;
+          },
+        },
+        localStorage: {
+          getItem(key: string) {
+            if (options.throwStorage) throw new Error("blocked");
+            return key === LOCALE_PREFERENCE_KEY ? (options.stored ?? null) : null;
+          },
+        },
+      };
+      runInNewContext(LOCALE_ENTRY_SCRIPT, sandbox);
+      return { lang: documentElement.lang, replacedTo };
+    };
+
+    expect(runEntryScript({ pathname: "/zh" })).toEqual({ lang: "zh-CN", replacedTo: null });
+    expect(runEntryScript({ pathname: "/zh/benchmarks", throwStorage: true })).toEqual({
+      lang: "zh-CN",
+      replacedTo: null,
+    });
+    expect(runEntryScript({ pathname: "/admin" })).toEqual({ lang: "zh-CN", replacedTo: null });
+    expect(runEntryScript({ pathname: "/admin/queue", throwStorage: true })).toEqual({
+      lang: "zh-CN",
+      replacedTo: null,
+    });
+    expect(runEntryScript({ pathname: "/zh-cn" })).toEqual({ lang: "en", replacedTo: null });
+    expect(runEntryScript({ pathname: "/admin-docs" })).toEqual({ lang: "en", replacedTo: null });
+    expect(runEntryScript({ pathname: "/directory" })).toEqual({ lang: "en", replacedTo: null });
+    expect(
+      runEntryScript({ pathname: "/", search: "?tab=official", hash: "#top", stored: "zh" }),
+    ).toEqual({
+      lang: "en",
+      replacedTo: "/zh?tab=official#top",
+    });
+
+    expect(
+      resolveActiveHtmlLang([
+        { depth: 1, locale: "zh" },
+        { depth: 0, locale: "en" },
+      ]),
+    ).toBe("zh-CN");
+    expect(resolveActiveHtmlLang([{ depth: 0, locale: "en" }])).toBe("en");
+    expect(resolveActiveHtmlLang([])).toBeNull();
+  });
 });
 
 describe("bilingual content coverage", () => {
@@ -183,6 +247,10 @@ describe("bilingual content coverage", () => {
         const overlay = getToolEnOverlay(tool.slug);
         expect(overlay, `Missing English overlay for tool "${tool.slug}"`).not.toBeNull();
         expect(overlay!.highlights).toHaveLength(tool.highlights.length);
+        if (CJK_RE.test(tool.name)) {
+          expect(overlay!.name, `Missing English name override for "${tool.slug}"`).toBeTruthy();
+          expect(CJK_RE.test(overlay!.name!)).toBe(false);
+        }
         expect(CJK_RE.test(overlay!.tagline)).toBe(false);
         expect(CJK_RE.test(overlay!.summary)).toBe(false);
         expect(CJK_RE.test(overlay!.bestFor)).toBe(false);
@@ -197,10 +265,42 @@ describe("bilingual content coverage", () => {
           expect(overlay!.license).toBeTruthy();
           expect(CJK_RE.test(overlay!.license!)).toBe(false);
         }
+        const localizedList = localizeToolListItem(
+          { slug: tool.slug, name: tool.name, tagline: tool.tagline, license: tool.license },
+          "en",
+        );
+        expect(CJK_RE.test(localizedList.name), `EN name leaked CJK for "${tool.slug}"`).toBe(false);
       }
     }
 
     expect(listToolEnOverlaySlugs().sort()).toEqual(seedSlugs.sort());
+
+    const selfLlmBase = {
+      slug: "self-llm",
+      name: "self-llm（开源大模型食用指南）",
+      tagline: "zh tagline",
+      license: "Apache-2.0",
+    };
+    expect(localizeToolListItem(selfLlmBase, "en").name).toBe("self-llm (Open-Source LLM Guide)");
+    expect(localizeToolListItem(selfLlmBase, "zh").name).toBe("self-llm（开源大模型食用指南）");
+
+    const inferyardBase = {
+      slug: "inferyard",
+      name: "InferYard",
+      tagline: "zh tagline",
+      summary: "zh summary",
+      bestFor: "zh bestFor",
+      highlights: ["h1", "h2", "h3"],
+      hardwareNote: "zh note",
+      license: "MIT",
+      docsUrl: "https://github.com/evolocal/inferyard/blob/main/README.zh-CN.md",
+    };
+    expect(localizeToolDetail(inferyardBase, "en").docsUrl).toBe(
+      "https://github.com/evolocal/inferyard/blob/main/README.md",
+    );
+    expect(localizeToolDetail(inferyardBase, "zh").docsUrl).toBe(
+      "https://github.com/evolocal/inferyard/blob/main/README.zh-CN.md",
+    );
   });
 
   it("loads English and Chinese blog posts with matching slugs and issue numbers", async () => {

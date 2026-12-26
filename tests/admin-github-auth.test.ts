@@ -19,6 +19,7 @@ import {
   isWorkflowDispatchConfigured,
   triggerGitHubWorkflow,
 } from "../supabase/functions/admin-api/workflows";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const ADMIN_USER_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const NORMAL_USER_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -84,13 +85,13 @@ describe("admin-api helpers & workflow dispatch", () => {
     expect(
       isWorkflowDispatchConfigured({
         GITHUB_DEPLOY_TOKEN: "ghp_test",
-        GITHUB_DEPLOY_REPO: "sunny0826/local-ai",
+        GITHUB_DEPLOY_REPO: "example/local-ai",
       }),
     ).toBe(true);
 
     const rejected = await triggerGitHubWorkflow("deploy", {
       GITHUB_DEPLOY_TOKEN: "ghp_test",
-      GITHUB_DEPLOY_REPO: "sunny0826/local-ai",
+      GITHUB_DEPLOY_REPO: "example/local-ai",
       GITHUB_DEPLOY_REF: "dev",
     });
     expect(rejected.ok).toBe(false);
@@ -101,7 +102,7 @@ describe("admin-api helpers & workflow dispatch", () => {
       "ingest",
       {
         GITHUB_DEPLOY_TOKEN: "ghp_test",
-        GITHUB_DEPLOY_REPO: "sunny0826/local-ai",
+        GITHUB_DEPLOY_REPO: "example/local-ai",
       },
       { forceDeploy: true },
       async (input, init) => {
@@ -119,7 +120,7 @@ describe("admin-api helpers & workflow dispatch", () => {
 describe("0004_admin_github_auth migration, whitelist RLS & admin RPCs", () => {
   it("enforces admin_github_accounts isolation, am_i_admin(), and triage queue ordering", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-admin-auth-"));
-    const port = 54531;
+    const port = await allocateFreeLoopbackPort();
     const pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: "postgres",

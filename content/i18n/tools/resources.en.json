@@ -8,7 +8,8 @@
       "Deterministic scoring on a frozen Chinese benchmark set, logging throughput, memory, and thermal curves with sealed evidence",
       "Hardware-aware model and engine recommendations, multi-machine remote management, and optional community leaderboard sharing"
     ],
-    "hardwareNote": "Studio and the CLI have a lightweight footprint; actual RAM and VRAM usage depends on the local models and engines being run or benchmarked."
+    "hardwareNote": "Studio and the CLI have a lightweight footprint; actual RAM and VRAM usage depends on the local models and engines being run or benchmarked.",
+    "docsUrl": "https://github.com/evolocal/inferyard/blob/main/README.md"
   },
   "hugging-face": {
     "tagline": "Model and dataset hub with format and runtime filters for finding locally runnable weights",
@@ -66,6 +67,7 @@
     "license": "Proprietary"
   },
   "self-llm": {
+    "name": "self-llm (Open-Source LLM Guide)",
     "tagline": "Datawhale's Chinese tutorial repository for locally deploying and fine-tuning open-source LLMs",
     "summary": "self-llm (\"Open-Source LLM Practical Guide\") is a Chinese tutorial repository maintained by Datawhale covering environment setup, deployment, and fine-tuning step by step. It provides per-model walkthroughs spanning Qwen, GLM, Llama, gpt-oss, and more, plus dedicated hardware tracks for AMD ROCm, Ascend NPU, Moore Threads MUSA, and Apple M-series chips. Apache-2.0 licensed, free, and still merging new guides in 2026.",
     "bestFor": "Beginners following Chinese step-by-step guides to run Chinese open-source models on their own hardware",

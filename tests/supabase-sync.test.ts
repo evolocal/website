@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -61,9 +61,18 @@ describe("Supabase Edge Function manifest and Drizzle journal parity", () => {
     expect(manifest.checkedFiles).toBeGreaterThanOrEqual(4);
     expect(manifest.checkedImports).toBeGreaterThan(0);
 
+    const journal = JSON.parse(
+      readFileSync(path.join(DRIZZLE_DIR, "meta", "_journal.json"), "utf8"),
+    ) as { entries: Array<{ idx: number; tag: string }> };
+    const diskSqlFiles = readdirSync(DRIZZLE_DIR)
+      .filter((file) => file.endsWith(".sql"))
+      .sort();
+
     const { migrations } = verifyDrizzleJournalParity(DRIZZLE_DIR);
-    expect(migrations.length).toBeGreaterThanOrEqual(18);
-    expect(migrations.at(-1)?.tag).toBe("0017_community_agent_interaction");
+    expect(migrations.length).toBeGreaterThan(0);
+    expect(migrations).toHaveLength(journal.entries.length);
+    expect(migrations.map((m) => m.fileName).sort()).toEqual(diskSqlFiles);
+    expect(migrations.at(-1)?.tag).toBe(journal.entries.at(-1)?.tag);
 
     const drizzleHashes = readMigrationFiles({ migrationsFolder: DRIZZLE_DIR }).map((m) => m.hash);
     expect(migrations.map((m) => m.hash)).toEqual(drizzleHashes);
@@ -218,26 +227,36 @@ describe("deploy scope detection and CLI args", () => {
 });
 
 describe("production drift evaluators", () => {
-  it("fails evaluateMigrationDrift when 0017 hash is missing and passes when all 18 hashes are present", () => {
+  it("fails evaluateMigrationDrift when the latest migration hash is missing and passes when all hashes are present", () => {
     const migrations = readDrizzleJournalMigrations(DRIZZLE_DIR);
-    expect(migrations).toHaveLength(18);
+    const diskSqlFiles = readdirSync(DRIZZLE_DIR)
+      .filter((file) => file.endsWith(".sql"))
+      .sort();
+    expect(migrations.length).toBeGreaterThan(0);
+    expect(migrations).toHaveLength(diskSqlFiles.length);
 
-    const appliedWithout0017 = migrations
-      .filter((m) => m.tag !== "0017_community_agent_interaction")
+    const latest = migrations.at(-1)!;
+    const appliedWithoutLatest = migrations
+      .filter((m) => m.tag !== latest.tag)
       .map((m) => m.hash);
 
-    expect(evaluateMigrationDrift(migrations, appliedWithout0017)).toEqual({
+    expect(evaluateMigrationDrift(migrations, appliedWithoutLatest)).toEqual({
       ok: false,
-      missingTags: ["0017_community_agent_interaction"],
-      appliedCount: 17,
-      expectedCount: 18,
+      missingTags: [latest.tag],
+      appliedCount: migrations.length - 1,
+      expectedCount: migrations.length,
     });
     expect(
       evaluateMigrationDrift(
         migrations,
         migrations.map((m) => m.hash.toUpperCase()),
       ),
-    ).toEqual({ ok: true, missingTags: [], appliedCount: 18, expectedCount: 18 });
+    ).toEqual({
+      ok: true,
+      missingTags: [],
+      appliedCount: migrations.length,
+      expectedCount: migrations.length,
+    });
   });
 
   it("detects stale Edge Function deployment, verify_jwt mismatch, inactive status, and missing remote", () => {

@@ -15,6 +15,13 @@ import {
 export type CommunityStatus = "unconfigured" | "idle" | "loading" | "error" | "ready";
 export type CommunityFetchState = "idle" | "ready" | "error";
 
+export const COMMUNITY_LOAD_FAILED = "COMMUNITY_LOAD_FAILED" as const;
+
+export function resolveCommunityErrorMessage(error: string | null, fallback: string): string {
+  if (!error || error === COMMUNITY_LOAD_FAILED) return fallback;
+  return error;
+}
+
 export interface UseBenchmarkDataOptions {
   initialCatalogSha256?: string | null;
   initialSecurityPolicy?: ModelSecurityPolicy | null;
@@ -86,7 +93,8 @@ export function useBenchmarkData(
       })
       .catch((err) => {
         if (!mountedRef.current) return;
-        setError(err instanceof Error ? err.message : "加载社区实测数据失败");
+        const message = err instanceof Error ? err.message.trim() : "";
+        setError(message || COMMUNITY_LOAD_FAILED);
         setFetchState("error");
       });
   }, [configured, loadCommunity]);
