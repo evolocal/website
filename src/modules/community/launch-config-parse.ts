@@ -150,7 +150,7 @@ function hasLocalPathToken(token: string): boolean {
 }
 
 export function isSecretLaunchKey(key: string): boolean {
-  const upper = key.toUpperCase();
+  const upper = key.toUpperCase().replace(/TOKENIZER/g, "");
   return SECRET_KEY_SUBSTRINGS.some((needle) => upper.includes(needle));
 }
 

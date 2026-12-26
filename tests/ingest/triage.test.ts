@@ -620,6 +620,95 @@ describe("runTriage concurrency, quota, and atomic JSONB merge", () => {
     expect(summary.keptPending).toBe(1);
     expect(statusesWritten.filter((s) => s === "approved")).toHaveLength(1);
   });
+
+  it("stops pending and approvedNeedZh DB updates immediately when lock AbortSignal fires", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const controller = new AbortController();
+    const pendingRows = [makePendingRow(1, "Pending 1"), makePendingRow(2, "Pending 2")];
+    const approvedRows = [
+      {
+        id: 20,
+        title: "Approved 20",
+        excerpt: "A sufficiently long local AI release excerpt exceeding eighty characters so no supplement fetch runs.",
+        summaryZh: null,
+        url: "https://example.com/a20",
+        itemType: "release" as const,
+        score: 8,
+        raw: {},
+        sourceName: "Ollama",
+        sourceTrust: "official" as const,
+      },
+    ];
+
+    let selectCall = 0;
+    const updateCalls = vi.fn();
+    const fakeDb = {
+      select() {
+        const idx = selectCall++;
+        const rows = idx === 0 ? pendingRows : idx === 1 ? approvedRows : [];
+        const query = {
+          from: () => query,
+          innerJoin: () => query,
+          where: () => query,
+          orderBy: () => query,
+          limit: async () => rows,
+        };
+        return query;
+      },
+      update() {
+        updateCalls();
+        return {
+          set: () => ({
+            where: () => ({
+              returning: async () => [{ id: 1 }],
+            }),
+          }),
+        };
+      },
+    } as unknown as Database;
+
+    let llmCalls = 0;
+    const abortingFetch: typeof fetch = async (_url, init) => {
+      llmCalls += 1;
+      controller.abort(new Error("advisory lock lost"));
+      expect(init?.signal?.aborted).toBe(true);
+      // Even if a fetch mock resolves right as abort fires, runTriage must NOT write to DB.
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  verdict: "approve",
+                  reason: "高价值更新",
+                  titleZh: "中文标题",
+                  summaryZh: "完整且准确的本地 AI 发布导读摘要内容。",
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const config = readLlmTriageConfig({ LLM_API_KEY: "sk-test" })!;
+    const summary = await runTriage(fakeDb, {
+      config,
+      concurrency: 1,
+      enrichApprovedLimit: 1,
+      fetchImpl: abortingFetch,
+      signal: controller.signal,
+    });
+
+    expect(llmCalls).toBe(1);
+    expect(updateCalls).not.toHaveBeenCalled();
+    expect(summary.processed).toBe(0);
+    expect(summary.enrichedApproved).toBe(0);
+    expect(summary.errors).toHaveLength(0);
+  });
 });
 
 describe("runIngest last_fetched_at preservation & plain-text titles", () => {

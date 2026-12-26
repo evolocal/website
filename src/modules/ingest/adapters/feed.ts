@@ -1,5 +1,5 @@
 import { extractHtmlTagAttrs } from "../html";
-import { fetchText } from "../http";
+import { fetchText, type FetchOptions } from "../http";
 import { elementText, findChild, findChildren, parseXml, type XmlElement } from "../xml";
 
 export interface ParsedFeedEntry {
@@ -207,7 +207,7 @@ export function discoverFeedUrl(html: string, pageUrl: string): string | null {
 
 export async function fetchFeed(
   url: string,
-  options: { timeoutMs?: number; headers?: Record<string, string> } = {},
+  options: FetchOptions = {},
 ): Promise<{ title: string; entries: ParsedFeedEntry[] }> {
   const xml = await fetchText(url, options);
   const feed = parseFeed(xml, url);

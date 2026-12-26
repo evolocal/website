@@ -11,10 +11,11 @@ function resolveTrigger(): "cron" | "manual" {
 
 async function main() {
   const trigger = resolveTrigger();
-  const locked = await withIngestLock(() =>
+  const locked = await withIngestLock((signal) =>
     runIngest(getDatabase(), {
       trigger,
       githubToken: process.env.GITHUB_TOKEN ?? null,
+      signal,
     }),
   );
   if (!locked.acquired) {

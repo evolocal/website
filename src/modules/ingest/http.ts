@@ -19,6 +19,25 @@ export class HttpStatusError extends Error {
 export interface FetchOptions {
   headers?: Record<string, string>;
   timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export function abortError(signal: AbortSignal): Error {
+  const reason: unknown = signal.reason;
+  if (reason instanceof Error) return reason;
+  if (typeof reason === "string" && reason.length > 0) return new Error(reason);
+  return new DOMException("The operation was aborted", "AbortError");
+}
+
+export function assertNotAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw abortError(signal);
+  }
+}
+
+export function combineAbortSignal(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
 }
 
 const CONTENT_TYPE_CHARSET_RE = /(?:^|;)\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))/i;
@@ -86,29 +105,37 @@ export async function decodeResponseText(response: Response): Promise<string> {
 }
 
 export async function fetchText(url: string, options: FetchOptions = {}): Promise<string> {
+  assertNotAborted(options.signal);
   const response = await fetch(url, {
     headers: {
       "user-agent": USER_AGENT,
       accept: DEFAULT_ACCEPT,
       ...options.headers,
     },
-    signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+    signal: combineAbortSignal(options.timeoutMs ?? 20_000, options.signal),
   });
+  assertNotAborted(options.signal);
   if (!response.ok) throw new HttpStatusError(response.status, url);
-  return decodeResponseText(response);
+  const text = await decodeResponseText(response);
+  assertNotAborted(options.signal);
+  return text;
 }
 
 export async function fetchJson<T>(url: string, options: FetchOptions = {}): Promise<T> {
+  assertNotAborted(options.signal);
   const response = await fetch(url, {
     headers: {
       "user-agent": USER_AGENT,
       accept: "application/json",
       ...options.headers,
     },
-    signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+    signal: combineAbortSignal(options.timeoutMs ?? 20_000, options.signal),
   });
+  assertNotAborted(options.signal);
   if (!response.ok) throw new HttpStatusError(response.status, url);
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  assertNotAborted(options.signal);
+  return data;
 }
 
 export const errorMessage = (error: unknown) =>

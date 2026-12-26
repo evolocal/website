@@ -7,18 +7,19 @@ import { toSearchField } from "@/modules/search/tokenize";
 
 import { arxivAdapter } from "./adapters/arxiv";
 import { hnAdapter } from "./adapters/hn";
-import { rssAdapter, type AdapterContext } from "./adapters/rss";
-import { errorMessage } from "./http";
+import { rssAdapter } from "./adapters/rss";
+import { abortError, assertNotAborted, errorMessage } from "./http";
 import { canonicalizeUrl, dedupeKeyFor, htmlToText, titleKeyFor, truncate } from "./normalize";
 import { scoreEntry } from "./score";
 import { findRecentTitleKeys, refreshStars } from "./store";
-import type { IngestSummary, RawEntry, SourceRow } from "./types";
+import type { AdapterContext, IngestSummary, RawEntry, SourceRow } from "./types";
 
 export interface IngestOptions {
   trigger: "manual" | "cron";
   now?: Date;
   githubToken?: string | null;
   concurrency?: number;
+  signal?: AbortSignal;
 }
 
 type NewFeedItem = typeof feedItems.$inferInsert;
@@ -55,15 +56,22 @@ function pointsOf(extra: RawEntry["extra"]): number | undefined {
   return typeof points === "number" ? points : undefined;
 }
 
-async function runPool<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+async function runPool<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+  signal?: AbortSignal,
+): Promise<R[]> {
   if (items.length === 0) return [];
   const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
   const results = new Array<R>(items.length);
   let next = 0;
   const lane = async () => {
     while (next < items.length) {
+      assertNotAborted(signal);
       const index = next++;
       results[index] = await worker(items[index] as T);
+      assertNotAborted(signal);
     }
   };
   await Promise.all(Array.from({ length: workerCount }, lane));
@@ -151,6 +159,8 @@ function emptySummary(runId: number, startedAt: Date): IngestSummary {
 }
 
 export async function runIngest(db: Database, options: IngestOptions): Promise<IngestSummary> {
+  const { signal } = options;
+  assertNotAborted(signal);
   const now = options.now ?? new Date();
   const startedAt = new Date();
   const [run] = await db
@@ -160,6 +170,7 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
   const summary = emptySummary(run.id, startedAt);
 
   try {
+    assertNotAborted(signal);
     const enabledSources = await db.select().from(sources).where(eq(sources.enabled, true)).orderBy(asc(sources.id));
     summary.sourceCount = enabledSources.length;
 
@@ -167,14 +178,18 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
       enabledSources,
       options.concurrency ?? DEFAULT_CONCURRENCY,
       async (source): Promise<SourceFetchResult> => {
+        assertNotAborted(signal);
         try {
-          const context: AdapterContext = { now, lookbackDays: lookbackDaysFor(source, now) };
+          const context: AdapterContext = { now, lookbackDays: lookbackDaysFor(source, now), signal };
           const entries = await adapterFor(source)(source, context);
+          assertNotAborted(signal);
           return { source, status: "ok", entries, error: null };
         } catch (error) {
+          if (signal?.aborted) throw abortError(signal);
           return { source, status: "error", entries: [], error: errorMessage(error) };
         }
       },
+      signal,
     );
 
     const seenUrls = new Set<string>();
@@ -212,10 +227,12 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
       }
     }
 
+    assertNotAborted(signal);
     const recentTitles = await findRecentTitleKeys(
       db,
       prepared.map((entry) => entry.titleKey),
       now,
+      signal,
     );
 
     const candidates: NewFeedItem[] = [];
@@ -231,6 +248,7 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
     }
 
     for (let i = 0; i < candidates.length; i += INSERT_BATCH_SIZE) {
+      assertNotAborted(signal);
       const chunk = candidates.slice(i, i + INSERT_BATCH_SIZE);
       // 省略 target 的 ON CONFLICT DO NOTHING 同时忽略 dedupe_key 与 (source_id, external_id) 冲突。
       const inserted = await db
@@ -249,6 +267,7 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
     }
 
     if (fetchedResults.length > 0) {
+      assertNotAborted(signal);
       const valuesSql = sql.join(
         fetchedResults.map(
           (outcome) =>
@@ -271,10 +290,12 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
       `);
     }
 
-    const stars = await refreshStars(db, { now, githubToken: options.githubToken ?? null });
+    assertNotAborted(signal);
+    const stars = await refreshStars(db, { now, githubToken: options.githubToken ?? null, signal });
     summary.starsRefreshed = stars.refreshed;
     if (stars.error) summary.errors.push({ source: "GitHub 星标刷新", message: stars.error });
 
+    assertNotAborted(signal);
     const finishedAt = new Date();
     const status = summary.sourcesOk > 0 ? "ok" : "error";
     await db
@@ -325,12 +346,15 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
       source_count: summary.sourceCount,
       failed_sources: summary.errors.map((e) => e.source),
       elapsed_ms: Date.now() - startedAt.getTime(),
+      ...(signal?.aborted ? { aborted: true } : {}),
       error: serializeError(error),
     });
-    await db
-      .update(ingestRuns)
-      .set({ status: "error", finishedAt: new Date(), error: errorMessage(error) })
-      .where(eq(ingestRuns.id, run.id));
+    if (!signal?.aborted) {
+      await db
+        .update(ingestRuns)
+        .set({ status: "error", finishedAt: new Date(), error: errorMessage(error) })
+        .where(eq(ingestRuns.id, run.id));
+    }
     throw error;
   }
 

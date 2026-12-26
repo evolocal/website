@@ -31,10 +31,11 @@ export async function POST(request: Request) {
 
   log.info("cron_ingest_started");
   try {
-    const locked = await withIngestLock(() =>
+    const locked = await withIngestLock((signal) =>
       runIngest(getDatabase(), {
         trigger: "cron",
         githubToken: process.env.GITHUB_TOKEN ?? null,
+        signal,
       }),
     );
     if (!locked.acquired) {

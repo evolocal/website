@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { mockClientInstances, MockClient } = vi.hoisted(() => {
+const { mockClientInstances, MockClient, mockDbRef } = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => void;
   const instances: Array<FakePgClient> = [];
+  const dbRef: { current: unknown } = { current: null };
 
   class FakePgClient {
     options: Record<string, unknown>;
@@ -39,7 +40,7 @@ const { mockClientInstances, MockClient } = vi.hoisted(() => {
     }
   }
 
-  return { mockClientInstances: instances, MockClient: FakePgClient };
+  return { mockClientInstances: instances, MockClient: FakePgClient, mockDbRef: dbRef };
 });
 
 vi.mock("pg", () => ({
@@ -50,6 +51,11 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
 }));
 
+vi.mock("@/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/db")>();
+  return { ...actual, getDatabase: () => mockDbRef.current };
+});
+
 import {
   assertSessionPoolerConnectionString,
   withIngestLock,
@@ -59,6 +65,7 @@ import { fetchSupplementExcerpt } from "@/modules/ingest/triage-excerpt";
 
 afterEach(() => {
   mockClientInstances.length = 0;
+  mockDbRef.current = null;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -376,5 +383,229 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
       request_id: "ray-cron-401",
       status: 401,
     });
+  });
+
+  it("propagates lock-loss AbortSignal into POST /api/cron/ingest, stops in-flight fetch, and prevents all late DB writes", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("CRON_SECRET", "super-cron-secret-value");
+    vi.stubEnv("DATABASE_URL", "postgres://user:pass@pooler.supabase.com:5432/postgres");
+
+    const now = new Date("2026-12-26T00:00:00Z");
+    const sampleRss = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Local AI</title><item><title>llama.cpp b5500 Metal optimization</title><link>https://example.com/b5500</link><pubDate>${now.toUTCString()}</pubDate><description>llama.cpp local inference benchmark speedup</description></item></channel></rss>`;
+
+    const createTrackingDb = () => {
+      let insertCount = 0;
+      let runStatus = "running";
+      const lateWrites = {
+        feedItemsInsert: 0,
+        sourcesOrToolsExecute: 0,
+        ingestRunsUpdate: 0,
+      };
+      const fakeSource = {
+        id: 1,
+        name: "Local RSS",
+        type: "rss" as const,
+        url: "https://feed.example/rss.xml",
+        query: null,
+        homeUrl: null,
+        trust: "official" as const,
+        autoApprove: true,
+        enabled: true,
+        minScore: 0,
+        note: null,
+        lastFetchedAt: null,
+        lastStatus: null,
+        lastError: null,
+        lastItemCount: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const db = {
+        insert() {
+          const call = ++insertCount;
+          return {
+            values() {
+              if (call === 1) {
+                return { returning: async () => [{ id: 77 }] };
+              }
+              lateWrites.feedItemsInsert += 1;
+              return {
+                onConflictDoNothing: () => ({
+                  returning: async () => [{ id: 1001, status: "approved" }],
+                }),
+              };
+            },
+          };
+        },
+        select() {
+          const query = {
+            from: () => query,
+            where: () => ({
+              orderBy: () => ({
+                limit: async () => [],
+                then: (resolve: (v: unknown) => void) => resolve([fakeSource]),
+              }),
+              then: (resolve: (v: unknown) => void) => resolve([]),
+            }),
+          };
+          return query;
+        },
+        execute: async () => {
+          lateWrites.sourcesOrToolsExecute += 1;
+        },
+        update() {
+          return {
+            set(values: { status?: string }) {
+              lateWrites.ingestRunsUpdate += 1;
+              if (values.status) runStatus = values.status;
+              return { where: async () => undefined };
+            },
+          };
+        },
+      };
+      return { db, lateWrites, getRunStatus: () => runStatus };
+    };
+
+    const { POST } = await import("@/app/api/cron/ingest/route");
+
+    // Case 1: Advisory lock drops while adapter fetch is in-flight.
+    const trackerInFlight = createTrackingDb();
+    mockDbRef.current = trackerInFlight.db;
+    let observedSignal: AbortSignal | undefined;
+    let fetchStarted!: () => void;
+    const fetchStartedPromise = new Promise<void>((resolve) => {
+      fetchStarted = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            observedSignal = init?.signal ?? undefined;
+            fetchStarted();
+            init?.signal?.addEventListener("abort", () => {
+              reject(init.signal?.reason ?? new DOMException("Aborted", "AbortError"));
+            });
+          }),
+      ),
+    );
+
+    const resPromise1 = POST(
+      new Request("https://evolocal.ai/api/cron/ingest", {
+        method: "POST",
+        headers: { authorization: "Bearer super-cron-secret-value" },
+      }),
+    );
+
+    await fetchStartedPromise;
+    mockClientInstances[0]!.emit("error", new Error("connection reset during fetch"));
+
+    const res1 = await resPromise1;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(res1.status).toBe(500);
+    expect(await res1.json()).toMatchObject({ ok: false, error: expect.stringMatching(/lock lost/i) });
+    expect(observedSignal?.aborted).toBe(true);
+    expect(trackerInFlight.lateWrites).toEqual({
+      feedItemsInsert: 0,
+      sourcesOrToolsExecute: 0,
+      ingestRunsUpdate: 0,
+    });
+    expect(trackerInFlight.getRunStatus()).not.toBe("ok");
+
+    // Case 2: Advisory lock drops just as adapter fetch returns (even if fetch ignores AbortSignal).
+    mockClientInstances.length = 0;
+    const trackerJustReturned = createTrackingDb();
+    mockDbRef.current = trackerJustReturned.db;
+    let releaseFetch!: () => void;
+    let fetch2Started!: () => void;
+    const fetch2StartedPromise = new Promise<void>((resolve) => {
+      fetch2Started = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            fetch2Started();
+            releaseFetch = () =>
+              resolve(new Response(sampleRss, { status: 200, headers: { "content-type": "application/rss+xml" } }));
+          }),
+      ),
+    );
+
+    const resPromise2 = POST(
+      new Request("https://evolocal.ai/api/cron/ingest", {
+        method: "POST",
+        headers: { authorization: "Bearer super-cron-secret-value" },
+      }),
+    );
+
+    await fetch2StartedPromise;
+    mockClientInstances[0]!.emit("end");
+    releaseFetch();
+
+    const res2 = await resPromise2;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(res2.status).toBe(500);
+    expect(await res2.json()).toMatchObject({ ok: false, error: expect.stringMatching(/ended unexpectedly/i) });
+    expect(trackerJustReturned.lateWrites).toEqual({
+      feedItemsInsert: 0,
+      sourcesOrToolsExecute: 0,
+      ingestRunsUpdate: 0,
+    });
+    expect(trackerJustReturned.getRunStatus()).not.toBe("ok");
+  });
+
+  it("aborts refreshStars cleanly without executing late DB updates when signal aborts mid-loop", async () => {
+    const controller = new AbortController();
+    const executeMock = vi.fn(async () => undefined);
+    let fetchCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        fetchCount += 1;
+        if (fetchCount === 1) {
+          return Response.json({ stargazers_count: 500 }, { status: 200 });
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          controller.abort(new Error("advisory lock lost"));
+          if (init?.signal?.aborted) {
+            reject(init.signal.reason ?? new DOMException("Aborted", "AbortError"));
+            return;
+          }
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason ?? new DOMException("Aborted", "AbortError")),
+          );
+        });
+      }),
+    );
+
+    const fakeDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: async () => [
+                { id: 1, repoFullName: "org/repo-one" },
+                { id: 2, repoFullName: "org/repo-two" },
+                { id: 3, repoFullName: "org/repo-three" },
+              ],
+            }),
+          }),
+        }),
+      }),
+      execute: executeMock,
+    };
+
+    await expect(
+      refreshStars(fakeDb as never, {
+        now: new Date("2026-12-26T00:00:00Z"),
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow(/advisory lock lost/);
+    expect(fetchCount).toBe(2);
+    expect(executeMock).not.toHaveBeenCalled();
   });
 });

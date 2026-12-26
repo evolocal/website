@@ -58,6 +58,7 @@ interface InFlightReleaseEntry {
 
 const resolvedCache = new Map<string, InferYardReleaseInfo>();
 const inFlightCache = new Map<string, InFlightReleaseEntry>();
+const activeInFlightEntries = new Set<InFlightReleaseEntry>();
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -177,9 +178,10 @@ export function detectStudioPlatform(userAgent: string, platform = ""): StudioPl
 
 export function resetInferYardReleaseCache(): void {
   resolvedCache.clear();
-  for (const entry of inFlightCache.values()) {
+  for (const entry of activeInFlightEntries) {
     entry.controller.abort();
   }
+  activeInFlightEntries.clear();
   inFlightCache.clear();
 }
 
@@ -325,6 +327,9 @@ export async function fetchInferYardReleaseBrowser(
     })();
   };
 
+  const hasFallback = Boolean(manifestUrl && githubApiUrl && githubApiUrl !== manifestUrl);
+  const outerTimeoutMs = hasFallback ? callerTimeoutMs * 2 : callerTimeoutMs;
+
   if (!useCache) {
     return runFetch(callerTimeoutMs);
   }
@@ -335,14 +340,16 @@ export async function fetchInferYardReleaseBrowser(
   }
   if (!entry) {
     const controller = new AbortController();
-    const attemptTimeoutMs = Math.max(callerTimeoutMs, DEFAULT_TIMEOUT_MS);
+    const attemptTimeoutMs = callerTimeoutMs;
     const created: InFlightReleaseEntry = {
       controller,
       attemptTimeoutMs,
       waiters: 0,
       promise: Promise.resolve(null),
     };
+    activeInFlightEntries.add(created);
     created.promise = runFetch(attemptTimeoutMs, controller.signal).finally(() => {
+      activeInFlightEntries.delete(created);
       if (inFlightCache.get(cacheKey) === created) {
         inFlightCache.delete(cacheKey);
       }
@@ -369,7 +376,7 @@ export async function fetchInferYardReleaseBrowser(
       }
       resolve(value);
     };
-    const timer = setTimeout(() => finish(null, true), callerTimeoutMs);
+    const timer = setTimeout(() => finish(null, true), outerTimeoutMs);
     activeEntry.promise.then(
       (value) => finish(value, false),
       () => finish(null, false),

@@ -1041,4 +1041,88 @@ describe("launch-config helpers & submission validation", () => {
       ),
     ).toBe("splash serve --model <model> --max-ctx 16384 --kv-format int8");
   });
+
+  it("allows legitimate vLLM --tokenizer* flags while still blocking secret/credential tokenizer and token flags", () => {
+    const validVllmTokenizerConfig = {
+      command: [
+        "vllm",
+        "serve",
+        "<model>",
+        "--tokenizer-mode",
+        "auto",
+        "--tokenizer",
+        "Qwen/Qwen3-8B",
+        "--tokenizer-revision",
+        "main",
+        "--skip-tokenizer-init",
+      ],
+      startup_args: [
+        "--tokenizer-mode",
+        "auto",
+        "--tokenizer",
+        "Qwen/Qwen3-8B",
+        "--tokenizer-revision",
+        "main",
+        "--skip-tokenizer-init",
+      ],
+      env: { TOKENIZERS_PARALLELISM: "false" },
+      tuning: {
+        source: "vllm_auto" as const,
+        changed_args: ["--tokenizer-mode", "--skip-tokenizer-init"],
+        changed_env: ["TOKENIZERS_PARALLELISM"],
+      },
+    };
+
+    expect(
+      parseCommunitySubmission(
+        baseSubmission({ engine: "vllm", backend: "cuda", launch_config: validVllmTokenizerConfig }),
+      ).launch_config,
+    ).toEqual(validVllmTokenizerConfig);
+    expect(parseStrictLaunchConfig(validVllmTokenizerConfig)).toEqual(validVllmTokenizerConfig);
+    expect(parseLaunchConfig(validVllmTokenizerConfig)).toEqual(validVllmTokenizerConfig);
+
+    const deepLink = buildInferYardDeepLink({
+      artifactId: "qwen3-8b-vllm",
+      engine: "vllm",
+      launchConfig: validVllmTokenizerConfig,
+    });
+    expect(deepLink).toBeTruthy();
+    const parsedLink = new URL(deepLink!);
+    expect(parsedLink.searchParams.getAll("arg")).toEqual([
+      "--tokenizer-mode",
+      "auto",
+      "--tokenizer",
+      "Qwen/Qwen3-8B",
+      "--tokenizer-revision",
+      "main",
+      "--skip-tokenizer-init",
+    ]);
+    expect(parsedLink.searchParams.getAll("env")).toEqual(["TOKENIZERS_PARALLELISM=false"]);
+
+    const rejectedSecrets = [
+      { startup_args: ["--tokenizer-auth-token", "secret123"] },
+      { startup_args: ["--tokenizer-api-key=secret123"] },
+      { startup_args: ["--tokenizer-token", "secret123"] },
+      { startup_args: ["--hf-token", "secret123"] },
+      { startup_args: ["--hf_token", "secret123"] },
+      { startup_args: ["--token", "secret123"] },
+      { startup_args: ["--api-key", "secret123"] },
+      { env: { TOKENIZER_API_KEY: "secret123" } },
+      { env: { TOKENIZER_AUTH_TOKEN: "secret123" } },
+      { tuning: { source: "vllm_auto", changed_args: ["--tokenizer-auth-token"] } },
+      { tuning: { source: "vllm_auto", changed_args: ["--tokenizer-api-key"] } },
+    ];
+    for (const launch_config of rejectedSecrets) {
+      expect(() =>
+        parseCommunitySubmission(baseSubmission({ engine: "vllm", backend: "cuda", launch_config })),
+      ).toThrow("launch_config_credentials_forbidden");
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow(
+        "launch_config_credentials_forbidden",
+      );
+      const lenient = parseLaunchConfig(launch_config);
+      expect(lenient?.startup_args).toBeUndefined();
+      expect(lenient?.env).toBeUndefined();
+      expect(lenient?.tuning?.changed_args).toBeUndefined();
+    }
+  });
 });

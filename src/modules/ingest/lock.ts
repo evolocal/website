@@ -103,7 +103,28 @@ export async function withIngestLock<T>(
     const workPromise = Promise.resolve().then(() => work(controller.signal));
     workPromise.catch(() => {});
 
-    const value = await Promise.race([lockLostPromise, workPromise]);
+    let value: T;
+    try {
+      value = await Promise.race([lockLostPromise, workPromise]);
+    } catch (error) {
+      if (monitor.lostError) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 100);
+          timer.unref?.();
+          workPromise.then(
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+          );
+        });
+      }
+      throw error;
+    }
     if (monitor.lostError) throw monitor.lostError;
 
     dbLocked = false;

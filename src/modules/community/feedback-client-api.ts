@@ -59,15 +59,36 @@ const deleteResultSchema = z.object({
   ticket_id: z.number().int().positive().optional(),
 });
 
-async function fetchWithTimeout(
+interface TimedJsonResponse {
+  status: number;
+  ok: boolean;
+  body: unknown;
+}
+
+async function fetchJsonWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs = FEEDBACK_REQUEST_TIMEOUT_MS,
-): Promise<Response> {
+): Promise<TimedJsonResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    if (response.status === 204) {
+      return { status: response.status, ok: response.ok, body: undefined };
+    }
+    const text = await response.text();
+    if (controller.signal.aborted) {
+      throw controller.signal.reason ?? new DOMException("The operation was aborted", "AbortError");
+    }
+    if (!text) {
+      return { status: response.status, ok: response.ok, body: undefined };
+    }
+    try {
+      return { status: response.status, ok: response.ok, body: JSON.parse(text) };
+    } catch {
+      return { status: response.status, ok: response.ok, body: undefined };
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -180,9 +201,9 @@ export async function submitFeedbackTicket(
     body = JSON.stringify(validated);
   }
 
-  let response: Response;
+  let response: TimedJsonResponse;
   try {
-    response = await fetchWithTimeout(
+    response = await fetchJsonWithTimeout(
       endpoint,
       { method: "POST", headers, body },
       options?.timeoutMs,
@@ -193,7 +214,7 @@ export async function submitFeedbackTicket(
     );
   }
 
-  const rawBody: unknown = await response.json().catch(() => ({}));
+  const rawBody: unknown = response.body ?? {};
   if (!response.ok) {
     const parsedErr = errorBodySchema.safeParse(rawBody);
     const code = parsedErr.success ? parsedErr.data.error : undefined;
@@ -299,9 +320,9 @@ export async function deleteMyFeedbackTicket(
   const api = getCommunityFeedbackMessages(locale).api;
   const { endpoint, token, publishableKey } = await requireFeedbackEndpointAuth(locale);
 
-  let response: Response;
+  let response: TimedJsonResponse;
   try {
-    response = await fetchWithTimeout(
+    response = await fetchJsonWithTimeout(
       `${endpoint}?id=${encodeURIComponent(String(id))}`,
       {
         method: "DELETE",
@@ -321,7 +342,7 @@ export async function deleteMyFeedbackTicket(
   if (response.status === 204) return;
 
   if (response.ok) {
-    const rawOkBody: unknown = await response.json().catch(() => null);
+    const rawOkBody: unknown = response.body ?? null;
     const parsedOk = deleteResultSchema.safeParse(rawOkBody);
     if (
       parsedOk.success &&
@@ -332,7 +353,7 @@ export async function deleteMyFeedbackTicket(
     throw new Error(api.deleteTicketFailed);
   }
 
-  const rawBody: unknown = await response.json().catch(() => ({}));
+  const rawBody: unknown = response.body ?? {};
   const parsedErr = errorBodySchema.safeParse(rawBody);
   const code = parsedErr.success ? parsedErr.data.error : undefined;
   if (code) {

@@ -8,7 +8,10 @@ vi.mock("@/db", async (importOriginal) => {
   return { ...actual, getDatabase: vi.fn(() => ({})) };
 });
 vi.mock("@/modules/ingest/lock", () => ({
-  withIngestLock: vi.fn(async (fn: () => Promise<unknown>) => ({ acquired: true, value: await fn() })),
+  withIngestLock: vi.fn(async (fn: (signal: AbortSignal) => Promise<unknown>) => ({
+    acquired: true,
+    value: await fn(new AbortController().signal),
+  })),
 }));
 vi.mock("@/modules/ingest/run", () => ({
   runIngest: vi.fn(),
@@ -124,5 +127,35 @@ describe("POST /api/cron/ingest status semantics", () => {
     const locked = await cronIngestPost(makeRequest("Bearer super-cron-secret"));
     expect(locked.status).toBe(202);
     expect(await locked.json()).toEqual({ ok: true, skipped: "already running" });
+  });
+
+  it("forwards the advisory lock AbortSignal into runIngest", async () => {
+    process.env.CRON_SECRET = "super-cron-secret";
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const lockController = new AbortController();
+    vi.mocked(withIngestLock).mockImplementationOnce(async (fn) => ({
+      acquired: true,
+      value: await fn(lockController.signal),
+    }));
+    vi.mocked(runIngest).mockResolvedValueOnce({
+      runId: 102,
+      sourceCount: 1,
+      sourcesOk: 1,
+      fetched: 0,
+      inserted: 0,
+      duplicates: 0,
+      pending: 0,
+      autoApproved: 0,
+      rejected: 0,
+      starsRefreshed: 0,
+      errors: [],
+    } as never);
+
+    const res = await cronIngestPost(makeRequest("Bearer super-cron-secret"));
+    expect(res.status).toBe(200);
+    expect(runIngest).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ trigger: "cron", signal: lockController.signal }),
+    );
   });
 });
