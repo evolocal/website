@@ -6,13 +6,14 @@ import { Client } from "pg";
 import { describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/db/migrate";
+import { allocateFreeLoopbackPort } from "./helpers/loopback-port";
 
 const USER_B = "22222222-2222-2222-2222-222222222222";
 
 describe("0011_community_category_scores migration, views & RPC", () => {
   it("populates category_scores via trigger, exposes views/admin RPC, and computes null-safe OS medians", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "website-category-scores-"));
-    const port = 54535;
+    const port = await allocateFreeLoopbackPort();
     const pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: "postgres",

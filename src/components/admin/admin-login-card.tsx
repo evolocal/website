@@ -42,7 +42,7 @@ export function AdminLoginCard() {
   if (!configured) {
     return (
       <p className="border border-rule p-4 text-sm text-ink-2">
-        未配置 Supabase 连接（请设置 NEXT_PUBLIC_SUPABASE_URL 与 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY）。
+        当前环境尚未启用管理后台登录服务，请稍后再试或联系站点维护者。
       </p>
     );
   }
@@ -71,7 +71,7 @@ export function AdminLoginCard() {
         {busy ? "正在跳转 GitHub..." : "使用 GitHub 登录管理后台"}
       </Button>
       <p className="font-mono text-xs leading-5 text-ink-3">
-        登录后将校验 GitHub 数字 ID 是否在管理员白名单内，验证通过自动进入后台。
+        仅经授权的管理员 GitHub 账号可进入后台，验证通过后将自动跳转。
       </p>
     </div>
   );

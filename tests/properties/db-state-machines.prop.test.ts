@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
@@ -8,6 +7,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runMigrations } from "@/db/migrate";
+import { allocateFreeLoopbackPort } from "../helpers/loopback-port";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -93,23 +93,6 @@ function makeSubPayload(shaIdx: number, artifactId: string, binding: "catalog_ma
 function expectFloatCloseOrNull(actual: number | null, expected: number | null): void {
   if (expected === null) expect(actual).toBeNull();
   else { expect(actual).not.toBeNull(); expect(Math.abs((actual ?? 0) - expected)).toBeLessThanOrEqual(1e-9); }
-}
-
-function allocateFreeLoopbackPort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address();
-      if (!addr || typeof addr === "string") {
-        server.close(() => reject(new Error("failed to allocate loopback port")));
-        return;
-      }
-      const { port } = addr;
-      server.close((err) => (err ? reject(err) : resolve(port)));
-    });
-  });
 }
 
 beforeAll(async () => {

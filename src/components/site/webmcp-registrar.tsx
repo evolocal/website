@@ -4,6 +4,8 @@ import { useEffect } from "react";
 
 import type { Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/routing";
+import { MCP_TOOLS } from "@/modules/agent-ready/mcp-tools";
+import { matchBenchmarks } from "@/modules/agent-ready/search";
 import type {
   AgentBenchmarkRecord,
   AgentToolDetailRecord,
@@ -21,6 +23,8 @@ import { loadStaticBlog, loadStaticFeed, loadStaticTools } from "@/modules/stati
 import { queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
 import type { WebMcpAnnotations } from "@/types/webmcp";
 
+type McpToolName = (typeof MCP_TOOLS)[number]["name"];
+
 interface ToolDefinition {
   name: string;
   title: string;
@@ -33,6 +37,14 @@ interface ToolDefinition {
 
 let fullToolsPromise: Promise<StaticToolsFullPayload | null> | null = null;
 let benchmarksPromise: Promise<StaticBenchmarksPayload | null> | null = null;
+
+function getMcpToolSpec(name: McpToolName) {
+  const spec = MCP_TOOLS.find((tool) => tool.name === name);
+  if (!spec) {
+    throw new Error(`Missing MCP tool spec: ${name}`);
+  }
+  return spec;
+}
 
 function parseLocale(raw: unknown): Locale {
   return raw === "zh" ? "zh" : "en";
@@ -58,7 +70,7 @@ async function fetchJsonOptional<T>(url: string): Promise<T | null> {
   }
 }
 
-async function callMcpToolFallback(name: string, args: Record<string, unknown>): Promise<unknown> {
+async function callMcpToolFallback(name: McpToolName, args: Record<string, unknown>): Promise<unknown> {
   const res = await fetch("/mcp", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -93,49 +105,52 @@ function loadBenchmarksSnapshot(): Promise<StaticBenchmarksPayload | null> {
 }
 
 function buildWebMcpTools(): ToolDefinition[] {
-  const readOnly: WebMcpAnnotations = { readOnlyHint: true, openWorldHint: false, idempotentHint: true };
+  const searchSpec = getMcpToolSpec("search_evolocal");
+  const listToolsSpec = getMcpToolSpec("list_local_ai_tools");
+  const toolDetailSpec = getMcpToolSpec("get_tool_detail");
+  const listBenchmarksSpec = getMcpToolSpec("list_benchmarks");
 
   return [
     {
-      name: "search_evolocal",
-      title: "Search EvoLocal Lab",
-      description:
-        "Search verified local AI tools, technical blog articles, and curated open-source updates across EvoLocal Lab.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          query: { type: "string", description: "Keywords or natural-language search query." },
-          locale: { type: "string", enum: ["en", "zh"], default: "en" },
-          limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
-        },
-        required: ["query"],
-      },
+      name: searchSpec.name,
+      title: searchSpec.title,
+      description: searchSpec.description,
+      inputSchema: searchSpec.inputSchema as unknown as Record<string, unknown>,
       outputSchema: {
         type: "object",
         properties: {
           query: { type: "string" },
+          locale: { type: "string" },
           tools: { type: "array" },
+          benchmarks: { type: "array" },
           posts: { type: "array" },
           feed: { type: "array" },
         },
       },
-      annotations: readOnly,
+      annotations: searchSpec.annotations,
       execute: async (args) => {
         const query = asOptionalString(args.query) ?? "";
         const locale = parseLocale(args.locale);
         const limit = asLimit(args.limit, 8, 20);
         if (!query) return { error: "query is required" };
         try {
-          const [toolsPayload, blogPayload, feedPayload] = await Promise.all([
+          const [toolsPayload, blogPayload, feedPayload, benchmarksSnapshot] = await Promise.all([
             loadStaticTools(),
             loadStaticBlog(locale),
             loadStaticFeed(),
+            loadBenchmarksSnapshot(),
           ]);
           const hits = searchStaticSite(
             { tools: toolsPayload.tools, posts: blogPayload.posts, feed: feedPayload.items },
             { q: query, page: 1 },
             limit,
           );
+          const benchmarks = benchmarksSnapshot
+            ? matchBenchmarks(benchmarksSnapshot.benchmarks, query, limit).map((row) => ({
+                ...row,
+                url: localizePath("/benchmarks", locale),
+              }))
+            : [];
           return {
             query,
             locale,
@@ -143,6 +158,7 @@ function buildWebMcpTools(): ToolDefinition[] {
               const localized = localizeToolListItem(tool, locale);
               return { ...localized, url: localizePath(`/tools/${localized.slug}`, locale) };
             }),
+            benchmarks,
             posts: hits.posts.slice(0, limit).map((post) => ({
               slug: post.slug,
               title: post.title,
@@ -152,34 +168,20 @@ function buildWebMcpTools(): ToolDefinition[] {
             feed: hits.items.slice(0, limit),
           };
         } catch {
-          return callMcpToolFallback("search_evolocal", { query, locale, limit });
+          return callMcpToolFallback(searchSpec.name, { query, locale, limit });
         }
       },
     },
     {
-      name: "filter_local_ai_tools",
-      title: "Filter Local AI Tools",
-      description:
-        "Filter EvoLocal Lab's verified local AI tools by category, platform, hardware tier, pricing, open-source status, or keyword.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          q: { type: "string" },
-          category: { type: "string", enum: [...TOOL_CATEGORY_IDS] },
-          platform: { type: "string", enum: [...PLATFORMS] },
-          hardware: { type: "string", enum: [...HARDWARE_TIERS] },
-          pricing: { type: "string", enum: [...PRICING_MODELS] },
-          open: { type: "boolean" },
-          sort: { type: "string", enum: ["recommended", "popular", "newest"], default: "recommended" },
-          locale: { type: "string", enum: ["en", "zh"], default: "en" },
-          limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
-        },
-      },
+      name: listToolsSpec.name,
+      title: listToolsSpec.title,
+      description: listToolsSpec.description,
+      inputSchema: listToolsSpec.inputSchema as unknown as Record<string, unknown>,
       outputSchema: {
         type: "object",
         properties: { total: { type: "integer" }, items: { type: "array" } },
       },
-      annotations: readOnly,
+      annotations: listToolsSpec.annotations,
       execute: async (args) => {
         const locale = parseLocale(args.locale);
         const limit = asLimit(args.limit, 15, 50);
@@ -213,24 +215,17 @@ function buildWebMcpTools(): ToolDefinition[] {
             }),
           };
         } catch {
-          return callMcpToolFallback("list_local_ai_tools", args);
+          return callMcpToolFallback(listToolsSpec.name, args);
         }
       },
     },
     {
-      name: "get_tool_detail",
-      title: "Get Local AI Tool Detail",
-      description: "Get verified details, hardware requirements, highlights, and official links for a tool slug.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          slug: { type: "string", description: "Tool slug, e.g. ollama or llama-cpp." },
-          locale: { type: "string", enum: ["en", "zh"], default: "en" },
-        },
-        required: ["slug"],
-      },
+      name: toolDetailSpec.name,
+      title: toolDetailSpec.title,
+      description: toolDetailSpec.description,
+      inputSchema: toolDetailSpec.inputSchema as unknown as Record<string, unknown>,
       outputSchema: { type: "object" },
-      annotations: readOnly,
+      annotations: toolDetailSpec.annotations,
       execute: async (args) => {
         const slug = asOptionalString(args.slug) ?? "";
         const locale = parseLocale(args.locale);
@@ -242,46 +237,32 @@ function buildWebMcpTools(): ToolDefinition[] {
           const localized = localizeToolDetail(found, locale);
           return { ...localized, url: localizePath(`/tools/${localized.slug}`, locale) };
         }
-        return callMcpToolFallback("get_tool_detail", { slug, locale });
+        return callMcpToolFallback(toolDetailSpec.name, { slug, locale });
       },
     },
     {
-      name: "get_benchmark_summary",
-      title: "Query InferYard Benchmarks",
-      description:
-        "Query InferYard official local LLM benchmark results by model keyword, hardware, inference engine, or suite.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          query: { type: "string" },
-          hardware: { type: "string" },
-          engine: { type: "string" },
-          suite: { type: "string" },
-          limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
-        },
-      },
+      name: listBenchmarksSpec.name,
+      title: listBenchmarksSpec.title,
+      description: listBenchmarksSpec.description,
+      inputSchema: listBenchmarksSpec.inputSchema as unknown as Record<string, unknown>,
       outputSchema: {
         type: "object",
         properties: { total: { type: "integer" }, items: { type: "array" } },
       },
-      annotations: readOnly,
+      annotations: listBenchmarksSpec.annotations,
       execute: async (args) => {
         const limit = asLimit(args.limit, 15, 50);
         const snapshot = await loadBenchmarksSnapshot();
         if (!snapshot) {
-          return callMcpToolFallback("list_benchmarks", args);
+          return callMcpToolFallback(listBenchmarksSpec.name, args);
         }
         let rows: AgentBenchmarkRecord[] = snapshot.benchmarks;
-        const query = asOptionalString(args.query)?.toLowerCase();
+        const query = asOptionalString(args.query);
         const hardware = asOptionalString(args.hardware)?.toLowerCase();
         const engine = asOptionalString(args.engine)?.toLowerCase();
         const suite = asOptionalString(args.suite)?.toLowerCase();
         if (query) {
-          rows = rows.filter((r) =>
-            `${r.modelTitle} ${r.artifactId} ${r.quantization} ${r.hardwareLabel} ${r.engine}`
-              .toLowerCase()
-              .includes(query),
-          );
+          rows = matchBenchmarks(rows, query, rows.length);
         }
         if (hardware) rows = rows.filter((r) => r.hardwareLabel.toLowerCase().includes(hardware));
         if (engine) rows = rows.filter((r) => r.engine.toLowerCase().includes(engine));
@@ -304,6 +285,7 @@ function buildWebMcpTools(): ToolDefinition[] {
           query: { type: "string", description: "Optional search query when navigating to search or directory." },
         },
         required: ["section"],
+        additionalProperties: false,
       },
       outputSchema: {
         type: "object",

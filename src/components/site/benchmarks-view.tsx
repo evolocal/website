@@ -11,7 +11,11 @@ import {
   type BenchmarkTabItem,
 } from "@/components/site/benchmarks-tabs";
 import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
-import { useBenchmarkData, type CommunityStatus } from "@/components/site/use-benchmark-data";
+import {
+  resolveCommunityErrorMessage,
+  useBenchmarkData,
+  type CommunityStatus,
+} from "@/components/site/use-benchmark-data";
 import { useBenchmarkUrlState } from "@/components/site/use-benchmark-url-state";
 import {
   extractMatchSnippet,
@@ -60,8 +64,6 @@ interface BenchmarksViewProps {
   officialCatalogSha256?: string | null;
   locale?: Locale;
 }
-
-const LEGACY_COMMUNITY_ERROR_ZH = "加载社区实测数据失败";
 
 function buildBenchmarkMatchMeta(
   row: BenchmarkRow,
@@ -140,10 +142,7 @@ function CommunityNotice({
     );
   }
   if (status === "error") {
-    const displayError =
-      !error || (locale !== "zh" && error === LEGACY_COMMUNITY_ERROR_ZH)
-        ? t.loadErrorFallback
-        : error;
+    const displayError = resolveCommunityErrorMessage(error, t.loadErrorFallback);
     return <div className="border border-red bg-red-tint p-4 text-sm text-red">{displayError}</div>;
   }
   return (

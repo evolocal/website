@@ -1,4 +1,9 @@
 import {
+  buildPrivilegedCorsHeaders,
+  evaluatePrivilegedOrigin,
+  originNotAllowedResponse,
+} from "../_shared/cors.ts";
+import {
   authenticateGitHubUser,
   readBoundedBytes,
   type GitHubAuthClient,
@@ -11,12 +16,7 @@ import {
   type ValidSubmission,
 } from "./validate.ts";
 
-export const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
-  "Access-Control-Expose-Headers": "X-Request-Id",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+export const SUBMIT_CORS_METHODS = "POST, OPTIONS";
 
 const logger = createLogger("edge:inferyard-submit");
 
@@ -32,6 +32,7 @@ export interface SubmitAdminClient extends GitHubAuthClient {
 export interface SubmitHandlerDeps {
   adminClient: SubmitAdminClient;
   parseSubmission?: (raw: unknown) => ValidSubmission;
+  siteUrl?: string;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -46,11 +47,12 @@ export function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
   requestId?: string,
+  allowedOrigin: string | null = null,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...buildPrivilegedCorsHeaders(allowedOrigin, SUBMIT_CORS_METHODS),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       ...(requestId ? { "X-Request-Id": requestId } : {}),
@@ -65,10 +67,26 @@ export async function handleSubmitRequest(
   const requestId = resolveRequestId(req.headers);
   const startedAt = Date.now();
   const log = logger.child({ request_id: requestId });
+  const originCheck = evaluatePrivilegedOrigin(req, deps.siteUrl);
+  if (!originCheck.allowed) {
+    log.warn("inferyard_submit_origin_rejected", {
+      origin: originCheck.origin,
+      method: req.method,
+      status: 403,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return originNotAllowedResponse(requestId);
+  }
+  const allowedOrigin = originCheck.origin;
+  const reply = (body: Record<string, unknown>, status = 200) =>
+    jsonResponse(body, status, requestId, allowedOrigin);
 
   if (req.method === "OPTIONS") {
     return new Response("ok", {
-      headers: { ...CORS_HEADERS, "X-Request-Id": requestId },
+      headers: {
+        ...buildPrivilegedCorsHeaders(allowedOrigin, SUBMIT_CORS_METHODS),
+        "X-Request-Id": requestId,
+      },
     });
   }
   if (req.method !== "POST") {
@@ -77,7 +95,7 @@ export async function handleSubmitRequest(
       status: 405,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
+    return reply({ error: "method_not_allowed" }, 405);
   }
 
   const auth = await authenticateGitHubUser(req, deps.adminClient);
@@ -87,7 +105,7 @@ export async function handleSubmitRequest(
       status: auth.status,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: auth.error }, auth.status, requestId);
+    return reply({ error: auth.error }, auth.status);
   }
 
   const rawBytes = await readBoundedBytes(req, MAX_BODY_BYTES);
@@ -97,7 +115,7 @@ export async function handleSubmitRequest(
       status: 413,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "payload_too_large", max_bytes: MAX_BODY_BYTES }, 413, requestId);
+    return reply({ error: "payload_too_large", max_bytes: MAX_BODY_BYTES }, 413);
   }
   if (rawBytes.byteLength === 0) {
     log.warn("inferyard_submit_empty_payload", {
@@ -105,7 +123,7 @@ export async function handleSubmitRequest(
       status: 400,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "empty_payload" }, 400, requestId);
+    return reply({ error: "empty_payload" }, 400);
   }
 
   let rawText: string;
@@ -118,7 +136,7 @@ export async function handleSubmitRequest(
       error: "invalid_utf8",
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "invalid_utf8" }, 400, requestId);
+    return reply({ error: "invalid_utf8" }, 400);
   }
 
   const parseSubmission = deps.parseSubmission ?? parseCommunitySubmission;
@@ -139,7 +157,7 @@ export async function handleSubmitRequest(
       error: msg,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: msg }, 400, requestId);
+    return reply({ error: msg }, 400);
   }
 
   const { error: syncErr } = await deps.adminClient.rpc("sync_profile_from_github_identity", {
@@ -152,7 +170,7 @@ export async function handleSubmitRequest(
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(syncErr),
     });
-    return jsonResponse({ error: "github_profile_sync_failed" }, 403, requestId);
+    return reply({ error: "github_profile_sync_failed" }, 403);
   }
 
   const { data: result, error: ingestErr } = await deps.adminClient.rpc(
@@ -170,7 +188,7 @@ export async function handleSubmitRequest(
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(ingestErr ?? new Error("invalid_rpc_result")),
     });
-    return jsonResponse({ error: "ingest_failed" }, 500, requestId);
+    return reply({ error: "ingest_failed" }, 500);
   }
 
   const httpStatus = result.http_status;
@@ -195,5 +213,5 @@ export async function handleSubmitRequest(
       elapsed_ms: elapsedMs,
     });
   }
-  return jsonResponse(publicBody, httpStatus, requestId);
+  return reply(publicBody, httpStatus);
 }

@@ -33,7 +33,7 @@ export function toolContentValues(input: ToolInput & { verifiedAt?: Date | null 
     featured: input.featured,
     published: input.published,
     verifiedAt: input.verifiedAt ?? null,
-    searchTitle: toSearchField(input.name, input.tagline, overlay?.tagline),
+    searchTitle: toSearchField(input.name, overlay?.name, input.tagline, overlay?.tagline),
     searchBody: toSearchField(
       input.summary,
       input.bestFor,

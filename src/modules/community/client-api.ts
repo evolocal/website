@@ -458,20 +458,15 @@ export async function fetchPublicBenchmarks(options?: {
   const [aggregates, submissions] = await Promise.all([
     withColumnFallbacks("public_community_aggregates", AGGREGATE_PROJECTIONS, (columns) =>
       fetchAllPages<PublicCommunityAggregate>(async (from, to, withCount) => {
-        const res = await client
+        const base = client
           .from("public_community_aggregates")
           .select(columns, withCount ? { count: "exact" } : undefined)
           .neq("suite", SVG_SUITE)
           .order("sample_count", { ascending: false })
-          .order("artifact_id")
-          .order("hardware_class")
-          .order("engine")
-          .order("backend")
-          .order("suite")
-          .order("bundle_version")
-          .order("reasoning_mode")
-          .order("speed_metric")
-          .range(from, to);
+          .order("artifact_id").order("hardware_class").order("engine").order("backend")
+          .order("suite").order("bundle_version").order("scorer_version")
+          .order("reasoning_mode").order("speed_metric");
+        const res = await (columns.includes("agent_id") ? base.order("agent_id") : base).range(from, to);
         return { data: res.data as PublicCommunityAggregate[] | null, error: res.error, count: res.count };
       }),
     ),

@@ -70,7 +70,7 @@ describe("parseFeedbackTriageArgs", () => {
       "--limit",
       "20",
       "--project-ref",
-      "qyztxpuzteyninwldgps",
+      "bbbbbbbbbbbbbbbbbbbb",
       "--json",
     ]);
     expect(opts.command).toBe("pull");
@@ -79,7 +79,7 @@ describe("parseFeedbackTriageArgs", () => {
     expect(opts.sources).toEqual(["studio"]);
     expect(opts.categories).toEqual(["bug"]);
     expect(opts.limit).toBe(20);
-    expect(opts.projectRef).toBe("qyztxpuzteyninwldgps");
+    expect(opts.projectRef).toBe("bbbbbbbbbbbbbbbbbbbb");
     expect(opts.json).toBe(true);
   });
 
@@ -330,16 +330,16 @@ describe("Supabase output parsing and ref resolution", () => {
   });
 
   it("extracts project ref from URL and projects list JSON", () => {
-    expect(extractProjectRefFromUrl("https://qyztxpuzteyninwldgps.supabase.co")).toBe(
-      "qyztxpuzteyninwldgps",
+    expect(extractProjectRefFromUrl("https://bbbbbbbbbbbbbbbbbbbb.supabase.co")).toBe(
+      "bbbbbbbbbbbbbbbbbbbb",
     );
     const listJson = JSON.stringify({
       projects: [
-        { ref: "nsxmhqxgosyolglpodsq", name: "tech-events" },
-        { ref: "qyztxpuzteyninwldgps", name: "local-ai" },
+        { ref: "aaaaaaaaaaaaaaaaaaaa", name: "demo-other" },
+        { ref: "bbbbbbbbbbbbbbbbbbbb", name: "demo-app" },
       ],
     });
-    expect(parseProjectRefFromProjectsList(listJson, "local-ai")).toBe("qyztxpuzteyninwldgps");
+    expect(parseProjectRefFromProjectsList(listJson, "demo-app")).toBe("bbbbbbbbbbbbbbbbbbbb");
   });
 
   it("parses Supabase CLI major version and selects v3 --remote or legacy v2 --linked flags", () => {
@@ -455,7 +455,7 @@ describe("Snapshot rendering and normalization", () => {
     const staleFile = join(outDir, "tickets", "ticket-999.md");
     writePullSnapshot(outDir, [], {
       fetchedAt: "2026-12-15T01:00:00Z",
-      projectRef: "qyztxpuzteyninwldgps",
+      projectRef: "bbbbbbbbbbbbbbbbbbbb",
       filters: { statuses: ["open"], sources: ["studio", "cli"], categories: [], limit: 50 },
     });
     writeFileSync(staleFile, "stale", "utf8");
@@ -463,7 +463,7 @@ describe("Snapshot rendering and normalization", () => {
 
     const summary = writePullSnapshot(outDir, [ticket], {
       fetchedAt: "2026-12-15T02:00:00Z",
-      projectRef: "qyztxpuzteyninwldgps",
+      projectRef: "bbbbbbbbbbbbbbbbbbbb",
       filters: { statuses: ["open"], sources: ["studio", "cli"], categories: [], limit: 50 },
     });
 

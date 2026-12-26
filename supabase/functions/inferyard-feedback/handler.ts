@@ -1,14 +1,6 @@
-import {
-  authenticateGitHubUser,
-  readBoundedBytes,
-  type GitHubAuthClient,
-} from "../_shared/edge-auth.ts";
-import {
-  createLogger,
-  resolveRequestId,
-  serializeError,
-  type Logger,
-} from "../_shared/logger.ts";
+import { buildPrivilegedCorsHeaders, evaluatePrivilegedOrigin, originNotAllowedResponse } from "../_shared/cors.ts";
+import { authenticateGitHubUser, readBoundedBytes, type GitHubAuthClient } from "../_shared/edge-auth.ts";
+import { createLogger, resolveRequestId, serializeError, type Logger } from "../_shared/logger.ts";
 import {
   FEEDBACK_ATTACHMENTS_BUCKET,
   MAX_FEEDBACK_MULTIPART_BYTES,
@@ -22,13 +14,7 @@ export { FEEDBACK_ATTACHMENTS_BUCKET, readBoundedBytes };
 export type { ScreenshotFileLike, ScreenshotValidationResult, ValidatedScreenshot };
 
 export const DEFAULT_SITE_URL = "https://evolocal.ai";
-
-export const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-request-id",
-  "Access-Control-Expose-Headers": "X-Request-Id",
-  "Access-Control-Allow-Methods": "POST, DELETE, OPTIONS",
-};
+export const FEEDBACK_CORS_METHODS = "POST, DELETE, OPTIONS";
 
 const logger = createLogger("edge:inferyard-feedback");
 
@@ -71,7 +57,7 @@ export interface FeedbackHandlerDeps {
   randomUUID?: () => string;
 }
 
-interface RequestContext { requestId: string; startedAt: number; log: Logger; }
+interface RequestContext { requestId: string; startedAt: number; log: Logger; allowedOrigin: string | null; }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
@@ -91,11 +77,12 @@ export function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
   requestId?: string,
+  allowedOrigin: string | null = null,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...buildPrivilegedCorsHeaders(allowedOrigin, FEEDBACK_CORS_METHODS),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       ...(requestId ? { "X-Request-Id": requestId } : {}),
@@ -116,7 +103,7 @@ function rejectWithLog(
     elapsed_ms: Date.now() - ctx.startedAt,
     ...extra,
   });
-  return jsonResponse(body, status, ctx.requestId);
+  return jsonResponse(body, status, ctx.requestId, ctx.allowedOrigin);
 }
 
 function parseTicketJson(
@@ -275,7 +262,7 @@ async function handlePostFeedback(
       elapsed_ms: Date.now() - ctx.startedAt,
       error: serializeError(err),
     });
-    return jsonResponse({ error: "ingest_failed" }, 500, ctx.requestId);
+    return jsonResponse({ error: "ingest_failed" }, 500, ctx.requestId, ctx.allowedOrigin);
   };
 
   const { data: result, error: ingestErr } = await adminClient.rpc("ingest_feedback_ticket", {
@@ -304,7 +291,7 @@ async function handlePostFeedback(
         elapsed_ms: Date.now() - ctx.startedAt,
       });
     }
-    return jsonResponse(publicBody, httpStatus, ctx.requestId);
+    return jsonResponse(publicBody, httpStatus, ctx.requestId, ctx.allowedOrigin);
   }
 
   const ticketId = parsePositiveInt(publicBody.ticket_id);
@@ -361,7 +348,7 @@ async function handlePostFeedback(
           elapsed_ms: Date.now() - ctx.startedAt,
           error: serializeError(uploadErr),
         });
-        return jsonResponse({ error: "screenshot_upload_failed", rolled_back: true }, 500, ctx.requestId);
+        return jsonResponse({ error: "screenshot_upload_failed", rolled_back: true }, 500, ctx.requestId, ctx.allowedOrigin);
       }
       ctx.log.error("inferyard_feedback_rollback_incomplete", {
         userId,
@@ -380,6 +367,7 @@ async function handlePostFeedback(
         },
         500,
         ctx.requestId,
+        ctx.allowedOrigin,
       );
     }
   }
@@ -395,6 +383,7 @@ async function handlePostFeedback(
     },
     httpStatus,
     ctx.requestId,
+    ctx.allowedOrigin,
   );
 }
 
@@ -419,7 +408,7 @@ async function handleDeleteFeedback(
       elapsed_ms: Date.now() - ctx.startedAt,
       error: serializeError(err),
     });
-    return jsonResponse({ error: errorCode }, status, ctx.requestId);
+    return jsonResponse({ error: errorCode }, status, ctx.requestId, ctx.allowedOrigin);
   };
 
   const lookupRes = await (adminClient.from("feedback_tickets") as FeedbackTableChain)
@@ -430,7 +419,7 @@ async function handleDeleteFeedback(
 
   if (lookupRes.error) return failDelete("lookup", 500, "ticket_lookup_failed", lookupRes.error);
   if (!lookupRes.data || typeof lookupRes.data !== "object") {
-    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId);
+    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId, ctx.allowedOrigin);
   }
 
   const ticketRow = lookupRes.data as { attachments?: unknown };
@@ -450,10 +439,10 @@ async function handleDeleteFeedback(
   const deleteRes = await (deleteChain as unknown as PromiseLike<QueryResult<unknown[]>>);
   if (deleteRes.error) return failDelete("delete", 500, "ticket_delete_failed", deleteRes.error);
   if (!Array.isArray(deleteRes.data) || deleteRes.data.length === 0) {
-    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId);
+    return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId, ctx.allowedOrigin);
   }
 
-  return jsonResponse({ outcome: "deleted", ticket_id: ticketId }, 200, ctx.requestId);
+  return jsonResponse({ outcome: "deleted", ticket_id: ticketId }, 200, ctx.requestId, ctx.allowedOrigin);
 }
 
 export async function handleFeedbackRequest(
@@ -462,32 +451,31 @@ export async function handleFeedbackRequest(
 ): Promise<Response> {
   const requestId = resolveRequestId(req.headers);
   const startedAt = Date.now();
-  const ctx: RequestContext = {
-    requestId,
-    startedAt,
-    log: logger.child({ request_id: requestId }),
-  };
-
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: { ...CORS_HEADERS, "X-Request-Id": requestId } });
-  }
-  if (req.method !== "POST" && req.method !== "DELETE") {
-    ctx.log.warn("inferyard_feedback_method_not_allowed", {
+  const log = logger.child({ request_id: requestId });
+  const originCheck = evaluatePrivilegedOrigin(req, deps.siteUrl);
+  if (!originCheck.allowed) {
+    log.warn("inferyard_feedback_origin_rejected", {
+      origin: originCheck.origin,
       method: req.method,
-      status: 405,
+      status: 403,
       elapsed_ms: Date.now() - startedAt,
     });
-    return jsonResponse({ error: "method_not_allowed" }, 405, requestId);
+    return originNotAllowedResponse(requestId);
+  }
+  const ctx: RequestContext = { requestId, startedAt, log, allowedOrigin: originCheck.origin };
+
+  if (req.method === "OPTIONS") {
+    return new Response("ok", {
+      headers: { ...buildPrivilegedCorsHeaders(ctx.allowedOrigin, FEEDBACK_CORS_METHODS), "X-Request-Id": requestId },
+    });
+  }
+  if (req.method !== "POST" && req.method !== "DELETE") {
+    return rejectWithLog(ctx, "inferyard_feedback_method_not_allowed", 405, { error: "method_not_allowed" }, { method: req.method });
   }
 
   const auth = await authenticateGitHubUser(req, deps.adminClient);
   if (!auth.ok) {
-    ctx.log.warn("inferyard_feedback_auth_failed", {
-      error: auth.error,
-      status: auth.status,
-      elapsed_ms: Date.now() - startedAt,
-    });
-    return jsonResponse({ error: auth.error }, auth.status, requestId);
+    return rejectWithLog(ctx, "inferyard_feedback_auth_failed", auth.status, { error: auth.error });
   }
 
   if (req.method === "DELETE") {
