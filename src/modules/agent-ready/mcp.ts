@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Locale } from "@/lib/i18n/config";
 import { createLogger, serializeError } from "@/lib/logger";
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
-import { queryStaticFeed, queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
+import { queryStaticFeed, queryStaticTools } from "@/modules/static/client-query";
 
 import {
   MCP_SERVER_NAME,
@@ -20,7 +20,7 @@ import {
   searchArgsSchema,
   toolDetailArgsSchema,
 } from "./mcp-tools";
-import { matchBenchmarks } from "./search";
+import { matchBenchmarks, searchAgentSite } from "./search";
 import type { AgentDataProvider } from "./types";
 
 export { MCP_TOOLS };
@@ -112,23 +112,23 @@ async function executeTool(
         provider.getFeed(),
         provider.getBenchmarks(),
       ]);
-      const siteHits = searchStaticSite({ tools, posts, feed }, { q: query, page: 1 }, limit);
+      const siteHits = searchAgentSite({ tools, posts, feed }, query, limit);
       const benchHits = matchBenchmarks(benchmarks, query, limit);
       return toolResult({
         query,
         locale,
-        tools: siteHits.tools.slice(0, limit).map((t) => {
+        tools: siteHits.tools.map((t) => {
           const localized = localizeToolListItem(t, locale);
           return { ...localized, url: `${base}${prefix}/tools/${localized.slug}` };
         }),
         benchmarks: benchHits.map((b) => ({ ...b, url: `${base}${prefix}/benchmarks` })),
-        posts: siteHits.posts.slice(0, limit).map((p) => ({
+        posts: siteHits.posts.map((p) => ({
           slug: p.slug,
           title: p.title,
           summary: p.summary,
           url: `${base}${prefix}/blog/${p.slug}`,
         })),
-        feed: siteHits.items.slice(0, limit).map((item) => ({
+        feed: siteHits.items.map((item) => ({
           id: item.id,
           title: locale === "zh" && item.titleZh ? item.titleZh : item.title,
           summary: locale === "zh" && item.summaryZh ? item.summaryZh : item.excerpt,

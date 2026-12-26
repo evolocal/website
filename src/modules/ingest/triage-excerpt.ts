@@ -1,6 +1,7 @@
 import { createLogger, serializeError } from "@/lib/logger";
 
 import { extractHtmlPageExcerpt } from "./html";
+import { combineAbortSignal, decodeResponseText } from "./http";
 import { htmlToText, truncate } from "./normalize";
 
 const SUPPLEMENT_LIMIT = 500;
@@ -20,8 +21,9 @@ function githubHeaders(githubToken?: string | null): Record<string, string> {
 
 export async function fetchSupplementExcerpt(
   url: string,
-  options: { githubToken?: string | null; fetchImpl?: typeof fetch } = {},
+  options: { githubToken?: string | null; fetchImpl?: typeof fetch; signal?: AbortSignal } = {},
 ): Promise<string> {
+  if (options.signal?.aborted) return "";
   const fetchImpl = options.fetchImpl ?? fetch;
   let parsed: URL;
   try {
@@ -41,8 +43,9 @@ export async function fetchSupplementExcerpt(
       const apiUrl = `https://api.github.com/repos/${releaseMatch[1]}/${releaseMatch[2]}/releases/tags/${encodeURIComponent(decodeURIComponent(releaseMatch[3]))}`;
       const res = await fetchImpl(apiUrl, {
         headers: githubHeaders(options.githubToken),
-        signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
+        signal: combineAbortSignal(SNIPPET_TIMEOUT_MS, options.signal),
       });
+      if (options.signal?.aborted) return "";
       if (!res.ok) {
         logger.warn("triage_excerpt_fetch_failed", {
           url: apiUrl,
@@ -61,8 +64,9 @@ export async function fetchSupplementExcerpt(
       const apiUrl = `https://api.github.com/repos/${repoMatch[1]}/${repoMatch[2]}`;
       const res = await fetchImpl(apiUrl, {
         headers: githubHeaders(options.githubToken),
-        signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
+        signal: combineAbortSignal(SNIPPET_TIMEOUT_MS, options.signal),
       });
+      if (options.signal?.aborted) return "";
       if (!res.ok) {
         logger.warn("triage_excerpt_fetch_failed", {
           url: apiUrl,
@@ -86,8 +90,9 @@ export async function fetchSupplementExcerpt(
         accept: "text/html,application/xhtml+xml;q=0.9",
         "user-agent": "EvoLocalLabBot/1.0 (+https://evolocal.ai)",
       },
-      signal: AbortSignal.timeout(SNIPPET_TIMEOUT_MS),
+      signal: combineAbortSignal(SNIPPET_TIMEOUT_MS, options.signal),
     });
+    if (options.signal?.aborted) return "";
     if (!res.ok) {
       logger.warn("triage_excerpt_fetch_failed", {
         url,
@@ -96,10 +101,10 @@ export async function fetchSupplementExcerpt(
       });
       return "";
     }
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html")) return "";
+    const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) return "";
 
-    const html = (await res.text()).slice(0, 200_000);
+    const html = (await decodeResponseText(res)).slice(0, 200_000);
     const { title, metaDescription, paragraphs } = extractHtmlPageExcerpt(html, {
       maxParagraphs: 2,
       minParagraphLength: 50,
@@ -110,6 +115,7 @@ export async function fetchSupplementExcerpt(
     const combined = [metaDescription, ...paragraphs].filter(Boolean).join(" ");
     return truncate(combined, SUPPLEMENT_LIMIT);
   } catch (error) {
+    if (options.signal?.aborted) return "";
     logger.warn("triage_excerpt_fetch_failed", {
       url,
       elapsed_ms: Date.now() - startedAt,

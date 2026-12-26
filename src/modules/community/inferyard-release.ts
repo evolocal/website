@@ -49,8 +49,16 @@ const LINUX_RE = /(?:^|[^a-z])linux(?:$|[^a-z])/i;
 const DEFAULT_TIMEOUT_MS = 8000;
 const logger = createLogger("community:inferyard-release");
 
+interface InFlightReleaseEntry {
+  promise: Promise<InferYardReleaseInfo | null>;
+  controller: AbortController;
+  attemptTimeoutMs: number;
+  waiters: number;
+}
+
 const resolvedCache = new Map<string, InferYardReleaseInfo>();
-const inFlightCache = new Map<string, Promise<InferYardReleaseInfo | null>>();
+const inFlightCache = new Map<string, InFlightReleaseEntry>();
+const activeInFlightEntries = new Set<InFlightReleaseEntry>();
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -170,6 +178,10 @@ export function detectStudioPlatform(userAgent: string, platform = ""): StudioPl
 
 export function resetInferYardReleaseCache(): void {
   resolvedCache.clear();
+  for (const entry of activeInFlightEntries) {
+    entry.controller.abort();
+  }
+  activeInFlightEntries.clear();
   inFlightCache.clear();
 }
 
@@ -198,8 +210,14 @@ async function fetchReleaseFromUrl(
   url: string,
   fetchFn: typeof fetch,
   timeoutMs: number,
+  externalSignal?: AbortSignal,
 ): Promise<ReleaseFetchResult> {
+  if (externalSignal?.aborted) {
+    return { info: null, error: "aborted" };
+  }
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
   let status: number | undefined;
@@ -242,6 +260,7 @@ async function fetchReleaseFromUrl(
     return { info: null, status, error: serialized };
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
   }
 }
 
@@ -267,48 +286,100 @@ export async function fetchInferYardReleaseBrowser(
   if (useCache) {
     const cached = resolvedCache.get(cacheKey);
     if (cached) return cached;
-    const pending = inFlightCache.get(cacheKey);
-    if (pending) return pending;
+  }
+
+  const callerTimeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isFinite(callerTimeoutMs) || callerTimeoutMs <= 0) {
+    return null;
   }
 
   const fetchFn = options?.fetchImpl ?? fetch;
-  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const startedAt = Date.now();
 
-  const request = (async (): Promise<InferYardReleaseInfo | null> => {
-    let primaryResult: ReleaseFetchResult | null = null;
-    if (manifestUrl) {
-      primaryResult = await fetchReleaseFromUrl(manifestUrl, fetchFn, timeoutMs);
-      if (primaryResult.info) {
-        if (useCache) resolvedCache.set(cacheKey, primaryResult.info);
-        return primaryResult.info;
-      }
-    }
-    if (githubApiUrl && githubApiUrl !== manifestUrl) {
+  const runFetch = (attemptTimeoutMs: number, signal?: AbortSignal) => {
+    const startedAt = Date.now();
+    return (async (): Promise<InferYardReleaseInfo | null> => {
+      let primaryResult: ReleaseFetchResult | null = null;
       if (manifestUrl) {
-        logger.warn("inferyard_release_fallback", {
-          url: manifestUrl,
-          fallback_url: githubApiUrl,
-          status: primaryResult?.status,
-          elapsed_ms: Date.now() - startedAt,
-          error: primaryResult?.error,
-        });
+        primaryResult = await fetchReleaseFromUrl(manifestUrl, fetchFn, attemptTimeoutMs, signal);
+        if (primaryResult.info) {
+          if (useCache) resolvedCache.set(cacheKey, primaryResult.info);
+          return primaryResult.info;
+        }
       }
-      const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, timeoutMs);
-      if (fallback.info) {
-        if (useCache) resolvedCache.set(cacheKey, fallback.info);
-        return fallback.info;
+      if (signal?.aborted) return null;
+      if (githubApiUrl && githubApiUrl !== manifestUrl) {
+        if (manifestUrl) {
+          logger.warn("inferyard_release_fallback", {
+            url: manifestUrl,
+            fallback_url: githubApiUrl,
+            status: primaryResult?.status,
+            elapsed_ms: Date.now() - startedAt,
+            error: primaryResult?.error,
+          });
+        }
+        const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, attemptTimeoutMs, signal);
+        if (fallback.info) {
+          if (useCache) resolvedCache.set(cacheKey, fallback.info);
+          return fallback.info;
+        }
       }
-    }
-    return null;
-  })().finally(() => {
-    if (useCache && inFlightCache.get(cacheKey) === request) {
-      inFlightCache.delete(cacheKey);
-    }
-  });
+      return null;
+    })();
+  };
 
-  if (useCache) {
-    inFlightCache.set(cacheKey, request);
+  const hasFallback = Boolean(manifestUrl && githubApiUrl && githubApiUrl !== manifestUrl);
+  const outerTimeoutMs = hasFallback ? callerTimeoutMs * 2 : callerTimeoutMs;
+
+  if (!useCache) {
+    return runFetch(callerTimeoutMs);
   }
-  return request;
+
+  let entry = inFlightCache.get(cacheKey);
+  if (entry && entry.attemptTimeoutMs < callerTimeoutMs) {
+    entry = undefined;
+  }
+  if (!entry) {
+    const controller = new AbortController();
+    const attemptTimeoutMs = callerTimeoutMs;
+    const created: InFlightReleaseEntry = {
+      controller,
+      attemptTimeoutMs,
+      waiters: 0,
+      promise: Promise.resolve(null),
+    };
+    activeInFlightEntries.add(created);
+    created.promise = runFetch(attemptTimeoutMs, controller.signal).finally(() => {
+      activeInFlightEntries.delete(created);
+      if (inFlightCache.get(cacheKey) === created) {
+        inFlightCache.delete(cacheKey);
+      }
+    });
+    inFlightCache.set(cacheKey, created);
+    entry = created;
+  }
+
+  const activeEntry = entry;
+  activeEntry.waiters += 1;
+
+  return new Promise<InferYardReleaseInfo | null>((resolve) => {
+    let settled = false;
+    const finish = (value: InferYardReleaseInfo | null, timedOut: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      activeEntry.waiters = Math.max(0, activeEntry.waiters - 1);
+      if (timedOut && activeEntry.waiters === 0) {
+        activeEntry.controller.abort();
+        if (inFlightCache.get(cacheKey) === activeEntry) {
+          inFlightCache.delete(cacheKey);
+        }
+      }
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null, true), outerTimeoutMs);
+    activeEntry.promise.then(
+      (value) => finish(value, false),
+      () => finish(null, false),
+    );
+  });
 }

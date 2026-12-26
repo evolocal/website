@@ -39,18 +39,19 @@ export function localePrefix(locale: Locale): "" | "/zh" {
 
 export function detectLocaleFromPathname(pathname: string | null | undefined): Locale {
   if (!pathname) return DEFAULT_LOCALE;
-  if (pathname === "/zh" || pathname.startsWith("/zh/")) return "zh";
+  const cleanPath = splitHref(pathname).pathname;
+  if (cleanPath === "/zh" || cleanPath.startsWith("/zh/")) return "zh";
   return "en";
 }
 
 export function stripLocalePrefix(pathname: string): { locale: Locale; pathname: string } {
-  if (pathname === "/zh") {
-    return { locale: "zh", pathname: "/" };
+  let current = pathname || "/";
+  let matchedZh = false;
+  while (current === "/zh" || current.startsWith("/zh/")) {
+    matchedZh = true;
+    current = current === "/zh" ? "/" : current.slice(3).replace(/^\/+/, "/") || "/";
   }
-  if (pathname.startsWith("/zh/")) {
-    return { locale: "zh", pathname: pathname.slice(3) || "/" };
-  }
-  return { locale: "en", pathname: pathname || "/" };
+  return { locale: matchedZh ? "zh" : "en", pathname: current };
 }
 
 export function localizePath(href: string, locale: Locale): string {
@@ -65,7 +66,7 @@ export function localizePath(href: string, locale: Locale): string {
   }
 
   const { pathname, search, hash } = splitHref(href);
-  if (!pathname.startsWith("/")) {
+  if (!pathname.startsWith("/") || pathname.startsWith("//") || pathname.startsWith("/\\")) {
     return href;
   }
 

@@ -2,12 +2,9 @@ import type { FeedItemType } from "@/modules/content/contracts";
 
 import { htmlToText } from "../normalize";
 import { fetchFeed } from "./feed";
-import type { RawEntry, SourceRow } from "../types";
+import type { AdapterContext, RawEntry, SourceRow } from "../types";
 
-export interface AdapterContext {
-  now: Date;
-  lookbackDays: number;
-}
+export type { AdapterContext };
 
 const DAY_MS = 86_400_000;
 
@@ -59,7 +56,7 @@ export async function rssAdapter(source: SourceRow, context: AdapterContext): Pr
   if (!source.url) throw new Error("来源缺少订阅地址");
   const isRelease = source.type === "github_releases";
   const itemType: FeedItemType = isRelease ? "release" : "blog";
-  const feed = await fetchFeed(source.url);
+  const feed = await fetchFeed(source.url, { signal: context.signal });
   const cutoff = context.now.getTime() - context.lookbackDays * DAY_MS;
 
   return feed.entries

@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("jsr:@supabase/supabase-js@2", () => ({
+  createClient: vi.fn(),
+}));
 
 import { buildAdminFeedbackPatch } from "@/modules/community/feedback-contracts";
 import {
@@ -480,6 +484,67 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       {},
     );
     expect(errRes?.status).toBe(502);
+
+    // 100% per-entry failures must fail closed (HTTP 502) instead of returning 200 { urls: {} }.
+    const perEntryAllFailDb = {
+      ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
+      storage: {
+        from: () => ({
+          async createSignedUrls(paths: string[]) {
+            return {
+              data: paths.map((p) => ({ path: p, signedUrl: null, error: "Object not found" })),
+              error: null,
+            };
+          },
+        }),
+      },
+    };
+    const allFailRes = await handleFeedbackAction(
+      perEntryAllFailDb,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(allFailRes?.status).toBe(502);
+    expect(allFailRes?.body).toMatchObject({
+      failed: [
+        { path: att1.path, error: "Object not found" },
+        { path: att2.path, error: "Object not found" },
+      ],
+    });
+
+    // Partial signing failure returns valid URLs plus explicit failed entries.
+    const perEntryPartialDb = {
+      ...createFakeFeedbackDb(makeTicket({ attachments: [att1, att2] })).db,
+      storage: {
+        from: () => ({
+          async createSignedUrls(paths: string[]) {
+            return {
+              data: [
+                { path: paths[0]!, signedUrl: `https://signed.example/${encodeURIComponent(paths[0]!)}`, error: null },
+                { path: paths[1]!, signedUrl: null, error: "RLS denied" },
+              ],
+              error: null,
+            };
+          },
+        }),
+      },
+    };
+    const partialRes = await handleFeedbackAction(
+      perEntryPartialDb,
+      { githubLogin: "admin" },
+      "feedback.attachment_urls",
+      { id: 42 },
+      {},
+    );
+    expect(partialRes?.status).toBe(200);
+    expect(partialRes?.body).toEqual({
+      ticket_id: 42,
+      urls: { [att1.path]: `https://signed.example/${encodeURIComponent(att1.path)}` },
+      failed: [{ path: att2.path, error: "RLS denied" }],
+      expires_in: 3600,
+    });
   });
 
   it("redacts pasted private feedback-attachment URLs across markdown, fallback URL, and API issue creation", async () => {
@@ -518,5 +583,701 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     const capped = fitWithinUrlCap(10_000, (n) => `https://github.com/a/b/issues/new?body=${"x".repeat(n)}`);
     expect(capped.length).toBeLessThanOrEqual(6000);
     expect(capped.length).toBeGreaterThan(5900);
+  });
+
+  it("serializes concurrent feedback.create_github_issue requests for the same ticket so only one issue is created", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 420 }) };
+    const { db } = createFakeFeedbackDb(storedRow);
+
+    let ghCalls = 0;
+    const slowFetch: typeof fetch = async () => {
+      await new Promise((r) => setTimeout(r, 25));
+      ghCalls += 1;
+      return new Response(
+        JSON.stringify({ number: 100 + ghCalls, html_url: `https://github.com/evolocal/inferyard/issues/${100 + ghCalls}` }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const [r1, r2] = await Promise.all([
+      handleFeedbackAction(
+        db,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 420, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        slowFetch,
+      ),
+      handleFeedbackAction(
+        db,
+        { githubLogin: "admin2" },
+        "feedback.create_github_issue",
+        { id: 420, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        slowFetch,
+      ),
+    ]);
+
+    expect(ghCalls).toBe(1);
+    expect(r1?.status).toBe(200);
+    expect(r1?.body).toMatchObject({ ok: true, created: true, ticket: { github_issue_number: 101 } });
+    expect(r2?.status).toBe(200);
+    expect(r2?.body).toMatchObject({
+      ok: true,
+      created: false,
+      alreadyLinked: true,
+      ticket: { github_issue_number: 101, github_issue_url: "https://github.com/evolocal/inferyard/issues/101" },
+    });
+  });
+
+  it("surfaces created github_issue_url and logs an error when DB persistence fails after GitHub 201 Created", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 421 }) };
+    const failingDb = {
+      from(table: string) {
+        if (table === "user_profiles") {
+          return {
+            select: () => ({
+              in: async () => ({ data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }], error: null }),
+            }),
+          };
+        }
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...storedRow }, error: null }) }) }),
+          update: () => ({
+            eq: () => ({
+              select: () => ({
+                single: async () => ({ data: null, error: { message: "connection terminated" } }),
+              }),
+            }),
+          }),
+        };
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleFeedbackAction(
+        failingDb,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 421, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () =>
+          new Response(
+            JSON.stringify({ number: 201, html_url: "https://github.com/evolocal/inferyard/issues/201" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+      );
+
+      expect(res?.status).toBe(500);
+      expect(res?.body).toMatchObject({
+        partial: true,
+        github_issue_repo: "evolocal/inferyard",
+        github_issue_number: 201,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/201",
+      });
+      expect(String(res?.body.error)).toContain("https://github.com/evolocal/inferyard/issues/201");
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      const logEntry = JSON.parse(String(errSpy.mock.calls[0]![0]));
+      expect(logEntry).toMatchObject({
+        level: "error",
+        event: "feedback_github_issue_persist_failed",
+        ticket_id: 421,
+        github_issue_number: 201,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/201",
+      });
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("applies conditional .is('github_issue_url', null) guard and surfaces 409 conflict with both URLs on cross-isolate race", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 422 }) };
+    let isGuardArgs: [string, unknown] | null = null;
+    const racingDb = {
+      from(table: string) {
+        if (table === "user_profiles") {
+          return {
+            select: () => ({
+              in: async () => ({ data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }], error: null }),
+            }),
+          };
+        }
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...storedRow }, error: null }) }) }),
+          update: () => ({
+            eq: () => ({
+              is: (col: string, val: unknown) => {
+                isGuardArgs = [col, val];
+                return {
+                  select: () => ({
+                    maybeSingle: async () => {
+                      // Simulate another isolate linking #300 before our update ran.
+                      storedRow.github_issue_repo = "evolocal/inferyard";
+                      storedRow.github_issue_number = 300;
+                      storedRow.github_issue_url = "https://github.com/evolocal/inferyard/issues/300";
+                      return { data: null, error: null };
+                    },
+                  }),
+                };
+              },
+            }),
+          }),
+        };
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleFeedbackAction(
+        racingDb,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 422, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () =>
+          new Response(
+            JSON.stringify({ number: 301, html_url: "https://github.com/evolocal/inferyard/issues/301" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+      );
+
+      expect(isGuardArgs).toEqual(["github_issue_url", null]);
+      expect(res?.status).toBe(409);
+      expect(res?.body).toMatchObject({
+        conflict: true,
+        github_issue_repo: "evolocal/inferyard",
+        github_issue_number: 301,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/301",
+        ticket: {
+          github_issue_number: 300,
+          github_issue_url: "https://github.com/evolocal/inferyard/issues/300",
+        },
+      });
+      expect(errSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("validates UTF-8, root JSON object shape, action, and plain-object payload in admin-api request parsing", async () => {
+    const adminIndexPath = "../supabase/functions/admin-api/index.ts";
+    const { parseAdminActionBody } = (await import(/* @vite-ignore */ adminIndexPath)) as {
+      parseAdminActionBody: (rawBytes: Uint8Array) =>
+        | { ok: true; action: string; payload: Record<string, unknown> }
+        | { ok: false; error: string; event: string };
+    };
+    const enc = (text: string) => new TextEncoder().encode(text);
+
+    expect(parseAdminActionBody(new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]))).toMatchObject({
+      ok: false,
+      error: "invalid_utf8",
+    });
+
+    for (const badRoot of ["null", "[]", '"hello"', "123", "true", "{bad"]) {
+      expect(parseAdminActionBody(enc(badRoot))).toMatchObject({
+        ok: false,
+        error: "invalid_json",
+      });
+    }
+
+    for (const missingAction of ["{}", '{"action":""}', '{"action":"   "}', '{"action":123}']) {
+      expect(parseAdminActionBody(enc(missingAction))).toMatchObject({
+        ok: false,
+        error: "missing_action",
+      });
+    }
+
+    for (const badPayload of [
+      '{"action":"me","payload":null}',
+      '{"action":"me","payload":[]}',
+      '{"action":"me","payload":"oops"}',
+      '{"action":"me","payload":42}',
+      '{"action":"me","payload":false}',
+    ]) {
+      expect(parseAdminActionBody(enc(badPayload))).toMatchObject({
+        ok: false,
+        error: "invalid_payload",
+      });
+    }
+
+    expect(parseAdminActionBody(enc('{"action":" me "}'))).toEqual({
+      ok: true,
+      action: "me",
+      payload: {},
+    });
+    expect(parseAdminActionBody(enc('{"action":"feedback.list","payload":{"status":"open"}}'))).toEqual({
+      ok: true,
+      action: "feedback.list",
+      payload: { status: "open" },
+    });
+  });
+
+  it("prevents duplicate GitHub POST across separate isolates via atomic DB claim, supports stale takeover, releases on failure, and guards manual edits", async () => {
+    type Filter = { op: "eq" | "is"; column: string; value: unknown };
+
+    const createPostgrestFeedbackDb = (row: FeedbackTicketRow) => {
+      let updateCalls = 0;
+
+      const matchesFilters = (filters: Filter[]) =>
+        filters.every(({ op, column, value }) => {
+          const actual = (row as unknown as Record<string, unknown>)[column];
+          return op === "is" ? actual === value : actual === value;
+        });
+
+      const makeChain = (mode: "select" | "update", patch?: Record<string, unknown>) => {
+        const filters: Filter[] = [];
+        let executed = false;
+
+        const run = (): { data: FeedbackTicketRow | null; error: null } => {
+          if (executed) return { data: null, error: null };
+          executed = true;
+          if (mode === "select") {
+            return { data: matchesFilters(filters) ? { ...row } : null, error: null };
+          }
+          updateCalls += 1;
+          if (!matchesFilters(filters)) {
+            return { data: null, error: null };
+          }
+          Object.assign(row, patch);
+          return { data: { ...row }, error: null };
+        };
+
+        const chain = {
+          eq(column: string, value: unknown) {
+            filters.push({ op: "eq", column, value });
+            return chain;
+          },
+          is(column: string, value: unknown) {
+            filters.push({ op: "is", column, value });
+            return chain;
+          },
+          select() {
+            return chain;
+          },
+          async maybeSingle() {
+            await Promise.resolve();
+            return run();
+          },
+          async single() {
+            await Promise.resolve();
+            return run();
+          },
+          then<TResult1 = { data: FeedbackTicketRow[] | null; error: null }>(
+            onfulfilled?: ((value: { data: FeedbackTicketRow[] | null; error: null }) => TResult1 | PromiseLike<TResult1>) | null,
+          ) {
+            const res = run();
+            return Promise.resolve({ data: res.data ? [res.data] : [], error: null }).then(onfulfilled);
+          },
+        };
+        return chain;
+      };
+
+      const db = {
+        from(table: string) {
+          if (table === "user_profiles") {
+            return {
+              select: () => ({
+                in: async () => ({
+                  data: [{ user_id: row.user_id, github_login: "alice", avatar_url: "" }],
+                  error: null,
+                }),
+              }),
+            };
+          }
+          if (table === "feedback_tickets") {
+            return {
+              select: () => makeChain("select"),
+              update: (patch: Record<string, unknown>) => makeChain("update", patch),
+            };
+          }
+          throw new Error(`unexpected table ${table}`);
+        },
+        rpc: async () => ({ data: null, error: null }),
+      };
+
+      return { db, getUpdateCalls: () => updateCalls };
+    };
+
+    // Load two completely separate module instances (no shared inFlightIssueCreations Map).
+    vi.resetModules();
+    const isolateA = await import("../supabase/functions/admin-api/handlers-feedback");
+    vi.resetModules();
+    const isolateB = await import("../supabase/functions/admin-api/handlers-feedback");
+    expect(isolateA.handleFeedbackAction).not.toBe(isolateB.handleFeedbackAction);
+
+    // 1. Two separate isolates race concurrently on the same ticket -> only ONE GitHub POST, loser gets 409.
+    const row1: FeedbackTicketRow = { ...makeTicket({ id: 501 }) };
+    const pg1 = createPostgrestFeedbackDb(row1);
+    let posts = 0;
+    let releaseGitHub!: () => void;
+    const ghStarted = new Promise<void>((resolve) => {
+      releaseGitHub = resolve;
+    });
+    let allowGhFinish!: () => void;
+    const ghFinishGate = new Promise<void>((resolve) => {
+      allowGhFinish = resolve;
+    });
+    const controlledFetch: typeof fetch = async () => {
+      posts += 1;
+      releaseGitHub();
+      await ghFinishGate;
+      return new Response(
+        JSON.stringify({ number: 501, html_url: "https://github.com/evolocal/inferyard/issues/501" }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const reqA = isolateA.handleFeedbackAction(
+      pg1.db,
+      { githubLogin: "admin-a" },
+      "feedback.create_github_issue",
+      { id: 501, repo: "evolocal/inferyard" },
+      { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+      controlledFetch,
+    );
+    const reqB = isolateB.handleFeedbackAction(
+      pg1.db,
+      { githubLogin: "admin-b" },
+      "feedback.create_github_issue",
+      { id: 501, repo: "evolocal/inferyard" },
+      { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+      controlledFetch,
+    );
+
+    await ghStarted;
+    // While isolate A's claim is active, manual githubIssueUrl update is rejected with 409,
+    // while status/reply-only update succeeds.
+    const manualLinkDuringClaim = await isolateB.handleFeedbackAction(
+      pg1.db,
+      { githubLogin: "admin-b" },
+      "feedback.update",
+      { id: 501, githubIssueUrl: "https://github.com/evolocal/inferyard/issues/999" },
+      {},
+    );
+    expect(manualLinkDuringClaim?.status).toBe(409);
+    expect(manualLinkDuringClaim?.body).toMatchObject({ conflict: true, inProgress: true });
+
+    const replyOnlyDuringClaim = await isolateB.handleFeedbackAction(
+      pg1.db,
+      { githubLogin: "admin-b" },
+      "feedback.update",
+      { id: 501, status: "investigating", adminReply: "正在创建 Issue" },
+      {},
+    );
+    expect(replyOnlyDuringClaim?.status).toBe(200);
+
+    allowGhFinish();
+    const [resA, resB] = await Promise.all([reqA, reqB]);
+    expect(posts).toBe(1);
+    const statuses = [resA?.status, resB?.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const winner = resA?.status === 200 ? resA : resB;
+    const loser = resA?.status === 409 ? resA : resB;
+    expect(winner?.body).toMatchObject({
+      ok: true,
+      created: true,
+      ticket: { github_issue_number: 501, github_issue_url: "https://github.com/evolocal/inferyard/issues/501" },
+    });
+    expect(loser?.body).toMatchObject({ conflict: true, inProgress: true });
+
+    // 2. Subsequent call after completion returns alreadyLinked: true without hitting GitHub.
+    const afterDone = await isolateB.handleFeedbackAction(
+      pg1.db,
+      { githubLogin: "admin-b" },
+      "feedback.create_github_issue",
+      { id: 501, repo: "evolocal/inferyard" },
+      { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+      controlledFetch,
+    );
+    expect(afterDone?.status).toBe(200);
+    expect(afterDone?.body).toMatchObject({ ok: true, created: false, alreadyLinked: true });
+    expect(posts).toBe(1);
+
+    // 3. Stale pending claim (>= 60s old) allows exactly one competing isolate to take over atomically.
+    const staleRow: FeedbackTicketRow = {
+      ...makeTicket({
+        id: 502,
+        github_issue_repo: `pending:dead-isolate:${Date.now() - 65_000}`,
+        github_issue_url: null,
+      }),
+    };
+    const pgStale = createPostgrestFeedbackDb(staleRow);
+    let stalePosts = 0;
+    const staleFetch: typeof fetch = async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      stalePosts += 1;
+      return new Response(
+        JSON.stringify({ number: 502, html_url: "https://github.com/evolocal/inferyard/issues/502" }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    };
+    const [staleA, staleB] = await Promise.all([
+      isolateA.handleFeedbackAction(
+        pgStale.db,
+        { githubLogin: "admin-a" },
+        "feedback.create_github_issue",
+        { id: 502, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        staleFetch,
+      ),
+      isolateB.handleFeedbackAction(
+        pgStale.db,
+        { githubLogin: "admin-b" },
+        "feedback.create_github_issue",
+        { id: 502, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        staleFetch,
+      ),
+    ]);
+    expect(stalePosts).toBe(1);
+    expect([staleA?.status, staleB?.status].sort()).toEqual([200, 409]);
+
+    // 4. GitHub API failure releases the claim so a retry succeeds cleanly.
+    const failRow: FeedbackTicketRow = { ...makeTicket({ id: 503 }) };
+    const pgFail = createPostgrestFeedbackDb(failRow);
+    const failedRes = await isolateA.handleFeedbackAction(
+      pgFail.db,
+      { githubLogin: "admin-a" },
+      "feedback.create_github_issue",
+      { id: 503, repo: "evolocal/inferyard" },
+      { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+      async () => new Response("upstream error", { status: 502 }),
+    );
+    expect(failedRes?.status).toBe(502);
+    expect(failRow.github_issue_repo).toBeNull();
+
+    const retryRes = await isolateB.handleFeedbackAction(
+      pgFail.db,
+      { githubLogin: "admin-b" },
+      "feedback.create_github_issue",
+      { id: 503, repo: "evolocal/inferyard" },
+      { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+      async () =>
+        new Response(
+          JSON.stringify({ number: 503, html_url: "https://github.com/evolocal/inferyard/issues/503" }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    expect(retryRes?.status).toBe(200);
+    expect(retryRes?.body).toMatchObject({ ok: true, created: true, ticket: { github_issue_number: 503 } });
+
+    // 5. Unconfigured GITHUB_ISSUES_TOKEN returns fallbackUrl with ZERO DB updates.
+    const noTokenRow: FeedbackTicketRow = { ...makeTicket({ id: 504 }) };
+    const pgNoToken = createPostgrestFeedbackDb(noTokenRow);
+    const fallbackRes = await isolateA.handleFeedbackAction(
+      pgNoToken.db,
+      { githubLogin: "admin-a" },
+      "feedback.create_github_issue",
+      { id: 504, repo: "evolocal/inferyard" },
+      {},
+      async () => {
+        throw new Error("fetch should not be called without token");
+      },
+    );
+    expect(fallbackRes?.status).toBe(200);
+    expect(fallbackRes?.body).toMatchObject({ ok: true, created: false, fallbackUrl: expect.stringContaining("/issues/new?") });
+    expect(pgNoToken.getUpdateCalls()).toBe(0);
+    expect(noTokenRow.github_issue_repo).toBeNull();
+  });
+
+  it("blocks TOCTOU manual issue link overwrite when another isolate claims creation after read, while preserving normal manual link/unlink/reply", async () => {
+    type Filter = { op: "eq" | "is"; column: string; value: unknown };
+
+    const createRaceDb = (row: FeedbackTicketRow, onAfterFirstSelect?: () => Promise<void>) => {
+      let selectCount = 0;
+      const matchesFilters = (filters: Filter[]) =>
+        filters.every(({ op, column, value }) => {
+          const actual = (row as unknown as Record<string, unknown>)[column];
+          return op === "is" ? actual === value : value !== null && actual === value;
+        });
+
+      const makeChain = (mode: "select" | "update", patch?: Record<string, unknown>) => {
+        const filters: Filter[] = [];
+        let executed = false;
+        const run = (): { data: FeedbackTicketRow | null; error: null } => {
+          if (executed) return { data: null, error: null };
+          executed = true;
+          if (mode === "select") {
+            return { data: matchesFilters(filters) ? { ...row } : null, error: null };
+          }
+          if (!matchesFilters(filters)) {
+            return { data: null, error: null };
+          }
+          Object.assign(row, patch);
+          return { data: { ...row }, error: null };
+        };
+
+        const chain = {
+          eq(column: string, value: unknown) {
+            filters.push({ op: "eq", column, value });
+            return chain;
+          },
+          is(column: string, value: unknown) {
+            filters.push({ op: "is", column, value });
+            return chain;
+          },
+          select() {
+            return chain;
+          },
+          async maybeSingle() {
+            const res = run();
+            if (mode === "select") {
+              selectCount += 1;
+              if (selectCount === 1 && onAfterFirstSelect) {
+                await onAfterFirstSelect();
+              }
+            }
+            return res;
+          },
+          async single() {
+            const res = run();
+            if (mode === "select") {
+              selectCount += 1;
+              if (selectCount === 1 && onAfterFirstSelect) {
+                await onAfterFirstSelect();
+              }
+            }
+            return res;
+          },
+        };
+        return chain;
+      };
+
+      return {
+        from(table: string) {
+          if (table === "user_profiles") {
+            return {
+              select: () => ({
+                in: async () => ({
+                  data: [{ user_id: row.user_id, github_login: "alice", avatar_url: "" }],
+                  error: null,
+                }),
+              }),
+            };
+          }
+          if (table === "feedback_tickets") {
+            return {
+              select: () => makeChain("select"),
+              update: (patch: Record<string, unknown>) => makeChain("update", patch),
+            };
+          }
+          throw new Error(`unexpected table ${table}`);
+        },
+        rpc: async () => ({ data: null, error: null }),
+      };
+    };
+
+    vi.resetModules();
+    const isolateA = await import("../supabase/functions/admin-api/handlers-feedback");
+    vi.resetModules();
+    const isolateB = await import("../supabase/functions/admin-api/handlers-feedback");
+
+    // 1. Admin A reads unlinked ticket; before A executes UPDATE, Admin B claims & starts GitHub POST.
+    //    A's CAS UPDATE must return 409 and NOT overwrite B's claim; B must persist #505 with 200.
+    const raceRow: FeedbackTicketRow = { ...makeTicket({ id: 505 }) };
+    let posts = 0;
+    let ghStartedResolve!: () => void;
+    const ghStarted = new Promise<void>((resolve) => {
+      ghStartedResolve = resolve;
+    });
+    let allowGhFinish!: () => void;
+    const ghFinishGate = new Promise<void>((resolve) => {
+      allowGhFinish = resolve;
+    });
+    const dbB = createRaceDb(raceRow);
+    let createPromise!: ReturnType<typeof isolateB.handleFeedbackAction>;
+
+    const dbA = createRaceDb(raceRow, async () => {
+      createPromise = isolateB.handleFeedbackAction(
+        dbB,
+        { githubLogin: "admin-b" },
+        "feedback.create_github_issue",
+        { id: 505, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () => {
+          posts += 1;
+          ghStartedResolve();
+          await ghFinishGate;
+          return new Response(
+            JSON.stringify({ number: 505, html_url: "https://github.com/evolocal/inferyard/issues/505" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          );
+        },
+      );
+      await ghStarted;
+    });
+
+    const manualRes = await isolateA.handleFeedbackAction(
+      dbA,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 505, githubIssueUrl: "https://github.com/evolocal/inferyard/issues/99" },
+      {},
+    );
+    allowGhFinish();
+    const createRes = await createPromise;
+
+    expect(posts).toBe(1);
+    expect(manualRes?.status).toBe(409);
+    expect(manualRes?.body).toMatchObject({ conflict: true });
+    expect(createRes?.status).toBe(200);
+    expect(createRes?.body).toMatchObject({
+      ok: true,
+      created: true,
+      ticket: { github_issue_number: 505, github_issue_url: "https://github.com/evolocal/inferyard/issues/505" },
+    });
+    expect(raceRow.github_issue_number).toBe(505);
+
+    // 2. Normal manual link, relink, unlink, and status/reply-only update all keep working.
+    const normalRow: FeedbackTicketRow = { ...makeTicket({ id: 506 }) };
+    const normalDb = createRaceDb(normalRow);
+
+    const linked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "https://github.com/evolocal/inferyard/issues/77" },
+      {},
+    );
+    expect(linked?.status).toBe(200);
+    expect(normalRow.github_issue_number).toBe(77);
+    expect(normalRow.github_issue_repo).toBe("evolocal/inferyard");
+
+    const relinked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "https://github.com/evolocal/website/issues/78" },
+      {},
+    );
+    expect(relinked?.status).toBe(200);
+    expect(normalRow.github_issue_number).toBe(78);
+    expect(normalRow.github_issue_repo).toBe("evolocal/website");
+
+    const unlinked = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, githubIssueUrl: "" },
+      {},
+    );
+    expect(unlinked?.status).toBe(200);
+    expect(normalRow.github_issue_url).toBeNull();
+    expect(normalRow.github_issue_repo).toBeNull();
+    expect(normalRow.github_issue_number).toBeNull();
+
+    const statusOnly = await isolateA.handleFeedbackAction(
+      normalDb,
+      { githubLogin: "admin-a" },
+      "feedback.update",
+      { id: 506, status: "resolved", adminReply: "已处理" },
+      {},
+    );
+    expect(statusOnly?.status).toBe(200);
+    expect(normalRow.status).toBe("resolved");
+    expect(normalRow.admin_reply).toBe("已处理");
   });
 });

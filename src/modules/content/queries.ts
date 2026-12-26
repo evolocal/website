@@ -93,7 +93,13 @@ export async function listTools(filters: ToolFilters): Promise<{ items: ToolList
   cacheLife("days");
   cacheTag(CONTENT_TAG);
   const query = parseQuery(filters.q);
-  return listToolsPage(getDatabase(), filters, query, PAGE_SIZE.tools, (filters.page - 1) * PAGE_SIZE.tools);
+  if (filters.q?.trim() && !query) return { items: [], total: 0 };
+  const page = Number.isFinite(filters.page) ? Math.max(1, Math.trunc(filters.page)) : 1;
+  return listToolsPage(getDatabase(), filters, query, PAGE_SIZE.tools, (page - 1) * PAGE_SIZE.tools);
+}
+
+function isSafeDynamicKey(key: string): boolean {
+  return Boolean(key) && key !== "__proto__" && key !== "constructor" && key !== "prototype";
 }
 
 export async function getToolFacets(): Promise<ToolFacets> {
@@ -120,11 +126,22 @@ export async function getToolFacets(): Promise<ToolFacets> {
     open: 0,
   };
   for (const row of rows) {
-    facets.categories[row.category] = (facets.categories[row.category] ?? 0) + 1;
-    facets.pricing[row.pricing] += 1;
-    facets.hardware[row.hardware] += 1;
+    if (isSafeDynamicKey(row.category)) {
+      facets.categories[row.category] =
+        (Object.hasOwn(facets.categories, row.category) ? facets.categories[row.category]! : 0) + 1;
+    }
+    if (Object.hasOwn(facets.pricing, row.pricing)) {
+      facets.pricing[row.pricing] += 1;
+    }
+    if (Object.hasOwn(facets.hardware, row.hardware)) {
+      facets.hardware[row.hardware] += 1;
+    }
     if (row.isOpenSource) facets.open += 1;
-    for (const platform of row.platforms) facets.platforms[platform] += 1;
+    for (const platform of row.platforms) {
+      if (Object.hasOwn(facets.platforms, platform)) {
+        facets.platforms[platform] += 1;
+      }
+    }
   }
   return facets;
 }
@@ -200,7 +217,10 @@ export async function getFeedFacets(): Promise<FeedFacets> {
   const facets: FeedFacets = { types: {}, sources: [] };
   const sourceNames = new Map<number, string>();
   for (const row of rows) {
-    facets.types[row.itemType] = (facets.types[row.itemType] ?? 0) + 1;
+    if (isSafeDynamicKey(row.itemType)) {
+      facets.types[row.itemType] =
+        (Object.hasOwn(facets.types, row.itemType) ? facets.types[row.itemType]! : 0) + 1;
+    }
     if (!sourceNames.has(row.sourceId)) sourceNames.set(row.sourceId, row.sourceName);
   }
   facets.sources = [...sourceNames].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));

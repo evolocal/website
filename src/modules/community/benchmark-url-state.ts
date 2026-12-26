@@ -76,30 +76,30 @@ export function parseViewState(queryString: string, hash?: string): BenchmarkVie
     rawTab !== null && (TABS as readonly string[]).includes(rawTab)
       ? (rawTab as BenchmarkTab)
       : (parseHashTab(hash) ?? d.tab);
-  const suite = params.get("suite")?.trim() || d.suite;
+  const suite = params.get("suite")?.trim().toLowerCase() || d.suite;
   const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
-  const sort =
+  const incompatibleSort =
     (suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort)) ||
-    (suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(rawSort))
-      ? d.sort
-      : rawSort;
+    (suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(rawSort));
+  const sort = incompatibleSort ? d.sort : rawSort;
+  const dir = incompatibleSort ? d.dir : pick(params.get("dir"), SORT_DIRS, d.dir);
   const rawCtx = params.get("ctx")?.trim() ?? "";
   const contextTier = /^[1-9]\d*$/.test(rawCtx) ? rawCtx : d.contextTier;
   return {
     tab,
     query: params.get("q") ?? d.query,
-    hardware: params.get("hw")?.trim() || d.hardware,
+    hardware: params.get("hw")?.trim().toLowerCase() || d.hardware,
     platform: pick(params.get("platform"), PLATFORMS, d.platform),
     reasoning: pick(params.get("reasoning"), REASONING, d.reasoning),
     tuning: pick(params.get("tuning"), TUNINGS, d.tuning),
-    engine: params.get("engine")?.trim() || d.engine,
-    quant: params.get("quant")?.trim() || d.quant,
+    engine: params.get("engine")?.trim().toLowerCase() || d.engine,
+    quant: params.get("quant")?.trim().toLowerCase() || d.quant,
     suite,
     agent: params.get("agent")?.trim().toLowerCase() || d.agent,
     contextTier,
     group: pick(params.get("group"), GROUPS, d.group),
     sort,
-    dir: pick(params.get("dir"), SORT_DIRS, d.dir),
+    dir,
   };
 }
 

@@ -39,6 +39,16 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 const MAX_DIAGNOSTICS_DEPTH = 12;
+const FORBIDDEN_DIAGNOSTICS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function hasSensitiveValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (typeof value === "number" || typeof value === "boolean") return true;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
+  return false;
+}
 
 export function sanitizeSingleLine(value: string): string {
   return value.replace(/[\r\n\t]+/g, " ").replace(SINGLE_LINE_CTRL_RE, "").trim();
@@ -77,12 +87,17 @@ function sanitizeDiagnosticsNode(value: unknown, depth: number): unknown {
     const out: Record<string, unknown> = {};
     for (const [rawKey, rawVal] of Object.entries(value as Record<string, unknown>)) {
       const key = sanitizeSingleLine(rawKey);
-      if (!key) continue;
-      if (SENSITIVE_KEY_RE.test(key) && typeof rawVal === "string" && rawVal.trim().length > 0) {
-        out[key] = "[REDACTED]";
-      } else {
-        out[key] = sanitizeDiagnosticsNode(rawVal, depth + 1);
-      }
+      if (!key || FORBIDDEN_DIAGNOSTICS_KEYS.has(key)) continue;
+      const sanitizedVal =
+        SENSITIVE_KEY_RE.test(key) && hasSensitiveValue(rawVal)
+          ? "[REDACTED]"
+          : sanitizeDiagnosticsNode(rawVal, depth + 1);
+      Object.defineProperty(out, key, {
+        value: sanitizedVal,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return out;
   }

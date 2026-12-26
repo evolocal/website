@@ -154,6 +154,7 @@ export async function listToolsPage(
   limit: number,
   offset: number,
 ): Promise<{ items: ToolListItem[]; total: number }> {
+  if (filters.q?.trim() && !query) return { items: [], total: 0 };
   const where = toolWhere(filters, query);
   const [items, totals] = await Promise.all([
     db.select(toolListColumns).from(tools).where(where).orderBy(...toolOrder(filters.sort, query)).limit(limit).offset(offset),

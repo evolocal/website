@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tag, TagList } from "@/components/ui/tag";
+import { paramPage, paramPositiveInt } from "@/lib/params";
 import { cn, joinClasses } from "@/lib/utils";
 import { createVariants } from "@/lib/variants";
 
@@ -71,5 +72,39 @@ describe("lib/variants & UI variant components", () => {
 
     const listHtml = renderToStaticMarkup(createElement(TagList, { items: ["A", "B", "C", "D"], max: 2 }));
     expect(listHtml).toContain("+2");
+  });
+});
+
+describe("lib/params paramPositiveInt & paramPage", () => {
+  it("accepts only safe positive decimal integers and rejects scientific, hex, overflow, and non-positive values", () => {
+    expect(paramPositiveInt("1")).toBe(1);
+    expect(paramPositiveInt("42")).toBe(42);
+    expect(paramPositiveInt(" 7 ")).toBe(7);
+    expect(paramPositiveInt(["12", "99"])).toBe(12);
+    expect(paramPositiveInt(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
+
+    for (const invalid of [
+      undefined,
+      "",
+      "   ",
+      "0",
+      "-1",
+      "+1",
+      "1.5",
+      "1e30",
+      "1e2",
+      "0x10",
+      "0b10",
+      "0o10",
+      "1_000",
+      "9007199254740992",
+      "NaN",
+      "Infinity",
+    ]) {
+      expect(paramPositiveInt(invalid), String(invalid)).toBeUndefined();
+      expect(paramPage(invalid), String(invalid)).toBe(1);
+    }
+
+    expect(paramPage("3")).toBe(3);
   });
 });

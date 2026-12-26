@@ -3,7 +3,7 @@ import { and, asc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { feedItems, tools, type Database } from "@/db";
 import { createLogger, serializeError } from "@/lib/logger";
 
-import { fetchJson } from "./http";
+import { abortError, assertNotAborted, errorMessage, fetchJson } from "./http";
 
 const DAY_MS = 86_400_000;
 const TITLE_WINDOW_DAYS = 14;
@@ -14,6 +14,7 @@ export async function findRecentTitleKeys(
   db: Database,
   titleKeys: Array<string | null | undefined>,
   now: Date,
+  signal?: AbortSignal,
 ): Promise<Set<string>> {
   const unique = [...new Set(titleKeys.filter((key): key is string => typeof key === "string" && key.length > 0))];
   const seen = new Set<string>();
@@ -21,6 +22,7 @@ export async function findRecentTitleKeys(
 
   const cutoff = new Date(now.getTime() - TITLE_WINDOW_DAYS * DAY_MS);
   for (let i = 0; i < unique.length; i += TITLE_LOOKUP_CHUNK) {
+    assertNotAborted(signal);
     const chunk = unique.slice(i, i + TITLE_LOOKUP_CHUNK);
     const rows = await db
       .select({ titleKey: feedItems.titleKey })
@@ -34,13 +36,20 @@ export async function findRecentTitleKeys(
 }
 
 interface GitHubRepo {
-  stargazers_count?: number;
+  stargazers_count?: unknown;
+}
+
+const MAX_PG_INT = 2_147_483_647;
+
+function isValidStarCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= MAX_PG_INT;
 }
 
 export async function refreshStars(
   db: Database,
-  options: { now: Date; githubToken?: string | null },
+  options: { now: Date; githubToken?: string | null; signal?: AbortSignal },
 ): Promise<{ refreshed: number; error: string | null }> {
+  assertNotAborted(options.signal);
   // 未鉴权 GitHub REST API 限额 60 req/hr，无 token 时缩减单轮批量。
   const limit = options.githubToken ? 120 : 30;
   const headers: Record<string, string> = {
@@ -58,15 +67,31 @@ export async function refreshStars(
 
   const startedAt = Date.now();
   const updates: Array<{ id: number; stars: number }> = [];
+  const failedIds: number[] = [];
   let rateError: string | null = null;
+  let lastFailureMessage: string | null = null;
   let failedCount = 0;
   for (const row of rows) {
+    assertNotAborted(options.signal);
     const fullName = row.repoFullName as string;
     try {
-      const repo = await fetchJson<GitHubRepo>(`https://api.github.com/repos/${fullName}`, { headers });
-      if (typeof repo.stargazers_count !== "number") continue;
+      const repo = await fetchJson<GitHubRepo>(`https://api.github.com/repos/${fullName}`, {
+        headers,
+        signal: options.signal,
+      });
+      if (!repo || typeof repo !== "object" || !isValidStarCount(repo.stargazers_count)) {
+        failedCount += 1;
+        failedIds.push(row.id);
+        lastFailureMessage = `无效的 stargazers_count（${fullName}）`;
+        logger.warn("github_stars_repo_invalid_payload", {
+          repo: fullName,
+          stargazers_count: repo && typeof repo === "object" ? (repo.stargazers_count ?? null) : null,
+        });
+        continue;
+      }
       updates.push({ id: row.id, stars: repo.stargazers_count });
     } catch (error) {
+      if (options.signal?.aborted) throw abortError(options.signal);
       const status = (error as { status?: number }).status;
       if (status === 403 || status === 429 || status === 401) {
         rateError = `GitHub 接口返回 ${status}，可能是请求额度用完了`;
@@ -79,6 +104,8 @@ export async function refreshStars(
         break;
       }
       failedCount += 1;
+      failedIds.push(row.id);
+      lastFailureMessage = errorMessage(error);
       logger.warn("github_stars_repo_fetch_failed", {
         repo: fullName,
         status: status ?? null,
@@ -87,18 +114,33 @@ export async function refreshStars(
     }
   }
 
-  if (updates.length > 0) {
+  assertNotAborted(options.signal);
+  const touched: Array<{ id: number; stars: number | null }> = [
+    ...updates,
+    ...failedIds.map((id) => ({ id, stars: null })),
+  ];
+  if (touched.length > 0) {
+    assertNotAborted(options.signal);
     const valuesSql = sql.join(
-      updates.map((u) => sql`(${u.id}::integer, ${u.stars}::integer)`),
+      touched.map((u) =>
+        u.stars === null ? sql`(${u.id}::integer, null::integer)` : sql`(${u.id}::integer, ${u.stars}::integer)`,
+      ),
       sql`, `,
     );
     await db.execute(sql`
       update ${tools} as t
-      set stars = v.stars, stars_fetched_at = ${options.now.toISOString()}::timestamptz
+      set
+        stars = coalesce(v.stars, t.stars),
+        stars_fetched_at = ${options.now.toISOString()}::timestamptz
       from (values ${valuesSql}) as v(id, stars)
       where t.id = v.id
     `);
   }
+
+  const outageError =
+    !rateError && failedCount > 0 && updates.length === 0
+      ? `GitHub 星标刷新全部失败（${failedCount}/${rows.length}）${lastFailureMessage ? `：${lastFailureMessage}` : ""}`
+      : null;
 
   if (rows.length > 0) {
     const summaryFields = {
@@ -115,5 +157,5 @@ export async function refreshStars(
     }
   }
 
-  return { refreshed: updates.length, error: rateError };
+  return { refreshed: updates.length, error: rateError ?? outageError };
 }

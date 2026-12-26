@@ -76,11 +76,11 @@ describe("summarize & hardwareOptions", () => {
       speed_tps: 180,
       pass_rate: 0.95,
     });
-    const aliasedUnknownSub = submission({
+    const unknownClassVariantSub = submission({
       id: 100,
-      artifact_id: "model-aliased-unknown",
+      artifact_id: "model-unknown-variant",
       hardware_label: "Unknown Hardware",
-      hardware_class: "legacy-empty-class",
+      hardware_class: "  Unknown  ",
       speed_tps: 55,
       pass_rate: 0.7,
     });
@@ -92,9 +92,9 @@ describe("summarize & hardwareOptions", () => {
       artifact_id: "model-unknown-hw",
       hardware_class: "unknown-hardware",
     });
-    const aliasedUnknownAgg = aggregate({
-      artifact_id: "model-aliased-unknown",
-      hardware_class: "legacy-empty-class",
+    const unknownClassVariantAgg = aggregate({
+      artifact_id: "model-unknown-variant",
+      hardware_class: "  Unknown  ",
     });
     const emptyAgg = aggregate({
       artifact_id: "model-empty-hw",
@@ -103,15 +103,15 @@ describe("summarize & hardwareOptions", () => {
 
     const hw = buildHardwareIndex(
       [official({}), zotacOfficial],
-      [validSub, unknownSub, aliasedUnknownSub],
-      [validAgg, unknownAgg, aliasedUnknownAgg, emptyAgg],
+      [validSub, unknownSub, unknownClassVariantSub],
+      [validAgg, unknownAgg, unknownClassVariantAgg, emptyAgg],
     );
     const officialRows = [officialToRow(official({}), hw), officialToRow(zotacOfficial, hw)];
     const subRows = [submissionToRow(unknownSub, undefined, hw)];
 
-    // Defense-in-depth filtering strips direct and aliased unknown hardware from aggregate rows
+    // Defense-in-depth filtering strips unknown hardware variants from aggregate rows
     const aggRows = filterAggregateRows(
-      [validAgg, unknownAgg, aliasedUnknownAgg, emptyAgg],
+      [validAgg, unknownAgg, unknownClassVariantAgg, emptyAgg],
       {},
       hw,
     );
@@ -296,14 +296,100 @@ describe("summarize & hardwareOptions", () => {
       expect(summarize([], [unknownRow]).hardwareCount).toBe(0);
     }
 
-    const legacyOnlyHw = buildHardwareIndex([], [unknownLabel], [agg]);
-    expect(legacyOnlyHw.resolve("apple-m4-max-64g")).toBe("unknown-hardware");
-    expect(filterAggregateRows([agg], {}, legacyOnlyHw)).toHaveLength(0);
+    // One unlabeled submission with a valid hardware_class must never blackhole aggregates for that hardware_class
+    const unlabeledOnlyHw = buildHardwareIndex([], [unknownLabel], [agg]);
+    expect(unlabeledOnlyHw.resolve("apple-m4-max-64g")).toBe("apple-m4-max-64g");
+    const preservedAggs = filterAggregateRows([agg], {}, unlabeledOnlyHw);
+    expect(preservedAggs).toHaveLength(1);
+    expect(preservedAggs[0]?.hardwareKey).toBe("apple-m4-max-64g");
+    expect(preservedAggs[0]?.hardwareLabel).toBe("Apple M4 Max 64G");
+    const unlabeledRow = submissionToRow(unknownLabel, undefined, unlabeledOnlyHw);
+    expect(unlabeledRow.hardwareKey).toBe("unknown-hardware");
+    expect(unlabeledRow.hardwareLabel).toBe("Unknown Hardware");
+    expect(summarize([], [unlabeledRow]).hardwareCount).toBe(0);
+
+    // Same regression guard for discrete GPU hardware_class (e.g. rtx-4090-24gb)
+    const poisonedRtxSub = submission({
+      id: 204,
+      hardware_class: "rtx-4090-24gb",
+      hardware_label: "Unknown Hardware",
+    });
+    const validRtxAgg = aggregate({ hardware_class: "rtx-4090-24gb", sample_count: 15, contributor_count: 8 });
+    const rtxHw = buildHardwareIndex([], [poisonedRtxSub], [validRtxAgg]);
+    const rtxAggRows = filterAggregateRows([validRtxAgg], {}, rtxHw);
+    expect(rtxAggRows).toHaveLength(1);
+    expect(rtxAggRows[0]?.hardwareKey).toBe("rtx-4090-24gb");
+    expect(rtxAggRows[0]?.hardwareLabel).toBe("RTX 4090 24GB");
 
     const singleFieldHw = buildHardwareIndex([], [unknownClass], []);
     const yRow = submissionToRow(unknownClass, undefined, singleFieldHw);
     expect(isUnknownHardware(yRow.hardwareKey, yRow.hardwareLabel)).toBe(true);
     expect(yRow.hardwareKey).toBe("unknown-hardware");
     expect(summarize([], [yRow]).hardwareCount).toBe(0);
+  });
+
+  it("ignores NaN, Infinity, negative, and out-of-range metrics in summarize()", () => {
+    const hw = buildHardwareIndex([], [], []);
+    const poisoned = {
+      ...officialToRow(
+        official({
+          id: "poisoned",
+          artifact_id: "corrupt-model",
+          model_title: "Corrupt",
+          pass_rate: Number.NaN,
+          speed_tps: Number.NaN,
+          latency_p50_ms: Number.NaN,
+          peak_mem_bytes: Number.NaN,
+          peak_gpu_mem_bytes: Number.POSITIVE_INFINITY,
+        }),
+        hw,
+      ),
+      sampleCount: Number.NaN,
+    };
+    const negative = {
+      ...officialToRow(
+        official({
+          id: "neg",
+          artifact_id: "neg-model",
+          model_title: "Bogus",
+          pass_rate: 1.5,
+          speed_tps: -20,
+          latency_p50_ms: -50,
+          peak_mem_bytes: -5_000_000_000,
+          peak_gpu_mem_bytes: 5_000_000_100,
+        }),
+        hw,
+      ),
+      sampleCount: -3,
+    };
+    const valid = {
+      ...officialToRow(
+        official({
+          id: "good",
+          artifact_id: "good-model",
+          model_title: "Good Model",
+          pass_rate: 0.92,
+          speed_tps: 145,
+          latency_p50_ms: 150,
+          peak_mem_bytes: 4_000_000_000,
+          peak_gpu_mem_bytes: null,
+        }),
+        hw,
+      ),
+      sampleCount: 10,
+    };
+
+    const summary = summarize([poisoned, negative, valid], null);
+    expect(summary.officialCount).toBe(10);
+    expect(summary.totalRuns).toBe(10);
+    expect(summary.bestPass).toMatchObject({ rate: 0.92, label: "Good Model" });
+    expect(summary.bestSpeed).toMatchObject({ tps: 145, label: "Good Model" });
+    expect(summary.bestLatency).toMatchObject({ ms: 150, label: "Good Model" });
+    expect(summary.lowestMemory).toMatchObject({
+      bytes: 4_000_000_000,
+      ram: 4_000_000_000,
+      vram: null,
+      label: "Good Model",
+    });
   });
 });

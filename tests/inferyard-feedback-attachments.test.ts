@@ -262,4 +262,29 @@ describe("feedback attachment magic-byte detection, dimensions & filename saniti
     expect(parseStoredAttachments("not-an-array")).toEqual([]);
     expect(MAX_FEEDBACK_ATTACHMENTS).toBe(3);
   });
+
+  it("extractOwnedAttachmentPaths returns all owned paths beyond cap=3 and despite invalid display metadata", () => {
+    const rawAttachments = [
+      { path: "u1/55/1.png", filename: "1.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
+      { path: "u1/55/2.png", filename: "2.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
+      { path: "u1/55/3.png", filename: "3.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
+      { path: "u1/55/4-extra.png", filename: "4.png", content_type: "image/png", size_bytes: 10, width: 10, height: 10 },
+      { path: "u1/55/5-badmeta.png", filename: "", content_type: "application/octet-stream", size_bytes: 0, width: 0, height: -1 },
+      { path: "u1/55/5-badmeta.png", size_bytes: -5 }, // duplicate
+      { path: "u2/55/foreign.png", size_bytes: 10 },
+      { path: "u1/../u2/escape.png", size_bytes: 10 },
+      { path: "u1/", size_bytes: 10 },
+    ];
+
+    expect(parseStoredAttachments(rawAttachments)).toHaveLength(MAX_FEEDBACK_ATTACHMENTS);
+    expect(extractOwnedAttachmentPaths(rawAttachments, "u1")).toEqual([
+      "u1/55/1.png",
+      "u1/55/2.png",
+      "u1/55/3.png",
+      "u1/55/4-extra.png",
+      "u1/55/5-badmeta.png",
+    ]);
+    expect(extractOwnedAttachmentPaths(rawAttachments, "")).toEqual([]);
+    expect(extractOwnedAttachmentPaths(rawAttachments, "u1/nested")).toEqual([]);
+  });
 });

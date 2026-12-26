@@ -71,7 +71,7 @@ export function buildHardwareIndex(
   }
   for (const row of submissions) {
     if (isUnknownHardware(row.hardware_class, row.hardware_label)) {
-      if (row.hardware_class) {
+      if (row.hardware_class && isUnknownHardware(row.hardware_class)) {
         unknownAlias.set(row.hardware_class, "unknown-hardware");
         unknownAlias.set(normalizeHardwareKey(row.hardware_class), "unknown-hardware");
       }

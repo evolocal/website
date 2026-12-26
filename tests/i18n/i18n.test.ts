@@ -2,7 +2,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { formatFullDate, formatRelativeTime, formatShortDate } from "@/lib/format";
+import {
+  formatDateTime,
+  formatFullDate,
+  formatIsoDate,
+  formatRelativeTime,
+  formatShortDate,
+} from "@/lib/format";
 import { htmlLang, ogLocale, rssLanguage } from "@/lib/i18n/config";
 import { resolveRememberedLocaleRedirect } from "@/lib/i18n/preference";
 import {
@@ -16,7 +22,10 @@ import { readAllBlogPosts } from "@/modules/blog/store";
 import { seedToolsFileSchema } from "@/modules/content/seed-schema";
 import {
   getToolEnOverlay,
+  getToolEnglishSearchFields,
   listToolEnOverlaySlugs,
+  localizeToolDetail,
+  localizeToolListItem,
 } from "@/modules/i18n/catalog";
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -94,6 +103,52 @@ describe("i18n routing & config helpers", () => {
     expect(formatFullDate(base, "zh")).toContain("2026年");
     expect(formatRelativeTime(base, later, "en")).toBe("2h ago");
     expect(formatRelativeTime(base, later, "zh")).toBe("2 小时前");
+
+    const invalid = new Date("not-a-valid-date");
+    expect(formatRelativeTime(invalid, later, "en")).toBe("");
+    expect(formatRelativeTime(invalid, later, "zh")).toBe("");
+    expect(formatRelativeTime(base, invalid, "en")).toContain("2026");
+    expect(formatShortDate(invalid, "en")).toBe("");
+    expect(formatFullDate(invalid, "en")).toBe("");
+    expect(formatDateTime(invalid, "en")).toBe("");
+    expect(formatIsoDate(invalid)).toBe("");
+  });
+
+  it("handles query/hash in detectLocaleFromPathname, collapses repeated /zh prefixes, and guards protocol-relative URLs", () => {
+    expect(detectLocaleFromPathname("/zh?q=1")).toBe("zh");
+    expect(detectLocaleFromPathname("/zh#top")).toBe("zh");
+    expect(detectLocaleFromPathname("/zh/benchmarks?tab=official#top")).toBe("zh");
+    expect(detectLocaleFromPathname("/zh-cn?q=1")).toBe("en");
+
+    expect(stripLocalePrefix("/zh/zh/benchmarks")).toEqual({ locale: "zh", pathname: "/benchmarks" });
+    expect(stripLocalePrefix("/zh/zh")).toEqual({ locale: "zh", pathname: "/" });
+    expect(stripLocalePrefix("/zh//evil.com")).toEqual({ locale: "zh", pathname: "/evil.com" });
+
+    expect(localizePath("/zh/zh/benchmarks?tab=1#top", "en")).toBe("/benchmarks?tab=1#top");
+    expect(localizePath("/zh/zh/benchmarks?tab=1#top", "zh")).toBe("/zh/benchmarks?tab=1#top");
+    expect(localizePath("/zh//evil.com", "en")).toBe("/evil.com");
+    expect(localizePath("//evil.com/path", "zh")).toBe("//evil.com/path");
+    expect(localizePath("//evil.com/path", "en")).toBe("//evil.com/path");
+    expect(localizePath("/\\evil.com/path", "zh")).toBe("/\\evil.com/path");
+  });
+
+  it("ignores Object.prototype keys in i18n catalog overlay lookups", () => {
+    for (const protoKey of ["toString", "constructor", "__proto__", "valueOf", "hasOwnProperty"]) {
+      expect(getToolEnOverlay(protoKey)).toBeNull();
+      const item = { slug: protoKey, tagline: "Real Tagline", license: "MIT" };
+      expect(localizeToolListItem(item, "en")).toEqual(item);
+      const detail = {
+        slug: protoKey,
+        tagline: "Real Tagline",
+        summary: "Real Summary",
+        bestFor: "Testing",
+        highlights: ["H1"],
+        hardwareNote: null,
+        license: "MIT",
+      };
+      expect(localizeToolDetail(detail, "en")).toEqual(detail);
+      expect(getToolEnglishSearchFields(protoKey, "Tool")).toEqual({ searchTitle: "", searchBody: "" });
+    }
   });
 });
 

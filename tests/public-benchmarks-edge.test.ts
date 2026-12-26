@@ -581,6 +581,262 @@ describe("public-benchmarks Edge Function handler", () => {
       errSpy.mockRestore();
     }
   });
+
+  it("advances offset by actual returned page length when Content-Range is missing and db-max-rows < pageSize", async () => {
+    const allRows = Array.from({ length: 15 }, (_, idx) => ({ ...SAMPLE_SUBMISSION, id: 15 - idx }));
+    const offsets: number[] = [];
+    const truncFetch: typeof fetch = (async (input: RequestInfo | URL) => {
+      const u = new URL(String(input));
+      if (u.pathname.endsWith("public_community_aggregates")) {
+        return Response.json([], { status: 200 });
+      }
+      const offset = Number(u.searchParams.get("offset") ?? "0");
+      offsets.push(offset);
+      return Response.json(allRows.slice(offset, offset + 5), { status: 200 });
+    }) as typeof fetch;
+
+    const res = await handlePublicBenchmarksRequest(
+      new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
+      {
+        supabaseUrl: SUPABASE_URL,
+        supabaseAnonKey: SUPABASE_ANON_KEY,
+        fetchImpl: truncFetch,
+        pageSize: 10,
+        rowCap: 100,
+      },
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(PUBLIC_CACHE_CONTROL);
+    const body = (await res.json()) as {
+      submissions: Array<{ id: number }>;
+      submissionTotal: number;
+    };
+    expect(offsets).toEqual([0, 5, 10, 15]);
+    expect(body.submissions.map((r) => r.id)).toEqual(allRows.map((r) => r.id));
+    expect(body.submissionTotal).toBe(15);
+  });
+
+  it("detects concurrent insert drift across offset pages, retries cleanly, and returns a complete deduplicated snapshot", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const dbRows = [4, 3, 2, 1].map((id) => ({ ...SAMPLE_SUBMISSION, id }));
+      let subCalls = 0;
+      const driftFetch: typeof fetch = (async (input: RequestInfo | URL) => {
+        const u = new URL(String(input));
+        if (u.pathname.endsWith("public_community_aggregates")) {
+          return Response.json([], { status: 200, headers: { "Content-Range": "*/0" } });
+        }
+        subCalls += 1;
+        if (subCalls === 2) {
+          dbRows.unshift({ ...SAMPLE_SUBMISSION, id: 5 });
+        }
+        const offset = Number(u.searchParams.get("offset") ?? "0");
+        const limit = Number(u.searchParams.get("limit") ?? "2");
+        const slice = dbRows.slice(offset, offset + limit);
+        const end = slice.length > 0 ? offset + slice.length - 1 : 0;
+        const range = slice.length > 0 ? `${offset}-${end}/${dbRows.length}` : `*/${dbRows.length}`;
+        return Response.json(slice, { status: 200, headers: { "Content-Range": range } });
+      }) as typeof fetch;
+
+      const res = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          headers: { "x-request-id": "pb-drift-retry" },
+        }),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          fetchImpl: driftFetch,
+          pageSize: 2,
+          rowCap: 10,
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe(PUBLIC_CACHE_CONTROL);
+      const body = (await res.json()) as {
+        submissions: Array<{ id: number }>;
+        submissionTotal: number;
+      };
+      expect(body.submissions.map((r) => r.id)).toEqual([5, 4, 3, 2, 1]);
+      expect(body.submissionTotal).toBe(5);
+      expect(subCalls).toBe(5);
+
+      const warns = warnSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(
+        warns.some(
+          (w) =>
+            w.event === "public_benchmarks_pagination_retry" &&
+            w.view === "public_benchmark_submissions" &&
+            w.attempt === 1 &&
+            w.request_id === "pb-drift-retry",
+        ),
+      ).toBe(true);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("detects duplicate-row drift without Content-Range and distinguishes agent-interaction aggregates by context_tier", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const agg128 = {
+        ...SAMPLE_AGGREGATE,
+        suite: "agent-interaction",
+        agent_id: "codex",
+        median_agent_metrics: { context_tier: 128000 },
+      };
+      const agg200 = {
+        ...SAMPLE_AGGREGATE,
+        suite: "agent-interaction",
+        agent_id: "codex",
+        median_agent_metrics: { context_tier: 200000 },
+      };
+      const dbSubs = [4, 3, 2, 1].map((id) => ({ ...SAMPLE_SUBMISSION, id }));
+      let subCalls = 0;
+
+      const noRangeDriftFetch: typeof fetch = (async (input: RequestInfo | URL) => {
+        const u = new URL(String(input));
+        const offset = Number(u.searchParams.get("offset") ?? "0");
+        const limit = Number(u.searchParams.get("limit") ?? "2");
+        if (u.pathname.endsWith("public_community_aggregates")) {
+          const aggs = [agg128, agg200];
+          return Response.json(aggs.slice(offset, offset + limit), { status: 200 });
+        }
+        subCalls += 1;
+        if (subCalls === 2) {
+          dbSubs.unshift({ ...SAMPLE_SUBMISSION, id: 5 });
+        }
+        return Response.json(dbSubs.slice(offset, offset + limit), { status: 200 });
+      }) as typeof fetch;
+
+      const res = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          fetchImpl: noRangeDriftFetch,
+          pageSize: 2,
+          rowCap: 10,
+        },
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        aggregates: unknown[];
+        submissions: Array<{ id: number }>;
+        aggregateTotal: number;
+        submissionTotal: number;
+      };
+      expect(body.aggregates).toHaveLength(2);
+      expect(body.aggregateTotal).toBe(2);
+      expect(body.submissions.map((r) => r.id)).toEqual([5, 4, 3, 2, 1]);
+      expect(body.submissionTotal).toBe(5);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("fails with 503 no-store instead of caching truncated or persistently drifting snapshots", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // 1. Persistent concurrent insert drift across both attempts
+      let nextId = 10;
+      const persistentRows = [4, 3, 2, 1].map((id) => ({ ...SAMPLE_SUBMISSION, id }));
+      const persistentDriftFetch: typeof fetch = (async (input: RequestInfo | URL) => {
+        const u = new URL(String(input));
+        if (u.pathname.endsWith("public_community_aggregates")) {
+          return Response.json([], { status: 200, headers: { "Content-Range": "*/0" } });
+        }
+        const offset = Number(u.searchParams.get("offset") ?? "0");
+        const limit = Number(u.searchParams.get("limit") ?? "2");
+        if (offset > 0) {
+          persistentRows.unshift({ ...SAMPLE_SUBMISSION, id: nextId++ });
+        }
+        const slice = persistentRows.slice(offset, offset + limit);
+        const end = slice.length > 0 ? offset + slice.length - 1 : 0;
+        return Response.json(slice, {
+          status: 200,
+          headers: { "Content-Range": `${offset}-${end}/${persistentRows.length}` },
+        });
+      }) as typeof fetch;
+
+      const driftRes = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          headers: { "x-request-id": "pb-persist-drift" },
+        }),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          fetchImpl: persistentDriftFetch,
+          pageSize: 2,
+          rowCap: 10,
+        },
+      );
+      expect(driftRes.status).toBe(503);
+      expect(driftRes.headers.get("Cache-Control")).toBe("no-store");
+      expect(driftRes.headers.get("X-Request-Id")).toBe("pb-persist-drift");
+      expect(await driftRes.json()).toEqual({ error: "snapshot_inconsistent" });
+
+      // 2. Premature EOF truncation (Content-Range claims 10 rows, page 2 returns [])
+      const prematureEofFetch: typeof fetch = (async (input: RequestInfo | URL) => {
+        const u = new URL(String(input));
+        if (u.pathname.endsWith("public_community_aggregates")) {
+          return Response.json([], { status: 200, headers: { "Content-Range": "*/0" } });
+        }
+        const offset = Number(u.searchParams.get("offset") ?? "0");
+        if (offset === 0) {
+          return Response.json(
+            [
+              { ...SAMPLE_SUBMISSION, id: 2 },
+              { ...SAMPLE_SUBMISSION, id: 1 },
+            ],
+            { status: 200, headers: { "Content-Range": "0-1/10" } },
+          );
+        }
+        return Response.json([], { status: 200, headers: { "Content-Range": "*/10" } });
+      }) as typeof fetch;
+
+      const eofRes = await handlePublicBenchmarksRequest(
+        new Request("https://supabase.example.test/functions/v1/public-benchmarks", {
+          method: "HEAD",
+          headers: { "x-request-id": "pb-premature-eof" },
+        }),
+        {
+          supabaseUrl: SUPABASE_URL,
+          supabaseAnonKey: SUPABASE_ANON_KEY,
+          fetchImpl: prematureEofFetch,
+          pageSize: 2,
+          rowCap: 10,
+        },
+      );
+      expect(eofRes.status).toBe(503);
+      expect(eofRes.headers.get("Cache-Control")).toBe("no-store");
+      expect(eofRes.headers.get("X-Request-Id")).toBe("pb-premature-eof");
+      expect(await eofRes.text()).toBe("");
+
+      const errEvents = errSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(
+        errEvents.some(
+          (e) =>
+            e.event === "public_benchmarks_snapshot_inconsistent" &&
+            e.request_id === "pb-persist-drift",
+        ),
+      ).toBe(true);
+      expect(
+        errEvents.some(
+          (e) =>
+            e.event === "public_benchmarks_snapshot_inconsistent" &&
+            e.request_id === "pb-premature-eof" &&
+            String(e.reason).startsWith("premature_eof:"),
+        ),
+      ).toBe(true);
+    } finally {
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+    }
+  });
 });
 
 describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fallback", () => {

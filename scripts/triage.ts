@@ -12,10 +12,11 @@ async function main() {
   }
 
   const startedAt = Date.now();
-  const locked = await withIngestLock(() =>
+  const locked = await withIngestLock((signal) =>
     runTriage(getDatabase(), {
       config,
       githubToken: process.env.GITHUB_TOKEN ?? null,
+      signal,
     }),
   );
   if (!locked.acquired) {

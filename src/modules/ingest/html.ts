@@ -80,9 +80,12 @@ const NAMED_CHAR_REFS: Record<string, string> = {
 };
 
 const CHAR_REF_RE = /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g;
-const HAS_HTML_TAG_RE = /<[a-z!/][^>]*>/i;
 
 const IGNORED_RAW_TAGS = new Set(["script", "style", "noscript"]);
+
+const KNOWN_HTML_TAGS = new Set(
+  "a abbr acronym address applet area article aside audio b base basefont bdi bdo bgsound big blink blockquote body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog dir div dl dt em embed fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe image img input ins isindex kbd keygen label legend li link listing main map mark marquee math menu menuitem meta meter multicol nav nextid nobr noembed noframes noscript object ol optgroup option output p param picture plaintext pre progress q rb rp rt rtc ruby s samp script search section select slot small source spacer span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr xmp".split(" "),
+);
 
 const BLOCK_TAGS = new Set([
   "p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -100,6 +103,7 @@ interface ScannedTag {
   name: string;
   closing: boolean;
   selfClosing: boolean;
+  hasAttrs: boolean;
   attrs: Record<string, string>;
   end: number;
 }
@@ -133,26 +137,74 @@ export function decodeHtmlEntities(input: string): string {
   });
 }
 
-function findClosingRawTag(html: string, lowerTag: string, from: number): { contentEnd: number; afterEnd: number } {
+function hasHtmlTag(html: string): boolean {
+  const lastGt = html.lastIndexOf(">");
+  if (lastGt === -1) return false;
+  let pos = 0;
+  while (pos < lastGt) {
+    const lt = html.indexOf("<", pos);
+    if (lt === -1 || lt >= lastGt) return false;
+    const next = html.charCodeAt(lt + 1);
+    if (isAsciiLetter(next) || next === 0x21 || next === 0x2f || next === 0x3f) {
+      return true;
+    }
+    pos = lt + 1;
+  }
+  return false;
+}
+
+function findClosingRawTag(
+  html: string,
+  lowerTag: string,
+  from: number,
+): { found: boolean; contentEnd: number; afterEnd: number } {
   const len = html.length;
   const tagLen = lowerTag.length;
   let pos = from;
 
   while (pos < len) {
     const idx = html.indexOf("</", pos);
-    if (idx === -1) return { contentEnd: len, afterEnd: len };
+    if (idx === -1) return { found: false, contentEnd: len, afterEnd: len };
     const nameEnd = idx + 2 + tagLen;
     if (nameEnd <= len && html.slice(idx + 2, nameEnd).toLowerCase() === lowerTag) {
       let cursor = nameEnd;
       while (cursor < len && isWs(html.charCodeAt(cursor))) cursor += 1;
       if (cursor < len && html[cursor] === ">") {
-        return { contentEnd: idx, afterEnd: cursor + 1 };
+        return { found: true, contentEnd: idx, afterEnd: cursor + 1 };
       }
     }
     pos = idx + 2;
   }
 
-  return { contentEnd: len, afterEnd: len };
+  return { found: false, contentEnd: len, afterEnd: len };
+}
+
+function scanUnquotedAttrEnd(html: string, start: number): number {
+  let pos = start;
+  while (pos < html.length) {
+    const c = html.charCodeAt(pos);
+    if (isWs(c) || c === 0x3e || (c === 0x2f && html[pos + 1] === ">")) break;
+    pos += 1;
+  }
+  return pos;
+}
+
+function isUnclosedAttrQuote(html: string, valStart: number, valEnd: number): boolean {
+  if (valEnd === -1) return true;
+  let gtPos = -1;
+  let ltPos = -1;
+  for (let i = valStart; i < valEnd; i += 1) {
+    const c = html.charCodeAt(i);
+    if (c === 0x3e && gtPos === -1) gtPos = i;
+    else if (c === 0x3c && ltPos === -1) ltPos = i;
+    if (gtPos !== -1 && ltPos !== -1) break;
+  }
+  if (gtPos !== -1 && (ltPos === -1 || gtPos < ltPos)) {
+    for (let i = gtPos + 1; i + 1 < valEnd; i += 1) {
+      if (html.charCodeAt(i) === 0x3c && html.charCodeAt(i + 1) === 0x2f) return true;
+    }
+  }
+  return false;
 }
 
 function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedTag | null {
@@ -160,32 +212,34 @@ function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedT
   let pos = start + 1;
   if (pos >= len) return null;
 
-  let closing = false;
-  if (html[pos] === "/") {
-    closing = true;
-    pos += 1;
-  }
+  const closing = html[pos] === "/";
+  if (closing) pos += 1;
 
   if (pos >= len || !isAsciiLetter(html.charCodeAt(pos))) return null;
   const nameStart = pos;
   while (pos < len && isTagNameChar(html.charCodeAt(pos))) pos += 1;
   const name = html.slice(nameStart, pos).toLowerCase();
 
+  if (!closing && (name === "http:" || name === "https:") && html.startsWith("//", pos)) return null;
+  if (pos < len) {
+    const afterName = html.charCodeAt(pos);
+    if (!isWs(afterName) && afterName !== 0x3e && (closing || afterName !== 0x2f)) return null;
+  }
+
   const attrs: Record<string, string> = {};
   let selfClosing = false;
+  let hasAttrs = false;
 
   while (pos < len) {
     while (pos < len && isWs(html.charCodeAt(pos))) pos += 1;
     if (pos >= len) break;
 
     const ch = html[pos]!;
-    if (ch === ">") {
-      return { name, closing, selfClosing, attrs, end: pos + 1 };
-    }
+    if (ch === ">") return { name, closing, selfClosing, hasAttrs, attrs, end: pos + 1 };
     if (ch === "/") {
       if (html[pos + 1] === ">") {
         selfClosing = true;
-        return { name, closing, selfClosing, attrs, end: pos + 2 };
+        return { name, closing, selfClosing, hasAttrs, attrs, end: pos + 2 };
       }
       pos += 1;
       continue;
@@ -201,6 +255,7 @@ function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedT
       pos += 1;
       continue;
     }
+    hasAttrs = true;
     const attrName = parseAttrs ? html.slice(attrStart, pos).toLowerCase() : "";
 
     while (pos < len && isWs(html.charCodeAt(pos))) pos += 1;
@@ -213,20 +268,16 @@ function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedT
         pos += 1;
         const valStart = pos;
         const valEnd = html.indexOf(q, pos);
-        if (valEnd === -1) {
-          if (parseAttrs) attrVal = html.slice(valStart);
-          pos = len;
+        if (isUnclosedAttrQuote(html, valStart, valEnd)) {
+          pos = scanUnquotedAttrEnd(html, pos);
+          if (parseAttrs) attrVal = html.slice(valStart, pos);
         } else {
           if (parseAttrs) attrVal = html.slice(valStart, valEnd);
           pos = valEnd + 1;
         }
       } else {
         const valStart = pos;
-        while (pos < len) {
-          const c = html.charCodeAt(pos);
-          if (isWs(c) || c === 0x3e || (c === 0x2f && html[pos + 1] === ">")) break;
-          pos += 1;
-        }
+        pos = scanUnquotedAttrEnd(html, pos);
         if (parseAttrs) attrVal = html.slice(valStart, pos);
       }
     }
@@ -236,7 +287,7 @@ function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedT
     }
   }
 
-  return { name, closing, selfClosing, attrs, end: len };
+  return { name, closing, selfClosing, hasAttrs, attrs, end: len };
 }
 
 function skipSpecialMarkup(html: string, pos: number): number {
@@ -252,13 +303,58 @@ function skipSpecialMarkup(html: string, pos: number): number {
   return end === -1 ? html.length : end + 1;
 }
 
+export function extractHtmlTagAttrs(html: string, tagName: string): Array<Record<string, string>> {
+  const target = tagName.toLowerCase();
+  const len = html.length;
+  const results: Array<Record<string, string>> = [];
+  const missingClosingRawTags = new Set<string>();
+  let pos = 0;
+
+  while (pos < len) {
+    const lt = html.indexOf("<", pos);
+    if (lt === -1) break;
+
+    const next = html[lt + 1];
+    if (next === "!" || next === "?") {
+      pos = skipSpecialMarkup(html, lt);
+      continue;
+    }
+
+    const tag = scanHtmlTag(html, lt, true);
+    if (!tag) {
+      pos = lt + 1;
+      continue;
+    }
+
+    pos = tag.end;
+    if (!tag.closing && !tag.selfClosing && IGNORED_RAW_TAGS.has(tag.name)) {
+      if (!missingClosingRawTags.has(tag.name)) {
+        const closing = findClosingRawTag(html, tag.name, pos);
+        if (closing.found) {
+          pos = closing.afterEnd;
+        } else {
+          missingClosingRawTags.add(tag.name);
+        }
+      }
+      continue;
+    }
+
+    if (!tag.closing && tag.name === target) {
+      results.push(tag.attrs);
+    }
+  }
+
+  return results;
+}
+
 export function htmlToText(html: string): string {
   if (!html) return "";
-  if (!HAS_HTML_TAG_RE.test(html)) {
+  if (!hasHtmlTag(html)) {
     return decodeHtmlEntities(html).replace(/\s+/g, " ").trim();
   }
 
   const len = html.length;
+  const missingClosingRawTags = new Set<string>();
   let out = "";
   let pos = 0;
 
@@ -286,12 +382,33 @@ export function htmlToText(html: string): string {
       continue;
     }
 
-    pos = tag.end;
-    if (!tag.closing && !tag.selfClosing && IGNORED_RAW_TAGS.has(tag.name)) {
-      pos = findClosingRawTag(html, tag.name, pos).afterEnd;
+    const isKnownHtml =
+      KNOWN_HTML_TAGS.has(tag.name) ||
+      tag.hasAttrs ||
+      tag.selfClosing ||
+      tag.name.includes("-") ||
+      tag.name.includes(":");
+    if (!isKnownHtml) {
+      out += decodeHtmlEntities(html.slice(lt, tag.end));
+      pos = tag.end;
       continue;
     }
 
+    if (!tag.closing && !tag.selfClosing && IGNORED_RAW_TAGS.has(tag.name)) {
+      if (!missingClosingRawTags.has(tag.name)) {
+        const closing = findClosingRawTag(html, tag.name, tag.end);
+        if (closing.found) {
+          pos = closing.afterEnd;
+          continue;
+        }
+        missingClosingRawTags.add(tag.name);
+      }
+      out += decodeHtmlEntities(html.slice(lt, tag.end));
+      pos = tag.end;
+      continue;
+    }
+
+    pos = tag.end;
     if (BLOCK_TAGS.has(tag.name)) {
       out += "\n";
     }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { decodeHtmlEntities, extractHtmlPageExcerpt, htmlToText } from "@/modules/ingest/html";
 import { htmlToText as normalizeHtmlToText, titleKeyFor } from "@/modules/ingest/normalize";
+import { scoreEntry } from "@/modules/ingest/score";
 import { fetchSupplementExcerpt } from "@/modules/ingest/triage-excerpt";
 
 describe("ingest/html decodeHtmlEntities", () => {
@@ -56,6 +57,63 @@ describe("ingest/html htmlToText", () => {
     `;
     expect(htmlToText(html)).toBe("Title — 1 First link line Secondjoined");
   });
+
+  it("preserves unclosed raw tags, non-HTML generic brackets, Markdown autolinks, and unclosed attribute quotes", () => {
+    expect(htmlToText("Preventing <script> XSS in Open WebUI local chat")).toBe(
+      "Preventing <script> XSS in Open WebUI local chat",
+    );
+    expect(htmlToText("<script> handling fix in Ollama WebUI")).toBe("<script> handling fix in Ollama WebUI");
+    expect(htmlToText("Fix `<script>` escaping in chat UI\n\n- Added CUDA 12.8 support")).toBe(
+      "Fix `<script>` escaping in chat UI - Added CUDA 12.8 support",
+    );
+    expect(htmlToText("Why C++ <vector> and std::pair<int, double> matter for llama.cpp")).toBe(
+      "Why C++ <vector> and std::pair<int, double> matter for llama.cpp",
+    );
+    expect(htmlToText("Benchmark repo: <https://github.com/ggml-org/llama.cpp> — 120 tok/s")).toBe(
+      "Benchmark repo: <https://github.com/ggml-org/llama.cpp> — 120 tok/s",
+    );
+    expect(htmlToText("Local API: <http://127.0.0.1:8080/v1>")).toBe("Local API: <http://127.0.0.1:8080/v1>");
+    expect(
+      htmlToText('<p>Intro <a title="unclosed>middle</p><p>Important second paragraph about llama.cpp</p>'),
+    ).toBe("Intro middle Important second paragraph about llama.cpp");
+    expect(
+      htmlToText('<p>Intro <a title="unclosed>middle</p><p>He said "important" to llama.cpp</p>'),
+    ).toBe('Intro middle He said "important" to llama.cpp');
+
+    const title = htmlToText("Preventing <script> XSS in llama.cpp server WebUI");
+    const scored = scoreEntry(
+      { title, excerpt: "Security advisory" },
+      {
+        id: 1,
+        name: "Sec",
+        type: "rss",
+        url: "https://example.com/rss",
+        query: null,
+        homeUrl: null,
+        trust: "editorial",
+        autoApprove: false,
+        enabled: true,
+        minScore: 0,
+        note: null,
+        lastFetchedAt: null,
+        lastStatus: null,
+        lastError: null,
+        lastItemCount: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    );
+    expect(scored.relevant).toBe(true);
+  });
+
+  it("handles pathological unclosed tags in linear time without ReDoS", () => {
+    const start = performance.now();
+    expect(htmlToText("<a ".repeat(60_000)).length).toBeGreaterThan(0);
+    expect(htmlToText("<script ".repeat(20_000) + ">").length).toBeGreaterThan(0);
+    expect(htmlToText("<script>".repeat(30_000)).length).toBeGreaterThan(0);
+    expect(extractHtmlPageExcerpt("<p ".repeat(60_000)).paragraphs).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
 });
 
 describe("ingest/html extractHtmlPageExcerpt & triage-excerpt", () => {
@@ -103,5 +161,30 @@ describe("ingest/html extractHtmlPageExcerpt & triage-excerpt", () => {
     expect(result).toBe(
       "OpenGraph & Summary Paragraph text that exceeds fifty characters to verify excerpt extraction works smoothly.",
     );
+  });
+
+  it("accepts uppercase Content-Type headers and decodes non-UTF-8 HTML responses", async () => {
+    const upperFetch: typeof fetch = async () =>
+      new Response(
+        '<html><head><title>Local LLM Guide</title><meta name="description" content="Complete guide to running llama.cpp locally."></head><body><p>Running quantized GGUF models on unified memory gives high throughput without cloud GPUs.</p></body></html>',
+        { status: 200, headers: { "Content-Type": "TEXT/HTML; charset=UTF-8" } },
+      );
+
+    const upperResult = await fetchSupplementExcerpt("https://example.com/upper", { fetchImpl: upperFetch });
+    expect(upperResult).toContain("Complete guide to running llama.cpp locally.");
+
+    const latin1Html = Buffer.from(
+      '<html><head><title>Caf\xe9 AI</title><meta name="description" content="R\xe9sum\xe9 of \xdcber llama.cpp benchmarks."></head><body><p>Detailed local GGUF \xe9valuation across Apple Silicon unified memory bandwidth and throughput.</p></body></html>',
+      "latin1",
+    );
+    const latin1Fetch: typeof fetch = async () =>
+      new Response(latin1Html, {
+        status: 200,
+        headers: { "Content-Type": "TEXT/HTML; charset=iso-8859-1" },
+      });
+
+    const latin1Result = await fetchSupplementExcerpt("https://example.com/latin1", { fetchImpl: latin1Fetch });
+    expect(latin1Result).toContain("Résumé of Über llama.cpp benchmarks.");
+    expect(latin1Result).not.toContain("\uFFFD");
   });
 });

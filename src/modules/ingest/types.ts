@@ -14,6 +14,12 @@ export interface RawEntry {
 
 export type SourceRow = typeof sources.$inferSelect;
 
+export interface AdapterContext {
+  now: Date;
+  lookbackDays: number;
+  signal?: AbortSignal;
+}
+
 export interface IngestError {
   source: string;
   message: string;

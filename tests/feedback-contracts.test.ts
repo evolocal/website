@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+  communitySubmissionInputSchema,
+} from "@/modules/community/contracts";
+import {
   FEEDBACK_ATTACHMENTS_BUCKET,
   FEEDBACK_DESCRIPTION_MAX_LEN,
   FEEDBACK_HARDWARE_LABEL_MAX_LEN,
@@ -276,6 +280,81 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
         attachments_count: 2,
       }).attachments_count,
     ).toBe(2);
+
+    expect(
+      feedbackSubmitResultSchema.safeParse({
+        outcome: "created",
+        ticket_id: 42,
+        status: "open",
+        workspace_url: "/me#feedback-42",
+      }).success,
+    ).toBe(true);
+
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "JAVASCRIPT:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox(1)",
+      "//evil.com/me",
+      "/\\evil.com/me",
+      "/me\u0000#feedback-42",
+      " https://evolocal.ai/me",
+      "not-a-url",
+    ]) {
+      expect(
+        feedbackSubmitResultSchema.safeParse({
+          outcome: "created",
+          ticket_id: 42,
+          status: "open",
+          workspace_url: badUrl,
+        }).success,
+        badUrl,
+      ).toBe(false);
+    }
+
+    const baseSubmission = {
+      schema_version: COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+      source_manifest_sha256: "a".repeat(64),
+      artifact_id: "qwen3-8b-q4",
+      engine: "llama-cpp",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off" as const,
+      speed_metric: "decode_tps" as const,
+      speed_tps: 42.5,
+      passed: 80,
+      total: 100,
+      pass_rate: 0.8,
+      peak_mem_bytes: 4_000_000_000,
+      hardware_label: "Apple M4 Max 64GB",
+      hardware_class: "apple-m4-max-64gb",
+    };
+    expect(communitySubmissionInputSchema.safeParse(baseSubmission).success).toBe(true);
+    for (const field of [
+      "artifact_id",
+      "model_source_ref",
+      "model_title",
+      "model_quantization",
+      "model_publisher",
+      "hardware_label",
+      "note",
+    ] as const) {
+      expect(
+        communitySubmissionInputSchema.safeParse({
+          ...baseSubmission,
+          [field]: `bad\u0000${field}`,
+        }).success,
+        field,
+      ).toBe(false);
+    }
+    expect(
+      communitySubmissionInputSchema.safeParse({
+        ...baseSubmission,
+        bundle_version: "3.1.\u0000",
+      }).success,
+    ).toBe(false);
 
     const baseRow = {
       id: 42,

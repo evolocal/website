@@ -55,7 +55,11 @@ export function scoreEntry(
 
   let score = 0;
   if (relevant) {
-    const popularity = Math.min(HN_POINT_BONUS_CAP, Math.floor((entry.extraPoints ?? 0) / 25));
+    const extraPoints =
+      typeof entry.extraPoints === "number" && Number.isFinite(entry.extraPoints)
+        ? Math.max(0, entry.extraPoints)
+        : 0;
+    const popularity = Math.min(HN_POINT_BONUS_CAP, Math.floor(extraPoints / 25));
     score = lexiconScore + sourceBonus(source) + popularity;
   }
 

@@ -35,7 +35,7 @@ export function assertSessionPoolerConnectionString(connectionString: string): v
 }
 
 export async function withIngestLock<T>(
-  work: () => Promise<T>,
+  work: (signal: AbortSignal) => Promise<T>,
   connectionString = process.env.DATABASE_URL,
 ): Promise<IngestLockResult<T>> {
   const current = state();
@@ -52,8 +52,39 @@ export async function withIngestLock<T>(
     statement_timeout: LOCK_STATEMENT_TIMEOUT_MS,
     keepAlive: true,
   });
+
+  const controller = new AbortController();
+  const monitor: { closing: boolean; lostError: Error | null } = {
+    closing: false,
+    lostError: null,
+  };
+  let rejectLockLost: ((error: Error) => void) | null = null;
+  const lockLostPromise = new Promise<never>((_resolve, reject) => {
+    rejectLockLost = reject;
+  });
+  lockLostPromise.catch(() => {});
+
+  const markLockLost = (error: Error) => {
+    if (monitor.closing || monitor.lostError) return;
+    monitor.lostError = error;
+    controller.abort(error);
+    rejectLockLost?.(error);
+  };
+
   client.on("error", (error) => {
     logger.error("ingest_lock_client_error", { error: serializeError(error) });
+    const detail = error instanceof Error ? error.message : String(error);
+    markLockLost(
+      new Error(`Ingest advisory lock lost due to Postgres client error: ${detail}`, {
+        cause: error,
+      }),
+    );
+  });
+
+  client.on("end", () => {
+    if (monitor.closing || monitor.lostError) return;
+    logger.error("ingest_lock_client_ended", { lock_key: INGEST_ADVISORY_LOCK_KEY });
+    markLockLost(new Error("Ingest advisory lock lost because Postgres client connection ended unexpectedly"));
   });
 
   let dbLocked = false;
@@ -62,21 +93,96 @@ export async function withIngestLock<T>(
     const { rows } = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_lock($1) AS locked", [
       INGEST_ADVISORY_LOCK_KEY,
     ]);
-    if (!rows[0]?.locked) return { acquired: false };
+    if (!rows[0]?.locked) {
+      monitor.closing = true;
+      return { acquired: false };
+    }
     dbLocked = true;
-    const value = await work();
+    if (monitor.lostError) throw monitor.lostError;
+
+    const workPromise = Promise.resolve().then(() => work(controller.signal));
+    workPromise.catch(() => {});
+
+    let value: T;
+    try {
+      value = await Promise.race([lockLostPromise, workPromise]);
+    } catch (error) {
+      if (monitor.lostError) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 100);
+          timer.unref?.();
+          workPromise.then(
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+            () => {
+              clearTimeout(timer);
+              resolve();
+            },
+          );
+        });
+      }
+      throw error;
+    }
+    if (monitor.lostError) throw monitor.lostError;
+
+    dbLocked = false;
+    let unlocked = false;
+    try {
+      const unlockResult = await client.query<{ unlocked: boolean }>(
+        "SELECT pg_advisory_unlock($1) AS unlocked",
+        [INGEST_ADVISORY_LOCK_KEY],
+      );
+      unlocked = unlockResult.rows[0]?.unlocked === true;
+    } catch (error) {
+      logger.error("ingest_lock_unlock_failed", {
+        lock_key: INGEST_ADVISORY_LOCK_KEY,
+        error: serializeError(error),
+      });
+      const detail = error instanceof Error ? error.message : String(error);
+      const unlockError = new Error(`Ingest advisory lock unlock failed: ${detail}`, { cause: error });
+      controller.abort(unlockError);
+      throw unlockError;
+    }
+
+    if (!unlocked) {
+      const unlockError = new Error("Ingest advisory lock was no longer held on unlock");
+      logger.error("ingest_lock_unlock_failed", {
+        lock_key: INGEST_ADVISORY_LOCK_KEY,
+        unlocked: false,
+        error: serializeError(unlockError),
+      });
+      controller.abort(unlockError);
+      throw unlockError;
+    }
+
+    if (monitor.lostError) throw monitor.lostError;
+    monitor.closing = true;
     return { acquired: true, value };
   } finally {
     try {
-      if (dbLocked) {
-        await client.query("SELECT pg_advisory_unlock($1)", [INGEST_ADVISORY_LOCK_KEY]).catch((error) => {
-          logger.error("ingest_lock_unlock_failed", {
-            lock_key: INGEST_ADVISORY_LOCK_KEY,
-            error: serializeError(error),
+      if (dbLocked && !monitor.lostError) {
+        await client
+          .query<{ unlocked: boolean }>("SELECT pg_advisory_unlock($1) AS unlocked", [INGEST_ADVISORY_LOCK_KEY])
+          .then((res) => {
+            if (res.rows[0]?.unlocked !== true) {
+              logger.error("ingest_lock_unlock_failed", {
+                lock_key: INGEST_ADVISORY_LOCK_KEY,
+                unlocked: res.rows[0]?.unlocked ?? null,
+                error: serializeError(new Error("Ingest advisory lock was no longer held on unlock")),
+              });
+            }
+          })
+          .catch((error) => {
+            logger.error("ingest_lock_unlock_failed", {
+              lock_key: INGEST_ADVISORY_LOCK_KEY,
+              error: serializeError(error),
+            });
           });
-        });
       }
     } finally {
+      monitor.closing = true;
       await client.end().catch((error) => {
         logger.warn("ingest_lock_client_end_failed", { error: serializeError(error) });
       });

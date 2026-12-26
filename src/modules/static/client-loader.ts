@@ -4,45 +4,101 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 import type { StaticBlogPayload, StaticFeedPayload, StaticToolsPayload } from "./types";
 
+const STATIC_FETCH_TIMEOUT_MS = 15_000;
+
 let toolsPromise: Promise<StaticToolsPayload> | null = null;
-const blogPromises: Partial<Record<Locale, Promise<StaticBlogPayload>>> = {};
+const blogPromises = new Map<Locale, Promise<StaticBlogPayload>>();
 let feedPromise: Promise<StaticFeedPayload> | null = null;
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Failed to load static data: ${url} (${response.status})`);
-  return (await response.json()) as T;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStaticToolsPayload(value: unknown): value is StaticToolsPayload {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.tools) &&
+    (value.facets === undefined || isRecord(value.facets))
+  );
+}
+
+function isStaticBlogPayload(value: unknown): value is StaticBlogPayload {
+  return isRecord(value) && Array.isArray(value.posts);
+}
+
+function isStaticFeedPayload(value: unknown): value is StaticFeedPayload {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    (value.facets === undefined || isRecord(value.facets))
+  );
+}
+
+async function fetchJson<T>(
+  url: string,
+  validate: (value: unknown) => value is T,
+  timeoutMs = STATIC_FETCH_TIMEOUT_MS,
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Failed to load static data: ${url} (${response.status})`);
+    const data: unknown = await response.json();
+    if (!validate(data)) throw new Error(`Invalid static data payload: ${url}`);
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function resetStaticLoaderCacheForTests(): void {
+  toolsPromise = null;
+  blogPromises.clear();
+  feedPromise = null;
 }
 
 export function loadStaticTools(): Promise<StaticToolsPayload> {
-  toolsPromise ??= fetchJson<StaticToolsPayload>("/data/tools.json").catch((error) => {
-    toolsPromise = null;
-    throw error;
-  });
+  if (!toolsPromise) {
+    const pending = fetchJson("/data/tools.json", isStaticToolsPayload).catch((error) => {
+      if (toolsPromise === pending) toolsPromise = null;
+      throw error;
+    });
+    toolsPromise = pending;
+  }
   return toolsPromise;
 }
 
 export function loadStaticBlog(locale: Locale = DEFAULT_LOCALE): Promise<StaticBlogPayload> {
-  const url = locale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
-  blogPromises[locale] ??= fetchJson<StaticBlogPayload>(url).catch((error) => {
-    delete blogPromises[locale];
+  const normalizedLocale: Locale = locale === "zh" ? "zh" : "en";
+  const cached = blogPromises.get(normalizedLocale);
+  if (cached) return cached;
+  const url = normalizedLocale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
+  const pending = fetchJson(url, isStaticBlogPayload).catch((error) => {
+    if (blogPromises.get(normalizedLocale) === pending) {
+      blogPromises.delete(normalizedLocale);
+    }
     throw error;
   });
-  return blogPromises[locale]!;
+  blogPromises.set(normalizedLocale, pending);
+  return pending;
 }
 
 export function loadStaticFeed(): Promise<StaticFeedPayload> {
-  feedPromise ??= fetchJson<StaticFeedPayload>("/data/feed.json").catch((error) => {
-    feedPromise = null;
-    throw error;
-  });
+  if (!feedPromise) {
+    const pending = fetchJson("/data/feed.json", isStaticFeedPayload).catch((error) => {
+      if (feedPromise === pending) feedPromise = null;
+      throw error;
+    });
+    feedPromise = pending;
+  }
   return feedPromise;
 }
 
 export function searchParamsToRecord(params: URLSearchParams): Record<string, string | undefined> {
-  const record: Record<string, string | undefined> = {};
+  const record: Record<string, string | undefined> = Object.create(null);
   params.forEach((value, key) => {
-    if (record[key] === undefined) record[key] = value;
+    if (!Object.hasOwn(record, key)) record[key] = value;
   });
   return record;
 }

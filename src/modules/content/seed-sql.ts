@@ -1,7 +1,17 @@
 import type { LoadedSeedBundle, SeedOptions } from "./seed-runner";
 
+function containsNul(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("\u0000");
+  if (Array.isArray(value)) return value.some(containsNul);
+  if (value && typeof value === "object") return Object.values(value).some(containsNul);
+  return false;
+}
+
 function pgText(value: string | null | undefined): string {
   if (value === null || value === undefined) return "NULL";
+  if (value.includes("\u0000")) {
+    throw new Error("SQL 文本字段包含非法 NUL (\\u0000) 字节");
+  }
   // 使用标准单引号转义，并用 E'' 仅在包含换行或反斜杠时保证可移植与清晰可读。
   if (/[\r\n\\]/.test(value)) {
     const escaped = value
@@ -19,11 +29,19 @@ function pgBool(value: boolean | undefined, fallback = false): string {
 }
 
 function pgInt(value: number | null | undefined): string {
-  return value === null || value === undefined ? "NULL" : String(Math.trunc(value));
+  if (value === null || value === undefined) return "NULL";
+  if (!Number.isSafeInteger(value)) {
+    throw new Error(`SQL 整数字段非法: ${String(value)}`);
+  }
+  return String(value);
 }
 
 function pgJsonb(value: unknown): string {
-  return `${pgText(JSON.stringify(value ?? []))}::jsonb`;
+  const normalized = value ?? [];
+  if (containsNul(normalized)) {
+    throw new Error("SQL JSONB 字段包含非法 NUL (\\u0000) 字节");
+  }
+  return `${pgText(JSON.stringify(normalized))}::jsonb`;
 }
 
 function pgTimestamptz(value: Date | null | undefined, fallback = "NULL"): string {
@@ -35,7 +53,10 @@ export function renderSeedPreviewSql(
   bundle: LoadedSeedBundle,
   options: Pick<SeedOptions, "prune">,
 ): string {
-  const toolValues = bundle.tools.map((tool) => `  (${pgText(tool.slug)})`).join(",\n");
+  const seedToolsBody =
+    bundle.tools.length > 0
+      ? ["  VALUES", bundle.tools.map((tool) => `  (${pgText(tool.slug)})`).join(",\n")].join("\n")
+      : "  SELECT NULL::text WHERE FALSE";
   const pruneSelect = options.prune
     ? [
         "UNION ALL",
@@ -49,8 +70,7 @@ export function renderSeedPreviewSql(
   return [
     "-- 只读预演 SQL：通过 `npx supabase db query --remote --read-only -f <file>` 执行",
     "WITH seed_tools(slug) AS (",
-    "  VALUES",
-    toolValues,
+    seedToolsBody,
     ")",
     "SELECT 'tools' AS target, 'add' AS action, s.slug",
     "FROM seed_tools s",

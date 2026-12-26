@@ -38,7 +38,7 @@ const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = toolOverlayMap
 });
 
 export function getToolEnOverlay(slug: string): ToolEnOverlay | null {
-  return TOOL_EN_OVERLAYS[slug] ?? null;
+  return Object.hasOwn(TOOL_EN_OVERLAYS, slug) ? TOOL_EN_OVERLAYS[slug]! : null;
 }
 
 export function listToolEnOverlaySlugs(): string[] {
@@ -50,7 +50,7 @@ export function localizeToolListItem<T extends Pick<ToolListItem, "slug" | "tagl
   locale: Locale = DEFAULT_LOCALE,
 ): T {
   if (locale === "zh") return item;
-  const overlay = TOOL_EN_OVERLAYS[item.slug];
+  const overlay = getToolEnOverlay(item.slug);
   if (!overlay) return item;
   return {
     ...item,
@@ -66,7 +66,7 @@ export function localizeToolDetail<
   >,
 >(detail: T, locale: Locale = DEFAULT_LOCALE): T {
   if (locale === "zh") return detail;
-  const overlay = TOOL_EN_OVERLAYS[detail.slug];
+  const overlay = getToolEnOverlay(detail.slug);
   if (!overlay) return detail;
   return {
     ...detail,
@@ -83,7 +83,7 @@ export function getToolEnglishSearchFields(
   slug: string,
   name: string,
 ): { searchTitle: string; searchBody: string } {
-  const overlay = TOOL_EN_OVERLAYS[slug];
+  const overlay = getToolEnOverlay(slug);
   if (!overlay) return { searchTitle: "", searchBody: "" };
   return {
     searchTitle: toSearchField(name, overlay.tagline),

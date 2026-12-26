@@ -2,6 +2,7 @@ import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 import {
   TOOL_CATEGORY_META,
+  executeMutationReturningCount,
   repoFullNameOf,
   toSearchField,
   validateSourceInput,
@@ -20,8 +21,16 @@ const fail = (error: string, status = 400, extra?: Record<string, unknown>): Han
 });
 
 function parsePosInt(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^[1-9]\d*$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  return null;
 }
 
 export async function handleCatalogAction(
@@ -75,7 +84,8 @@ export async function handleCatalogAction(
       if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
       const input = parsed.data;
 
-      const { data: taken } = await db.from("tools").select("id").eq("slug", input.slug).limit(1);
+      const { data: taken, error: takenErr } = await db.from("tools").select("id").eq("slug", input.slug).limit(1);
+      if (takenErr) return fail(takenErr.message, 500);
       if (taken && taken.length > 0) {
         return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一个条目占用了"] } });
       }
@@ -136,49 +146,53 @@ export async function handleCatalogAction(
       if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
       const input = parsed.data;
 
-      const { data: clash } = await db.from("tools").select("id").eq("slug", input.slug).limit(2);
+      const { data: clash, error: clashErr } = await db.from("tools").select("id").eq("slug", input.slug).limit(2);
+      if (clashErr) return fail(clashErr.message, 500);
       if (clash?.some((row) => row.id !== id)) {
         return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一个条目占用了"] } });
       }
 
       const cat = TOOL_CATEGORY_META[input.category];
       const now = new Date().toISOString();
-      const { error } = await db
-        .from("tools")
-        .update({
-          slug: input.slug,
-          name: input.name,
-          tagline: input.tagline,
-          summary: input.summary,
-          best_for: input.bestFor,
-          highlights: input.highlights,
-          category: input.category,
-          platforms: input.platforms,
-          license: input.license,
-          is_open_source: input.isOpenSource,
-          pricing: input.pricing,
-          hardware: input.hardware,
-          hardware_note: input.hardwareNote,
-          website_url: input.websiteUrl,
-          repo_url: input.repoUrl,
-          repo_full_name: repoFullNameOf(input.repoUrl),
-          docs_url: input.docsUrl,
-          featured: input.featured,
-          published: input.published,
-          verified_at: now,
-          updated_at: now,
-          search_title: toSearchField(input.name, input.tagline),
-          search_body: toSearchField(
-            input.summary,
-            input.bestFor,
-            ...input.highlights,
-            input.hardwareNote,
-            input.license,
-            cat?.label,
-            cat?.en,
-          ),
-        })
-        .eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("tools")
+          .update({
+            slug: input.slug,
+            name: input.name,
+            tagline: input.tagline,
+            summary: input.summary,
+            best_for: input.bestFor,
+            highlights: input.highlights,
+            category: input.category,
+            platforms: input.platforms,
+            license: input.license,
+            is_open_source: input.isOpenSource,
+            pricing: input.pricing,
+            hardware: input.hardware,
+            hardware_note: input.hardwareNote,
+            website_url: input.websiteUrl,
+            repo_url: input.repoUrl,
+            repo_full_name: repoFullNameOf(input.repoUrl),
+            docs_url: input.docsUrl,
+            featured: input.featured,
+            published: input.published,
+            verified_at: now,
+            updated_at: now,
+            search_title: toSearchField(input.name, input.tagline),
+            search_body: toSearchField(
+              input.summary,
+              input.bestFor,
+              ...input.highlights,
+              input.hardwareNote,
+              input.license,
+              cat?.label,
+              cat?.en,
+            ),
+          })
+          .eq("id", id),
+        "id",
+      );
 
       if (error) {
         if (error.code === "23505") {
@@ -186,26 +200,36 @@ export async function handleCatalogAction(
         }
         return fail(error.message, 500);
       }
+      if (count === 0) return fail("工具不存在", 404);
       return ok({ message: "已保存。" });
     }
 
     case "tools.setPublished": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的工具 ID", 400);
-      const published = Boolean(payload.published);
-      const { error } = await db
-        .from("tools")
-        .update({ published, updated_at: new Date().toISOString() })
-        .eq("id", id);
+      if (typeof payload.published !== "boolean") return fail("published 必须为布尔值。", 400);
+      const published = payload.published;
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("tools")
+          .update({ published, updated_at: new Date().toISOString() })
+          .eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("工具不存在", 404);
       return ok({ published });
     }
 
     case "tools.delete": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的工具 ID", 400);
-      const { error } = await db.from("tools").delete().eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db.from("tools").delete().eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("工具不存在", 404);
       return ok({ deleted: true });
     }
 
@@ -264,55 +288,73 @@ export async function handleCatalogAction(
       const parsed = validateSourceInput(payload.data);
       if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
       const input = parsed.data;
-      const { error } = await db
-        .from("sources")
-        .update({
-          name: input.name,
-          type: input.type,
-          url: input.url,
-          query: input.query,
-          home_url: input.homeUrl,
-          trust: input.trust,
-          auto_approve: input.autoApprove,
-          enabled: input.enabled,
-          min_score: input.minScore,
-          note: input.note,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("sources")
+          .update({
+            name: input.name,
+            type: input.type,
+            url: input.url,
+            query: input.query,
+            home_url: input.homeUrl,
+            trust: input.trust,
+            auto_approve: input.autoApprove,
+            enabled: input.enabled,
+            min_score: input.minScore,
+            note: input.note,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("来源不存在", 404);
       return ok({ message: "已保存。" });
     }
 
     case "sources.setEnabled": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的来源 ID", 400);
-      const enabled = Boolean(payload.enabled);
-      const { error } = await db
-        .from("sources")
-        .update({ enabled, updated_at: new Date().toISOString() })
-        .eq("id", id);
+      if (typeof payload.enabled !== "boolean") return fail("enabled 必须为布尔值。", 400);
+      const enabled = payload.enabled;
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("sources")
+          .update({ enabled, updated_at: new Date().toISOString() })
+          .eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("来源不存在", 404);
       return ok({ enabled });
     }
 
     case "sources.setAutoApprove": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的来源 ID", 400);
-      const autoApprove = Boolean(payload.autoApprove);
-      const { error } = await db
-        .from("sources")
-        .update({ auto_approve: autoApprove, updated_at: new Date().toISOString() })
-        .eq("id", id);
+      if (typeof payload.autoApprove !== "boolean") return fail("autoApprove 必须为布尔值。", 400);
+      const autoApprove = payload.autoApprove;
+      const { count, error } = await executeMutationReturningCount(
+        db
+          .from("sources")
+          .update({ auto_approve: autoApprove, updated_at: new Date().toISOString() })
+          .eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("来源不存在", 404);
       return ok({ autoApprove });
     }
 
     case "sources.delete": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的来源 ID", 400);
-      const { error } = await db.from("sources").delete().eq("id", id);
+      const { count, error } = await executeMutationReturningCount(
+        db.from("sources").delete().eq("id", id),
+        "id",
+      );
       if (error) return fail(error.message, 500);
+      if (count === 0) return fail("来源不存在", 404);
       return ok({ deleted: true });
     }
 

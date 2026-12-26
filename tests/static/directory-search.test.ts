@@ -3,7 +3,7 @@ import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActiveFilters } from "@/components/site/filters";
 import { SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
@@ -19,8 +19,15 @@ import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildHref, parseToolFilters, toolFiltersToParams } from "@/modules/content/filters";
 import type { ToolListItem } from "@/modules/content/queries";
 import { toSearchField } from "@/modules/search/tokenize";
-import { queryStaticTools } from "@/modules/static/client-query";
-import type { StaticToolRecord } from "@/modules/static/types";
+import {
+  loadStaticBlog,
+  loadStaticFeed,
+  loadStaticTools,
+  resetStaticLoaderCacheForTests,
+  searchParamsToRecord,
+} from "@/modules/static/client-loader";
+import { queryStaticFeed, queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
+import type { StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
 
 const OLLAMA_TOOL: ToolListItem = {
   slug: "ollama",
@@ -316,4 +323,270 @@ describe("directory search UX & parity", () => {
     expect($hits('a[href="#search-blog"]')).toHaveLength(1);
     expect($hits('a[href="#search-feed"]')).toHaveLength(0);
   });
+
+  it("validates static client-loader payloads, attaches AbortSignal, clears cache on failure, and avoids prototype collisions", async () => {
+    resetStaticLoaderCacheForTests();
+    const observedSignals: Array<AbortSignal | null | undefined> = [];
+    let toolCalls = 0;
+    let blogCalls = 0;
+    let feedCalls = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        observedSignals.push(init?.signal);
+        const url = String(input);
+        if (url === "/data/tools.json") {
+          toolCalls += 1;
+          if (toolCalls === 1) {
+            return new Response(JSON.stringify({ error: "maintenance" }), { status: 200 });
+          }
+          return new Response(JSON.stringify({ tools: [{ slug: "ok" }], facets: {} }), { status: 200 });
+        }
+        if (url === "/data/blog.json") {
+          blogCalls += 1;
+          if (blogCalls === 1) {
+            return new Response(JSON.stringify({ posts: "not-an-array" }), { status: 200 });
+          }
+          return new Response(JSON.stringify({ posts: [{ slug: "post-1" }] }), { status: 200 });
+        }
+        if (url === "/data/feed.json") {
+          feedCalls += 1;
+          if (feedCalls === 1) {
+            return new Response(JSON.stringify({}), { status: 200 });
+          }
+          return new Response(JSON.stringify({ items: [{ id: 1 }], facets: { types: {}, sources: [] } }), {
+            status: 200,
+          });
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    await expect(loadStaticTools()).rejects.toThrow(/Invalid static data payload/);
+    const tools = await loadStaticTools();
+    expect(tools.tools).toHaveLength(1);
+    expect(await loadStaticTools()).toBe(tools);
+    expect(toolCalls).toBe(2);
+
+    await expect(loadStaticBlog("toString" as unknown as "en")).rejects.toThrow(/Invalid static data payload/);
+    const blog = await loadStaticBlog("en");
+    expect(blog.posts).toHaveLength(1);
+    expect(await loadStaticBlog("en")).toBe(blog);
+    expect(blogCalls).toBe(2);
+
+    await expect(loadStaticFeed()).rejects.toThrow(/Invalid static data payload/);
+    const feed = await loadStaticFeed();
+    expect(feed.items).toHaveLength(1);
+    expect(await loadStaticFeed()).toBe(feed);
+    expect(feedCalls).toBe(2);
+
+    expect(observedSignals.length).toBe(6);
+    for (const sig of observedSignals) {
+      expect(sig).toBeInstanceOf(AbortSignal);
+    }
+
+    const paramsRecord = searchParamsToRecord(
+      new URLSearchParams("toString=hello&constructor=world&valueOf=1&__proto__=safe&q=ok&q=second"),
+    );
+    expect(Object.getPrototypeOf(paramsRecord)).toBeNull();
+    expect(paramsRecord.toString).toBe("hello");
+    expect(paramsRecord.constructor).toBe("world");
+    expect(paramsRecord.valueOf).toBe("1");
+    expect(paramsRecord["__proto__"]).toBe("safe");
+    expect(paramsRecord.q).toBe("ok");
+  });
+
+  it("aborts hanging static fetches after bounded timeout and allows subsequent retry to recover", async () => {
+    resetStaticLoaderCacheForTests();
+    vi.useFakeTimers();
+    let attempt = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        attempt += 1;
+        if (attempt === 1) {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          });
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ tools: [{ slug: "recovered" }], facets: {} }), {
+            status: 200,
+          }),
+        );
+      }),
+    );
+
+    try {
+      const pending = loadStaticTools();
+      const rejection = expect(pending).rejects.toThrow(/Aborted/);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await rejection;
+
+      const recovered = await loadStaticTools();
+      expect(recovered.tools).toEqual([{ slug: "recovered" }]);
+      expect(attempt).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clamps non-positive pages, returns empty on unparseable non-empty q, and sorts mixed-timezone ISO dates accurately", () => {
+    const tools: StaticToolRecord[] = [
+      {
+        slug: "t1",
+        name: "Alpha",
+        tagline: "alpha",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 100,
+        featured: false,
+        verifiedAt: "2026-01-01T12:00:00+08:00", // 04:00Z (earlier)
+        searchTitle: "alpha",
+        searchBody: "alpha tool",
+      },
+      {
+        slug: "t2",
+        name: "Beta",
+        tagline: "beta",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 100,
+        featured: false,
+        verifiedAt: "2026-01-01T06:00:00Z", // 06:00Z (later)
+        searchTitle: "beta",
+        searchBody: "beta tool",
+      },
+      {
+        slug: "t3",
+        name: "Gamma",
+        tagline: "gamma",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 50,
+        featured: false,
+        verifiedAt: "not-a-date",
+        searchTitle: "gamma",
+        searchBody: "gamma tool",
+      },
+      {
+        slug: "t4",
+        name: "Delta",
+        tagline: "delta",
+        category: "chat",
+        platforms: ["macos"],
+        license: "MIT",
+        isOpenSource: true,
+        pricing: "open",
+        hardware: "cpu",
+        stars: 10,
+        featured: false,
+        verifiedAt: null,
+        searchTitle: "delta",
+        searchBody: "delta tool",
+      },
+    ];
+
+    const page1 = queryStaticTools(tools, { q: "", sort: "popular", page: 1 }, 2);
+    for (const badPage of [0, -1, -5, Number.NaN]) {
+      const clamped = queryStaticTools(tools, { q: "", sort: "popular", page: badPage }, 2);
+      expect(clamped.items.map((i) => i.slug)).toEqual(page1.items.map((i) => i.slug));
+    }
+
+    for (const unparseable of ["x", "!!!", "的"]) {
+      const res = queryStaticTools(tools, { q: unparseable, sort: "popular", page: 1 }, 10);
+      expect(res).toEqual({ items: [], total: 0 });
+    }
+    expect(queryStaticTools(tools, { q: "   ", sort: "popular", page: 1 }, 10).total).toBe(4);
+
+    const newest = queryStaticTools(tools, { q: "", sort: "newest", page: 1 }, 10);
+    expect(newest.items.map((i) => i.slug)).toEqual(["t2", "t1", "t3", "t4"]);
+
+    const feed: StaticFeedRecord[] = [
+      {
+        id: 1,
+        sourceId: 1,
+        url: "https://example.com/1",
+        title: "Older UTC+8",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2026-01-01T12:00:00+08:00", // 04:00Z
+        itemType: "release",
+        score: 1,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+      {
+        id: 2,
+        sourceId: 1,
+        url: "https://example.com/2",
+        title: "Newer UTC",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2026-01-01T06:00:00Z", // 06:00Z
+        itemType: "release",
+        score: 2,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+      {
+        id: 3,
+        sourceId: 1,
+        url: "https://example.com/3",
+        title: "Oldest",
+        titleZh: null,
+        excerpt: "alpha",
+        summaryZh: null,
+        author: null,
+        publishedAt: "2025-12-31T00:00:00Z",
+        itemType: "release",
+        score: 3,
+        isFeatured: false,
+        sourceName: "Src",
+        sourceTrust: "official",
+        searchTitle: "alpha",
+        searchBody: "alpha",
+      },
+    ];
+
+    const feedPage1 = queryStaticFeed(feed, { sort: "latest", page: 1 }, 2);
+    expect(feedPage1.items.map((i) => i.id)).toEqual([2, 1]);
+    expect(queryStaticFeed(feed, { sort: "latest", page: -1 }, 2).items.map((i) => i.id)).toEqual([2, 1]);
+    expect(queryStaticFeed(feed, { sort: "latest", page: 0 }, 2).items.map((i) => i.id)).toEqual([2, 1]);
+
+    const sitePage1 = searchStaticSite({ tools, feed }, { q: "alpha", page: 1 }, 2);
+    const siteNegPage = searchStaticSite({ tools, feed }, { q: "alpha", page: -1 }, 2);
+    expect(siteNegPage.items.map((i) => i.id)).toEqual(sitePage1.items.map((i) => i.id));
+  });
+});
+
+afterEach(() => {
+  resetStaticLoaderCacheForTests();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });

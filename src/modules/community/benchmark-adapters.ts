@@ -24,6 +24,14 @@ import {
   toCategoryScoresDisplay,
 } from "@/modules/community/os-ops";
 
+function validPositiveContextSize(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function isValidSpeedNumber(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): BenchmarkRow {
   const hardwareKey = hw.resolve(row.hardware_label);
   const agentMetrics = parseAgentMetrics(row.agent_metrics);
@@ -60,7 +68,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     peakGpuMemBytes: row.peak_gpu_mem_bytes,
     latencyP50Ms: row.latency_p50_ms,
     latencyP95Ms: row.latency_p95_ms,
-    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
+    contextSize: validPositiveContextSize(row.context_size) ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.launch_config),
     agentId,
     agentMetrics,
@@ -80,11 +88,16 @@ export function aggregateToRow(
   const hardwareKey = hw.resolve(row.hardware_class);
   const agentMetrics = parseAgentMetrics(row.median_agent_metrics);
   const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  const launchConfig = parseLaunchConfig(row.recommended_launch_config);
+  const validatedContextSize = validPositiveContextSize(launchConfig?.context_size);
   const contextTier =
     agentMetrics?.context_tier ??
-    (row.suite === AGENT_INTERACTION_SUITE ? (row.recommended_launch_config?.context_size ?? null) : null);
+    (row.suite === AGENT_INTERACTION_SUITE ? validatedContextSize : null);
   const speedRange =
-    row.sample_count > 1 && row.p25_tps !== null && row.p75_tps !== null
+    Number.isFinite(row.sample_count) &&
+    row.sample_count > 1 &&
+    isValidSpeedNumber(row.p25_tps) &&
+    isValidSpeedNumber(row.p75_tps)
       ? `${row.p25_tps.toFixed(0)}–${row.p75_tps.toFixed(0)}`
       : null;
   return {
@@ -125,8 +138,8 @@ export function aggregateToRow(
     peakGpuMemBytes: row.median_peak_gpu_mem_bytes ?? null,
     latencyP50Ms: row.median_latency_p50_ms ?? null,
     latencyP95Ms: null,
-    contextSize: row.recommended_launch_config?.context_size ?? agentMetrics?.context_tier ?? null,
-    launchConfig: parseLaunchConfig(row.recommended_launch_config),
+    contextSize: validatedContextSize ?? agentMetrics?.context_tier ?? null,
+    launchConfig,
     agentId,
     agentMetrics,
     date: row.updated_at,
@@ -205,7 +218,7 @@ export function submissionToRow(
     peakGpuMemBytes: row.peak_gpu_mem_bytes ?? null,
     latencyP50Ms: row.latency_p50_ms ?? null,
     latencyP95Ms: row.latency_p95_ms ?? null,
-    contextSize: row.context_size ?? agentMetrics?.context_tier ?? null,
+    contextSize: validPositiveContextSize(row.context_size) ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.launch_config),
     agentId,
     agentMetrics,

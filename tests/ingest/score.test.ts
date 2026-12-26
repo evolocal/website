@@ -88,4 +88,21 @@ describe("scoreEntry", () => {
     expect(ragBenchmark.relevant).toBe(true);
     expect(ragBenchmark.matchedTerms).toEqual(expect.arrayContaining(["embedding model", "~rag"]));
   });
+
+  it("extraPoints 为 NaN、Infinity 或负数时不污染总分也不产生负分", () => {
+    const source = makeSource({ type: "hn_query", trust: "community", minScore: 10 });
+    const baseline = scoreEntry({ title: "llama.cpp benchmark", excerpt: "" }, source);
+    expect(baseline.relevant).toBe(true);
+    expect(baseline.score).toBeGreaterThan(0);
+
+    for (const badExtra of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -500, -1]) {
+      const scored = scoreEntry({ title: "llama.cpp benchmark", excerpt: "", extraPoints: badExtra }, source);
+      expect(Number.isFinite(scored.score)).toBe(true);
+      expect(scored.score).toBe(baseline.score);
+      expect(scored.score).toBeGreaterThanOrEqual(0);
+    }
+
+    const boosted = scoreEntry({ title: "llama.cpp benchmark", excerpt: "", extraPoints: 75 }, source);
+    expect(boosted.score).toBe(baseline.score + 3);
+  });
 });

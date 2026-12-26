@@ -35,6 +35,7 @@ export async function hnAdapter(source: SourceRow, context: AdapterContext): Pro
   });
   const data = await fetchJson<AlgoliaResponse>(
     `https://hn.algolia.com/api/v1/search_by_date?${params.toString()}`,
+    { signal: context.signal },
   );
 
   const entries: RawEntry[] = [];

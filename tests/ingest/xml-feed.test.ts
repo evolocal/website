@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { discoverFeedUrl, fetchFeed, parseDate, parseFeed } from "@/modules/ingest/adapters/feed";
+import { rssAdapter } from "@/modules/ingest/adapters/rss";
+import { fetchText } from "@/modules/ingest/http";
 import { decodeXmlEntities, parseXml } from "@/modules/ingest/xml";
 
 describe("ingest/xml", () => {
@@ -248,5 +250,193 @@ describe("ingest/adapters/feed", () => {
     expect(parseDate("not-a-date")).toBeNull();
     expect(parseDate("")).toBeNull();
     expect(parseDate(undefined)).toBeNull();
+  });
+
+  it("resolves relative Atom links against xml:base/feed URL, trims href, and matches case-insensitive & IANA alternate rel", async () => {
+    const atom = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://blog.example.com/">
+  <title>Local AI Blog</title>
+  <entry>
+    <id>post-1</id>
+    <title>Relative Link</title>
+    <link rel="alternate" href="/posts/llamacpp-quant"/>
+    <published>2026-12-25T10:00:00Z</published>
+    <summary>Deep dive into GGUF Q4_K_M</summary>
+  </entry>
+  <entry>
+    <id>post-2</id>
+    <title>Whitespace Href</title>
+    <link rel="alternate" href="  https://blog.example.com/posts/ws  "/>
+    <published>2026-12-25T10:00:00Z</published>
+    <summary>Deep dive into GGUF Q4_K_M</summary>
+  </entry>
+  <entry>
+    <id>post-3</id>
+    <title>IANA Alternate Rel</title>
+    <link rel="http://www.iana.org/assignments/relation/alternate" href="https://blog.example.com/posts/iana"/>
+    <published>2026-12-25T10:00:00Z</published>
+    <summary>Deep dive into GGUF Q4_K_M</summary>
+  </entry>
+  <entry>
+    <id>post-4</id>
+    <title>Uppercase Rel</title>
+    <link rel="ALTERNATE" href="https://blog.example.com/posts/upper"/>
+    <published>2026-12-25T10:00:00Z</published>
+    <summary>Deep dive into GGUF Q4_K_M</summary>
+  </entry>
+</feed>`;
+
+    const parsed = parseFeed(atom);
+    expect(parsed?.entries.map((e) => e.url)).toEqual([
+      "https://blog.example.com/posts/llamacpp-quant",
+      "https://blog.example.com/posts/ws",
+      "https://blog.example.com/posts/iana",
+      "https://blog.example.com/posts/upper",
+    ]);
+
+    // Also resolves relative href against feed URL when xml:base is absent
+    const atomWithoutXmlBase = atom.replace(' xml:base="https://blog.example.com/"', "");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(atomWithoutXmlBase, { status: 200 })));
+    const adapted = await rssAdapter(
+      {
+        id: 1,
+        name: "Test Atom",
+        type: "rss",
+        url: "https://blog.example.com/atom.xml",
+        query: null,
+        homeUrl: null,
+        trust: "editorial",
+        autoApprove: false,
+        enabled: true,
+        minScore: 0,
+        note: null,
+        lastFetchedAt: null,
+        lastStatus: null,
+        lastError: null,
+        lastItemCount: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      { now: new Date("2026-12-26T00:00:00Z"), lookbackDays: 10 },
+    );
+    expect(adapted).toHaveLength(4);
+    expect(adapted.map((e) => e.url)).toEqual([
+      "https://blog.example.com/posts/llamacpp-quant",
+      "https://blog.example.com/posts/ws",
+      "https://blog.example.com/posts/iana",
+      "https://blog.example.com/posts/upper",
+    ]);
+  });
+
+  it("does not allow <media:content> to shadow Atom <summary> or <content>", () => {
+    const atomWithMedia = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Tech Video Feed</title>
+  <entry>
+    <id>yt:video:123</id>
+    <title>Running Qwen 32B Locally on M4 Max</title>
+    <link rel="alternate" href="https://example.com/video/123"/>
+    <published>2026-12-25T10:00:00Z</published>
+    <media:content url="https://example.com/thumb.jpg" medium="image">
+      <media:credit>Photo Corp</media:credit>
+    </media:content>
+    <summary>Full benchmark of llama.cpp Q4_K_M quantization on Apple Silicon.</summary>
+  </entry>
+</feed>`;
+
+    const parsed = parseFeed(atomWithMedia);
+    expect(parsed?.entries[0]?.content.trim()).toBe(
+      "Full benchmark of llama.cpp Q4_K_M quantization on Apple Silicon.",
+    );
+  });
+
+  it("discoverFeedUrl ignores comments/scripts, decodes entities, skips invalid links, and accepts media type parameters", () => {
+    expect(
+      discoverFeedUrl(
+        `<html><head><link rel="alternate" type="application/rss+xml" href="/rss?cat=local&amp;fmt=xml"></head></html>`,
+        "https://example.com/",
+      ),
+    ).toBe("https://example.com/rss?cat=local&fmt=xml");
+
+    expect(
+      discoverFeedUrl(
+        `<html><head>
+          <link rel="alternate" type="application/rss+xml" href="http://[::invalid">
+          <link rel="alternate" type="application/atom+xml" href="/valid-atom.xml">
+        </head></html>`,
+        "https://example.com/",
+      ),
+    ).toBe("https://example.com/valid-atom.xml");
+
+    expect(
+      discoverFeedUrl(
+        `<html><head>
+          <!-- <link rel="alternate" type="application/rss+xml" href="/dead.xml"> -->
+          <script>const x = '<link rel="alternate" type="application/rss+xml" href="/script-dead.xml">';</script>
+          <link rel="alternate" type="application/rss+xml" href="/live.xml">
+        </head></html>`,
+        "https://example.com/",
+      ),
+    ).toBe("https://example.com/live.xml");
+
+    expect(
+      discoverFeedUrl(
+        `<html><head><link rel="alternate" type="application/rss+xml; charset=utf-8" href="/feed.xml"></head></html>`,
+        "https://example.com/",
+      ),
+    ).toBe("https://example.com/feed.xml");
+  });
+
+  it("fetchText and fetchFeed decode ISO-8859-1 and XML-declared GBK feeds without replacement chars", async () => {
+    const latin1Body = Buffer.from(
+      '<?xml version="1.0" encoding="ISO-8859-1"?>' +
+        '<rss version="2.0"><channel><title>Caf\xe9 AI</title>' +
+        "<item><title>\xdcber Local LLM \xe9valuation</title><link>https://example.com/1</link>" +
+        "<description>R\xe9sum\xe9 of \xdcber llama.cpp</description></item></channel></rss>",
+      "latin1",
+    );
+
+    // "本地推理" in GBK: B1 BE B5 D8 CD C6 C0 ED
+    const gbkXml = Buffer.concat([
+      Buffer.from('<?xml version="1.0" encoding="GBK"?><rss version="2.0"><channel><title>', "ascii"),
+      Buffer.from([0xb1, 0xbe, 0xb5, 0xd8, 0xcd, 0xc6, 0xc0, 0xed]),
+      Buffer.from("</title><item><title>", "ascii"),
+      Buffer.from([0xb1, 0xbe, 0xb5, 0xd8, 0xcd, 0xc6, 0xc0, 0xed]),
+      Buffer.from("</title><link>https://example.com/gbk</link><description>OK</description></item></channel></rss>", "ascii"),
+    ]);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("latin1")) {
+          return new Response(latin1Body, {
+            status: 200,
+            headers: { "content-type": "application/rss+xml; charset=iso-8859-1" },
+          });
+        }
+        if (url.includes("gbk")) {
+          return new Response(gbkXml, {
+            status: 200,
+            headers: { "content-type": "application/rss+xml" },
+          });
+        }
+        return new Response("ok", {
+          status: 200,
+          headers: { "content-type": "text/plain; charset=invalid-charset-xyz" },
+        });
+      }),
+    );
+
+    const latin1Feed = await fetchFeed("https://example.com/latin1.xml");
+    expect(latin1Feed.title).toBe("Café AI");
+    expect(latin1Feed.entries[0]?.title).toBe("Über Local LLM évaluation");
+    expect(latin1Feed.entries[0]?.content).toBe("Résumé of Über llama.cpp");
+
+    const gbkFeed = await fetchFeed("https://example.com/gbk.xml");
+    expect(gbkFeed.title).toBe("本地推理");
+    expect(gbkFeed.entries[0]?.title).toBe("本地推理");
+
+    expect(await fetchText("https://example.com/fallback.txt")).toBe("ok");
   });
 });

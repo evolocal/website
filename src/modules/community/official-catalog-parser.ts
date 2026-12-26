@@ -114,6 +114,19 @@ function asNonNegativeOrNull(value: unknown): number | null {
   return num !== null && num >= 0 ? num : null;
 }
 
+function asNonNegativeIntOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function asPositiveIntOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function asUnitIntervalOrNull(value: unknown): number | null {
+  const num = asNumberOrNull(value);
+  return num !== null && num >= 0 && num <= 1 ? num : null;
+}
+
 function asNonEmptyString(value: unknown, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
@@ -168,7 +181,7 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
 
   const rows: OfficialBenchmarkEntry[] = [];
   for (const [artifactId, rawList] of Object.entries(evidence)) {
-    if (!Array.isArray(rawList)) continue;
+    if (!artifactId.trim() || !Array.isArray(rawList)) continue;
     const info = artifactMeta.get(artifactId) ?? {
       title: artifactId,
       quantization: "",
@@ -179,23 +192,41 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
     rawList.forEach((rawItem, idx) => {
       const item = asCatalogRecord(rawItem) as RawEvidenceEntry | null;
       if (!item) return;
+      const rawEngine = asNonEmptyString(item.engine);
+      const rawSuite = asNonEmptyString(item.suite);
+      const speedMetric = item.speed_metric === "output_tps" ? "output_tps" : "decode_tps";
+      const speedTps = asNonNegativeOrNull(item.speed_tps);
+      const decodeTps =
+        asNonNegativeOrNull(item.decode_tps) ?? (speedMetric === "decode_tps" ? speedTps : null);
+      const outputTps =
+        asNonNegativeOrNull(item.output_tps) ?? (speedMetric === "output_tps" ? speedTps : null);
+      const rawPassed = asNonNegativeIntOrNull(item.passed);
+      const rawTotal = asNonNegativeIntOrNull(item.total);
+      const invalidPassCounts = rawPassed !== null && rawTotal !== null && rawPassed > rawTotal;
+      const passed = invalidPassCounts ? null : rawPassed;
+      const total = invalidPassCounts ? null : rawTotal;
+      const passRate =
+        asUnitIntervalOrNull(item.pass_rate) ??
+        (passed !== null && total !== null && total > 0 ? passed / total : null);
+      const agentMetrics = parseAgentMetrics(item.agent_metrics);
+      const hasRealEngine = rawEngine.length > 0 && rawEngine.toLowerCase() !== "unknown";
+      const hasCoreMetric =
+        speedTps !== null ||
+        decodeTps !== null ||
+        outputTps !== null ||
+        passRate !== null ||
+        agentMetrics !== null;
+      if (!hasRealEngine || (!rawSuite && !hasCoreMetric)) return;
+
       const backends = Array.isArray(item.backends)
         ? item.backends.filter((b): b is string => typeof b === "string" && b.trim().length > 0)
         : [];
       const backend = backends.join(", ") || "unknown";
-      const engine = asNonEmptyString(item.engine, "unknown");
-      const suite = asNonEmptyString(item.suite, "zh-core");
+      const engine = rawEngine;
+      const suite = rawSuite || "zh-core";
       const bundleVersion = asNonEmptyString(item.bundle_version, "3.1.0");
       const scorerVersion = asNonEmptyString(item.scorer_version, "phase2.v3");
       const reasoningMode = item.reasoning_mode === "on" ? "on" : "off";
-      const speedMetric = item.speed_metric === "output_tps" ? "output_tps" : "decode_tps";
-      const speedTps = asNumberOrNull(item.speed_tps);
-      const passed = asNumberOrNull(item.passed);
-      const total = asNumberOrNull(item.total);
-      const passRate =
-        asNumberOrNull(item.pass_rate) ??
-        (passed !== null && total !== null && total > 0 ? passed / total : null);
-      const agentMetrics = parseAgentMetrics(item.agent_metrics);
       const agentId = parseAgentId(item.agent_id) ?? agentMetrics?.agent_id ?? null;
 
       rows.push({
@@ -221,13 +252,11 @@ export function parseOfficialCatalogBundle(raw: unknown): OfficialBenchmarkEntry
         pass_rate: passRate,
         peak_mem_bytes: asNonNegativeOrNull(item.peak_mem_bytes),
         peak_gpu_mem_bytes: asNonNegativeOrNull(item.peak_gpu_mem_bytes),
-        decode_tps:
-          asNonNegativeOrNull(item.decode_tps) ?? (speedMetric === "decode_tps" ? speedTps : null),
-        output_tps:
-          asNonNegativeOrNull(item.output_tps) ?? (speedMetric === "output_tps" ? speedTps : null),
+        decode_tps: decodeTps,
+        output_tps: outputTps,
         latency_p50_ms: asNonNegativeOrNull(item.latency_p50_ms),
         latency_p95_ms: asNonNegativeOrNull(item.latency_p95_ms),
-        context_size: asNonNegativeOrNull(item.context_size) ?? agentMetrics?.context_tier ?? null,
+        context_size: asPositiveIntOrNull(item.context_size) ?? agentMetrics?.context_tier ?? null,
         measured_at: asNonEmptyString(item.measured_at),
         category_scores: parseCategoryScores(item.category_scores),
         launch_config: parseLaunchConfig(item.launch_config),

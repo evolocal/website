@@ -196,7 +196,8 @@ export function PelicanGallery({
   const loadMore = () => {
     setLoadingMore(true);
     setError(null);
-    fetchPublicBenchmarkSvgs(rows.length, rows.length + PAGE_SIZE - 1)
+    const offset = gallery.rawOffset ?? rows.length;
+    fetchPublicBenchmarkSvgs(offset, offset + PAGE_SIZE - 1)
       .then((page) => setGallery((prev) => mergeGalleryPage(prev, page, PAGE_SIZE, artworkKey)))
       .catch((err: unknown) =>
         setError(err instanceof Error && err.message ? err.message : LOAD_ERROR_FALLBACK),

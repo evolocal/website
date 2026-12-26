@@ -14,8 +14,10 @@ export interface BlogRssEntry {
   publishedAt: Date | string;
 }
 
-function toDate(value: Date | string): Date {
-  return value instanceof Date ? value : new Date(value);
+function toDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export function renderBlogRssXml(
@@ -28,7 +30,7 @@ export function renderBlogRssXml(
   const recent = posts.slice(0, BLOG_RSS_LIMIT);
   const latest = recent.reduce<Date | null>((newest, post) => {
     const date = toDate(post.publishedAt);
-    return !newest || date > newest ? date : newest;
+    return date && (!newest || date > newest) ? date : newest;
   }, null);
 
   const items = recent.map((post) => {
@@ -40,7 +42,7 @@ export function renderBlogRssXml(
       `      <title>${escapeXml(post.title)}</title>`,
       `      <link>${escapeXml(url)}</link>`,
       `      <guid isPermaLink="true">${escapeXml(url)}</guid>`,
-      `      <pubDate>${pubDate.toUTCString()}</pubDate>`,
+      ...(pubDate ? [`      <pubDate>${pubDate.toUTCString()}</pubDate>`] : []),
       `      <dc:creator>${escapeXml(post.author)}</dc:creator>`,
       ...categories,
       `      <description>${escapeXml(post.summary)}</description>`,

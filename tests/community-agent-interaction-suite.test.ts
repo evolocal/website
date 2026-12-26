@@ -149,6 +149,22 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
       expect(edgeDynamic.agent_id).toBe(dynamicAgentId);
       expect(edgeDynamic.agent_metrics?.agent_id).toBe(dynamicAgentId);
     }
+
+    // Valid zero-tool-call and exact boundary equality cases must still pass identically.
+    for (const edgeCaseMetrics of [
+      makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 0 }),
+      makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: 0, protocol_errors: 0 }),
+      makeAgentMetrics({
+        actual_context_min_tokens: 4096,
+        actual_context_median_tokens: 4096,
+        actual_context_max_tokens: 4096,
+        wall_time_s: 12.5,
+        model_time_s: 12.5,
+      }),
+    ]) {
+      const sample = makeAgentSubmission({ agent_metrics: edgeCaseMetrics });
+      expect(parseCommunitySubmission(sample)).toEqual(communitySubmissionInputSchema.parse(sample));
+    }
   });
 
   it("rejects legacy zh-context-speed, mismatched suite versions, missing/inconsistent agent fields, and invalid bounds", () => {
@@ -207,6 +223,65 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
           }),
         }),
         "invalid_actual_context_range",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            actual_context_min_tokens: 1000,
+            actual_context_median_tokens: 999_999,
+            actual_context_max_tokens: 2000,
+          }),
+        }),
+        "invalid_actual_context_range",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            actual_context_min_tokens: 5000,
+            actual_context_median_tokens: 1000,
+            actual_context_max_tokens: 10000,
+          }),
+        }),
+        "invalid_actual_context_range",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            actual_context_min_tokens: null,
+            actual_context_median_tokens: 5000,
+            actual_context_max_tokens: 2000,
+          }),
+        }),
+        "invalid_actual_context_range",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            wall_time_s: 1,
+            model_time_s: 5000,
+          }),
+        }),
+        "invalid_agent_timing",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            total_tool_calls: 0,
+            valid_tool_call_rate: 1.0,
+            protocol_errors: 0,
+          }),
+        }),
+        "invalid_tool_call_metrics",
+      ],
+      [
+        makeAgentSubmission({
+          agent_metrics: makeAgentMetrics({
+            total_tool_calls: 0,
+            valid_tool_call_rate: null,
+            protocol_errors: 5,
+          }),
+        }),
+        "invalid_tool_call_metrics",
       ],
       [
         makeAgentSubmission({

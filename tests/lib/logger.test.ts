@@ -5,6 +5,7 @@ import {
   redactString,
   redactValue,
   resolveRequestId,
+  safeUrlForLog,
   serializeError,
   withRequestId,
 } from "@/lib/logger";
@@ -65,19 +66,39 @@ describe("structured logger", () => {
     expect(debugParsed).toMatchObject({ level: "debug", event: "trace_step", step: 1 });
   });
 
-  it("resolves request ID with precedence cf-ray -> x-request-id -> generated UUID and sanitizes CRLF", () => {
+  it("resolves request ID with precedence cf-ray -> x-request-id -> generated UUID and rejects unsafe header chars", () => {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const both = new Headers({
       "cf-ray": "91234abcd-SJC",
       "x-request-id": "client-req-1",
     });
     expect(resolveRequestId(both)).toBe("91234abcd-SJC");
 
-    expect(resolveRequestId({ "x-request-id": "  trace-42\r\nEvil: 1  " })).toBe("trace-42Evil: 1");
+    // Malformed CRLF, spaces, ANSI/control chars, non-ByteString Unicode, and >128-char IDs fall back to UUID.
+    for (const badHeader of [
+      "  trace-42\r\nEvil: 1  ",
+      "req-测试-123",
+      "req\x1b[31m-ansi\x0b-vtab",
+      "a".repeat(129),
+    ]) {
+      const webId = resolveRequestId({ "x-request-id": badHeader });
+      const edgeId = edgeResolveRequestId({ "x-request-id": badHeader });
+      expect(webId).toMatch(uuidRe);
+      expect(edgeId).toMatch(uuidRe);
+      expect(withRequestId(new Response("ok"), webId).headers.get("X-Request-Id")).toBe(webId);
+      expect(edgeWithRequestId(new Response("ok"), edgeId).headers.get("X-Request-Id")).toBe(edgeId);
+    }
+
+    // Even direct calls to withRequestId with non-ByteString values never throw TypeError.
+    const safeWebRes = withRequestId(new Response("ok"), "req-测试-123");
+    expect(safeWebRes.headers.get("X-Request-Id")).toMatch(uuidRe);
+    const safeEdgeRes = edgeWithRequestId(new Response("ok"), "req-测试-123");
+    expect(safeEdgeRes.headers.get("X-Request-Id")).toMatch(uuidRe);
 
     expect(resolveRequestId(new Headers({ "X-Request-Id": "header-id-9" }))).toBe("header-id-9");
 
     const generated = resolveRequestId(new Headers());
-    expect(generated).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    expect(generated).toMatch(uuidRe);
   });
 
   it("attaches X-Request-Id cleanly while preserving status, headers, body, and 204/304 empty bodies", async () => {
@@ -128,6 +149,31 @@ describe("structured logger", () => {
       name: "Error",
       message: "raw failure [REDACTED]",
     });
+
+    // Circular null-prototype objects (direct and as Error.cause) must not throw TypeError.
+    const nullProto: Record<string, unknown> = Object.create(null);
+    nullProto.self = nullProto;
+    nullProto.api_key = "sk-proj-secret123456";
+    for (const serialize of [serializeError, edgeSerializeError]) {
+      const direct = serialize(nullProto);
+      expect(direct.name).toBe("Error");
+      expect(direct.message).toContain("[Circular]");
+      expect(direct.message).not.toContain("sk-proj-secret123456");
+
+      const asCause = serialize(new Error("outer", { cause: nullProto }));
+      expect(asCause.cause).toContain("[Circular]");
+      expect(String(asCause.cause)).not.toContain("sk-proj-secret123456");
+    }
+  });
+
+  it("redacts path-embedded secrets in safeUrlForLog for both valid and malformed URLs", () => {
+    expect(safeUrlForLog("https://api.example.com/v1/sk-proj-supersecret999/items?key=abc")).toBe(
+      "https://api.example.com/v1/[REDACTED]/items",
+    );
+    expect(safeUrlForLog("https://user:hunter2@api.example.com/v1/ghp_1234567890ab/runs#frag")).toBe(
+      "https://api.example.com/v1/[REDACTED]/runs",
+    );
+    expect(safeUrlForLog("not-a-url/hf_abcdef123456?token=secret")).toBe("not-a-url/[REDACTED]");
   });
 
   it("redacts secret keys and inline secret patterns while preserving benign diagnostic metrics", () => {

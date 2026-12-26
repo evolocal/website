@@ -296,6 +296,21 @@ describe("isAcceptableSvg hardening parity", () => {
       '<svg><a href="javascript&colon;alert(1)">x</a></svg>',
       '<svg><animate attributeName="href" values="#a;javascript:alert(1)"/></svg>',
       "<svg><style>a { background: url(javascript:alert(1)); }</style></svg>",
+      "<svg><!--><script>alert(1)</script></svg>",
+      "<svg><!---><script>alert(1)</script></svg>",
+      "<svg><!--><img src=x onerror=alert(1)></svg>",
+      "<svg><style></style/><script>alert(1)</script></svg>",
+      "<svg><style></style x><foreignObject><body onload=alert(1)/></foreignObject></svg>",
+      '<svg xmlns="http://www.w3.org/2000/svg"><style><script>alert(1)</script></style></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style><foreignObject><body onload="alert(1)"/></foreignObject></style></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style><image href="x" onerror="alert(1)"/></style></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><use href="data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+#a"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="onbegin" to="alert(1)"/></svg>',
+      '<?xml-stylesheet type="text/xsl" href="https://evil.example/x.xsl"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+      '<?xml-stylesheet type="text/xsl" href="javascript:alert(1)"?><svg xmlns="http://www.w3.org/2000/svg"/>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><iframe xmlns="http://www.w3.org/1999/xhtml" srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"/></svg>',
+      "<!-- <svg> -->",
+      "<!-- <svg> --><div>not an svg at all</div>",
     ];
     for (const svg of unsafeSvgs) {
       expectSvg(svg, false);

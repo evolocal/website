@@ -361,7 +361,7 @@ describe("WEB-55-02: feedback_attachment_ownership_filename_and_magic_byte_safet
           }));
           expect(parseStoredAttachments(raw).length).toBeLessThanOrEqual(MAX_FEEDBACK_ATTACHMENTS);
           const owned = extractOwnedAttachmentPaths(raw, owner);
-          expect(owned.length).toBeLessThanOrEqual(MAX_FEEDBACK_ATTACHMENTS);
+          expect(owned.length).toBeLessThanOrEqual(raw.length);
           expect(new Set(owned).size).toBe(owned.length);
           for (const p of owned) { expect(p.startsWith(`${owner}/`)).toBe(true); expect(p).not.toMatch(/\.\.|\\|[\u0000-\u001F\u007F]/); }
         },

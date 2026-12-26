@@ -157,7 +157,6 @@ const arbValidLaunchConfig = fc
           "--kv-grow",
           "--kv-resident",
           "65536",
-          "--max-context",
           "32768",
           "--kv-format",
           "nvfp4",
@@ -262,6 +261,19 @@ describe("launch_config Web/Edge validation parity properties", () => {
         patch: { request_params: { [`my_${w.toLowerCase()}`]: "1" } },
       })),
       fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "sk-live-123" } } }),
+      fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "ghp_1234567890abcdefghij" } } }),
+      fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "github_pat_11ABCDEF012345" } } }),
+      fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "hf_liveSecretToken123456" } } }),
+      fc.constant({ kind: "cred" as const, patch: { env: { STRATA_OPT: "Bearer secret-tok-123" } } }),
+      fc.constant({
+        kind: "cred" as const,
+        patch: { env: { STRATA_OPT: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sig999" } },
+      }),
+      fc.constant({ kind: "cred" as const, patch: { startup_args: ["--hf_token=abc"] } }),
+      fc.constant({ kind: "cred" as const, patch: { command: ["llama-server", "--openai-api-key=abc"] } }),
+      fc.constant({ kind: "invalid" as const, patch: { command: ["llama-server", "-m", "/Users/alice/m.gguf"] } }),
+      fc.constant({ kind: "invalid" as const, patch: { startup_args: ["--host", "0.0.0.0"] } }),
+      fc.constant({ kind: "invalid" as const, patch: { startup_args: ["-H", "0.0.0.0"] } }),
       fc
         .tuple(
           fc.constantFrom(

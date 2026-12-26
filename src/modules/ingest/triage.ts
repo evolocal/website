@@ -5,7 +5,7 @@ import { createLogger, redactString, serializeError } from "@/lib/logger";
 import { feedItemSearchValues } from "@/modules/content/content-values";
 import type { FeedItemType, SourceTrust } from "@/modules/content/contracts";
 
-import { errorMessage } from "./http";
+import { assertNotAborted, combineAbortSignal, errorMessage } from "./http";
 import { fetchSupplementExcerpt } from "./triage-excerpt";
 import {
   extractJsonObject,
@@ -38,6 +38,7 @@ export interface TriageOptions {
   concurrency?: number;
   enrichApprovedLimit?: number;
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
 }
 
 export interface TriageSummary {
@@ -73,12 +74,37 @@ const SYSTEM_PROMPT = [
   "- summaryZh: 1～2 句中文导读（40～110 字），严格基于给定事实，禁止编造未提及的参数或功能",
 ].join("\n");
 
+function stripNul(value: string): string {
+  return value.replaceAll("\u0000", "");
+}
+
+function sanitizeTriagePayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  return {
+    ...record,
+    ...(typeof record.reason === "string" ? { reason: stripNul(record.reason) } : {}),
+    ...(typeof record.titleZh === "string" ? { titleZh: stripNul(record.titleZh) } : {}),
+    ...(typeof record.summaryZh === "string" ? { summaryZh: stripNul(record.summaryZh) } : {}),
+  };
+}
+
+function resolveConcurrency(value: number | undefined): number {
+  if (value === undefined) return DEFAULT_CONCURRENCY;
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new RangeError(`Invalid triage concurrency: ${String(value)} (must be an integer >= 1)`);
+  }
+  return value;
+}
+
 export async function callLlmTriage(
   candidate: TriageCandidate,
   recentApprovedTitles: readonly string[],
   config: LlmTriageConfig,
   fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<LlmTriagePayload> {
+  assertNotAborted(signal);
   const userContent = JSON.stringify(
     {
       candidate: {
@@ -113,8 +139,9 @@ export async function callLlmTriage(
         { role: "user", content: userContent },
       ],
     }),
-    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    signal: combineAbortSignal(LLM_TIMEOUT_MS, signal),
   });
+  assertNotAborted(signal);
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
@@ -123,6 +150,7 @@ export async function callLlmTriage(
   }
 
   const rawBody = await response.text();
+  assertNotAborted(signal);
   let envelope: { choices?: Array<{ message?: { content?: unknown } }> } | null = null;
   try {
     const decoded: unknown = JSON.parse(rawBody);
@@ -149,7 +177,7 @@ export async function callLlmTriage(
     throw new Error("LLM 返回内容为空");
   }
 
-  const parsed = llmTriagePayloadSchema.safeParse(extractJsonObject(content));
+  const parsed = llmTriagePayloadSchema.safeParse(sanitizeTriagePayload(extractJsonObject(content)));
   if (!parsed.success) {
     throw new Error(`LLM JSON 字段不合法：${parsed.error.issues.map((i) => i.path.join(".")).join(", ")}`);
   }
@@ -160,27 +188,36 @@ async function resolveCandidateExcerpt(
   row: { excerpt: string; url: string },
   githubToken: string | null,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<string> {
   const baseExcerpt = row.excerpt.trim();
   if (baseExcerpt.length >= SHORT_EXCERPT_THRESHOLD) return baseExcerpt;
-  return (await fetchSupplementExcerpt(row.url, { githubToken, fetchImpl })) || baseExcerpt;
+  return (await fetchSupplementExcerpt(row.url, { githubToken, fetchImpl, signal })) || baseExcerpt;
 }
 
-async function runPool<T>(items: readonly T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+async function runPool<T>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (items.length === 0) return;
+  const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
   let index = 0;
   const lane = async () => {
     while (index < items.length) {
+      if (signal?.aborted) return;
       const current = items[index++] as T;
       await worker(current);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  await Promise.all(Array.from({ length: workerCount }, lane));
 }
 
 export async function runTriage(db: Database, options: TriageOptions): Promise<TriageSummary> {
-  const { config, githubToken = null, fetchImpl = fetch } = options;
+  const { config, githubToken = null, fetchImpl = fetch, signal } = options;
   const now = options.now ?? new Date();
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
+  const concurrency = resolveConcurrency(options.concurrency);
   const enrichApprovedLimit = options.enrichApprovedLimit ?? DEFAULT_ENRICH_APPROVED;
   const startedAt = Date.now();
   const runId =
@@ -200,6 +237,7 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
     enrichedApproved: 0,
     errors: [],
   };
+  if (signal?.aborted) return summary;
 
   const [pendingRows, approvedNeedZh, recentApproved] = await Promise.all([
     db
@@ -257,121 +295,164 @@ export async function runTriage(db: Database, options: TriageOptions): Promise<T
     max_auto_approve: config.maxAutoApprove,
   });
 
-  await runPool(pendingRows, concurrency, async (row) => {
-    try {
-      const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl);
-      const points = typeof row.raw?.points === "number" ? row.raw.points : undefined;
-      const payload = await callLlmTriage(
-        {
-          id: row.id,
-          title: row.title,
-          excerpt,
-          url: row.url,
-          sourceName: row.sourceName,
-          sourceTrust: row.sourceTrust,
-          itemType: row.itemType,
-          score: row.score,
-          points,
-        },
-        recentTitles,
-        config,
-        fetchImpl,
-      );
-
-      const triage: TriageSuggestion = {
-        ...payload,
-        model: config.model,
-        triagedAt: now.toISOString(),
-      };
-      const titleZh = row.titleZh ?? triage.titleZh;
-      const summaryZh = row.summaryZh ?? triage.summaryZh;
-      const outcome = resolveTriageOutcome(triage.verdict, config.mode, summary.autoApproved, config.maxAutoApprove);
-      if (outcome.status === "approved") summary.autoApproved += 1;
-      else if (outcome.status === "rejected") summary.autoRejected += 1;
-      else summary.keptPending += 1;
-
-      await db
-        .update(feedItems)
-        .set({
-          titleZh,
-          summaryZh,
-          raw: { ...(row.raw ?? {}), triage },
-          ...(outcome.status === "approved"
-            ? { status: "approved" as const, approvedAt: now, decidedAt: now, rejectReason: null }
-            : outcome.status === "rejected"
-              ? { status: "rejected" as const, rejectReason: outcome.rejectReason, decidedAt: now, approvedAt: null }
-              : {}),
-          ...feedItemSearchValues({
+  let inFlightAutoApproves = 0;
+  await runPool(
+    pendingRows,
+    concurrency,
+    async (row) => {
+      if (signal?.aborted) return;
+      try {
+        const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl, signal);
+        if (signal?.aborted) return;
+        const points = typeof row.raw?.points === "number" ? row.raw.points : undefined;
+        const payload = await callLlmTriage(
+          {
+            id: row.id,
             title: row.title,
-            titleZh,
-            excerpt: row.excerpt,
-            summaryZh,
-          }),
-          updatedAt: now,
-        })
-        .where(and(eq(feedItems.id, row.id), eq(feedItems.status, "pending")));
+            excerpt,
+            url: row.url,
+            sourceName: row.sourceName,
+            sourceTrust: row.sourceTrust,
+            itemType: row.itemType,
+            score: row.score,
+            points,
+          },
+          recentTitles,
+          config,
+          fetchImpl,
+          signal,
+        );
+        if (signal?.aborted) return;
 
-      summary.processed += 1;
-      if (triage.verdict === "approve") summary.approvedSuggested += 1;
-      else if (triage.verdict === "maybe") summary.maybeSuggested += 1;
-      else summary.rejectedSuggested += 1;
-    } catch (error) {
-      log.warn("triage_item_failed", {
-        stage: "pending",
-        item_id: row.id,
-        title: row.title,
-        source: row.sourceName,
-        error: serializeError(error),
-      });
-      summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
-    }
-  });
+        const triage: TriageSuggestion = {
+          ...payload,
+          model: stripNul(config.model),
+          triagedAt: now.toISOString(),
+        };
+        const titleZh = row.titleZh ?? triage.titleZh;
+        const summaryZh = row.summaryZh ?? triage.summaryZh;
+        const outcome = resolveTriageOutcome(
+          triage.verdict,
+          config.mode,
+          summary.autoApproved + inFlightAutoApproves,
+          config.maxAutoApprove,
+        );
+        if (signal?.aborted) return;
+        const reservedApprove = outcome.status === "approved";
+        if (reservedApprove) inFlightAutoApproves += 1;
 
-  await runPool(approvedNeedZh, concurrency, async (row) => {
-    try {
-      const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl);
-      const payload = await callLlmTriage(
-        {
-          id: row.id,
+        let updated: Array<{ id: number }>;
+        try {
+          updated = await db
+            .update(feedItems)
+            .set({
+              titleZh,
+              summaryZh,
+              raw: sql<Record<string, unknown>>`case when jsonb_typeof(${feedItems.raw}) = 'object' then ${feedItems.raw} else '{}'::jsonb end || ${JSON.stringify({ triage })}::jsonb`,
+              ...(outcome.status === "approved"
+                ? { status: "approved" as const, approvedAt: now, decidedAt: now, rejectReason: null }
+                : outcome.status === "rejected"
+                  ? { status: "rejected" as const, rejectReason: outcome.rejectReason, decidedAt: now, approvedAt: null }
+                  : {}),
+              ...feedItemSearchValues({
+                title: row.title,
+                titleZh,
+                excerpt: row.excerpt,
+                summaryZh,
+              }),
+              updatedAt: now,
+            })
+            .where(and(eq(feedItems.id, row.id), eq(feedItems.status, "pending")))
+            .returning({ id: feedItems.id });
+        } finally {
+          if (reservedApprove) inFlightAutoApproves -= 1;
+        }
+
+        if (updated.length === 0) return;
+
+        if (outcome.status === "approved") summary.autoApproved += 1;
+        else if (outcome.status === "rejected") summary.autoRejected += 1;
+        else summary.keptPending += 1;
+
+        summary.processed += 1;
+        if (triage.verdict === "approve") summary.approvedSuggested += 1;
+        else if (triage.verdict === "maybe") summary.maybeSuggested += 1;
+        else summary.rejectedSuggested += 1;
+      } catch (error) {
+        if (signal?.aborted) return;
+        log.warn("triage_item_failed", {
+          stage: "pending",
+          item_id: row.id,
           title: row.title,
-          excerpt,
-          url: row.url,
-          sourceName: row.sourceName,
-          sourceTrust: row.sourceTrust,
-          itemType: row.itemType,
-          score: row.score,
-        },
-        recentTitles,
-        config,
-        fetchImpl,
-      );
-      const summaryZh = row.summaryZh ?? payload.summaryZh;
-      await db
-        .update(feedItems)
-        .set({
-          titleZh: payload.titleZh,
-          summaryZh,
-          ...feedItemSearchValues({
+          source: row.sourceName,
+          error: serializeError(error),
+        });
+        summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
+      }
+    },
+    signal,
+  );
+
+  if (!signal?.aborted) {
+    await runPool(
+      approvedNeedZh,
+      concurrency,
+      async (row) => {
+        if (signal?.aborted) return;
+        try {
+          const excerpt = await resolveCandidateExcerpt(row, githubToken, fetchImpl, signal);
+          if (signal?.aborted) return;
+          const payload = await callLlmTriage(
+            {
+              id: row.id,
+              title: row.title,
+              excerpt,
+              url: row.url,
+              sourceName: row.sourceName,
+              sourceTrust: row.sourceTrust,
+              itemType: row.itemType,
+              score: row.score,
+            },
+            recentTitles,
+            config,
+            fetchImpl,
+            signal,
+          );
+          if (signal?.aborted) return;
+          const summaryZh = row.summaryZh ?? payload.summaryZh;
+          const updated = await db
+            .update(feedItems)
+            .set({
+              titleZh: payload.titleZh,
+              summaryZh,
+              ...feedItemSearchValues({
+                title: row.title,
+                titleZh: payload.titleZh,
+                excerpt: row.excerpt,
+                summaryZh,
+              }),
+              updatedAt: now,
+            })
+            .where(and(eq(feedItems.id, row.id), eq(feedItems.status, "approved"), isNull(feedItems.titleZh)))
+            .returning({ id: feedItems.id });
+          if (updated.length > 0) {
+            summary.enrichedApproved += 1;
+          }
+        } catch (error) {
+          if (signal?.aborted) return;
+          log.warn("triage_item_failed", {
+            stage: "enrich_approved",
+            item_id: row.id,
             title: row.title,
-            titleZh: payload.titleZh,
-            excerpt: row.excerpt,
-            summaryZh,
-          }),
-          updatedAt: now,
-        })
-        .where(and(eq(feedItems.id, row.id), eq(feedItems.status, "approved"), isNull(feedItems.titleZh)));
-      summary.enrichedApproved += 1;
-    } catch (error) {
-      log.warn("triage_item_failed", {
-        stage: "enrich_approved",
-        item_id: row.id,
-        title: row.title,
-        source: row.sourceName,
-        error: serializeError(error),
-      });
-      summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
-    }
-  });
+            source: row.sourceName,
+            error: serializeError(error),
+          });
+          summary.errors.push({ id: row.id, title: row.title, message: errorMessage(error) });
+        }
+      },
+      signal,
+    );
+  }
 
   log.info("triage_run_completed", {
     processed: summary.processed,

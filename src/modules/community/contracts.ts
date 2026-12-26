@@ -152,15 +152,20 @@ const categoryScoresSchema = z
     return Object.fromEntries(parsed);
   });
 
+function trimmedNoNul(max: number, min = 0) {
+  const base = min > 0 ? z.string().trim().min(min).max(max) : z.string().trim().max(max);
+  return base.refine((v) => !v.includes("\u0000"), { message: "nul_byte_not_allowed" });
+}
+
 export const communitySubmissionInputSchema = z
   .object({
     schema_version: z.literal(COMMUNITY_SUBMISSION_SCHEMA_VERSION),
     source_manifest_sha256: z.string().regex(/^[a-f0-9]{64}$/),
-    artifact_id: z.string().trim().min(1).max(160),
-    model_source_ref: z.string().trim().max(320).optional().default(""),
-    model_title: z.string().trim().max(160).optional().default(""),
-    model_quantization: z.string().trim().max(64).optional().default(""),
-    model_publisher: z.string().trim().max(120).optional().default(""),
+    artifact_id: trimmedNoNul(160, 1),
+    model_source_ref: trimmedNoNul(320).optional().default(""),
+    model_title: trimmedNoNul(160).optional().default(""),
+    model_quantization: trimmedNoNul(64).optional().default(""),
+    model_publisher: trimmedNoNul(120).optional().default(""),
     binding_confidence: z.enum(BINDING_CONFIDENCES).optional().default("catalog_matched"),
     engine: z
       .string()
@@ -171,8 +176,8 @@ export const communitySubmissionInputSchema = z
       .string()
       .transform(normalizeBackendInput)
       .pipe(z.string().min(1).max(64).regex(BACKEND_RE)),
-    suite: z.string().trim().min(1).max(64),
-    bundle_version: z.string().trim().min(1).max(32),
+    suite: trimmedNoNul(64, 1),
+    bundle_version: trimmedNoNul(32, 1),
     scorer_version: z.string().trim().pipe(z.enum(SUPPORTED_SCORER_VERSIONS)),
     reasoning_mode: z.enum(REASONING_MODES),
     speed_metric: z.enum(SPEED_METRICS),
@@ -187,14 +192,14 @@ export const communitySubmissionInputSchema = z
     latency_p50_ms: z.number().finite().min(0).max(86_400_000).nullable().optional().default(null),
     latency_p95_ms: z.number().finite().min(0).max(86_400_000).nullable().optional().default(null),
     context_size: z.number().int().min(1).max(10_000_000).nullable().optional().default(null),
-    hardware_label: z.string().trim().min(1).max(160),
+    hardware_label: trimmedNoNul(160, 1),
     hardware_class: z
       .string()
       .trim()
       .transform((v) => v.toLowerCase())
       .pipe(z.string().min(1).max(120).regex(HARDWARE_CLASS_RE)),
     visibility: z.enum(SUBMISSION_VISIBILITIES).optional().default("public"),
-    note: z.string().trim().max(280).optional().default(""),
+    note: trimmedNoNul(280).optional().default(""),
     svg_outputs: z.array(svgOutputSchema).max(MAX_SVG_OUTPUTS).optional().default([]),
     category_scores: categoryScoresSchema,
     launch_config: z

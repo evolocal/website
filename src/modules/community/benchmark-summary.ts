@@ -12,10 +12,23 @@ import type {
 } from "@/modules/community/benchmark-types";
 import { OS_OPS_KEYS, osOpsPassRate } from "@/modules/community/os-ops";
 
+function isValidRate(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function isValidNonNegative(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 function countRuns(rows: readonly BenchmarkRow[]): number {
   let total = 0;
   for (const row of rows) {
-    total += row.sampleCount ?? 1;
+    const count = row.sampleCount;
+    if (count === null) {
+      total += 1;
+    } else if (typeof count === "number" && Number.isInteger(count) && count >= 0) {
+      total += count;
+    }
   }
   return total;
 }
@@ -55,17 +68,22 @@ export function summarize(
     engines.add(dimensionKey(row, "engine"));
     if (row.meta?.quantization) quants.add(dimensionKey(row, "quant"));
     const footprint = memoryFootprint(row);
-    if (footprint !== null && footprint > 0 && (!lowestMemory || footprint < lowestMemory.bytes)) {
+    if (
+      footprint !== null &&
+      Number.isFinite(footprint) &&
+      footprint > 0 &&
+      (!lowestMemory || footprint < lowestMemory.bytes)
+    ) {
       lowestMemory = {
         bytes: footprint,
-        ram: row.peakMemBytes,
-        vram: row.peakGpuMemBytes,
+        ram: isValidNonNegative(row.peakMemBytes) ? row.peakMemBytes : null,
+        vram: isValidNonNegative(row.peakGpuMemBytes) ? row.peakGpuMemBytes : null,
         label,
         hardware: row.hardwareLabel,
         hardwareKey: row.hardwareKey,
       };
     }
-    if (row.latencyP50Ms !== null && (!bestLatency || row.latencyP50Ms < bestLatency.ms)) {
+    if (isValidNonNegative(row.latencyP50Ms) && (!bestLatency || row.latencyP50Ms < bestLatency.ms)) {
       bestLatency = {
         ms: row.latencyP50Ms,
         label,
@@ -73,7 +91,7 @@ export function summarize(
         hardwareKey: row.hardwareKey,
       };
     }
-    if (row.passRate !== null && (!bestPass || row.passRate > bestPass.rate)) {
+    if (isValidRate(row.passRate) && (!bestPass || row.passRate > bestPass.rate)) {
       bestPass = {
         rate: row.passRate,
         label,
@@ -83,7 +101,7 @@ export function summarize(
     }
     for (const osKey of OS_OPS_KEYS) {
       const rate = osOpsPassRate(row.categoryScores, osKey);
-      if (rate !== null && (!bestOsPass[osKey] || rate > bestOsPass[osKey].rate)) {
+      if (isValidRate(rate) && (!bestOsPass[osKey] || rate > bestOsPass[osKey].rate)) {
         bestOsPass[osKey] = {
           rate,
           label,
@@ -95,7 +113,7 @@ export function summarize(
     const am = row.agentMetrics;
     if (am) {
       if (
-        am.cold_prefill_tps !== null &&
+        isValidNonNegative(am.cold_prefill_tps) &&
         (!bestAgentMetrics.coldPrefill || am.cold_prefill_tps > bestAgentMetrics.coldPrefill.tps)
       ) {
         bestAgentMetrics.coldPrefill = {
@@ -106,7 +124,7 @@ export function summarize(
         };
       }
       if (
-        am.warm_ttft_p50_ms !== null &&
+        isValidNonNegative(am.warm_ttft_p50_ms) &&
         (!bestAgentMetrics.warmTtft || am.warm_ttft_p50_ms < bestAgentMetrics.warmTtft.ms)
       ) {
         bestAgentMetrics.warmTtft = {
@@ -116,7 +134,13 @@ export function summarize(
           hardwareKey: row.hardwareKey,
         };
       }
-      const decodeTps = am.decode_tps_median ?? row.decodeTps ?? row.speed;
+      const decodeTps = isValidNonNegative(am.decode_tps_median)
+        ? am.decode_tps_median
+        : isValidNonNegative(row.decodeTps)
+          ? row.decodeTps
+          : isValidNonNegative(row.speed)
+            ? row.speed
+            : null;
       if (
         decodeTps !== null &&
         (!bestAgentMetrics.longCtxDecode || decodeTps > bestAgentMetrics.longCtxDecode.tps)
@@ -129,7 +153,7 @@ export function summarize(
         };
       }
       if (
-        am.cache_hit_rate !== null &&
+        isValidRate(am.cache_hit_rate) &&
         (!bestAgentMetrics.cacheHit || am.cache_hit_rate > bestAgentMetrics.cacheHit.rate)
       ) {
         bestAgentMetrics.cacheHit = {
@@ -140,7 +164,7 @@ export function summarize(
         };
       }
       if (
-        am.valid_tool_call_rate !== null &&
+        isValidRate(am.valid_tool_call_rate) &&
         (!bestAgentMetrics.toolValid || am.valid_tool_call_rate > bestAgentMetrics.toolValid.rate)
       ) {
         bestAgentMetrics.toolValid = {
@@ -151,7 +175,7 @@ export function summarize(
         };
       }
     }
-    if (row.speed !== null && (!bestSpeed || row.speed > bestSpeed.tps)) {
+    if (isValidNonNegative(row.speed) && (!bestSpeed || row.speed > bestSpeed.tps)) {
       bestSpeed = {
         tps: row.speed,
         label,
@@ -169,8 +193,12 @@ export function summarize(
       if (gain !== null) {
         const candidate: BenchmarkTuningGainLeader = {
           gainPct: gain,
-          baseTps: tuning.base_tps ?? null,
-          tunedTps: tuning.tuned_tps ?? row.speed ?? null,
+          baseTps: isValidNonNegative(tuning.base_tps) ? tuning.base_tps : null,
+          tunedTps: isValidNonNegative(tuning.tuned_tps)
+            ? tuning.tuned_tps
+            : isValidNonNegative(row.speed)
+              ? row.speed
+              : null,
           ...(tuning.answer_class ? { answerClass: tuning.answer_class } : {}),
           label,
           hardware: row.hardwareLabel,

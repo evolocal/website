@@ -358,13 +358,25 @@ export function parseStoredAttachments(raw: unknown): FeedbackAttachment[] {
 }
 
 export function extractOwnedAttachmentPaths(attachments: unknown, userId: string): string[] {
+  if (
+    !Array.isArray(attachments) ||
+    !userId ||
+    userId.includes("/") ||
+    userId.includes("\\") ||
+    userId.includes("..")
+  ) {
+    return [];
+  }
   const prefix = `${userId}/`;
-  const parsed = parseStoredAttachments(attachments);
   const paths: string[] = [];
   const seen = new Set<string>();
-  for (const item of parsed) {
-    const p = item.path;
+  for (const item of attachments) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rawPath = (item as Record<string, unknown>).path;
+    if (typeof rawPath !== "string") continue;
+    const p = rawPath.trim();
     if (
+      p.length <= prefix.length ||
       !p.startsWith(prefix) ||
       p.includes("..") ||
       p.includes("\\") ||

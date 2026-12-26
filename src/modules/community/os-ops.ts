@@ -45,6 +45,12 @@ function isValidCount(value: unknown, min: number): value is number {
   );
 }
 
+const PASS_RATE_TOLERANCE = 1e-4 + 1e-12;
+
+function isConsistentPassRate(passed: number, total: number, passRate: number): boolean {
+  return passed <= total && Math.abs(passRate - passed / total) <= PASS_RATE_TOLERANCE;
+}
+
 export function parseCategoryScores(raw: unknown): CategoryScoresRecord | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const parsed: Array<[string, CategoryScoreRecord]> = [];
@@ -59,7 +65,9 @@ export function parseCategoryScores(raw: unknown): CategoryScoresRecord | null {
     const rawRate = item.pass_rate;
     const passRate =
       rawRate === undefined || rawRate === null ? item.passed / item.total : rawRate;
-    if (!isValidPassRate(passRate)) continue;
+    if (!isValidPassRate(passRate) || !isConsistentPassRate(item.passed, item.total, passRate)) {
+      continue;
+    }
     parsed.push([key, { passed: item.passed, total: item.total, pass_rate: passRate }]);
   }
   return parsed.length > 0 ? Object.fromEntries(parsed) : null;
@@ -73,11 +81,15 @@ export function toCategoryScoresDisplay(
   for (const [key, item] of Object.entries(scores)) {
     if (!CATEGORY_SCORE_KEY_RE.test(key)) continue;
     if (!item || !isValidPassRate(item.pass_rate)) continue;
+    const hasConsistentCounts =
+      isValidCount(item.passed, 0) &&
+      isValidCount(item.total, 1) &&
+      isConsistentPassRate(item.passed, item.total, item.pass_rate);
     entries.push([
       key,
       {
-        passed: isValidCount(item.passed, 0) ? item.passed : null,
-        total: isValidCount(item.total, 1) ? item.total : null,
+        passed: hasConsistentCounts ? item.passed : null,
+        total: hasConsistentCounts ? item.total : null,
         passRate: item.pass_rate,
       },
     ]);
@@ -115,11 +127,15 @@ export function normalizeCategoryScoresDisplay(
         ? item.pass_rate
         : null;
     if (rate === null) continue;
+    const passed = isValidCount(item.passed, 0) ? item.passed : null;
+    const total = isValidCount(item.total, 1) ? item.total : null;
+    const hasConsistentCounts =
+      passed !== null && total !== null && isConsistentPassRate(passed, total, rate);
     entries.push([
       key,
       {
-        passed: isValidCount(item.passed, 0) ? item.passed : null,
-        total: isValidCount(item.total, 1) ? item.total : null,
+        passed: hasConsistentCounts ? passed : null,
+        total: hasConsistentCounts ? total : null,
         passRate: rate,
       },
     ]);
@@ -140,7 +156,7 @@ export function osOpsPassRate(
   key: OsOpsKey,
 ): number | null {
   const rate = scores?.[key]?.passRate;
-  return typeof rate === "number" && Number.isFinite(rate) ? rate : null;
+  return isValidPassRate(rate) ? rate : null;
 }
 
 export function isOsOpsSortKey(key: string): key is OsOpsKey {

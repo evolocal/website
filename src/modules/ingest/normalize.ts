@@ -32,6 +32,7 @@ const ALWAYS_HTTPS = new Set([
   "news.ycombinator.com",
   "youtube.com",
   "www.youtube.com",
+  "m.youtube.com",
   "youtu.be",
   "medium.com",
   "reddit.com",
@@ -40,8 +41,10 @@ const ALWAYS_HTTPS = new Set([
   "simonwillison.net",
 ]);
 
-const isTrackingParam = (name: string) =>
-  name.startsWith("utm_") || TRACKING_PARAMS.has(name.toLowerCase());
+const isTrackingParam = (name: string) => {
+  const lower = name.toLowerCase();
+  return lower.startsWith("utm_") || TRACKING_PARAMS.has(lower);
+};
 
 export function canonicalizeUrl(input: string): string {
   const trimmed = input.trim();
@@ -64,11 +67,11 @@ export function canonicalizeUrl(input: string): string {
 
   if (host === "youtu.be") {
     const id = url.pathname.slice(1).split("/")[0];
-    return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : trimmed;
+    if (id) return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   }
   if (host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com") {
     const id = url.searchParams.get("v");
-    return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : trimmed;
+    if (id) return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   }
 
   if (host === "arxiv.org") {
@@ -108,7 +111,14 @@ export { htmlToText };
 
 export function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
-  const head = text.slice(0, max);
+  let end = Math.max(0, max);
+  if (end > 0) {
+    const lastCode = text.charCodeAt(end - 1);
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  const head = text.slice(0, end);
   const cut = Math.max(head.lastIndexOf("。"), head.lastIndexOf("！"), head.lastIndexOf("？"), head.lastIndexOf(". "));
   return `${cut >= max * 0.5 ? head.slice(0, cut + 1) : head.trimEnd()}…`;
 }

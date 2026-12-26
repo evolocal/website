@@ -1,3 +1,4 @@
+import { createLogger, serializeError } from "../_shared/logger.ts";
 import {
   ALLOWED_GITHUB_REPOS,
   DEFAULT_SITE_URL,
@@ -38,6 +39,7 @@ interface FeedbackQueryChain extends PromiseLike<QueryResult<unknown[]>> {
   select(columns: string): FeedbackQueryChain;
   update(patch: Record<string, unknown>): FeedbackQueryChain;
   eq(column: string, value: unknown): FeedbackQueryChain;
+  is?(column: string, value: unknown): FeedbackQueryChain;
   ilike(column: string, pattern: string): FeedbackQueryChain;
   or(filters: string): FeedbackQueryChain;
   in(column: string, values: unknown[]): PromiseLike<QueryResult<unknown[]>>;
@@ -82,6 +84,51 @@ export type CreateGitHubIssueOutcome =
 const VALID_ATTACHMENT_TYPES = new Set<string>(["image/png", "image/jpeg", "image/webp"]);
 const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments";
 const SIGNED_URL_EXPIRES_IN = 3600;
+const ISSUE_CLAIM_PREFIX = "pending:";
+const ISSUE_CLAIM_TTL_MS = 60_000;
+
+const logger = createLogger("edge:admin-api:feedback");
+const inFlightIssueCreations = new Map<number, Promise<void>>();
+
+function makeIssueClaimSentinel(nowMs = Date.now()): string {
+  const id =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${nowMs.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${ISSUE_CLAIM_PREFIX}${id}:${nowMs}`;
+}
+
+function parseIssueClaimTimestamp(value: string | null | undefined): number | null {
+  if (typeof value !== "string" || !value.startsWith(ISSUE_CLAIM_PREFIX)) return null;
+  const lastColon = value.lastIndexOf(":");
+  if (lastColon <= ISSUE_CLAIM_PREFIX.length) return null;
+  const ts = Number(value.slice(lastColon + 1));
+  return Number.isSafeInteger(ts) && ts > 0 ? ts : null;
+}
+
+function isFreshIssueClaim(value: string | null | undefined, nowMs = Date.now()): boolean {
+  const ts = parseIssueClaimTimestamp(value);
+  return ts !== null && nowMs - ts < ISSUE_CLAIM_TTL_MS;
+}
+
+const issueCreationInProgressResponse = (): FeedbackHandlerResponse => ({
+  status: 409,
+  body: { error: "该反馈正在创建 GitHub Issue，请稍后刷新核对。", conflict: true, inProgress: true },
+});
+
+async function withTicketIssueLock<T>(ticketId: number, fn: () => Promise<T>): Promise<T> {
+  const prev = inFlightIssueCreations.get(ticketId) ?? Promise.resolve();
+  let release!: () => void;
+  const tail = prev.then(() => new Promise<void>((resolve) => { release = resolve; }));
+  inFlightIssueCreations.set(ticketId, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inFlightIssueCreations.get(ticketId) === tail) inFlightIssueCreations.delete(ticketId);
+  }
+}
 
 const ok = (body: Record<string, unknown>, status = 200): FeedbackHandlerResponse => ({ status, body });
 const fail = (error: string, status = 400): FeedbackHandlerResponse => ({ status, body: { error } });
@@ -236,11 +283,80 @@ async function hydrateSubmitters(db: FeedbackDbClient, rows: FeedbackTicketRow[]
 async function fetchTicketOrError(
   db: FeedbackDbClient,
   id: number,
-): Promise<{ row: FeedbackTicketRow } | { response: FeedbackHandlerResponse }> {
-  const { data, error } = await ticketsTable(db).select("*").eq("id", id).maybeSingle();
+): Promise<{ row: FeedbackTicketRow; supportsIsFilter: boolean } | { response: FeedbackHandlerResponse }> {
+  const selectQuery = ticketsTable(db).select("*");
+  const eqQuery = selectQuery.eq("id", id);
+  const supportsIsFilter = typeof selectQuery.is === "function" || typeof eqQuery.is === "function";
+  const { data, error } = await eqQuery.maybeSingle();
   if (error) return { response: fail(error.message, 500) };
   if (!data) return { response: fail("反馈记录不存在。", 404) };
-  return { row: data as FeedbackTicketRow };
+  return { row: data as FeedbackTicketRow, supportsIsFilter };
+}
+
+async function acquireGitHubIssueClaim(
+  db: FeedbackDbClient,
+  id: number,
+  claimValue: string,
+): Promise<{ claimValue: string | null } | { response: FeedbackHandlerResponse }> {
+  const claimBase = ticketsTable(db)
+    .update({ github_issue_repo: claimValue, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (typeof claimBase.is !== "function") return { claimValue: null };
+  const claimUrlGuard = claimBase.is("github_issue_url", null);
+  if (typeof claimUrlGuard.is !== "function") return { claimValue: null };
+  const initial = await claimUrlGuard.is("github_issue_repo", null).select("*").maybeSingle();
+  if (initial.error) return { response: fail(initial.error.message, 500) };
+  if (initial.data) return { claimValue };
+
+  const reloaded = await fetchTicketOrError(db, id);
+  if ("response" in reloaded) return { response: reloaded.response };
+  if (reloaded.row.github_issue_url) {
+    const [ticket] = await hydrateSubmitters(db, [reloaded.row]);
+    return { response: ok({ ok: true, created: false, alreadyLinked: true, ticket, message: "该反馈已关联 GitHub Issue。" }) };
+  }
+  if (isFreshIssueClaim(reloaded.row.github_issue_repo)) {
+    return { response: issueCreationInProgressResponse() };
+  }
+
+  const takeoverBase = ticketsTable(db)
+    .update({ github_issue_repo: claimValue, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (typeof takeoverBase.is !== "function") return { claimValue: null };
+  const takeoverUrlGuard = takeoverBase.is("github_issue_url", null);
+  const takeoverQuery =
+    reloaded.row.github_issue_repo === null
+      ? typeof takeoverUrlGuard.is === "function"
+        ? takeoverUrlGuard.is("github_issue_repo", null)
+        : null
+      : takeoverUrlGuard.eq("github_issue_repo", reloaded.row.github_issue_repo);
+  if (!takeoverQuery) return { claimValue: null };
+  const takeover = await takeoverQuery.select("*").maybeSingle();
+  if (takeover.error) return { response: fail(takeover.error.message, 500) };
+  if (!takeover.data) {
+    const afterTakeover = await fetchTicketOrError(db, id);
+    if ("row" in afterTakeover && afterTakeover.row.github_issue_url) {
+      const [ticket] = await hydrateSubmitters(db, [afterTakeover.row]);
+      return { response: ok({ ok: true, created: false, alreadyLinked: true, ticket, message: "该反馈已关联 GitHub Issue。" }) };
+    }
+    return { response: issueCreationInProgressResponse() };
+  }
+  return { claimValue };
+}
+
+async function releaseGitHubIssueClaim(db: FeedbackDbClient, id: number, claimValue: string): Promise<void> {
+  try {
+    let query = ticketsTable(db)
+      .update({ github_issue_repo: null, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("github_issue_repo", claimValue);
+    if (typeof query.is === "function") query = query.is("github_issue_url", null);
+    const res = await query;
+    if (res?.error) {
+      logger.warn("feedback_github_issue_claim_release_failed", { ticket_id: id, error: serializeError(res.error) });
+    }
+  } catch (err) {
+    logger.warn("feedback_github_issue_claim_release_failed", { ticket_id: id, error: serializeError(err) });
+  }
 }
 
 export async function handleFeedbackAction(
@@ -304,13 +420,41 @@ export async function handleFeedbackAction(
         }
       }
       if (input.hasGitHubIssueUrl) {
+        if (isFreshIssueClaim(loaded.row.github_issue_repo)) {
+          return issueCreationInProgressResponse();
+        }
         patch.github_issue_repo = input.githubIssue?.repo ?? null;
         patch.github_issue_number = input.githubIssue?.issueNumber ?? null;
         patch.github_issue_url = input.githubIssue?.url ?? null;
       }
 
-      const { data: updated, error: updateErr } = await ticketsTable(db).update(patch).eq("id", input.id).select("*").single();
+      let updateQuery = ticketsTable(db).update(patch).eq("id", input.id);
+      const casIssueFields = input.hasGitHubIssueUrl && typeof updateQuery.is === "function";
+      if (casIssueFields) {
+        updateQuery =
+          loaded.row.github_issue_url === null
+            ? updateQuery.is!("github_issue_url", null)
+            : updateQuery.eq("github_issue_url", loaded.row.github_issue_url);
+        updateQuery =
+          loaded.row.github_issue_repo === null
+            ? updateQuery.is!("github_issue_repo", null)
+            : updateQuery.eq("github_issue_repo", loaded.row.github_issue_repo);
+      }
+      const selectedQuery = updateQuery.select("*");
+      const { data: updated, error: updateErr } =
+        casIssueFields && typeof selectedQuery.maybeSingle === "function"
+          ? await selectedQuery.maybeSingle()
+          : await selectedQuery.single();
       if (updateErr) return fail(updateErr.message, 500);
+      if (!updated) {
+        return {
+          status: 409,
+          body: {
+            error: "该反馈的 GitHub Issue 状态已变更（可能正在自动创建或已关联其他 Issue），请刷新后重试。",
+            conflict: true,
+          },
+        };
+      }
       const [ticket] = await hydrateSubmitters(db, [updated as FeedbackTicketRow]);
       return ok({ ticket, message: "已保存。" });
     }
@@ -336,11 +480,21 @@ export async function handleFeedbackAction(
       if (signErr) return fail(`生成附件访问链接失败：${signErr.message}`, 502);
 
       const urls: Record<string, string> = {};
+      const failedMap = new Map<string, string>();
       for (const entry of data ?? []) {
         const signed = entry.signedUrl ?? entry.signedURL ?? null;
-        if (entry.path && signed && !entry.error) urls[entry.path] = signed;
+        const entryPath = typeof entry.path === "string" ? entry.path : "";
+        if (entryPath && signed && !entry.error) urls[entryPath] = signed;
+        else if (entryPath) failedMap.set(entryPath, entry.error ? String(entry.error) : "missing_signed_url");
       }
-      return ok({ ticket_id: id, urls, expires_in: SIGNED_URL_EXPIRES_IN });
+      for (const p of paths) {
+        if (!Object.prototype.hasOwnProperty.call(urls, p) && !failedMap.has(p)) failedMap.set(p, "missing_signed_url");
+      }
+      const failed = Array.from(failedMap, ([path, error]) => ({ path, error }));
+      if (Object.keys(urls).length === 0) {
+        return { status: 502, body: { error: `生成附件访问链接失败：${failed[0]?.error ?? "unknown_error"}`, failed } };
+      }
+      return ok({ ticket_id: id, urls, ...(failed.length > 0 ? { failed } : {}), expires_in: SIGNED_URL_EXPIRES_IN });
     }
 
     case "feedback.create_github_issue": {
@@ -348,31 +502,158 @@ export async function handleFeedbackAction(
       if (!id) return fail("无效的反馈 ID", 400);
       const repo = trimmedStr(payload.repo);
       if (!isAllowedGitHubRepo(repo)) return fail("目标 GitHub 仓库不在允许列表中。", 400);
-      const loaded = await fetchTicketOrError(db, id);
-      if ("response" in loaded) return loaded.response;
 
-      const [hydrated] = await hydrateSubmitters(db, [loaded.row]);
-      const outcome = await createGitHubIssueForTicket(hydrated, repo, env, fetchImpl);
-      if (!outcome.ok) return fail(outcome.error, outcome.status);
-      if (!outcome.created) {
-        return "alreadyLinked" in outcome
-          ? ok({ ok: true, created: false, alreadyLinked: true, ticket: outcome.ticket, message: outcome.message })
-          : ok({ ok: true, created: false, fallbackUrl: outcome.fallbackUrl, message: outcome.message });
-      }
+      return withTicketIssueLock(id, async () => {
+        const loaded = await fetchTicketOrError(db, id);
+        if ("response" in loaded) return loaded.response;
 
-      const { data: updated, error: updateErr } = await ticketsTable(db)
-        .update({
-          github_issue_repo: outcome.issueRepo,
-          github_issue_number: outcome.issueNumber,
-          github_issue_url: outcome.issueUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .select("*")
-        .single();
-      if (updateErr) return fail(updateErr.message, 500);
-      const [ticket] = await hydrateSubmitters(db, [updated as FeedbackTicketRow]);
-      return ok({ ok: true, created: true, ticket, message: `已创建 GitHub Issue ${outcome.issueRepo}#${outcome.issueNumber}。` });
+        const [hydrated] = await hydrateSubmitters(db, [loaded.row]);
+        if (hydrated.github_issue_url) {
+          return ok({ ok: true, created: false, alreadyLinked: true, ticket: hydrated, message: "该反馈已关联 GitHub Issue。" });
+        }
+
+        const hasToken = Boolean(env.GITHUB_ISSUES_TOKEN?.trim());
+        if (!hasToken) {
+          const outcome = await createGitHubIssueForTicket(hydrated, repo, env, fetchImpl);
+          if (!outcome.ok) return fail(outcome.error, outcome.status);
+          return ok({
+            ok: true,
+            created: false,
+            ...("fallbackUrl" in outcome ? { fallbackUrl: outcome.fallbackUrl } : {}),
+            ...("message" in outcome ? { message: outcome.message } : {}),
+          });
+        }
+
+        if (isFreshIssueClaim(loaded.row.github_issue_repo)) {
+          return issueCreationInProgressResponse();
+        }
+
+        let claimValue: string | null = null;
+        if (loaded.supportsIsFilter) {
+          const claimed = await acquireGitHubIssueClaim(db, id, makeIssueClaimSentinel());
+          if ("response" in claimed) return claimed.response;
+          claimValue = claimed.claimValue;
+        }
+
+        let outcome: CreateGitHubIssueOutcome;
+        try {
+          outcome = await createGitHubIssueForTicket(hydrated, repo, env, fetchImpl);
+        } catch (err) {
+          if (claimValue) await releaseGitHubIssueClaim(db, id, claimValue);
+          throw err;
+        }
+        if (!outcome.ok) {
+          if (claimValue) await releaseGitHubIssueClaim(db, id, claimValue);
+          return fail(outcome.error, outcome.status);
+        }
+        if (!outcome.created) {
+          if (claimValue) await releaseGitHubIssueClaim(db, id, claimValue);
+          return "alreadyLinked" in outcome
+            ? ok({ ok: true, created: false, alreadyLinked: true, ticket: outcome.ticket, message: outcome.message })
+            : ok({ ok: true, created: false, fallbackUrl: outcome.fallbackUrl, message: outcome.message });
+        }
+
+        let updated: unknown = null;
+        let updateErr: unknown = null;
+        try {
+          let updateQuery = ticketsTable(db)
+            .update({
+              github_issue_repo: outcome.issueRepo,
+              github_issue_number: outcome.issueNumber,
+              github_issue_url: outcome.issueUrl,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", id);
+          if (typeof updateQuery.is === "function") {
+            updateQuery = updateQuery.is("github_issue_url", null);
+          }
+          if (claimValue) {
+            updateQuery = updateQuery.eq("github_issue_repo", claimValue);
+          }
+          const selectedQuery = updateQuery.select("*");
+          const res =
+            typeof selectedQuery.maybeSingle === "function"
+              ? await selectedQuery.maybeSingle()
+              : await selectedQuery.single();
+          updated = res.data;
+          updateErr = res.error;
+        } catch (err) {
+          updateErr = err;
+        }
+
+        if (updateErr) {
+          const errMessage =
+            updateErr instanceof Error
+              ? updateErr.message
+              : typeof (updateErr as { message?: unknown }).message === "string"
+                ? String((updateErr as { message: string }).message)
+                : String(updateErr);
+          logger.error("feedback_github_issue_persist_failed", {
+            ticket_id: id,
+            admin_login: admin.githubLogin,
+            github_issue_repo: outcome.issueRepo,
+            github_issue_number: outcome.issueNumber,
+            github_issue_url: outcome.issueUrl,
+            error: serializeError(updateErr),
+          });
+          return {
+            status: 500,
+            body: {
+              error: `GitHub Issue ${outcome.issueRepo}#${outcome.issueNumber} 已创建（${outcome.issueUrl}），但保存失败：${errMessage}。请直接保存该链接，避免重复创建。`,
+              partial: true,
+              github_issue_repo: outcome.issueRepo,
+              github_issue_number: outcome.issueNumber,
+              github_issue_url: outcome.issueUrl,
+            },
+          };
+        }
+
+        if (!updated) {
+          const reloaded = await fetchTicketOrError(db, id);
+          const existingUrl = "row" in reloaded ? reloaded.row.github_issue_url : null;
+          logger.error("feedback_github_issue_link_conflict", {
+            ticket_id: id,
+            admin_login: admin.githubLogin,
+            existing_github_issue_url: existingUrl,
+            github_issue_repo: outcome.issueRepo,
+            github_issue_number: outcome.issueNumber,
+            github_issue_url: outcome.issueUrl,
+          });
+          if ("row" in reloaded && reloaded.row.github_issue_url) {
+            const [existingTicket] = await hydrateSubmitters(db, [reloaded.row]);
+            return {
+              status: 409,
+              body: {
+                error: `该反馈已关联 GitHub Issue（${reloaded.row.github_issue_url}），本次额外创建的 ${outcome.issueRepo}#${outcome.issueNumber}（${outcome.issueUrl}）未覆盖原记录，请手动核对。`,
+                conflict: true,
+                ticket: existingTicket,
+                github_issue_repo: outcome.issueRepo,
+                github_issue_number: outcome.issueNumber,
+                github_issue_url: outcome.issueUrl,
+              },
+            };
+          }
+          return {
+            status: 500,
+            body: {
+              error: `GitHub Issue ${outcome.issueRepo}#${outcome.issueNumber} 已创建（${outcome.issueUrl}），但未匹配到可更新的反馈记录。`,
+              partial: true,
+              github_issue_repo: outcome.issueRepo,
+              github_issue_number: outcome.issueNumber,
+              github_issue_url: outcome.issueUrl,
+            },
+          };
+        }
+
+        const updatedRow = updated as FeedbackTicketRow;
+        const ticket: HydratedFeedbackTicket = {
+          ...updatedRow,
+          attachments: normalizeAttachments(updatedRow.attachments),
+          github_login: hydrated.github_login,
+          avatar_url: hydrated.avatar_url,
+        };
+        return ok({ ok: true, created: true, ticket, message: `已创建 GitHub Issue ${outcome.issueRepo}#${outcome.issueNumber}。` });
+      });
     }
 
     default:

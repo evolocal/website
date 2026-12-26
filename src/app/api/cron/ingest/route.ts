@@ -31,10 +31,11 @@ export async function POST(request: Request) {
 
   log.info("cron_ingest_started");
   try {
-    const locked = await withIngestLock(() =>
+    const locked = await withIngestLock((signal) =>
       runIngest(getDatabase(), {
         trigger: "cron",
         githubToken: process.env.GITHUB_TOKEN ?? null,
+        signal,
       }),
     );
     if (!locked.acquired) {
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
     }
 
     const elapsedMs = Date.now() - startedAt;
+    const allSourcesFailed = summary.sourceCount > 0 && summary.sourcesOk === 0;
     const hasPartialFailures = summary.errors.length > 0 || summary.sourcesOk < summary.sourceCount;
     const summaryFields = {
       run_id: summary.runId,
@@ -65,27 +67,31 @@ export async function POST(request: Request) {
       failed_sources: summary.errors.map((e) => e.source),
       elapsed_ms: elapsedMs,
     };
+    const responseBody = {
+      ok: !allSourcesFailed,
+      ...(allSourcesFailed ? { error: "all_sources_failed" } : {}),
+      sources: { ok: summary.sourcesOk, total: summary.sourceCount },
+      fetched: summary.fetched,
+      inserted: summary.inserted,
+      duplicates: summary.duplicates,
+      pending: summary.pending,
+      autoApproved: summary.autoApproved,
+      rejected: summary.rejected,
+      starsRefreshed: summary.starsRefreshed,
+      errors: summary.errors,
+    };
+
+    if (allSourcesFailed) {
+      log.error("cron_ingest_all_sources_failed", { ...summaryFields, status: 502 });
+      return withRequestId(Response.json(responseBody, { status: 502 }), requestId);
+    }
     if (hasPartialFailures) {
       log.warn("cron_ingest_completed_partial", summaryFields);
     } else {
       log.info("cron_ingest_completed", summaryFields);
     }
 
-    return withRequestId(
-      Response.json({
-        ok: true,
-        sources: { ok: summary.sourcesOk, total: summary.sourceCount },
-        fetched: summary.fetched,
-        inserted: summary.inserted,
-        duplicates: summary.duplicates,
-        pending: summary.pending,
-        autoApproved: summary.autoApproved,
-        rejected: summary.rejected,
-        starsRefreshed: summary.starsRefreshed,
-        errors: summary.errors,
-      }),
-      requestId,
-    );
+    return withRequestId(Response.json(responseBody), requestId);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     log.error("cron_ingest_failed", {
