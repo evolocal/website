@@ -65,36 +65,66 @@ const DEFAULT_MAX_AUTO_APPROVE = 8;
 
 const isTriageMode = (value: string): value is TriageMode => (TRIAGE_MODES as readonly string[]).includes(value);
 
+function parseHttpBaseUrl(rawValue: string | undefined): string {
+  const trimmed = rawValue?.trim();
+  if (!trimmed) return DEFAULT_BASE_URL;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Invalid LLM_BASE_URL: must be a valid http:// or https:// URL");
+  }
+  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !parsed.hostname) {
+    throw new Error("Invalid LLM_BASE_URL: must be a valid http:// or https:// URL");
+  }
+  return trimmed.replace(/\/+$/, "");
+}
+
+function parseTriageMode(rawValue: string | undefined): TriageMode {
+  const trimmed = rawValue?.trim().toLowerCase();
+  if (!trimmed) return DEFAULT_MODE;
+  if (!isTriageMode(trimmed)) {
+    throw new Error(`Invalid LLM_TRIAGE_MODE: "${trimmed}" (expected one of: ${TRIAGE_MODES.join(", ")})`);
+  }
+  return trimmed;
+}
+
+function parseIntegerEnv(
+  name: string,
+  rawValue: string | undefined,
+  options: { defaultValue: number; min: number; max: number },
+): number {
+  const trimmed = rawValue?.trim();
+  if (!trimmed) return options.defaultValue;
+  if (!/^\d+$/.test(trimmed)) {
+    throw new Error(`Invalid ${name}: "${trimmed}" must be an integer >= ${options.min}`);
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < options.min) {
+    throw new Error(`Invalid ${name}: "${trimmed}" must be an integer >= ${options.min}`);
+  }
+  return Math.min(parsed, options.max);
+}
+
 export function readLlmTriageConfig(
   env: Record<string, string | undefined> = process.env,
 ): LlmTriageConfig | null {
   const apiKey = env.LLM_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const rawBase = env.LLM_BASE_URL?.trim() || DEFAULT_BASE_URL;
-  let baseUrl = DEFAULT_BASE_URL;
-  try {
-    const parsed = new URL(rawBase);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      baseUrl = rawBase.replace(/\/+$/, "");
-    }
-  } catch {
-    baseUrl = DEFAULT_BASE_URL;
-  }
-
+  const baseUrl = parseHttpBaseUrl(env.LLM_BASE_URL);
   const model = env.LLM_MODEL?.trim() || DEFAULT_MODEL;
-  const rawMode = env.LLM_TRIAGE_MODE?.trim().toLowerCase() ?? "";
-  const mode: TriageMode = isTriageMode(rawMode) ? rawMode : DEFAULT_MODE;
-
-  const parsedLimit = Number(env.LLM_TRIAGE_LIMIT);
-  const maxItems =
-    Number.isInteger(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 60) : DEFAULT_MAX_ITEMS;
-
-  const parsedMaxApprove = Number(env.LLM_TRIAGE_MAX_APPROVE);
-  const maxAutoApprove =
-    Number.isInteger(parsedMaxApprove) && parsedMaxApprove >= 1
-      ? Math.min(parsedMaxApprove, 30)
-      : DEFAULT_MAX_AUTO_APPROVE;
+  const mode = parseTriageMode(env.LLM_TRIAGE_MODE);
+  const maxItems = parseIntegerEnv("LLM_TRIAGE_LIMIT", env.LLM_TRIAGE_LIMIT, {
+    defaultValue: DEFAULT_MAX_ITEMS,
+    min: 1,
+    max: 60,
+  });
+  const maxAutoApprove = parseIntegerEnv("LLM_TRIAGE_MAX_APPROVE", env.LLM_TRIAGE_MAX_APPROVE, {
+    defaultValue: DEFAULT_MAX_AUTO_APPROVE,
+    min: 0,
+    max: 30,
+  });
 
   return { apiKey, baseUrl, model, mode, maxItems, maxAutoApprove };
 }

@@ -46,6 +46,72 @@ describe("readLlmTriageConfig", () => {
       maxAutoApprove: 30,
     });
   });
+
+  it("支持 LLM_TRIAGE_MAX_APPROVE=0、空白可选字段回落默认值与合法 http baseUrl", () => {
+    const zeroApprove = readLlmTriageConfig({
+      LLM_API_KEY: "sk-test",
+      LLM_TRIAGE_MAX_APPROVE: "0",
+    });
+    expect(zeroApprove?.maxAutoApprove).toBe(0);
+    expect(resolveTriageOutcome("approve", "auto", 0, zeroApprove!.maxAutoApprove)).toEqual({
+      status: "pending",
+      rejectReason: null,
+    });
+
+    expect(
+      readLlmTriageConfig({
+        LLM_API_KEY: "sk-test",
+        LLM_BASE_URL: "   ",
+        LLM_TRIAGE_MODE: "",
+        LLM_TRIAGE_LIMIT: "  ",
+        LLM_TRIAGE_MAX_APPROVE: "",
+      }),
+    ).toEqual({
+      apiKey: "sk-test",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      mode: "auto",
+      maxItems: 25,
+      maxAutoApprove: 8,
+    });
+
+    expect(
+      readLlmTriageConfig({
+        LLM_API_KEY: "sk-test",
+        LLM_BASE_URL: "http://127.0.0.1:8080/v1/",
+        LLM_TRIAGE_MODE: " DRAFT ",
+      }),
+    ).toMatchObject({
+      baseUrl: "http://127.0.0.1:8080/v1",
+      mode: "draft",
+    });
+  });
+
+  it("非法 LLM_TRIAGE_MAX_APPROVE / LLM_TRIAGE_MODE / LLM_BASE_URL / LLM_TRIAGE_LIMIT 显式报错而非静默回退", () => {
+    for (const badApprove of ["-1", "-0", "abc", "1.5"]) {
+      expect(() =>
+        readLlmTriageConfig({ LLM_API_KEY: "sk-test", LLM_TRIAGE_MAX_APPROVE: badApprove }),
+      ).toThrow(/LLM_TRIAGE_MAX_APPROVE/);
+    }
+
+    for (const badMode of ["dry-run", "off", "manual"]) {
+      expect(() =>
+        readLlmTriageConfig({ LLM_API_KEY: "sk-test", LLM_TRIAGE_MODE: badMode }),
+      ).toThrow(/LLM_TRIAGE_MODE/);
+    }
+
+    for (const badUrl of ["llm-proxy.internal/v1", "ftp://proxy.internal/v1", "javascript:alert(1)"]) {
+      expect(() =>
+        readLlmTriageConfig({ LLM_API_KEY: "sk-test", LLM_BASE_URL: badUrl }),
+      ).toThrow(/LLM_BASE_URL/);
+    }
+
+    for (const badLimit of ["0", "-5", "abc", "2.5"]) {
+      expect(() =>
+        readLlmTriageConfig({ LLM_API_KEY: "sk-test", LLM_TRIAGE_LIMIT: badLimit }),
+      ).toThrow(/LLM_TRIAGE_LIMIT/);
+    }
+  });
 });
 
 describe("resolveTriageOutcome", () => {

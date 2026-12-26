@@ -1,25 +1,37 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { mockClientInstances, MockClient } = vi.hoisted(() => {
-  const instances: Array<{
-    options: Record<string, unknown>;
-    connect: ReturnType<typeof vi.fn>;
-    query: ReturnType<typeof vi.fn>;
-    end: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-  }> = [];
+  type Listener = (...args: unknown[]) => void;
+  const instances: Array<FakePgClient> = [];
 
   class FakePgClient {
     options: Record<string, unknown>;
+    private listeners = new Map<string, Listener[]>();
     connect = vi.fn(async () => undefined);
     query = vi.fn(async (sqlText: string) => {
       if (sqlText.includes("pg_try_advisory_lock")) {
         return { rows: [{ locked: true }] };
       }
+      if (sqlText.includes("pg_advisory_unlock")) {
+        return { rows: [{ unlocked: true }] };
+      }
       return { rows: [] };
     });
-    end = vi.fn(async () => undefined);
-    on = vi.fn();
+    end = vi.fn(async () => {
+      this.emit("end");
+    });
+    on = vi.fn((event: string, listener: Listener) => {
+      const list = this.listeners.get(event) ?? [];
+      list.push(listener);
+      this.listeners.set(event, list);
+      return this;
+    });
+
+    emit(event: string, ...args: unknown[]) {
+      for (const listener of this.listeners.get(event) ?? []) {
+        listener(...args);
+      }
+    }
 
     constructor(options: Record<string, unknown>) {
       this.options = options;
@@ -75,26 +87,28 @@ describe("ingest advisory lock guards & diagnostics", () => {
     expect(mockClientInstances).toHaveLength(0);
   });
 
-  it("sets statement_timeout=30000 and emits structured logs when unlock or client.end fails", async () => {
+  it("sets statement_timeout=30000 and fails closed with structured logs when unlock or client.end fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    const origQuery = MockClient.prototype.query;
-    const result = await withIngestLock(
-      async () => {
-        const instance = mockClientInstances[0]!;
-        expect(instance.options.statement_timeout).toBe(30_000);
-        instance.query.mockImplementationOnce(async () => {
-          throw new Error("unlock connection dropped");
-        });
-        instance.end.mockRejectedValueOnce(new Error("socket already closed"));
-        return "done";
-      },
-      "postgres://user:pass@pooler.supabase.com:5432/postgres",
-    );
+    const captured: { signal: AbortSignal | null } = { signal: null };
+    await expect(
+      withIngestLock(
+        async (signal) => {
+          captured.signal = signal;
+          const instance = mockClientInstances[0]!;
+          expect(instance.options.statement_timeout).toBe(30_000);
+          instance.query.mockImplementationOnce(async () => {
+            throw new Error("unlock connection dropped");
+          });
+          instance.end.mockRejectedValueOnce(new Error("socket already closed"));
+          return "done";
+        },
+        "postgres://user:pass@pooler.supabase.com:5432/postgres",
+      ),
+    ).rejects.toThrow(/unlock connection dropped/);
 
-    void origQuery;
-    expect(result).toEqual({ acquired: true, value: "done" });
+    expect(captured.signal?.aborted).toBe(true);
     expect(errSpy).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(errSpy.mock.calls[0]![0]))).toMatchObject({
       level: "error",
@@ -108,6 +122,145 @@ describe("ingest advisory lock guards & diagnostics", () => {
       component: "ingest:lock",
       event: "ingest_lock_client_end_failed",
       error: { message: "socket already closed" },
+    });
+
+    // In-process lock must be released after failure.
+    const next = await withIngestLock(
+      async () => "recovered",
+      "postgres://user:pass@pooler.supabase.com:5432/postgres",
+    );
+    expect(next).toEqual({ acquired: true, value: "recovered" });
+  });
+
+  it("succeeds cleanly without aborting signal when normal client.end() emits 'end'", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const captured: { signal: AbortSignal | null } = { signal: null };
+    const result = await withIngestLock(
+      async (signal) => {
+        captured.signal = signal;
+        expect(signal.aborted).toBe(false);
+        return "ok";
+      },
+      "postgres://user:pass@pooler.supabase.com:5432/postgres",
+    );
+
+    expect(result).toEqual({ acquired: true, value: "ok" });
+    expect(captured.signal?.aborted).toBe(false);
+    expect(errSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("aborts signal and rejects immediately when lock client emits 'error' mid-work", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+
+    const captured: {
+      signal: AbortSignal | null;
+      rejectStuckWork: ((err: Error) => void) | null;
+    } = { signal: null, rejectStuckWork: null };
+    let abortEventCount = 0;
+
+    try {
+      const lockPromise = withIngestLock(
+        async (signal) => {
+          captured.signal = signal;
+          signal.addEventListener("abort", () => {
+            abortEventCount += 1;
+          });
+          // Simulate work that ignores signal and rejects after lock has already failed.
+          await new Promise<void>((_resolve, reject) => {
+            captured.rejectStuckWork = reject;
+          });
+          return "should-never-return";
+        },
+        "postgres://user:pass@pooler.supabase.com:5432/postgres",
+      );
+
+      // Flush microtasks so connect + pg_try_advisory_lock finish and work starts.
+      await vi.waitFor(() => {
+        expect(captured.signal).not.toBeNull();
+      });
+
+      mockClientInstances[0]!.emit("error", new Error("read ECONNRESET"));
+
+      await expect(lockPromise).rejects.toThrow(/Ingest advisory lock lost.*ECONNRESET/);
+      expect(captured.signal?.aborted).toBe(true);
+      expect(abortEventCount).toBe(1);
+      expect(mockClientInstances[0]!.end).toHaveBeenCalledTimes(1);
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(errSpy.mock.calls[0]![0]))).toMatchObject({
+        level: "error",
+        component: "ingest:lock",
+        event: "ingest_lock_client_error",
+        error: { message: "read ECONNRESET" },
+      });
+
+      // Trigger late rejection from detached work and verify no unhandledRejection fires.
+      captured.rejectStuckWork?.(new Error("late work abort"));
+      await new Promise((r) => setTimeout(r, 10));
+      expect(unhandled).toHaveLength(0);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("aborts signal and rejects immediately when lock client emits unexpected 'end' mid-work", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const captured: { signal: AbortSignal | null } = { signal: null };
+
+    const lockPromise = withIngestLock(
+      async (signal) => {
+        captured.signal = signal;
+        await new Promise<void>(() => {});
+        return "unreachable";
+      },
+      "postgres://user:pass@pooler.supabase.com:5432/postgres",
+    );
+
+    await vi.waitFor(() => {
+      expect(captured.signal).not.toBeNull();
+    });
+
+    mockClientInstances[0]!.emit("end");
+
+    await expect(lockPromise).rejects.toThrow(/ended unexpectedly/);
+    expect(captured.signal?.aborted).toBe(true);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(errSpy.mock.calls[0]![0]))).toMatchObject({
+      level: "error",
+      component: "ingest:lock",
+      event: "ingest_lock_client_ended",
+    });
+  });
+
+  it("fails closed when pg_advisory_unlock returns unlocked=false", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const captured: { signal: AbortSignal | null } = { signal: null };
+
+    await expect(
+      withIngestLock(
+        async (signal) => {
+          captured.signal = signal;
+          mockClientInstances[0]!.query.mockImplementationOnce(async () => ({
+            rows: [{ unlocked: false }],
+          }));
+          return "done";
+        },
+        "postgres://user:pass@pooler.supabase.com:5432/postgres",
+      ),
+    ).rejects.toThrow(/no longer held/);
+
+    expect(captured.signal?.aborted).toBe(true);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(errSpy.mock.calls[0]![0]))).toMatchObject({
+      level: "error",
+      component: "ingest:lock",
+      event: "ingest_lock_unlock_failed",
+      unlocked: false,
     });
   });
 });
