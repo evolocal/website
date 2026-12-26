@@ -104,4 +104,70 @@ describe("WebMCP browser tool contract alignment with /mcp", () => {
       Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
     }
   });
+
+  it("falls back to /mcp in search_evolocal when benchmarks snapshot fails but keeps valid empty snapshots local", async () => {
+    const registered: WebMcpToolSpecInput[] = [];
+    const prevWindow = globalThis.window;
+    let benchmarksStatus = 503;
+    let mcpCalls = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === "/mcp") {
+        mcpCalls += 1;
+        return Response.json({
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              query: "Qwen3",
+              locale: "en",
+              tools: [],
+              benchmarks: [{ id: "qwen3-8b|0" }],
+              posts: [],
+              feed: [],
+            },
+          },
+        });
+      }
+      if (url === "/data/benchmarks.json") {
+        if (benchmarksStatus !== 200) return new Response(null, { status: benchmarksStatus });
+        return Response.json({ benchmarks: [] });
+      }
+      return Response.json({ tools: [], posts: [], items: [] });
+    });
+
+    try {
+      const controller = new AbortController();
+      Object.defineProperty(globalThis, "window", {
+        value: {
+          toolManager: {
+            registerTool: (tool: WebMcpToolSpecInput) => {
+              registered.push(tool);
+            },
+          },
+        },
+        configurable: true,
+      });
+
+      registerWebMcpTools(controller.signal);
+      const searchTool = registered.find((tool) => tool.name === "search_evolocal");
+      expect(searchTool).toBeDefined();
+
+      const fallbackRes = (await searchTool!.execute({ query: "Qwen3" })) as {
+        benchmarks?: Array<{ id: string }>;
+      };
+      expect(mcpCalls).toBe(1);
+      expect(fallbackRes.benchmarks?.map((b) => b.id)).toEqual(["qwen3-8b|0"]);
+
+      benchmarksStatus = 200;
+      const localEmptyRes = (await searchTool!.execute({ query: "Qwen3" })) as {
+        benchmarks?: unknown[];
+      };
+      expect(mcpCalls).toBe(1);
+      expect(localEmptyRes.benchmarks).toEqual([]);
+    } finally {
+      Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
+    }
+  });
 });

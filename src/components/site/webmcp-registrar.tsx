@@ -140,17 +140,18 @@ function buildWebMcpTools(): ToolDefinition[] {
             loadStaticFeed(),
             loadBenchmarksSnapshot(),
           ]);
+          if (!benchmarksSnapshot) {
+            return callMcpToolFallback(searchSpec.name, { query, locale, limit });
+          }
           const hits = searchStaticSite(
             { tools: toolsPayload.tools, posts: blogPayload.posts, feed: feedPayload.items },
             { q: query, page: 1 },
             limit,
           );
-          const benchmarks = benchmarksSnapshot
-            ? matchBenchmarks(benchmarksSnapshot.benchmarks, query, limit).map((row) => ({
-                ...row,
-                url: localizePath("/benchmarks", locale),
-              }))
-            : [];
+          const benchmarks = matchBenchmarks(benchmarksSnapshot.benchmarks, query, limit).map((row) => ({
+            ...row,
+            url: localizePath("/benchmarks", locale),
+          }));
           return {
             query,
             locale,
