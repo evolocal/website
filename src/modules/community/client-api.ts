@@ -255,6 +255,8 @@ export interface PublicBenchmarksResult {
   submissionTotal: number;
 }
 
+const PUBLIC_BENCHMARKS_EDGE_TIMEOUT_MS = 10_000;
+
 interface CachedPublicBenchmarks {
   url: string;
   etag: string;
@@ -262,132 +264,185 @@ interface CachedPublicBenchmarks {
 }
 
 let cachedBenchmarks: CachedPublicBenchmarks | null = null;
+let benchmarksRequestSeq = 0;
+let benchmarksCacheSeq = 0;
+let benchmarksCacheEpoch = 0;
 
 export function resetPublicBenchmarksCacheForTests(): void {
   cachedBenchmarks = null;
+  benchmarksCacheSeq = 0;
+  benchmarksCacheEpoch += 1;
 }
 
-function isNonNegativeFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isValidPublicBenchmarkEntry(entry: unknown): boolean {
+  return isPlainObject(entry) && typeof entry.artifact_id === "string" && entry.artifact_id.trim().length > 0;
 }
 
 function parsePublicBenchmarksPayload(raw: unknown): PublicBenchmarksResult | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const record = raw as Record<string, unknown>;
-  if (!Array.isArray(record.aggregates) || !Array.isArray(record.submissions)) return null;
+  if (!isPlainObject(raw) || !Array.isArray(raw.aggregates) || !Array.isArray(raw.submissions)) {
+    return null;
+  }
+  const { aggregates, submissions, aggregateTotal, submissionTotal } = raw;
+  if (!isNonNegativeSafeInteger(aggregateTotal) || !isNonNegativeSafeInteger(submissionTotal)) {
+    return null;
+  }
   if (
-    !isNonNegativeFiniteNumber(record.aggregateTotal) ||
-    !isNonNegativeFiniteNumber(record.submissionTotal)
+    (aggregates.length === 0 && aggregateTotal > 0) ||
+    (submissions.length === 0 && submissionTotal > 0) ||
+    aggregates.length > aggregateTotal ||
+    submissions.length > submissionTotal
   ) {
     return null;
   }
+  if (!aggregates.every(isValidPublicBenchmarkEntry) || !submissions.every(isValidPublicBenchmarkEntry)) {
+    return null;
+  }
   return {
-    aggregates: record.aggregates as PublicCommunityAggregate[],
-    submissions: record.submissions as PublicBenchmarkSubmission[],
-    aggregateTotal: record.aggregateTotal,
-    submissionTotal: record.submissionTotal,
+    aggregates: aggregates as PublicCommunityAggregate[],
+    submissions: submissions as PublicBenchmarkSubmission[],
+    aggregateTotal,
+    submissionTotal,
   };
+}
+
+interface EdgeFetchOutcome {
+  data: PublicBenchmarksResult | null;
+  failureReason?: string;
+}
+
+function edgeFallback(
+  endpoint: string,
+  startedAt: number,
+  reason: string,
+  extra?: { status?: number; error?: unknown; failureReason?: string },
+): EdgeFetchOutcome {
+  logger.warn("public_benchmarks_edge_fallback", {
+    endpoint,
+    ...(extra?.status !== undefined ? { status: extra.status } : {}),
+    reason,
+    elapsed_ms: Date.now() - startedAt,
+    ...(extra?.error !== undefined ? { error: serializeError(extra.error) } : {}),
+  });
+  return { data: null, failureReason: extra?.failureReason ?? reason };
 }
 
 async function fetchPublicBenchmarksFromEdge(
   endpoint: string,
-): Promise<PublicBenchmarksResult | null> {
+  timeoutMs = PUBLIC_BENCHMARKS_EDGE_TIMEOUT_MS,
+): Promise<EdgeFetchOutcome> {
   const startedAt = Date.now();
+  const epoch = benchmarksCacheEpoch;
+  const requestSeq = ++benchmarksRequestSeq;
   const cached = cachedBenchmarks && cachedBenchmarks.url === endpoint ? cachedBenchmarks : null;
-  const init: RequestInit = {
-    mode: "cors",
-    credentials: "omit",
-  };
-  if (cached) {
-    init.headers = { "If-None-Match": cached.etag };
-  }
+  const sentEtag = cached?.etag ?? null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const init: RequestInit = { mode: "cors", credentials: "omit", signal: controller.signal };
+  if (sentEtag) init.headers = { "If-None-Match": sentEtag };
 
-  let response: Response;
   try {
-    response = await fetch(endpoint, init);
-  } catch (err) {
-    logger.warn("public_benchmarks_edge_fallback", {
-      endpoint,
-      reason: "network_error",
-      elapsed_ms: Date.now() - startedAt,
-      error: serializeError(err),
-    });
-    return null;
-  }
+    let response: Response;
+    try {
+      response = await fetch(endpoint, init);
+    } catch (err) {
+      const reason = controller.signal.aborted ? "timeout" : "network_error";
+      return edgeFallback(endpoint, startedAt, reason, { error: err });
+    }
 
-  if (response.status === 304) {
-    if (!cached) {
-      logger.warn("public_benchmarks_edge_fallback", {
-        endpoint,
-        status: 304,
-        reason: "unexpected_304_without_cache",
-        elapsed_ms: Date.now() - startedAt,
+    if (response.status === 304) {
+      if (!cached || !sentEtag) {
+        return edgeFallback(endpoint, startedAt, "unexpected_304_without_cache", { status: 304 });
+      }
+      if (epoch === benchmarksCacheEpoch && benchmarksCacheSeq > requestSeq) {
+        return cachedBenchmarks?.url === endpoint
+          ? { data: cachedBenchmarks.data }
+          : { data: null, failureReason: "stale_304_cache_changed" };
+      }
+      if (
+        epoch !== benchmarksCacheEpoch ||
+        cachedBenchmarks?.url !== endpoint ||
+        cachedBenchmarks.etag !== sentEtag
+      ) {
+        return { data: null, failureReason: "etag_cache_mismatch" };
+      }
+      const responseEtag = response.headers.get("etag")?.trim();
+      if (responseEtag && responseEtag !== sentEtag) {
+        return edgeFallback(endpoint, startedAt, "etag_mismatch_on_304", { status: 304 });
+      }
+      benchmarksCacheSeq = requestSeq;
+      return { data: cached.data };
+    }
+
+    if (response.status !== 200) {
+      return edgeFallback(endpoint, startedAt, "non_200_status", {
+        status: response.status,
+        failureReason: `http_${response.status}`,
       });
-      return null;
     }
-    const updatedEtag = response.headers.get("etag")?.trim();
-    if (updatedEtag) {
-      cachedBenchmarks = { url: endpoint, etag: updatedEtag, data: cached.data };
+
+    let raw: unknown;
+    try {
+      raw = await response.json();
+    } catch (err) {
+      const reason = controller.signal.aborted ? "timeout" : "invalid_json";
+      return edgeFallback(endpoint, startedAt, reason, { status: response.status, error: err });
     }
-    return cached.data;
-  }
 
-  if (response.status !== 200) {
-    logger.warn("public_benchmarks_edge_fallback", {
-      endpoint,
-      status: response.status,
-      reason: "non_200_status",
-      elapsed_ms: Date.now() - startedAt,
-    });
-    return null;
-  }
+    const parsed = parsePublicBenchmarksPayload(raw);
+    if (!parsed) {
+      return edgeFallback(endpoint, startedAt, "invalid_payload_shape", { status: response.status });
+    }
 
-  let raw: unknown;
-  try {
-    raw = await response.json();
-  } catch (err) {
-    logger.warn("public_benchmarks_edge_fallback", {
-      endpoint,
-      status: response.status,
-      reason: "invalid_json",
-      elapsed_ms: Date.now() - startedAt,
-      error: serializeError(err),
-    });
-    return null;
+    if (epoch === benchmarksCacheEpoch) {
+      if (requestSeq >= benchmarksCacheSeq) {
+        const etag = response.headers.get("etag")?.trim() ?? "";
+        if (etag) {
+          cachedBenchmarks = { url: endpoint, etag, data: parsed };
+        } else if (cachedBenchmarks?.url === endpoint) {
+          cachedBenchmarks = null;
+        }
+        benchmarksCacheSeq = requestSeq;
+      } else if (cachedBenchmarks?.url === endpoint) {
+        return { data: cachedBenchmarks.data };
+      }
+    }
+    return { data: parsed };
+  } finally {
+    clearTimeout(timer);
   }
-
-  const parsed = parsePublicBenchmarksPayload(raw);
-  if (!parsed) {
-    logger.warn("public_benchmarks_edge_fallback", {
-      endpoint,
-      status: response.status,
-      reason: "invalid_payload_shape",
-      elapsed_ms: Date.now() - startedAt,
-    });
-    return null;
-  }
-
-  const etag = response.headers.get("etag")?.trim() ?? "";
-  if (etag) {
-    cachedBenchmarks = { url: endpoint, etag, data: parsed };
-  } else if (cachedBenchmarks?.url === endpoint) {
-    cachedBenchmarks = null;
-  }
-  return parsed;
 }
 
-export async function fetchPublicBenchmarks(): Promise<PublicBenchmarksResult> {
+export async function fetchPublicBenchmarks(options?: {
+  edgeTimeoutMs?: number;
+}): Promise<PublicBenchmarksResult> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  let edgeFailureReason: string | undefined;
   if (supabaseUrl) {
     const endpoint = `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/public-benchmarks`;
-    const edgeResult = await fetchPublicBenchmarksFromEdge(endpoint);
-    if (edgeResult) {
-      return edgeResult;
+    const edgeOutcome = await fetchPublicBenchmarksFromEdge(endpoint, options?.edgeTimeoutMs);
+    if (edgeOutcome.data) {
+      return edgeOutcome.data;
     }
+    edgeFailureReason = edgeOutcome.failureReason;
   }
 
   const client = getSupabaseBrowserClient();
-  if (!client) return { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 0 };
+  if (!client) {
+    if (supabaseUrl) {
+      throw new Error(
+        `Failed to fetch public benchmarks (${edgeFailureReason ?? "edge_unavailable"})`,
+      );
+    }
+    return { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 0 };
+  }
   const [aggregates, submissions] = await Promise.all([
     withColumnFallbacks("public_community_aggregates", AGGREGATE_PROJECTIONS, (columns) =>
       fetchAllPages<PublicCommunityAggregate>(async (from, to, withCount) => {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { load } from "cheerio";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ActiveFilters } from "@/components/site/filters";
 import { SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
@@ -19,6 +19,13 @@ import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildHref, parseToolFilters, toolFiltersToParams } from "@/modules/content/filters";
 import type { ToolListItem } from "@/modules/content/queries";
 import { toSearchField } from "@/modules/search/tokenize";
+import {
+  loadStaticBlog,
+  loadStaticFeed,
+  loadStaticTools,
+  resetStaticLoaderCacheForTests,
+  searchParamsToRecord,
+} from "@/modules/static/client-loader";
 import { queryStaticTools } from "@/modules/static/client-query";
 import type { StaticToolRecord } from "@/modules/static/types";
 
@@ -316,4 +323,120 @@ describe("directory search UX & parity", () => {
     expect($hits('a[href="#search-blog"]')).toHaveLength(1);
     expect($hits('a[href="#search-feed"]')).toHaveLength(0);
   });
+
+  it("validates static client-loader payloads, attaches AbortSignal, clears cache on failure, and avoids prototype collisions", async () => {
+    resetStaticLoaderCacheForTests();
+    const observedSignals: Array<AbortSignal | null | undefined> = [];
+    let toolCalls = 0;
+    let blogCalls = 0;
+    let feedCalls = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        observedSignals.push(init?.signal);
+        const url = String(input);
+        if (url === "/data/tools.json") {
+          toolCalls += 1;
+          if (toolCalls === 1) {
+            return new Response(JSON.stringify({ error: "maintenance" }), { status: 200 });
+          }
+          return new Response(JSON.stringify({ tools: [{ slug: "ok" }], facets: {} }), { status: 200 });
+        }
+        if (url === "/data/blog.json") {
+          blogCalls += 1;
+          if (blogCalls === 1) {
+            return new Response(JSON.stringify({ posts: "not-an-array" }), { status: 200 });
+          }
+          return new Response(JSON.stringify({ posts: [{ slug: "post-1" }] }), { status: 200 });
+        }
+        if (url === "/data/feed.json") {
+          feedCalls += 1;
+          if (feedCalls === 1) {
+            return new Response(JSON.stringify({}), { status: 200 });
+          }
+          return new Response(JSON.stringify({ items: [{ id: 1 }], facets: { types: {}, sources: [] } }), {
+            status: 200,
+          });
+        }
+        return new Response("not found", { status: 404 });
+      }),
+    );
+
+    await expect(loadStaticTools()).rejects.toThrow(/Invalid static data payload/);
+    const tools = await loadStaticTools();
+    expect(tools.tools).toHaveLength(1);
+    expect(await loadStaticTools()).toBe(tools);
+    expect(toolCalls).toBe(2);
+
+    await expect(loadStaticBlog("toString" as unknown as "en")).rejects.toThrow(/Invalid static data payload/);
+    const blog = await loadStaticBlog("en");
+    expect(blog.posts).toHaveLength(1);
+    expect(await loadStaticBlog("en")).toBe(blog);
+    expect(blogCalls).toBe(2);
+
+    await expect(loadStaticFeed()).rejects.toThrow(/Invalid static data payload/);
+    const feed = await loadStaticFeed();
+    expect(feed.items).toHaveLength(1);
+    expect(await loadStaticFeed()).toBe(feed);
+    expect(feedCalls).toBe(2);
+
+    expect(observedSignals.length).toBe(6);
+    for (const sig of observedSignals) {
+      expect(sig).toBeInstanceOf(AbortSignal);
+    }
+
+    const paramsRecord = searchParamsToRecord(
+      new URLSearchParams("toString=hello&constructor=world&valueOf=1&__proto__=safe&q=ok&q=second"),
+    );
+    expect(Object.getPrototypeOf(paramsRecord)).toBeNull();
+    expect(paramsRecord.toString).toBe("hello");
+    expect(paramsRecord.constructor).toBe("world");
+    expect(paramsRecord.valueOf).toBe("1");
+    expect(paramsRecord["__proto__"]).toBe("safe");
+    expect(paramsRecord.q).toBe("ok");
+  });
+
+  it("aborts hanging static fetches after bounded timeout and allows subsequent retry to recover", async () => {
+    resetStaticLoaderCacheForTests();
+    vi.useFakeTimers();
+    let attempt = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        attempt += 1;
+        if (attempt === 1) {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          });
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ tools: [{ slug: "recovered" }], facets: {} }), {
+            status: 200,
+          }),
+        );
+      }),
+    );
+
+    try {
+      const pending = loadStaticTools();
+      const rejection = expect(pending).rejects.toThrow(/Aborted/);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await rejection;
+
+      const recovered = await loadStaticTools();
+      expect(recovered.tools).toEqual([{ slug: "recovered" }]);
+      expect(attempt).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+afterEach(() => {
+  resetStaticLoaderCacheForTests();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });

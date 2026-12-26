@@ -130,6 +130,76 @@ describe("inferyard-feedback edge validator & secret redaction", () => {
     const sanitized = sanitizeDiagnostics(deep);
     expect(JSON.stringify(sanitized)).toContain("[TRUNCATED]");
   });
+
+  it("redacts non-string non-empty values under sensitive keys while preserving empty sentinels", () => {
+    const parsed = parseFeedbackTicket({
+      schema_version: "feedback-ticket.v1",
+      source: "studio",
+      category: "bug",
+      title: "Sensitive non-string diagnostics",
+      diagnostics: {
+        authorization: ["CustomScheme super-secret-cred-123"],
+        cookie: ["session_id=abc123secretcookie"],
+        password: { raw: "MyP@ssw0rd2026!" },
+        api_key: [123456, "plain-api-key-no-sk-prefix"],
+        secret: 987654321,
+        token: 0,
+        client_secret: true,
+        refresh_token: false,
+        empty_vals: {
+          password: "",
+          api_key: "   ",
+          token: null,
+          cookie: [],
+          secret: {},
+        },
+      },
+    });
+
+    expect(parsed.diagnostics).toEqual({
+      authorization: "[REDACTED]",
+      cookie: "[REDACTED]",
+      password: "[REDACTED]",
+      api_key: "[REDACTED]",
+      secret: "[REDACTED]",
+      token: "[REDACTED]",
+      client_secret: "[REDACTED]",
+      refresh_token: "[REDACTED]",
+      empty_vals: {
+        password: "",
+        api_key: "   ",
+        token: null,
+        cookie: [],
+        secret: {},
+      },
+    });
+    const serialized = JSON.stringify(parsed.diagnostics);
+    expect(serialized).not.toContain("super-secret-cred-123");
+    expect(serialized).not.toContain("abc123secretcookie");
+    expect(serialized).not.toContain("MyP@ssw0rd2026!");
+    expect(serialized).not.toContain("plain-api-key-no-sk-prefix");
+    expect(serialized).not.toContain("987654321");
+  });
+
+  it("blocks prototype pollution keys without mutating diagnostics prototypes", () => {
+    const raw = JSON.parse(
+      '{"schema_version":"feedback-ticket.v1","source":"web","category":"bug","title":"Proto","diagnostics":{"__proto__":{"polluted":true},"__proto__\\u0000":{"polluted2":true},"constructor":{"bad":1},"prototype":{"p":2},"nested":{"__proto__":{"deep":true},"ok":2},"safe":1}}',
+    );
+    const ticket = parseFeedbackTicket(raw);
+    const diag = ticket.diagnostics as Record<string, unknown>;
+
+    expect(Object.getPrototypeOf(diag)).toBe(Object.prototype);
+    expect(diag.polluted).toBeUndefined();
+    expect(diag.polluted2).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(diag, "__proto__")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(diag, "constructor")).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(diag, "prototype")).toBe(false);
+
+    const nested = diag.nested as Record<string, unknown>;
+    expect(Object.getPrototypeOf(nested)).toBe(Object.prototype);
+    expect(nested.deep).toBeUndefined();
+    expect(diag).toEqual({ nested: { ok: 2 }, safe: 1 });
+  });
 });
 
 describe("0010 & 0012 feedback migrations, RLS, Storage, RPCs & local Postgres compatibility", () => {

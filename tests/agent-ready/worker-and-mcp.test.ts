@@ -9,7 +9,8 @@ import { CONTENT_SIGNAL_DIRECTIVE, DISCOVERY_LINK_HEADER } from "@/modules/agent
 import { renderAllPageMarkdownMirrors } from "@/modules/agent-ready/markdown";
 import { handleMcpRequest, MCP_TOOLS as MCP_REEXPORTED_TOOLS } from "@/modules/agent-ready/mcp";
 import { MCP_TOOLS } from "@/modules/agent-ready/mcp-tools";
-import type { AgentDataProvider, AgentSiteSnapshot } from "@/modules/agent-ready/types";
+import { handleAgentSearchRequest } from "@/modules/agent-ready/search";
+import type { AgentBenchmarkRecord, AgentDataProvider, AgentSiteSnapshot } from "@/modules/agent-ready/types";
 import worker, { handleWorkerFetch, type AssetsFetcher } from "../../worker/index";
 import { buildCloudflareOutput, resolveIsPreviewBuild } from "../../scripts/build-cf-worker";
 
@@ -583,6 +584,317 @@ describe("Cloudflare Edge Worker AgentReady endpoints", () => {
         expect(entry.event).toBe("mcp_jsonrpc_invalid_request");
         expect(typeof entry.elapsed_ms).toBe("number");
       }
+    });
+
+    it("rejects unknown or misspelled MCP tool arguments instead of silently stripping them", async () => {
+      for (const tool of MCP_TOOLS) {
+        expect(tool.inputSchema.additionalProperties).toBe(false);
+      }
+
+      const assets = createMockAssets();
+      const invalidCalls: Array<{ name: string; arguments: Record<string, unknown>; badKey: string }> = [
+        { name: "list_benchmarks", arguments: { q: "NONEXISTENT_MODEL_XYZ" }, badKey: "q" },
+        { name: "list_local_ai_tools", arguments: { query: "NONEXISTENT_TOOL_XYZ" }, badKey: "query" },
+        { name: "search_evolocal", arguments: { query: "ollama", q: "extra" }, badKey: "q" },
+        { name: "get_tool_detail", arguments: { slug: "ollama", id: "1" }, badKey: "id" },
+        { name: "list_latest_feed", arguments: { q: "ollama" }, badKey: "q" },
+      ];
+
+      for (const testCase of invalidCalls) {
+        const res = await handleWorkerFetch(
+          new Request(`${ORIGIN}/mcp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: testCase.name,
+              method: "tools/call",
+              params: { name: testCase.name, arguments: testCase.arguments },
+            }),
+          }),
+          { ASSETS: assets },
+        );
+        expect(res.status, testCase.name).toBe(200);
+        const payload = (await res.json()) as {
+          result: {
+            isError?: boolean;
+            structuredContent: {
+              error: string;
+              issues: Array<{ code: string; keys?: string[] }>;
+            };
+          };
+        };
+        expect(payload.result.isError, testCase.name).toBe(true);
+        expect(payload.result.structuredContent.error).toBe("Invalid arguments");
+        expect(
+          payload.result.structuredContent.issues.some(
+            (issue) => issue.code === "unrecognized_keys" && issue.keys?.includes(testCase.badKey),
+          ),
+          testCase.name,
+        ).toBe(true);
+      }
+
+      const validBenchRes = await handleWorkerFetch(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: "bench-valid",
+            method: "tools/call",
+            params: { name: "list_benchmarks", arguments: { query: "NONEXISTENT_MODEL_XYZ" } },
+          }),
+        }),
+        { ASSETS: assets },
+      );
+      const validBenchJson = (await validBenchRes.json()) as {
+        result: { isError?: boolean; structuredContent: { total: number; items: unknown[] } };
+      };
+      expect(validBenchJson.result.isError).toBeUndefined();
+      expect(validBenchJson.result.structuredContent.total).toBe(0);
+      expect(validBenchJson.result.structuredContent.items).toEqual([]);
+    });
+
+    it("honors limit=20 across tools, articles, feed, and benchmarks in /.well-known/search and search_evolocal", async () => {
+      const largeProvider: AgentDataProvider = {
+        async getTools() {
+          return Array.from({ length: 15 }, (_, i) => ({
+            slug: `local-tool-${i}`,
+            name: `Local Tool ${i}`,
+            tagline: "Local AI inference runtime",
+            category: "inference" as const,
+            platforms: ["macos" as const],
+            license: "MIT",
+            isOpenSource: true,
+            pricing: "open" as const,
+            hardware: "cpu" as const,
+            stars: 1000 - i,
+            featured: false,
+            verifiedAt: "2026-12-01T00:00:00Z",
+            searchTitle: `local tool ${i}`,
+            searchBody: "local ai inference runtime",
+          }));
+        },
+        async getToolDetails() {
+          return [];
+        },
+        async getToolDetail() {
+          return null;
+        },
+        async getBlogPosts() {
+          return Array.from({ length: 12 }, (_, i) => ({
+            slug: `local-post-${i}`,
+            issueNumber: i + 1,
+            title: `Local AI Guide ${i}`,
+            description: "Local AI guide",
+            summary: "Local AI guide",
+            author: "test",
+            tags: ["local"],
+            publishedAt: `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+            updatedAt: "2026-12-20T00:00:00Z",
+            readingMinutes: 5,
+            searchTitle: `local ai guide ${i}`,
+            searchBody: "local ai guide",
+          }));
+        },
+        async getFeed() {
+          return Array.from({ length: 14 }, (_, i) => ({
+            id: i + 1,
+            sourceId: 10,
+            url: `https://example.com/local-${i}`,
+            title: `Local Release ${i}`,
+            titleZh: null,
+            excerpt: "Local AI release update",
+            summaryZh: null,
+            author: null,
+            publishedAt: `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+            itemType: "release" as const,
+            score: 10,
+            isFeatured: false,
+            sourceName: "Local",
+            sourceTrust: "official" as const,
+            searchTitle: `local release ${i}`,
+            searchBody: "local ai release update",
+          }));
+        },
+        async getBenchmarks(): Promise<AgentBenchmarkRecord[]> {
+          return Array.from({ length: 11 }, (_, i) => ({
+            ...SNAPSHOT.benchmarks[0]!,
+            id: `local-bench-${i}`,
+            artifactId: `local-model-${i}`,
+            modelTitle: `Local Model ${i}`,
+          }));
+        },
+      };
+
+      const searchRes = await handleAgentSearchRequest(
+        new Request(`${ORIGIN}/.well-known/search?q=local&limit=20`),
+        largeProvider,
+        ORIGIN,
+      );
+      expect(searchRes.status).toBe(200);
+      const md = await searchRes.text();
+      expect(md).toContain("Matches: 15 tools, 11 benchmarks, 12 articles, 14 feed updates");
+
+      const mcpRes = await handleMcpRequest(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 20,
+            method: "tools/call",
+            params: { name: "search_evolocal", arguments: { query: "local", limit: 20 } },
+          }),
+        }),
+        largeProvider,
+        ORIGIN,
+      );
+      expect(mcpRes.status).toBe(200);
+      const mcpJson = (await mcpRes.json()) as {
+        result: {
+          structuredContent: {
+            tools: unknown[];
+            benchmarks: unknown[];
+            posts: unknown[];
+            feed: unknown[];
+          };
+        };
+      };
+      expect(mcpJson.result.structuredContent.tools).toHaveLength(15);
+      expect(mcpJson.result.structuredContent.benchmarks).toHaveLength(11);
+      expect(mcpJson.result.structuredContent.posts).toHaveLength(12);
+      expect(mcpJson.result.structuredContent.feed).toHaveLength(14);
+    });
+
+    it("propagates 503 no-store on markdown mirror 5xx and refuses to re-label HTML SPA fallback as text/markdown", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const assets503: AssetsFetcher = {
+        async fetch(input) {
+          const u = new URL(input instanceof Request ? input.url : String(input));
+          if (u.pathname === "/md/benchmarks.md") return new Response("storage down", { status: 503 });
+          if (u.pathname === "/benchmarks") {
+            return new Response("<html><body>HTML page</body></html>", {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      };
+
+      const res503 = await handleWorkerFetch(
+        new Request(`${ORIGIN}/benchmarks`, {
+          headers: { Accept: "text/markdown", "x-request-id": "md-503" },
+        }),
+        { ASSETS: assets503 },
+      );
+      expect(res503.status).toBe(503);
+      expect(res503.headers.get("Cache-Control")).toBe("no-store");
+      expect(res503.headers.get("X-Request-Id")).toBe("md-503");
+
+      const assetsSpa: AssetsFetcher = {
+        async fetch(input) {
+          const u = new URL(input instanceof Request ? input.url : String(input));
+          if (u.pathname === "/md/tools/ghost.md" || u.pathname === "/md/benchmarks.md") {
+            return new Response("<!doctype html><html><body>Fallback</body></html>", {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          if (u.pathname === "/benchmarks") {
+            return new Response("<html><body>Real Benchmarks HTML</body></html>", {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      };
+
+      const ghostMdRes = await handleWorkerFetch(new Request(`${ORIGIN}/tools/ghost.md`), {
+        ASSETS: assetsSpa,
+      });
+      expect(ghostMdRes.status).toBe(404);
+      expect(ghostMdRes.headers.get("Cache-Control")).toBe("no-store");
+      expect(ghostMdRes.headers.get("Content-Type")).not.toContain("text/markdown");
+
+      const negotiatedFallbackRes = await handleWorkerFetch(
+        new Request(`${ORIGIN}/benchmarks`, { headers: { Accept: "text/markdown" } }),
+        { ASSETS: assetsSpa },
+      );
+      expect(negotiatedFallbackRes.status).toBe(200);
+      expect(negotiatedFallbackRes.headers.get("Content-Type")).toContain("text/html");
+      expect(negotiatedFallbackRes.headers.get("Vary")).toContain("Accept");
+
+      expect(errSpy).toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalled();
+    });
+
+    it("returns 503 no-store instead of cached empty catalog when /data/*.json returns 404 or wrong JSON shape", async () => {
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const assets404: AssetsFetcher = {
+        async fetch() {
+          return new Response("Not Found", { status: 404 });
+        },
+      };
+      const search404 = await handleWorkerFetch(
+        new Request(`${ORIGIN}/.well-known/search?q=ollama`, {
+          headers: { "x-request-id": "data-404" },
+        }),
+        { ASSETS: assets404 },
+      );
+      expect(search404.status).toBe(503);
+      expect(search404.headers.get("Cache-Control")).toBe("no-store");
+      expect(search404.headers.get("X-Request-Id")).toBe("data-404");
+
+      const assetsWrongShape: AssetsFetcher = {
+        async fetch() {
+          return new Response(JSON.stringify({ error: "deploy_incomplete" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        },
+      };
+      const mcpWrongShape = await handleWorkerFetch(
+        new Request(`${ORIGIN}/mcp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-request-id": "data-shape" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "list_local_ai_tools", arguments: {} },
+          }),
+        }),
+        { ASSETS: assetsWrongShape },
+      );
+      expect(mcpWrongShape.status).toBe(503);
+      expect(mcpWrongShape.headers.get("Cache-Control")).toBe("no-store");
+      expect(mcpWrongShape.headers.get("X-Request-Id")).toBe("data-shape");
+
+      const searchWrongShape = await handleWorkerFetch(
+        new Request(`${ORIGIN}/.well-known/search?q=ollama`, {
+          headers: { "x-request-id": "search-shape" },
+        }),
+        { ASSETS: assetsWrongShape },
+      );
+      expect(searchWrongShape.status).toBe(503);
+      expect(searchWrongShape.headers.get("Cache-Control")).toBe("no-store");
+
+      const events = errSpy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
+      expect(
+        events.some(
+          (e) =>
+            e.event === "worker_asset_load_failed" &&
+            e.reason === "invalid_shape" &&
+            e.expected_field === "tools" &&
+            e.request_id === "data-shape",
+        ),
+      ).toBe(true);
     });
   });
 });

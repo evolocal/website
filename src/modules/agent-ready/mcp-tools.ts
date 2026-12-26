@@ -8,43 +8,53 @@ import {
   TOOL_CATEGORY_IDS,
 } from "@/modules/content/contracts";
 
-export const searchArgsSchema = z.object({
-  query: z.string().trim().min(1).max(200),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(20).default(8),
-});
+export const searchArgsSchema = z
+  .object({
+    query: z.string().trim().min(1).max(200),
+    locale: z.enum(["en", "zh"]).default("en"),
+    limit: z.number().int().min(1).max(20).default(8),
+  })
+  .strict();
 
-export const listToolsArgsSchema = z.object({
-  q: z.string().trim().max(120).optional(),
-  category: z.enum(TOOL_CATEGORY_IDS).optional(),
-  platform: z.enum(PLATFORMS).optional(),
-  hardware: z.enum(HARDWARE_TIERS).optional(),
-  pricing: z.enum(PRICING_MODELS).optional(),
-  open: z.boolean().optional(),
-  sort: z.enum(["recommended", "popular", "newest"]).default("recommended"),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(50).default(15),
-});
+export const listToolsArgsSchema = z
+  .object({
+    q: z.string().trim().max(120).optional(),
+    category: z.enum(TOOL_CATEGORY_IDS).optional(),
+    platform: z.enum(PLATFORMS).optional(),
+    hardware: z.enum(HARDWARE_TIERS).optional(),
+    pricing: z.enum(PRICING_MODELS).optional(),
+    open: z.boolean().optional(),
+    sort: z.enum(["recommended", "popular", "newest"]).default("recommended"),
+    locale: z.enum(["en", "zh"]).default("en"),
+    limit: z.number().int().min(1).max(50).default(15),
+  })
+  .strict();
 
-export const toolDetailArgsSchema = z.object({
-  slug: z.string().trim().min(1).max(120),
-  locale: z.enum(["en", "zh"]).default("en"),
-});
+export const toolDetailArgsSchema = z
+  .object({
+    slug: z.string().trim().min(1).max(120),
+    locale: z.enum(["en", "zh"]).default("en"),
+  })
+  .strict();
 
-export const listBenchmarksArgsSchema = z.object({
-  query: z.string().trim().max(120).optional(),
-  hardware: z.string().trim().max(80).optional(),
-  engine: z.string().trim().max(40).optional(),
-  suite: z.string().trim().max(40).optional(),
-  limit: z.number().int().min(1).max(50).default(15),
-});
+export const listBenchmarksArgsSchema = z
+  .object({
+    query: z.string().trim().max(120).optional(),
+    hardware: z.string().trim().max(80).optional(),
+    engine: z.string().trim().max(40).optional(),
+    suite: z.string().trim().max(40).optional(),
+    limit: z.number().int().min(1).max(50).default(15),
+  })
+  .strict();
 
-export const listFeedArgsSchema = z.object({
-  type: z.enum(FEED_ITEM_TYPES).optional(),
-  sort: z.enum(["latest", "score"]).default("latest"),
-  locale: z.enum(["en", "zh"]).default("en"),
-  limit: z.number().int().min(1).max(50).default(15),
-});
+export const listFeedArgsSchema = z
+  .object({
+    type: z.enum(FEED_ITEM_TYPES).optional(),
+    sort: z.enum(["latest", "score"]).default("latest"),
+    locale: z.enum(["en", "zh"]).default("en"),
+    limit: z.number().int().min(1).max(50).default(15),
+  })
+  .strict();
 
 export const MCP_TOOLS = [
   {
@@ -60,6 +70,7 @@ export const MCP_TOOLS = [
         limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
       },
       required: ["query"],
+      additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
   },
@@ -85,6 +96,7 @@ export const MCP_TOOLS = [
         locale: { type: "string", enum: ["en", "zh"], default: "en" },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
       },
+      additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
   },
@@ -100,6 +112,7 @@ export const MCP_TOOLS = [
         locale: { type: "string", enum: ["en", "zh"], default: "en" },
       },
       required: ["slug"],
+      additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
   },
@@ -117,6 +130,7 @@ export const MCP_TOOLS = [
         suite: { type: "string", description: "Optional benchmark suite filter (e.g. zh-core)." },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
       },
+      additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
   },
@@ -133,6 +147,7 @@ export const MCP_TOOLS = [
         locale: { type: "string", enum: ["en", "zh"], default: "en" },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
       },
+      additionalProperties: false,
     },
     annotations: { readOnlyHint: true, openWorldHint: false, idempotentHint: true },
   },

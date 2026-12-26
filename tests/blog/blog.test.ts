@@ -94,6 +94,120 @@ ${"正文内容测试。".repeat(25)}
         "broken",
       ),
     ).toThrow(/元数据不合法/);
+
+    // Trailing horizontal whitespace on --- delimiters must not swallow body or let later lines hijack metadata
+    const withTrailingSpace = [
+      "--- ",
+      "title: Real Title",
+      "summary: This is the genuine summary of the technical blog post.",
+      "date: 2026-06-01",
+      "--- \t",
+      "",
+      "CRITICAL INTRO PARAGRAPH THAT MUST NOT BE LOST.",
+      "title: Hijacked Title Inside Body",
+      "date: 2020-01-01",
+      "",
+      "---",
+      "",
+      "Second section content that is well over one hundred characters long so it passes the minimum length validation cleanly.",
+    ].join("\n");
+    const parsedTrailing = parseBlogPostSource(withTrailingSpace, "trailing-delim");
+    expect(parsedTrailing.title).toBe("Real Title");
+    expect(parsedTrailing.publishedAt.toISOString().slice(0, 10)).toBe("2026-06-01");
+    expect(parsedTrailing.body).toContain("CRITICAL INTRO PARAGRAPH THAT MUST NOT BE LOST.");
+
+    // Duplicate frontmatter keys must be rejected
+    expect(() =>
+      parseBlogPostSource(
+        `---
+title: "First Title"
+title: "Duplicate Title"
+summary: "This summary is long enough to pass metadata schema checks."
+date: 2026-06-01
+---
+
+${"A".repeat(120)}
+`,
+        "dup-key",
+      ),
+    ).toThrow(/重复字段/);
+
+    // Quoted YAML list items with commas must not be split mid-string
+    const parsedQuotedTags = parseBlogPostSource(
+      `---
+title: "Quoted Tags"
+summary: "A sufficiently long summary for frontmatter validation."
+date: 2026-06-01
+tags: ['local, ai', 'it''s, quoted', "gguf, v2", plain]
+---
+
+${"A".repeat(120)}
+`,
+      "quoted-tags",
+    );
+    expect(parsedQuotedTags.tags).toEqual(["local, ai", "it's, quoted", "gguf, v2", "plain"]);
+
+    // Unclosed quotes and malformed trailing tokens in YAML list must be rejected
+    expect(() =>
+      parseBlogPostSource(
+        `---
+title: "Broken Tags"
+summary: "A sufficiently long summary for frontmatter validation."
+date: 2026-06-01
+tags: ['unclosed, gguf]
+---
+
+${"A".repeat(120)}
+`,
+        "broken-tags",
+      ),
+    ).toThrow(/引号未闭合/);
+    expect(() =>
+      parseBlogPostSource(
+        `---
+title: "Malformed Tags"
+summary: "A sufficiently long summary for frontmatter validation."
+date: 2026-06-01
+tags: ['local' trailing, 'gguf']
+---
+
+${"A".repeat(120)}
+`,
+        "malformed-tags",
+      ),
+    ).toThrow(/列表语法不合法/);
+  });
+
+  it("过滤博客 RSS 中的非法 XML 1.0 控制字符并跳过非法日期", () => {
+    const xml = renderBlogRssXml(
+      [
+        {
+          slug: "bad-date",
+          title: "Bad\u0000Title\u0008Bell\u0007",
+          summary: "Summary\u001B[31m",
+          author: "Author\u000C",
+          tags: ["tag\u000B"],
+          publishedAt: "not-a-valid-date",
+        },
+        {
+          slug: "good-date",
+          title: "Good Post",
+          summary: "Valid summary",
+          author: "Author",
+          tags: ["ai"],
+          publishedAt: "2026-06-01T00:00:00Z",
+        },
+      ],
+      "https://evolocal.ai",
+      "en",
+    );
+    expect(xml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    expect(xml).toContain("<title>BadTitleBell</title>");
+    expect(xml).toContain("<description>Summary[31m</description>");
+    expect(xml).toContain("<category>tag</category>");
+    expect(xml).not.toContain("<pubDate>Invalid Date</pubDate>");
+    expect(xml).not.toContain("<lastBuildDate>Invalid Date</lastBuildDate>");
+    expect(xml).toContain("<lastBuildDate>Mon, 01 Jun 2026 00:00:00 GMT</lastBuildDate>");
   });
 
   it("生成独立博客双语 RSS 订阅源 /blog/feed.xml 与 /zh/blog/feed.xml", async () => {

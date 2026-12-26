@@ -60,12 +60,28 @@ class WorkerAssetLoadError extends Error {
   }
 }
 
-async function loadAssetJson<T>(
+type ArrayPropertyKey<TPayload, TItem> = {
+  [K in keyof TPayload]: TPayload[K] extends readonly TItem[] ? K : never;
+}[keyof TPayload] &
+  string;
+
+function isMarkdownAssetContentType(contentType: string | null): boolean {
+  if (!contentType) return false;
+  const mediaType = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  return (
+    mediaType === "text/markdown" ||
+    mediaType === "text/x-markdown" ||
+    mediaType === "text/plain"
+  );
+}
+
+async function loadAssetJsonArray<TPayload extends object, TItem>(
   assets: AssetsFetcher,
   origin: string,
   assetPath: string,
+  field: ArrayPropertyKey<TPayload, TItem>,
   log: Logger,
-): Promise<T | null> {
+): Promise<TItem[]> {
   let response: Response;
   try {
     response = await assets.fetch(new Request(new URL(assetPath, origin), { method: "GET" }));
@@ -80,11 +96,11 @@ async function loadAssetJson<T>(
   }
 
   if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
     log.error("worker_asset_load_failed", {
       asset_path: assetPath,
       status: response.status,
     });
-    if (response.status === 404) return null;
     throw new WorkerAssetLoadError(
       `Static asset ${assetPath} returned HTTP ${response.status}`,
       assetPath,
@@ -92,8 +108,9 @@ async function loadAssetJson<T>(
     );
   }
 
+  let parsed: unknown;
   try {
-    return (await response.json()) as T;
+    parsed = await response.json();
   } catch (error) {
     log.error("worker_asset_load_failed", {
       asset_path: assetPath,
@@ -105,6 +122,27 @@ async function loadAssetJson<T>(
       cause: error,
     });
   }
+
+  if (
+    parsed === null ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed) ||
+    !Array.isArray((parsed as Record<string, unknown>)[field])
+  ) {
+    log.error("worker_asset_load_failed", {
+      asset_path: assetPath,
+      status: response.status,
+      reason: "invalid_shape",
+      expected_field: field,
+    });
+    throw new WorkerAssetLoadError(
+      `Unexpected JSON shape in static asset ${assetPath}: expected array field "${field}"`,
+      assetPath,
+      502,
+    );
+  }
+
+  return (parsed as Record<string, unknown>)[field] as TItem[];
 }
 
 function createAssetsDataProvider(
@@ -120,18 +158,23 @@ function createAssetsDataProvider(
 
   return {
     getTools() {
-      toolsPromise ??= loadAssetJson<StaticToolsPayload>(assets, origin, "/data/tools.json", log).then(
-        (payload) => payload?.tools ?? [],
+      toolsPromise ??= loadAssetJsonArray<StaticToolsPayload, StaticToolRecord>(
+        assets,
+        origin,
+        "/data/tools.json",
+        "tools",
+        log,
       );
       return toolsPromise;
     },
     getToolDetails() {
-      toolDetailsPromise ??= loadAssetJson<StaticToolsFullPayload>(
+      toolDetailsPromise ??= loadAssetJsonArray<StaticToolsFullPayload, AgentToolDetailRecord>(
         assets,
         origin,
         "/data/tools-full.json",
+        "tools",
         log,
-      ).then((payload) => payload?.tools ?? []);
+      );
       return toolDetailsPromise;
     },
     async getToolDetail(slug: string) {
@@ -140,24 +183,33 @@ function createAssetsDataProvider(
     },
     getBlogPosts(locale: Locale) {
       const path = locale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
-      blogPromises[locale] ??= loadAssetJson<StaticBlogPayload>(assets, origin, path, log).then(
-        (payload) => payload?.posts ?? [],
+      blogPromises[locale] ??= loadAssetJsonArray<StaticBlogPayload, StaticBlogRecord>(
+        assets,
+        origin,
+        path,
+        "posts",
+        log,
       );
       return blogPromises[locale]!;
     },
     getFeed() {
-      feedPromise ??= loadAssetJson<StaticFeedPayload>(assets, origin, "/data/feed.json", log).then(
-        (payload) => payload?.items ?? [],
+      feedPromise ??= loadAssetJsonArray<StaticFeedPayload, StaticFeedRecord>(
+        assets,
+        origin,
+        "/data/feed.json",
+        "items",
+        log,
       );
       return feedPromise;
     },
     getBenchmarks() {
-      benchmarksPromise ??= loadAssetJson<StaticBenchmarksPayload>(
+      benchmarksPromise ??= loadAssetJsonArray<StaticBenchmarksPayload, AgentBenchmarkRecord>(
         assets,
         origin,
         "/data/benchmarks.json",
+        "benchmarks",
         log,
-      ).then((payload) => payload?.benchmarks ?? []);
+      );
       return benchmarksPromise;
     },
   };
@@ -197,9 +249,49 @@ async function tryServeMarkdownMirror(
   origin: string,
   assetPath: string,
   method: string,
+  log: Logger,
 ): Promise<Response | null> {
-  const assetResponse = await assets.fetch(new Request(new URL(assetPath, origin), { method: "GET" }));
-  if (!assetResponse.ok) return null;
+  let assetResponse: Response;
+  try {
+    assetResponse = await assets.fetch(new Request(new URL(assetPath, origin), { method: "GET" }));
+  } catch (error) {
+    log.error("worker_asset_load_failed", {
+      asset_path: assetPath,
+      error: serializeError(error),
+    });
+    throw new WorkerAssetLoadError(`Failed to fetch markdown asset ${assetPath}`, assetPath, 502, {
+      cause: error,
+    });
+  }
+
+  if (assetResponse.status >= 500) {
+    void assetResponse.body?.cancel().catch(() => {});
+    log.error("worker_asset_load_failed", {
+      asset_path: assetPath,
+      status: assetResponse.status,
+    });
+    throw new WorkerAssetLoadError(
+      `Markdown asset ${assetPath} returned HTTP ${assetResponse.status}`,
+      assetPath,
+      assetResponse.status,
+    );
+  }
+
+  if (!assetResponse.ok) {
+    void assetResponse.body?.cancel().catch(() => {});
+    return null;
+  }
+
+  const contentType = assetResponse.headers.get("Content-Type");
+  if (!isMarkdownAssetContentType(contentType)) {
+    void assetResponse.body?.cancel().catch(() => {});
+    log.warn("worker_markdown_mirror_unexpected_content_type", {
+      asset_path: assetPath,
+      content_type: contentType ?? "",
+    });
+    return null;
+  }
+
   const markdown = await assetResponse.text();
   const headers = buildMarkdownResponseHeaders(markdown);
   return new Response(method === "HEAD" ? null : markdown, {
@@ -260,8 +352,19 @@ async function routeWorkerRequest(
         url.origin,
         target.assetPath,
         request.method,
+        log,
       );
       if (mdResponse) return mdResponse;
+      if (pathname.endsWith(".md")) {
+        return new Response(request.method === "HEAD" ? null : "Not Found", {
+          status: 404,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            Vary: "Accept",
+          },
+        });
+      }
     }
     return serveAssetWithDiscoveryHeaders(env.ASSETS, request, target !== null);
   }
@@ -311,11 +414,13 @@ export async function handleWorkerFetch(
         elapsed_ms: Date.now() - startedAt,
       });
       return new Response(
-        JSON.stringify({
-          error: "Service Unavailable",
-          code: "asset_unavailable",
-          requestId,
-        }),
+        request.method === "HEAD"
+          ? null
+          : JSON.stringify({
+              error: "Service Unavailable",
+              code: "asset_unavailable",
+              requestId,
+            }),
         {
           status: 503,
           headers: {

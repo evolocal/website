@@ -55,11 +55,28 @@ const FORBIDDEN_CREDENTIAL_FLAGS = new Set([
 const FORBIDDEN_STARTUP_FLAGS = new Set([
   "--port",
   "-p",
+  "--host",
+  "-h",
   "-c",
   "--ctx-size",
   "--context-length",
   "--max-model-len",
 ]);
+
+const SAFE_TOKEN_COUNT_FLAGS = new Set([
+  "--max-tokens",
+  "--max_tokens",
+  "--max-num-batched-tokens",
+  "--max_num_batched_tokens",
+  "--max-output-tokens",
+  "--max-completion-tokens",
+  "--draft-tokens",
+  "--spec-draft-tokens",
+]);
+
+const CREDENTIAL_VALUE_PREFIXES = ["sk-", "ghp_", "github_pat_", "hf_"] as const;
+const BEARER_TOKEN_RE = /\bbearer\s+\S/i;
+const JWT_TOKEN_RE = /^eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]{3,}$/;
 
 const SECRET_KEY_SUBSTRINGS = [
   "KEY",
@@ -106,7 +123,13 @@ function utf8ByteLength(value: string): number {
 function looksLikeLocalPath(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed || trimmed === "<model>" || trimmed === "<config>") return false;
-  if (trimmed.startsWith("/") || trimmed.startsWith("~/") || trimmed.startsWith("\\\\")) {
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("~/") ||
+    trimmed.startsWith("./") ||
+    trimmed.startsWith("../") ||
+    trimmed.startsWith("\\\\")
+  ) {
     return true;
   }
   if (trimmed.length >= 3 && trimmed[1] === ":" && (trimmed[2] === "\\" || trimmed[2] === "/")) {
@@ -119,22 +142,44 @@ function looksLikeLocalPath(value: string): boolean {
   return firstSlash >= 0 && trimmed.indexOf("/", firstSlash + 1) >= 0;
 }
 
+function hasLocalPathToken(token: string): boolean {
+  const trimmed = token.trim();
+  if (looksLikeLocalPath(trimmed)) return true;
+  const eqIdx = trimmed.indexOf("=");
+  return eqIdx >= 0 && looksLikeLocalPath(trimmed.slice(eqIdx + 1));
+}
+
 export function isSecretLaunchKey(key: string): boolean {
   const upper = key.toUpperCase();
   return SECRET_KEY_SUBSTRINGS.some((needle) => upper.includes(needle));
 }
 
+function isCredentialFlag(flagLower: string): boolean {
+  if (FORBIDDEN_CREDENTIAL_FLAGS.has(flagLower)) return true;
+  return (
+    flagLower.startsWith("-") &&
+    !SAFE_TOKEN_COUNT_FLAGS.has(flagLower) &&
+    isSecretLaunchKey(flagLower)
+  );
+}
+
 export function isCredentialToken(token: string): boolean {
   const trimmed = token.trim();
   const lower = trimmed.toLowerCase();
-  const eqIdx = lower.indexOf("=");
+  const eqIdx = trimmed.indexOf("=");
   const key = eqIdx >= 0 ? lower.slice(0, eqIdx) : lower;
-  const val = eqIdx >= 0 ? lower.slice(eqIdx + 1) : "";
-  if (FORBIDDEN_CREDENTIAL_FLAGS.has(key) || key.startsWith("sk-") || val.startsWith("sk-")) {
-    return true;
-  }
-  const candidates = eqIdx >= 0 ? [trimmed.slice(eqIdx + 1), trimmed] : [trimmed];
+  if (isCredentialFlag(key)) return true;
+  const candidates = eqIdx >= 0 ? [trimmed.slice(eqIdx + 1).trim(), trimmed] : [trimmed];
   for (const cand of candidates) {
+    if (!cand) continue;
+    const candLower = cand.toLowerCase();
+    if (
+      CREDENTIAL_VALUE_PREFIXES.some((prefix) => candLower.startsWith(prefix)) ||
+      BEARER_TOKEN_RE.test(cand) ||
+      JWT_TOKEN_RE.test(cand)
+    ) {
+      return true;
+    }
     if (!cand.includes("://")) continue;
     try {
       const parsed = new URL(cand);
@@ -204,9 +249,12 @@ function normalizeTokenList(
       }
     };
     if (isCredentialToken(trimmed)) {
-      if (FORBIDDEN_CREDENTIAL_FLAGS.has(flag)) skipFollowingValue();
+      if (eqIdx < 0 && isCredentialFlag(flag) && i + 1 < raw.length) {
+        i++;
+      }
       continue;
     }
+    if (hasLocalPathToken(trimmed)) continue;
     if (forbidPortCtxFlags && FORBIDDEN_STARTUP_FLAGS.has(flag)) {
       skipFollowingValue();
       continue;
@@ -235,6 +283,7 @@ function parseStrictTokenArray(
       throw new Error("invalid_launch_config");
     }
     if (isCredentialToken(trimmed)) throw new Error("launch_config_credentials_forbidden");
+    if (hasLocalPathToken(trimmed)) throw new Error("invalid_launch_config");
     if (forbidPortCtxFlags) {
       const eqIdx = trimmed.indexOf("=");
       const flag = (eqIdx >= 0 ? trimmed.slice(0, eqIdx) : trimmed).toLowerCase();

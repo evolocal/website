@@ -1,6 +1,7 @@
-import type {
-  LaunchConfigRecord,
-  LaunchTuningRecord,
+import {
+  parseLaunchConfig,
+  type LaunchConfigRecord,
+  type LaunchTuningRecord,
 } from "@/modules/community/launch-config-parse";
 
 export {
@@ -118,12 +119,40 @@ function formatEnvPrefix(
     .map(([key, value]) => `${key}=${shellQuotePosix(value)}`);
 }
 
+const FLAG_CANONICAL_ALIASES: Readonly<Record<string, string>> = {
+  "-fa": "--flash-attn",
+  "-b": "--batch-size",
+  "-ub": "--ubatch-size",
+  "-ngl": "--n-gpu-layers",
+  "--gpu-layers": "--n-gpu-layers",
+  "-t": "--threads",
+  "-tb": "--threads-batch",
+  "-ctk": "--cache-type-k",
+  "-ctv": "--cache-type-v",
+  "-c": "--ctx-size",
+  "--context-length": "--ctx-size",
+  "--max-ctx": "--max-context",
+};
+
+const CORE_PARAM_FLAGS: Readonly<Record<"gpu_layers" | "threads", readonly string[]>> = {
+  gpu_layers: ["--n-gpu-layers", "--gpu-layers", "-ngl"],
+  threads: ["--threads", "-t"],
+};
+
+function canonicalizeFlagName(flag: string): string {
+  const trimmed = flag.trim();
+  const normalized = trimmed.startsWith("--") ? trimmed.toLowerCase() : trimmed;
+  return Object.hasOwn(FLAG_CANONICAL_ALIASES, normalized)
+    ? FLAG_CANONICAL_ALIASES[normalized]!
+    : normalized;
+}
+
 function hasArgFlag(args: readonly string[], flag: string): boolean {
-  const lowerFlag = flag.toLowerCase();
+  const target = canonicalizeFlagName(flag);
   return args.some((token) => {
     const eqIdx = token.indexOf("=");
-    const key = (eqIdx >= 0 ? token.slice(0, eqIdx) : token).toLowerCase();
-    return key === lowerFlag;
+    const key = eqIdx >= 0 ? token.slice(0, eqIdx) : token;
+    return canonicalizeFlagName(key) === target;
   });
 }
 
@@ -191,31 +220,6 @@ export interface StartupArgDiffChipsSummary {
   hiddenCount: number;
   hiddenSummary: string;
   changedCount: number;
-}
-
-const FLAG_CANONICAL_ALIASES: Readonly<Record<string, string>> = {
-  "-fa": "--flash-attn",
-  "-b": "--batch-size",
-  "-ub": "--ubatch-size",
-  "-ngl": "--n-gpu-layers",
-  "--gpu-layers": "--n-gpu-layers",
-  "-t": "--threads",
-  "-tb": "--threads-batch",
-  "-ctk": "--cache-type-k",
-  "-ctv": "--cache-type-v",
-};
-
-const CORE_PARAM_FLAGS: Readonly<Record<"gpu_layers" | "threads", readonly string[]>> = {
-  gpu_layers: ["--n-gpu-layers", "--gpu-layers", "-ngl"],
-  threads: ["--threads", "-t"],
-};
-
-function canonicalizeFlagName(flag: string): string {
-  const trimmed = flag.trim();
-  const normalized = trimmed.startsWith("--") ? trimmed.toLowerCase() : trimmed;
-  return Object.hasOwn(FLAG_CANONICAL_ALIASES, normalized)
-    ? FLAG_CANONICAL_ALIASES[normalized]!
-    : normalized;
 }
 
 export function extractStartupArgFlag(chip: string): string | null {
@@ -348,7 +352,7 @@ export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | 
     params.set("engine", input.engine.trim().toLowerCase());
   }
 
-  const cfg = input.launchConfig;
+  const cfg = input.launchConfig ? parseLaunchConfig(input.launchConfig) : null;
   const ctx = cfg?.context_size ?? input.contextSize ?? null;
   if (ctx && Number.isInteger(ctx) && ctx > 0) {
     params.set("context_size", String(ctx));

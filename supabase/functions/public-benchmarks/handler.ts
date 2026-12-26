@@ -13,6 +13,7 @@ import {
 const SVG_SUITE = "zh-svg-pelican";
 const PUBLIC_PAGE_SIZE = 1000;
 const PUBLIC_BENCHMARK_ROW_CAP = 5000;
+const MAX_PAGINATION_ATTEMPTS = 2;
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 const logger = createLogger("edge:public-benchmarks");
 
@@ -76,6 +77,56 @@ export interface PublicBenchmarksHandlerDeps {
 interface PageResult {
   rows: unknown[];
   count: number | null;
+}
+
+class SnapshotInconsistentError extends Error {
+  readonly view: PublicBenchmarkView;
+  readonly reason: string;
+  constructor(view: PublicBenchmarkView, reason: string) {
+    super(`snapshot_inconsistent:${view}:${reason}`);
+    this.name = "SnapshotInconsistentError";
+    this.view = view;
+    this.reason = reason;
+  }
+}
+
+function rowIdentityKey(view: PublicBenchmarkView, row: unknown): string | null {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) return null;
+  const record = row as Record<string, unknown>;
+  if (view === "public_benchmark_submissions") {
+    return record.id !== undefined && record.id !== null ? String(record.id) : null;
+  }
+  if (typeof record.artifact_id === "string") {
+    const agentMetrics =
+      record.median_agent_metrics &&
+      typeof record.median_agent_metrics === "object" &&
+      !Array.isArray(record.median_agent_metrics)
+        ? (record.median_agent_metrics as Record<string, unknown>)
+        : null;
+    const launchConfig =
+      record.recommended_launch_config &&
+      typeof record.recommended_launch_config === "object" &&
+      !Array.isArray(record.recommended_launch_config)
+        ? (record.recommended_launch_config as Record<string, unknown>)
+        : null;
+    const contextTier =
+      agentMetrics?.context_tier ??
+      (record.suite === "agent-interaction" ? (launchConfig?.context_size ?? null) : null);
+    return JSON.stringify([
+      record.artifact_id,
+      record.hardware_class ?? "",
+      record.engine ?? "",
+      record.backend ?? "",
+      record.suite ?? "",
+      record.bundle_version ?? "",
+      record.scorer_version ?? "",
+      record.reasoning_mode ?? "",
+      record.speed_metric ?? "",
+      record.agent_id ?? "",
+      contextTier ?? "",
+    ]);
+  }
+  return record.id !== undefined && record.id !== null ? JSON.stringify(["id", record.id]) : null;
 }
 
 class UpstreamQueryError extends Error {
@@ -293,6 +344,85 @@ async function fetchPostgrestPage(params: {
   };
 }
 
+async function fetchViewPagesOnce(params: {
+  baseUrl: string;
+  anonKey: string;
+  view: PublicBenchmarkView;
+  columns: string;
+  order: string;
+  fetchImpl: typeof fetch;
+  pageSize: number;
+  rowCap: number;
+  timeoutMs: number;
+}): Promise<{ rows: unknown[]; total: number }> {
+  const rows: unknown[] = [];
+  const seenKeys = new Set<string>();
+  let total: number | null = null;
+  let from = 0;
+
+  while (rows.length < params.rowCap) {
+    const remaining = params.rowCap - rows.length;
+    const to = from + Math.min(params.pageSize, remaining) - 1;
+    const page = await fetchPostgrestPage({
+      baseUrl: params.baseUrl,
+      anonKey: params.anonKey,
+      view: params.view,
+      columns: params.columns,
+      order: params.order,
+      from,
+      to,
+      withCount: true,
+      fetchImpl: params.fetchImpl,
+      timeoutMs: params.timeoutMs,
+    });
+
+    if (page.count !== null) {
+      if (total === null) {
+        total = page.count;
+      } else if (page.count !== total) {
+        throw new SnapshotInconsistentError(params.view, `total_changed:${total}->${page.count}`);
+      }
+    }
+
+    if (page.rows.length === 0) {
+      if (total !== null && rows.length < Math.min(total, params.rowCap)) {
+        throw new SnapshotInconsistentError(
+          params.view,
+          `premature_eof:${rows.length}/${Math.min(total, params.rowCap)}`,
+        );
+      }
+      break;
+    }
+
+    if (total !== null && from + page.rows.length > total) {
+      throw new SnapshotInconsistentError(
+        params.view,
+        `row_count_exceeds_total:${from + page.rows.length}>${total}`,
+      );
+    }
+
+    for (const row of page.rows) {
+      const key = rowIdentityKey(params.view, row);
+      if (key !== null) {
+        if (seenKeys.has(key)) {
+          throw new SnapshotInconsistentError(params.view, `duplicate_row:${key}`);
+        }
+        seenKeys.add(key);
+      }
+      if (rows.length < params.rowCap) {
+        rows.push(row);
+      }
+    }
+
+    from += page.rows.length;
+    if (total !== null && rows.length >= Math.min(total, params.rowCap)) {
+      break;
+    }
+  }
+
+  return { rows, total: Math.max(total ?? rows.length, rows.length) };
+}
+
 async function fetchAllViewPages(params: {
   baseUrl: string;
   anonKey: string;
@@ -305,38 +435,32 @@ async function fetchAllViewPages(params: {
   timeoutMs: number;
   log: Logger;
 }): Promise<{ rows: unknown[]; total: number }> {
-  const rows: unknown[] = [];
-  let total: number | null = null;
-  while (rows.length < params.rowCap) {
-    const from = rows.length;
-    const to = Math.min(from + params.pageSize, params.rowCap) - 1;
-    const page = await fetchPostgrestPage({
-      baseUrl: params.baseUrl,
-      anonKey: params.anonKey,
-      view: params.view,
-      columns: params.columns,
-      order: params.order,
-      from,
-      to,
-      withCount: from === 0,
-      fetchImpl: params.fetchImpl,
-      timeoutMs: params.timeoutMs,
-    });
-    if (from === 0) total = page.count;
-    rows.push(...page.rows);
-    if (page.rows.length === 0) break;
-    if (total !== null ? rows.length >= total : page.rows.length < to - from + 1) break;
+  let result: { rows: unknown[]; total: number } | undefined;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      result = await fetchViewPagesOnce(params);
+      break;
+    } catch (err) {
+      if (!(err instanceof SnapshotInconsistentError) || attempt >= MAX_PAGINATION_ATTEMPTS) {
+        throw err;
+      }
+      params.log.warn("public_benchmarks_pagination_retry", {
+        view: params.view,
+        attempt,
+        reason: err.reason,
+      });
+    }
   }
-  const computedTotal = Math.max(total ?? rows.length, rows.length);
-  if (rows.length >= params.rowCap && computedTotal > rows.length) {
+
+  if (result.rows.length >= params.rowCap && result.total > result.rows.length) {
     params.log.warn("public_benchmarks_row_cap_reached", {
       view: params.view,
-      returned: rows.length,
-      total: computedTotal,
+      returned: result.rows.length,
+      total: result.total,
       row_cap: params.rowCap,
     });
   }
-  return { rows, total: computedTotal };
+  return result;
 }
 
 async function withColumnFallbacks<T>(
@@ -420,6 +544,15 @@ export async function handlePublicBenchmarksRequest(
       fetchView("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, SUBMISSION_ORDER),
     ]);
   } catch (err) {
+    if (err instanceof SnapshotInconsistentError) {
+      log.error("public_benchmarks_snapshot_inconsistent", {
+        view: err.view,
+        reason: err.reason,
+        elapsed_ms: Date.now() - startedAt,
+        error: serializeError(err),
+      });
+      return errorResponse(503, "snapshot_inconsistent", { headOnly, requestId });
+    }
     log.error("public_benchmarks_upstream_failed", {
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(err),

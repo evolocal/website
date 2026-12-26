@@ -1,6 +1,7 @@
 import { createLogger, serializeError } from "@/lib/logger";
 
 import { extractHtmlPageExcerpt } from "./html";
+import { decodeResponseText } from "./http";
 import { htmlToText, truncate } from "./normalize";
 
 const SUPPLEMENT_LIMIT = 500;
@@ -96,10 +97,10 @@ export async function fetchSupplementExcerpt(
       });
       return "";
     }
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("text/html")) return "";
+    const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) return "";
 
-    const html = (await res.text()).slice(0, 200_000);
+    const html = (await decodeResponseText(res)).slice(0, 200_000);
     const { title, metaDescription, paragraphs } = extractHtmlPageExcerpt(html, {
       maxParagraphs: 2,
       minParagraphLength: 50,

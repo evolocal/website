@@ -276,12 +276,12 @@ export async function fetchOfficialCatalogBrowser(options?: {
       return null;
     }
     const { benchmarks, artifactMeta } = parseOfficialCatalogData(await res.json());
-    if (benchmarks.length === 0 && Object.keys(artifactMeta).length === 0) {
+    if (benchmarks.length === 0) {
       logger.warn("official_catalog_fetch_failed", {
         url: logUrl,
         status: res.status,
         elapsed_ms: elapsedSince(startedAt),
-        reason: "empty_payload",
+        reason: Object.keys(artifactMeta).length === 0 ? "empty_payload" : "empty_benchmarks",
         browser: true,
       });
       return null;

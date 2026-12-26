@@ -1,7 +1,15 @@
 import type { Locale } from "@/lib/i18n/config";
+import type { BlogPostSummary } from "@/modules/blog/parse";
+import type { SearchResults } from "@/modules/content/queries";
 import { localizeToolListItem } from "@/modules/i18n/catalog";
-import { normalizeQueryText, queryTokenGroups } from "@/modules/search/tokenize";
-import { searchStaticSite } from "@/modules/static/client-query";
+import { normalizeQueryText, queryTokenGroups, scoreSearchRecord } from "@/modules/search/tokenize";
+import { queryStaticTools, searchStaticSite } from "@/modules/static/client-query";
+import {
+  toBlogPostSummary,
+  type StaticBlogRecord,
+  type StaticFeedRecord,
+  type StaticToolRecord,
+} from "@/modules/static/types";
 
 import {
   buildMarkdownResponseHeaders,
@@ -23,6 +31,54 @@ export function parseAgentSearchParams(searchParams: URLSearchParams): AgentSear
   const rawLimit = Number(searchParams.get("limit") ?? "8");
   const limit = Number.isInteger(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, 20) : 8;
   return { q, locale, limit };
+}
+
+function compareIsoDateDesc(a: string | null, b: string | null): number {
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return b.localeCompare(a);
+}
+
+export function searchAgentSite(
+  data: {
+    tools: readonly StaticToolRecord[];
+    posts: readonly StaticBlogRecord[];
+    feed: readonly StaticFeedRecord[];
+  },
+  query: string,
+  limit: number,
+): SearchResults {
+  const groups = queryTokenGroups(query);
+  if (groups.length === 0) {
+    return { query, tools: [], posts: [], items: [], itemTotal: 0 };
+  }
+
+  const feedHits = searchStaticSite(
+    { tools: [], posts: [], feed: data.feed },
+    { q: query, page: 1 },
+    limit,
+  );
+  const toolHits = queryStaticTools(data.tools, { q: query, sort: "recommended", page: 1 }, limit);
+  const postHits: BlogPostSummary[] = data.posts
+    .map((record) => ({ record, score: scoreSearchRecord(record, groups) }))
+    .filter((entry) => entry.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        compareIsoDateDesc(a.record.publishedAt, b.record.publishedAt) ||
+        a.record.slug.localeCompare(b.record.slug),
+    )
+    .slice(0, limit)
+    .map(({ record }) => toBlogPostSummary(record));
+
+  return {
+    query,
+    tools: toolHits.items,
+    posts: postHits,
+    items: feedHits.items,
+    itemTotal: feedHits.itemTotal,
+  };
 }
 
 export function matchBenchmarks(
@@ -85,14 +141,10 @@ export async function runAgentSearch(
     provider.getBenchmarks(),
   ]);
 
-  const siteResults = searchStaticSite(
-    { tools, posts, feed },
-    { q: params.q, page: 1 },
-    params.limit,
-  );
-  const matchedTools = siteResults.tools.slice(0, params.limit).map((tool) => localizeToolListItem(tool, params.locale));
-  const matchedPosts = siteResults.posts.slice(0, params.limit);
-  const matchedFeed = siteResults.items.slice(0, params.limit);
+  const siteResults = searchAgentSite({ tools, posts, feed }, params.q, params.limit);
+  const matchedTools = siteResults.tools.map((tool) => localizeToolListItem(tool, params.locale));
+  const matchedPosts = siteResults.posts;
+  const matchedFeed = siteResults.items;
   const matchedBenchmarks = matchBenchmarks(benchmarks, params.q, params.limit);
 
   const totalMatches =

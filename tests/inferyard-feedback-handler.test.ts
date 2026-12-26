@@ -483,4 +483,97 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
     ]);
     expect(okDeleteFake.getDeletedTicketId()).toBe(42);
   });
+
+  it("rejects invalid UTF-8 JSON bodies with 400 invalid_utf8 instead of silently replacing bytes", async () => {
+    const fake = createFakeAdmin();
+    const raw = new TextEncoder().encode(JSON.stringify({ ...VALID_PAYLOAD, title: "BUG_PLACEHOLDER" }));
+    const badBytes = new Uint8Array(raw);
+    badBytes.set([0xff, 0xfe, 0x80, 0x81, 0xc0], new TextDecoder().decode(raw).indexOf("PLACE"));
+
+    const res = await handleFeedbackRequest(
+      new Request("https://example.com/functions/v1/inferyard-feedback", {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt", "Content-Type": "application/json" },
+        body: badBytes,
+      }),
+      fake.makeDeps(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_utf8" });
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
+
+  it("fails closed with 500 on array/malformed RPC results, bad http_status, or created outcome with invalid ticket_id", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const badRpcResults: unknown[] = [
+        [],
+        "ok",
+        { outcome: "created", ticket_id: 77 },
+        { outcome: "created", ticket_id: 77, http_status: "201" },
+        { outcome: "created", ticket_id: 77, http_status: Number.NaN },
+        { outcome: "created", ticket_id: 77, http_status: 99 },
+        { outcome: "created", ticket_id: 77, http_status: 600 },
+        { outcome: "created", ticket_id: 77, http_status: 201.5 },
+        { outcome: "created", ticket_id: null, http_status: 201 },
+        { outcome: "created", ticket_id: true, http_status: 201 },
+        { outcome: "created", ticket_id: 0, http_status: 201 },
+      ];
+
+      for (const rpcData of badRpcResults) {
+        let uploadCalled = false;
+        const adminClient: FeedbackAdminClient = {
+          auth: {
+            async getUser() {
+              return { data: { user: { id: USER_ID, identities: [{ provider: "github" }] } }, error: null };
+            },
+          },
+          async rpc(fn) {
+            if (fn === "sync_profile_from_github_identity") return { data: {}, error: null };
+            return { data: rpcData, error: null };
+          },
+          from() {
+            throw new Error("unused");
+          },
+          storage: {
+            from() {
+              return {
+                async upload() {
+                  uploadCalled = true;
+                  return { data: null, error: null };
+                },
+                async remove() {
+                  return { data: null, error: null };
+                },
+              };
+            },
+          },
+        };
+
+        const form = new FormData();
+        form.append("payload", JSON.stringify(VALID_PAYLOAD));
+        form.append("screenshots", fileFromBytes(makePng(10, 10), "shot.png", "image/png"));
+
+        const res = await handleFeedbackRequest(
+          new Request("https://example.com/functions/v1/inferyard-feedback", {
+            method: "POST",
+            headers: { Authorization: "Bearer valid-jwt" },
+            body: form,
+          }),
+          {
+            adminClient,
+            parseTicket: parseFeedbackTicket,
+            validateScreenshots: validateScreenshotFiles,
+            extractOwnedPaths: extractOwnedAttachmentPaths,
+          },
+        );
+        expect(res.status).toBe(500);
+        expect(await res.json()).toEqual({ error: "ingest_failed" });
+        expect(uploadCalled).toBe(false);
+      }
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
 });

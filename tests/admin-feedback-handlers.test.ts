@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("jsr:@supabase/supabase-js@2", () => ({
+  createClient: vi.fn(),
+}));
 
 import { buildAdminFeedbackPatch } from "@/modules/community/feedback-contracts";
 import {
@@ -518,5 +522,235 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     const capped = fitWithinUrlCap(10_000, (n) => `https://github.com/a/b/issues/new?body=${"x".repeat(n)}`);
     expect(capped.length).toBeLessThanOrEqual(6000);
     expect(capped.length).toBeGreaterThan(5900);
+  });
+
+  it("serializes concurrent feedback.create_github_issue requests for the same ticket so only one issue is created", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 420 }) };
+    const { db } = createFakeFeedbackDb(storedRow);
+
+    let ghCalls = 0;
+    const slowFetch: typeof fetch = async () => {
+      await new Promise((r) => setTimeout(r, 25));
+      ghCalls += 1;
+      return new Response(
+        JSON.stringify({ number: 100 + ghCalls, html_url: `https://github.com/evolocal/inferyard/issues/${100 + ghCalls}` }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const [r1, r2] = await Promise.all([
+      handleFeedbackAction(
+        db,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 420, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        slowFetch,
+      ),
+      handleFeedbackAction(
+        db,
+        { githubLogin: "admin2" },
+        "feedback.create_github_issue",
+        { id: 420, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        slowFetch,
+      ),
+    ]);
+
+    expect(ghCalls).toBe(1);
+    expect(r1?.status).toBe(200);
+    expect(r1?.body).toMatchObject({ ok: true, created: true, ticket: { github_issue_number: 101 } });
+    expect(r2?.status).toBe(200);
+    expect(r2?.body).toMatchObject({
+      ok: true,
+      created: false,
+      alreadyLinked: true,
+      ticket: { github_issue_number: 101, github_issue_url: "https://github.com/evolocal/inferyard/issues/101" },
+    });
+  });
+
+  it("surfaces created github_issue_url and logs an error when DB persistence fails after GitHub 201 Created", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 421 }) };
+    const failingDb = {
+      from(table: string) {
+        if (table === "user_profiles") {
+          return {
+            select: () => ({
+              in: async () => ({ data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }], error: null }),
+            }),
+          };
+        }
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...storedRow }, error: null }) }) }),
+          update: () => ({
+            eq: () => ({
+              select: () => ({
+                single: async () => ({ data: null, error: { message: "connection terminated" } }),
+              }),
+            }),
+          }),
+        };
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleFeedbackAction(
+        failingDb,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 421, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () =>
+          new Response(
+            JSON.stringify({ number: 201, html_url: "https://github.com/evolocal/inferyard/issues/201" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+      );
+
+      expect(res?.status).toBe(500);
+      expect(res?.body).toMatchObject({
+        partial: true,
+        github_issue_repo: "evolocal/inferyard",
+        github_issue_number: 201,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/201",
+      });
+      expect(String(res?.body.error)).toContain("https://github.com/evolocal/inferyard/issues/201");
+      expect(errSpy).toHaveBeenCalledTimes(1);
+      const logEntry = JSON.parse(String(errSpy.mock.calls[0]![0]));
+      expect(logEntry).toMatchObject({
+        level: "error",
+        event: "feedback_github_issue_persist_failed",
+        ticket_id: 421,
+        github_issue_number: 201,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/201",
+      });
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("applies conditional .is('github_issue_url', null) guard and surfaces 409 conflict with both URLs on cross-isolate race", async () => {
+    const storedRow: FeedbackTicketRow = { ...makeTicket({ id: 422 }) };
+    let isGuardArgs: [string, unknown] | null = null;
+    const racingDb = {
+      from(table: string) {
+        if (table === "user_profiles") {
+          return {
+            select: () => ({
+              in: async () => ({ data: [{ user_id: storedRow.user_id, github_login: "alice", avatar_url: "" }], error: null }),
+            }),
+          };
+        }
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ...storedRow }, error: null }) }) }),
+          update: () => ({
+            eq: () => ({
+              is: (col: string, val: unknown) => {
+                isGuardArgs = [col, val];
+                return {
+                  select: () => ({
+                    maybeSingle: async () => {
+                      // Simulate another isolate linking #300 before our update ran.
+                      storedRow.github_issue_repo = "evolocal/inferyard";
+                      storedRow.github_issue_number = 300;
+                      storedRow.github_issue_url = "https://github.com/evolocal/inferyard/issues/300";
+                      return { data: null, error: null };
+                    },
+                  }),
+                };
+              },
+            }),
+          }),
+        };
+      },
+      rpc: async () => ({ data: null, error: null }),
+    };
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleFeedbackAction(
+        racingDb,
+        { githubLogin: "admin1" },
+        "feedback.create_github_issue",
+        { id: 422, repo: "evolocal/inferyard" },
+        { GITHUB_ISSUES_TOKEN: "ghp_tok" },
+        async () =>
+          new Response(
+            JSON.stringify({ number: 301, html_url: "https://github.com/evolocal/inferyard/issues/301" }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+      );
+
+      expect(isGuardArgs).toEqual(["github_issue_url", null]);
+      expect(res?.status).toBe(409);
+      expect(res?.body).toMatchObject({
+        conflict: true,
+        github_issue_repo: "evolocal/inferyard",
+        github_issue_number: 301,
+        github_issue_url: "https://github.com/evolocal/inferyard/issues/301",
+        ticket: {
+          github_issue_number: 300,
+          github_issue_url: "https://github.com/evolocal/inferyard/issues/300",
+        },
+      });
+      expect(errSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("validates UTF-8, root JSON object shape, action, and plain-object payload in admin-api request parsing", async () => {
+    const adminIndexPath = "../supabase/functions/admin-api/index.ts";
+    const { parseAdminActionBody } = (await import(/* @vite-ignore */ adminIndexPath)) as {
+      parseAdminActionBody: (rawBytes: Uint8Array) =>
+        | { ok: true; action: string; payload: Record<string, unknown> }
+        | { ok: false; error: string; event: string };
+    };
+    const enc = (text: string) => new TextEncoder().encode(text);
+
+    expect(parseAdminActionBody(new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]))).toMatchObject({
+      ok: false,
+      error: "invalid_utf8",
+    });
+
+    for (const badRoot of ["null", "[]", '"hello"', "123", "true", "{bad"]) {
+      expect(parseAdminActionBody(enc(badRoot))).toMatchObject({
+        ok: false,
+        error: "invalid_json",
+      });
+    }
+
+    for (const missingAction of ["{}", '{"action":""}', '{"action":"   "}', '{"action":123}']) {
+      expect(parseAdminActionBody(enc(missingAction))).toMatchObject({
+        ok: false,
+        error: "missing_action",
+      });
+    }
+
+    for (const badPayload of [
+      '{"action":"me","payload":null}',
+      '{"action":"me","payload":[]}',
+      '{"action":"me","payload":"oops"}',
+      '{"action":"me","payload":42}',
+      '{"action":"me","payload":false}',
+    ]) {
+      expect(parseAdminActionBody(enc(badPayload))).toMatchObject({
+        ok: false,
+        error: "invalid_payload",
+      });
+    }
+
+    expect(parseAdminActionBody(enc('{"action":" me "}'))).toEqual({
+      ok: true,
+      action: "me",
+      payload: {},
+    });
+    expect(parseAdminActionBody(enc('{"action":"feedback.list","payload":{"status":"open"}}'))).toEqual({
+      ok: true,
+      action: "feedback.list",
+      payload: { status: "open" },
+    });
   });
 });

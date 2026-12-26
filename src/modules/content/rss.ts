@@ -15,8 +15,12 @@ export interface RssFeedItem {
   sourceName: string;
 }
 
+// XML 1.0 forbids C0 control characters except TAB/LF/CR and non-characters U+FFFE/U+FFFF.
+const XML_ILLEGAL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 export function escapeXml(value: string): string {
   return value
+    .replace(XML_ILLEGAL_CHARS_RE, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -26,7 +30,8 @@ export function escapeXml(value: string): string {
 
 function toDate(value: Date | string | null): Date | null {
   if (!value) return null;
-  return value instanceof Date ? value : new Date(value);
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export function renderRssXml(

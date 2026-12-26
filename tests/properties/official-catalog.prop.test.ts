@@ -85,7 +85,7 @@ describe("WEB-18-01: official_catalog_bundle_preserves_all_valid_artifacts", () 
   it("preserves every valid evidence object across all artifact IDs (including model-smollm2-135m) in monotonic order", () => {
     const arbEvidenceItem = fc.oneof(
       { weight: 5, arbitrary: arbRawEvidenceEntry },
-      { weight: 1, arbitrary: fc.constantFrom(null, undefined, "bad", 42, []) },
+      { weight: 1, arbitrary: fc.constantFrom(null, undefined, "bad", 42, [], {}, { engine: "unknown" }) },
     );
 
     const arbEvidenceDict = fc
@@ -123,13 +123,32 @@ describe("WEB-18-01: official_catalog_bundle_preserves_all_valid_artifacts", () 
         let expectedTotal = 0;
         for (const [id, rawList] of Object.entries(evidence)) {
           const validCount = rawList.filter(
-            (item) => item !== null && typeof item === "object" && !Array.isArray(item),
+            (item) =>
+              item !== null &&
+              typeof item === "object" &&
+              !Array.isArray(item) &&
+              typeof (item as { engine?: unknown }).engine === "string" &&
+              (item as { engine: string }).engine.trim().toLowerCase() !== "unknown" &&
+              (item as { engine: string }).engine.trim().length > 0,
           ).length;
           expectedPerArtifact.set(id, validCount);
           expectedTotal += validCount;
         }
 
         expect(rows).toHaveLength(expectedTotal);
+        for (const row of rows) {
+          if (row.speed_tps !== null) expect(row.speed_tps).toBeGreaterThanOrEqual(0);
+          if (row.decode_tps !== null) expect(row.decode_tps).toBeGreaterThanOrEqual(0);
+          if (row.output_tps !== null) expect(row.output_tps).toBeGreaterThanOrEqual(0);
+          if (row.pass_rate !== null) {
+            expect(row.pass_rate).toBeGreaterThanOrEqual(0);
+            expect(row.pass_rate).toBeLessThanOrEqual(1);
+          }
+          if (row.passed !== null && row.total !== null) {
+            expect(row.passed).toBeLessThanOrEqual(row.total);
+          }
+          if (row.context_size !== null) expect(row.context_size).toBeGreaterThan(0);
+        }
         for (const [id, count] of expectedPerArtifact.entries()) {
           expect(rows.filter((r) => r.artifact_id === id)).toHaveLength(count);
         }
@@ -264,10 +283,14 @@ describe("WEB-29-01: pelican_suite_excluded_from_public_benchmarks", () => {
         expect(data.artifactMeta["model-pelican-only"]?.title).toBe("Pelican Only");
 
         const browser = await fetchOfficialCatalogBrowser({ bundleUrl: "https://catalog.test/catalog.bundle.json", fetchImpl });
-        expect(browser).not.toBeNull();
-        expect(browser!.benchmarks.some((row) => row.suite === SVG_SUITE)).toBe(false);
-        expect(browser!.benchmarks).toEqual(expectedNonPelican);
-        expect(browser!.artifactMeta["model-pelican-only"]?.title).toBe("Pelican Only");
+        if (expectedNonPelican.length === 0) {
+          expect(browser).toBeNull();
+        } else {
+          expect(browser).not.toBeNull();
+          expect(browser!.benchmarks.some((row) => row.suite === SVG_SUITE)).toBe(false);
+          expect(browser!.benchmarks).toEqual(expectedNonPelican);
+          expect(browser!.artifactMeta["model-pelican-only"]?.title).toBe("Pelican Only");
+        }
       }),
     );
   });

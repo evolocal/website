@@ -300,4 +300,73 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
       errSpy.mockRestore();
     }
   });
+
+  it("rejects invalid UTF-8 bytes in submit requests with 400 invalid_utf8 before calling RPC", async () => {
+    let rpcCalled = false;
+    const adminClient: SubmitAdminClient = {
+      ...createAuthClient("github"),
+      async rpc() {
+        rpcCalled = true;
+        return { data: null, error: null };
+      },
+    };
+
+    const baseBytes = new TextEncoder().encode(JSON.stringify({ ...VALID_SUBMISSION, note: "PLACEHOLDER" }));
+    const badBytes = new Uint8Array(baseBytes);
+    badBytes.set([0xff, 0xfe, 0x80, 0x81, 0xc0], new TextDecoder().decode(baseBytes).indexOf("PLACE"));
+
+    const res = await handleSubmitRequest(
+      new Request("https://example.com/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-jwt", "Content-Type": "application/json" },
+        body: badBytes,
+      }),
+      { adminClient },
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_utf8" });
+    expect(rpcCalled).toBe(false);
+  });
+
+  it("fails closed with 500 on array or malformed http_status RPC results instead of returning 200", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const badResults: unknown[] = [
+        [],
+        "ok",
+        { outcome: "created", submission_id: 1 },
+        { outcome: "created", submission_id: 1, http_status: "201" },
+        { outcome: "created", submission_id: 1, http_status: Number.NaN },
+        { outcome: "created", submission_id: 1, http_status: Number.POSITIVE_INFINITY },
+        { outcome: "created", submission_id: 1, http_status: 199 },
+        { outcome: "created", submission_id: 1, http_status: 600 },
+        { outcome: "created", submission_id: 1, http_status: 201.5 },
+      ];
+
+      for (const rpcData of badResults) {
+        const adminClient: SubmitAdminClient = {
+          ...createAuthClient("github"),
+          async rpc(fn) {
+            if (fn === "sync_profile_from_github_identity") return { data: {}, error: null };
+            return { data: rpcData, error: null };
+          },
+        };
+
+        const res = await handleSubmitRequest(
+          new Request("https://example.com/functions/v1/inferyard-submit", {
+            method: "POST",
+            headers: { Authorization: "Bearer valid-jwt" },
+            body: JSON.stringify(VALID_SUBMISSION),
+          }),
+          { adminClient },
+        );
+
+        expect(res.status).toBe(500);
+        expect(await res.json()).toEqual({ error: "ingest_failed" });
+      }
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
 });

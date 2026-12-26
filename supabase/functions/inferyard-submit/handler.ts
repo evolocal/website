@@ -34,6 +34,14 @@ export interface SubmitHandlerDeps {
   parseSubmission?: (raw: unknown) => ValidSubmission;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isValidHttpStatus(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 200 && value <= 599;
+}
+
 export function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
@@ -102,10 +110,23 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: "empty_payload" }, 400, requestId);
   }
 
+  let rawText: string;
+  try {
+    rawText = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes);
+  } catch {
+    log.warn("inferyard_submit_invalid_utf8", {
+      userId: auth.userId,
+      status: 400,
+      error: "invalid_utf8",
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return jsonResponse({ error: "invalid_utf8" }, 400, requestId);
+  }
+
   const parseSubmission = deps.parseSubmission ?? parseCommunitySubmission;
   let submission: ValidSubmission;
   try {
-    const parsed = JSON.parse(new TextDecoder().decode(rawBytes));
+    const parsed = JSON.parse(rawText);
     submission = parseSubmission(parsed);
   } catch (err) {
     const msg =
@@ -146,7 +167,7 @@ export async function handleSubmitRequest(
       p_hourly_limit: MAX_SUBMISSIONS_PER_HOUR,
     },
   );
-  if (ingestErr || !result || typeof result !== "object") {
+  if (ingestErr || !isPlainObject(result) || !isValidHttpStatus(result.http_status)) {
     log.error("inferyard_submit_ingest_failed", {
       userId: auth.userId,
       status: 500,
@@ -156,9 +177,8 @@ export async function handleSubmitRequest(
     return jsonResponse({ error: "ingest_failed" }, 500, requestId);
   }
 
-  const record = result as Record<string, unknown>;
-  const httpStatus = typeof record.http_status === "number" ? record.http_status : 200;
-  const { http_status: _ignored, ...publicBody } = record;
+  const httpStatus = result.http_status;
+  const { http_status: _ignored, ...publicBody } = result;
   void _ignored;
 
   const elapsedMs = Date.now() - startedAt;

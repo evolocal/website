@@ -54,6 +54,10 @@ export function renderStaticBlogFeedXml(
   return renderBlogRssXml(posts, siteUrl, locale);
 }
 
+function toIsoLastmod(date: Date): string | undefined {
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
 export function renderStaticSitemapXml(
   entries: {
     tools: Array<{ slug: string; updatedAt: Date }>;
@@ -73,13 +77,13 @@ export function renderStaticSitemapXml(
     { path: "/about", changefreq: "monthly", priority: "0.4" },
     ...entries.tools.map((tool) => ({
       path: `/tools/${tool.slug}`,
-      lastmod: tool.updatedAt.toISOString(),
+      lastmod: toIsoLastmod(tool.updatedAt),
       changefreq: "weekly",
       priority: "0.8",
     })),
     ...posts.map((post) => ({
       path: `/blog/${post.slug}`,
-      lastmod: post.updatedAt.toISOString(),
+      lastmod: toIsoLastmod(post.updatedAt),
       changefreq: "weekly",
       priority: "0.8",
     })),
@@ -173,7 +177,7 @@ export async function exportStaticArtifacts(
   } = {},
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
-  const [toolRows, blogPostsEn, blogPostsZh, feedRows, fingerprint, officialCatalog] = await Promise.all([
+  const [toolRows, blogPostsEn, blogPostsZh, feedRows, officialCatalog] = await Promise.all([
     db
       .select({
         slug: tools.slug,
@@ -227,11 +231,15 @@ export async function exportStaticArtifacts(
       .innerJoin(sources, eq(sources.id, feedItems.sourceId))
       .where(approvedItem)
       .orderBy(...newestFirst),
-    computePublicContentHash(db),
     options.benchmarks
       ? Promise.resolve(null)
       : fetchOfficialCatalogData({ strict: options.strictOfficialCatalog }),
   ]);
+
+  const exportedOfficialCatalogSha256 = officialCatalog?.sha256 ?? null;
+  const fingerprint = await computePublicContentHash(db, {
+    officialCatalogSha256: exportedOfficialCatalogSha256,
+  });
 
   const toolFacets: ToolFacets = {
     total: toolRows.length,
@@ -242,11 +250,29 @@ export async function exportStaticArtifacts(
     open: 0,
   };
   for (const row of toolRows) {
-    toolFacets.categories[row.category] = (toolFacets.categories[row.category] ?? 0) + 1;
-    toolFacets.pricing[row.pricing] += 1;
-    toolFacets.hardware[row.hardware] += 1;
+    if (
+      row.category &&
+      row.category !== "__proto__" &&
+      row.category !== "constructor" &&
+      row.category !== "prototype"
+    ) {
+      toolFacets.categories[row.category] =
+        (Object.hasOwn(toolFacets.categories, row.category)
+          ? toolFacets.categories[row.category]!
+          : 0) + 1;
+    }
+    if (Object.hasOwn(toolFacets.pricing, row.pricing)) {
+      toolFacets.pricing[row.pricing] += 1;
+    }
+    if (Object.hasOwn(toolFacets.hardware, row.hardware)) {
+      toolFacets.hardware[row.hardware] += 1;
+    }
     if (row.isOpenSource) toolFacets.open += 1;
-    for (const platform of row.platforms) toolFacets.platforms[platform] += 1;
+    for (const platform of row.platforms) {
+      if (Object.hasOwn(toolFacets.platforms, platform)) {
+        toolFacets.platforms[platform] += 1;
+      }
+    }
   }
 
   const staticTools: StaticToolRecord[] = toolRows.map((row) => {
@@ -313,7 +339,7 @@ export async function exportStaticArtifacts(
   };
   const meta: StaticSiteMeta = {
     contentHash: fingerprint.hash,
-    officialCatalogSha256: fingerprint.officialCatalogSha256,
+    officialCatalogSha256: exportedOfficialCatalogSha256,
     generatedAt: new Date().toISOString(),
     counts: fingerprint.counts,
   };
@@ -400,7 +426,7 @@ export async function exportStaticArtifacts(
       publicDir,
       siteUrl,
       snapshot: agentSnapshot,
-      officialCatalogSha256: officialCatalog?.sha256 ?? fingerprint.officialCatalogSha256 ?? null,
+      officialCatalogSha256: exportedOfficialCatalogSha256,
     }),
   ]);
 

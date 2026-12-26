@@ -46,5 +46,19 @@ describe("isEmptyPatchRelease", () => {
         "https://github.com/LostRuins/koboldcpp/releases/tag/v1.126.1",
       ),
     ).toBe(false);
+    expect(
+      isEmptyPatchRelease(
+        "v1.2.3",
+        "<script> tag XSS vulnerability patched in Ollama local web UI; upgrades llama.cpp to b5200.",
+        "https://github.com/org/repo/releases/tag/v1.2.3",
+      ),
+    ).toBe(false);
+    expect(
+      isEmptyPatchRelease(
+        "v1.2.4",
+        "<https://github.com/org/repo/compare/v1.2.3...v1.2.4>",
+        "https://github.com/org/repo/releases/tag/v1.2.4",
+      ),
+    ).toBe(false);
   });
 });

@@ -945,4 +945,100 @@ describe("launch-config helpers & submission validation", () => {
       changedCount: 2,
     });
   });
+
+  it("blocks secret CLI flags, expanded credential tokens, and local paths in command/startup_args/env", () => {
+    const credentialPayloads = [
+      { command: ["llama-server", "--openai-api-key=live-secret-999"] },
+      { startup_args: ["--hf_token=hf_liveSecretToken123456"] },
+      { startup_args: ["--access-token=ghp_1234567890abcdefghij"] },
+      { startup_args: ["--client-secret", "supersecret"] },
+      { env: { CUSTOM_PROVIDER: "ghp_1234567890abcdefghij" } },
+      { env: { GITHUB_FINE: "github_pat_11ABCDEF0123456789" } },
+      { env: { HF_HUB_VAR: "hf_liveSecretToken123456" } },
+      { env: { CUSTOM_HEADER: "Bearer tok-live-999" } },
+      { env: { SESSION_DATA: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.sig12345" } },
+    ];
+    for (const launch_config of credentialPayloads) {
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "launch_config_credentials_forbidden",
+      );
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow(
+        "launch_config_credentials_forbidden",
+      );
+    }
+
+    const localPathPayloads = [
+      { command: ["llama-server", "-m", "/Users/alice/private/secret-model.gguf"] },
+      { command: ["/usr/local/bin/llama-server", "-m", "<model>"] },
+      { startup_args: ["--config=/etc/strata/prod.json"] },
+      { startup_args: ["~/models/private.gguf"] },
+      { startup_args: ["C:\\Users\\alice\\weights.bin"] },
+      { startup_args: ["../secret/file"] },
+    ];
+    for (const launch_config of localPathPayloads) {
+      expect(() => parseCommunitySubmission(baseSubmission({ launch_config }))).toThrow(
+        "invalid_launch_config",
+      );
+      expect(() => parseStrictLaunchConfig(launch_config)).toThrow("invalid_launch_config");
+    }
+
+    // Legitimate token-count flags and sanitized placeholders remain accepted.
+    const safeTokenFlags = {
+      command: ["llama-server", "-m", "<model>", "--max-tokens", "4096"],
+      startup_args: ["--max-num-batched-tokens", "8192", "--draft-tokens", "4"],
+    };
+    expect(parseCommunitySubmission(baseSubmission({ launch_config: safeTokenFlags })).launch_config)
+      .toEqual(safeTokenFlags);
+    expect(parseStrictLaunchConfig(safeTokenFlags)).toEqual(safeTokenFlags);
+    expect(parseLaunchConfig(safeTokenFlags)).toEqual(safeTokenFlags);
+  });
+
+  it("consumes dash-prefixed secret values after credential flags, blocks --host/-H, and avoids duplicate aliased flags", () => {
+    const parsedDashSecret = parseLaunchConfig({
+      command: ["llama-server", "--api-key", "-secret-token-xyz", "-m", "<model>"],
+      startup_args: ["--client-secret", "-rawval", "--api-key=inline", "-fa", "on"],
+    });
+    expect(parsedDashSecret).toEqual({
+      command: ["llama-server", "-m", "<model>"],
+      startup_args: ["-fa", "on"],
+    });
+
+    for (const badArgs of [
+      ["--host", "0.0.0.0"],
+      ["-H", "0.0.0.0"],
+      ["--host=0.0.0.0"],
+    ]) {
+      expect(() => parseStrictLaunchConfig({ startup_args: badArgs })).toThrow(
+        "invalid_launch_config",
+      );
+      expect(() =>
+        parseCommunitySubmission(baseSubmission({ launch_config: { startup_args: badArgs } })),
+      ).toThrow("invalid_launch_config");
+    }
+
+    const deepLink = buildInferYardDeepLink({
+      artifactId: "qwen3-8b",
+      engine: "llama-cpp",
+      launchConfig: {
+        context_size: 8192,
+        startup_args: ["--host", "0.0.0.0", "-H", "0.0.0.0", "-fa", "on"],
+      },
+    });
+    expect(deepLink).toBeTruthy();
+    const deepLinkUrl = new URL(deepLink!);
+    expect(deepLinkUrl.searchParams.getAll("arg")).toEqual(["-fa", "on"]);
+
+    expect(
+      formatLaunchCommand(
+        { gpu_layers: 50, threads: 4, context_size: 8192, startup_args: ["-ngl", "99", "-t", "8", "-c", "4096"] },
+        { engine: "llama-cpp" },
+      ),
+    ).toBe("llama-server -m <model> -ngl 99 -t 8 -c 4096");
+    expect(
+      formatLaunchCommand(
+        { context_size: 32768, startup_args: ["--max-ctx", "16384", "--kv-format", "int8"] },
+        { engine: "splash" },
+      ),
+    ).toBe("splash serve --model <model> --max-ctx 16384 --kv-format int8");
+  });
 });

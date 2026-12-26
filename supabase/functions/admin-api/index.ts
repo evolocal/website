@@ -18,6 +18,53 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+export type ParsedAdminActionBody =
+  | { ok: true; action: string; payload: Record<string, unknown> }
+  | {
+      ok: false;
+      error: "invalid_utf8" | "invalid_json" | "missing_action" | "invalid_payload";
+      event: string;
+      cause?: unknown;
+    };
+
+export function parseAdminActionBody(rawBytes: Uint8Array): ParsedAdminActionBody {
+  let rawText: string;
+  try {
+    rawText = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes);
+  } catch (err) {
+    return { ok: false, error: "invalid_utf8", event: "admin_api_invalid_utf8", cause: err };
+  }
+
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = JSON.parse(rawText);
+  } catch (err) {
+    return { ok: false, error: "invalid_json", event: "admin_api_invalid_json", cause: err };
+  }
+
+  if (parsedRaw === null || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
+    return { ok: false, error: "invalid_json", event: "admin_api_invalid_json" };
+  }
+
+  const parsedBody = parsedRaw as { action?: unknown; payload?: unknown };
+  const action = typeof parsedBody.action === "string" ? parsedBody.action.trim() : "";
+  if (!action) {
+    return { ok: false, error: "missing_action", event: "admin_api_missing_action" };
+  }
+
+  if (parsedBody.payload === undefined) {
+    return { ok: true, action, payload: {} };
+  }
+  if (
+    parsedBody.payload === null ||
+    typeof parsedBody.payload !== "object" ||
+    Array.isArray(parsedBody.payload)
+  ) {
+    return { ok: false, error: "invalid_payload", event: "admin_api_invalid_payload" };
+  }
+  return { ok: true, action, payload: parsedBody.payload as Record<string, unknown> };
+}
+
 function jsonResponse(
   body: Record<string, unknown>,
   status = 200,
@@ -34,7 +81,7 @@ function jsonResponse(
   });
 }
 
-Deno.serve(async (req: Request) => {
+async function handleAdminRequest(req: Request): Promise<Response> {
   const requestId = resolveRequestId(req.headers);
   const startedAt = Date.now();
   const log = logger.child({ request_id: requestId });
@@ -82,7 +129,7 @@ Deno.serve(async (req: Request) => {
   const { data: profile, error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
     p_user_id: auth.userId,
   });
-  if (syncErr || !profile || typeof profile !== "object") {
+  if (syncErr || !profile || typeof profile !== "object" || Array.isArray(profile)) {
     log.warn("admin_api_profile_sync_failed", {
       user_id: auth.userId,
       status: 403,
@@ -178,32 +225,18 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "empty_payload" }, 400, requestId);
   }
 
-  let parsedBody: { action?: unknown; payload?: unknown };
-  try {
-    parsedBody = JSON.parse(new TextDecoder().decode(rawBytes));
-  } catch (err) {
-    log.warn("admin_api_invalid_json", {
+  const parsed = parseAdminActionBody(rawBytes);
+  if (!parsed.ok) {
+    log.warn(parsed.event, {
       github_login: verifiedAdmin.githubLogin,
       status: 400,
       elapsed_ms: Date.now() - startedAt,
-      error: serializeError(err),
+      ...(parsed.cause !== undefined ? { error: serializeError(parsed.cause) } : {}),
     });
-    return jsonResponse({ error: "invalid_json" }, 400, requestId);
+    return jsonResponse({ error: parsed.error }, 400, requestId);
   }
 
-  const action = typeof parsedBody.action === "string" ? parsedBody.action.trim() : "";
-  if (!action) {
-    log.warn("admin_api_missing_action", {
-      github_login: verifiedAdmin.githubLogin,
-      status: 400,
-      elapsed_ms: Date.now() - startedAt,
-    });
-    return jsonResponse({ error: "missing_action" }, 400, requestId);
-  }
-  const payload =
-    parsedBody.payload && typeof parsedBody.payload === "object" && !Array.isArray(parsedBody.payload)
-      ? (parsedBody.payload as Record<string, unknown>)
-      : {};
+  const { action, payload } = parsed;
 
   try {
     const result = await dispatchAdminAction(adminClient, verifiedAdmin, action, payload);
@@ -247,4 +280,8 @@ Deno.serve(async (req: Request) => {
       requestId,
     );
   }
-});
+}
+
+if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
+  Deno.serve(handleAdminRequest);
+}

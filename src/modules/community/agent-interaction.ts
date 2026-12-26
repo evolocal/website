@@ -386,8 +386,15 @@ export function formatContextTier(tokens: number | null | undefined): string | n
   return String(Math.round(tokens));
 }
 
+function validNonNegativeTokens(tokens: number | null | undefined): number | null {
+  return typeof tokens === "number" && Number.isFinite(tokens) && tokens >= 0 ? tokens : null;
+}
+
 export function formatCompactTokens(tokens: number | null | undefined): string {
-  return formatContextTier(tokens) ?? "—";
+  const valid = validNonNegativeTokens(tokens);
+  if (valid === null) return "—";
+  if (valid === 0) return "0";
+  return formatContextTier(valid) ?? "—";
 }
 
 export function formatContextDepthRange(
@@ -396,9 +403,9 @@ export function formatContextDepthRange(
     "actual_context_min_tokens" | "actual_context_median_tokens" | "actual_context_max_tokens"
   >,
 ): string | null {
-  const min = metrics.actual_context_min_tokens;
-  const max = metrics.actual_context_max_tokens;
-  const med = metrics.actual_context_median_tokens;
+  const min = validNonNegativeTokens(metrics.actual_context_min_tokens);
+  const max = validNonNegativeTokens(metrics.actual_context_max_tokens);
+  const med = validNonNegativeTokens(metrics.actual_context_median_tokens);
   if (min !== null && max !== null) {
     const minStr = formatCompactTokens(min);
     const maxStr = formatCompactTokens(max);
@@ -413,12 +420,15 @@ export function formatContextDepthRange(
 export function computeDecodeDecay(
   curve: readonly AgentDecodeCurvePoint[],
 ): { pct: number; firstBucket: string; lastBucket: string } | null {
-  const valid = curve.filter(
-    (point): point is AgentDecodeCurvePoint & { decode_tps_median: number } =>
-      point.decode_tps_median !== null &&
-      Number.isFinite(point.decode_tps_median) &&
-      point.decode_tps_median > 0,
-  );
+  const valid = curve
+    .filter(
+      (point): point is AgentDecodeCurvePoint & { decode_tps_median: number } =>
+        point.decode_tps_median !== null &&
+        Number.isFinite(point.decode_tps_median) &&
+        point.decode_tps_median > 0 &&
+        Number.isFinite(point.min_tokens),
+    )
+    .sort((a, b) => a.min_tokens - b.min_tokens || a.max_tokens - b.max_tokens);
   if (valid.length < 2) return null;
   const first = valid[0]!;
   const last = valid[valid.length - 1]!;

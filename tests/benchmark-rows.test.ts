@@ -4,11 +4,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
+import {
+  computeDecodeDecay,
+  formatCompactTokens,
+  formatContextDepthRange,
+} from "@/modules/community/agent-interaction";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
   filterRows,
+  memoryFootprint,
   officialToRow,
   resolveSubmissionMeta,
   sortRows,
@@ -25,6 +31,13 @@ import {
   parseViewState,
   serializeViewState,
 } from "@/modules/community/benchmark-url-state";
+import {
+  formatBytes,
+  formatContext,
+  formatLatency,
+  formatResourceSummary,
+} from "@/modules/community/metric-format";
+import { parseCategoryScores } from "@/modules/community/os-ops";
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 
 import { aggregate, official, submission } from "./benchmark-test-fixtures";
@@ -541,5 +554,142 @@ describe("fetchAllPages", () => {
     await expect(
       fetchAllPages(async () => ({ data: null, error: { message: "boom" }, count: null })),
     ).rejects.toThrow("boom");
+  });
+});
+
+describe("defensive leaderboard math, adapters, and metric formatters", () => {
+  const hw = buildHardwareIndex([], [], []);
+
+  it("treats NaN/Infinity as missing in sortRows and ignores negative/non-finite memory in memoryFootprint", () => {
+    const low = officialToRow(official({ id: "low", pass_rate: 0.2, speed_tps: 20 }), hw);
+    const nanRow = officialToRow(official({ id: "nan", pass_rate: Number.NaN, speed_tps: Number.POSITIVE_INFINITY }), hw);
+    const high = officialToRow(official({ id: "high", pass_rate: 0.95, speed_tps: 80 }), hw);
+
+    expect(sortRows([low, nanRow, high], { key: "pass_rate", dir: "desc" }).map((r) => r.key)).toEqual([
+      "official:high",
+      "official:low",
+      "official:nan",
+    ]);
+    expect(sortRows([high, nanRow, low], { key: "pass_rate", dir: "asc" }).map((r) => r.key)).toEqual([
+      "official:low",
+      "official:high",
+      "official:nan",
+    ]);
+    expect(sortRows([low, nanRow, high], { key: "speed", dir: "desc" }).map((r) => r.key)).toEqual([
+      "official:high",
+      "official:low",
+      "official:nan",
+    ]);
+
+    const negRamRow = officialToRow(
+      official({ id: "neg-ram", peak_mem_bytes: -5_000_000_000, peak_gpu_mem_bytes: 5_000_000_100 }),
+      hw,
+    );
+    expect(memoryFootprint(negRamRow)).toBe(5_000_000_100);
+
+    const allBadMemRow = officialToRow(
+      official({ id: "bad-mem", peak_mem_bytes: Number.NaN, peak_gpu_mem_bytes: -100 }),
+      hw,
+    );
+    expect(memoryFootprint(allBadMemRow)).toBeNull();
+  });
+
+  it("derives aggregate contextSize from validated launchConfig and guards undefined/non-finite p25/p75", () => {
+    const invalidCtxRow = aggregateToRow(
+      aggregate({
+        suite: "agent-interaction",
+        recommended_launch_config: { context_size: -999 },
+      }),
+      undefined,
+      hw,
+    );
+    expect(invalidCtxRow.launchConfig).toBeNull();
+    expect(invalidCtxRow.contextSize).toBeNull();
+    expect(invalidCtxRow.key).not.toContain("-999");
+
+    const missingRangeRow = aggregateToRow(
+      aggregate({
+        sample_count: 5,
+        p25_tps: undefined as unknown as number | null,
+        p75_tps: Number.NaN,
+      }),
+      undefined,
+      hw,
+    );
+    expect(missingRangeRow.speedRange).toBeNull();
+  });
+
+  it("rejects negative/non-finite inputs in metric formatters and inconsistent category scores", () => {
+    expect(formatBytes(-5 * 1024 ** 3)).toBe("—");
+    expect(formatBytes(Number.NaN)).toBe("—");
+    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatBytes(0)).toBe("0 MB");
+
+    expect(formatLatency(-500)).toBe("—");
+    expect(formatLatency(Number.NaN)).toBe("—");
+    expect(formatLatency(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatLatency(0)).toBe("0 ms");
+
+    expect(formatContext(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(formatContext(Number.NaN)).toBeNull();
+    expect(formatContext(-4096)).toBeNull();
+    expect(formatContext(0)).toBeNull();
+    expect(formatContext(8192)).toBe("8K ctx");
+
+    expect(formatResourceSummary({ peak_mem_bytes: Number.NaN }, "en")).toBe("—");
+    expect(formatResourceSummary({ peak_mem_bytes: -1024, peak_gpu_mem_bytes: 2 * 1024 ** 3 }, "en")).toBe(
+      "VRAM 2.0 GB",
+    );
+
+    expect(parseCategoryScores({ os_linux: { passed: 0, total: 100, pass_rate: 1 } })).toBeNull();
+    expect(parseCategoryScores({ os_linux: { passed: 12, total: 10, pass_rate: 0.8 } })).toBeNull();
+    expect(
+      parseCategoryScores({
+        os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+        os_windows: { passed: 6, total: 10 },
+      }),
+    ).toEqual({
+      os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+      os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
+    });
+  });
+
+  it("formats zero context depth cleanly and sorts decode_curve before computing decay", () => {
+    expect(formatCompactTokens(0)).toBe("0");
+    expect(formatCompactTokens(-10)).toBe("—");
+    expect(
+      formatContextDepthRange({
+        actual_context_min_tokens: 0,
+        actual_context_median_tokens: 65536,
+        actual_context_max_tokens: 131072,
+      }),
+    ).toBe("0 → 128K");
+    expect(
+      formatContextDepthRange({
+        actual_context_min_tokens: 0,
+        actual_context_median_tokens: 0,
+        actual_context_max_tokens: 0,
+      }),
+    ).toBe("0");
+
+    const decay = computeDecodeDecay([
+      {
+        bucket: "128k",
+        min_tokens: 96000,
+        max_tokens: 131072,
+        turns: 2,
+        decode_tps_median: 20,
+        warm_ttft_median_ms: 500,
+      },
+      {
+        bucket: "32k",
+        min_tokens: 0,
+        max_tokens: 32768,
+        turns: 2,
+        decode_tps_median: 40,
+        warm_ttft_median_ms: 100,
+      },
+    ]);
+    expect(decay).toEqual({ pct: -50, firstBucket: "32k", lastBucket: "128k" });
   });
 });

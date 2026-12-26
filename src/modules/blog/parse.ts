@@ -66,7 +66,65 @@ function unquote(raw: string): string {
   return value;
 }
 
-function parseScalarOrList(raw: string): unknown {
+function parseYamlInlineList(inner: string, fallbackSlug: string): string[] {
+  const items: string[] = [];
+  let i = 0;
+  const len = inner.length;
+  while (i < len) {
+    while (i < len && (inner[i] === " " || inner[i] === "\t" || inner[i] === ",")) i++;
+    if (i >= len) break;
+    const ch = inner[i]!;
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      i++;
+      let value = "";
+      let closed = false;
+      while (i < len) {
+        const c = inner[i]!;
+        if (quote === "'" && c === "'" && inner[i + 1] === "'") {
+          value += "'";
+          i += 2;
+          continue;
+        }
+        if (quote === '"' && c === "\\" && i + 1 < len) {
+          const next = inner[i + 1]!;
+          value += next === "n" ? "\n" : next === "t" ? "\t" : next;
+          i += 2;
+          continue;
+        }
+        if (c === quote) {
+          i++;
+          closed = true;
+          break;
+        }
+        value += c;
+        i++;
+      }
+      if (!closed) {
+        throw new Error(`博客 ${fallbackSlug} front matter 列表引号未闭合`);
+      }
+      while (i < len && (inner[i] === " " || inner[i] === "\t")) i++;
+      if (i < len && inner[i] !== ",") {
+        throw new Error(`博客 ${fallbackSlug} front matter 列表语法不合法`);
+      }
+      if (i < len && inner[i] === ",") i++;
+      const trimmed = value.trim();
+      if (trimmed) items.push(trimmed);
+    } else {
+      let value = "";
+      while (i < len && inner[i] !== ",") {
+        value += inner[i]!;
+        i++;
+      }
+      if (i < len && inner[i] === ",") i++;
+      const trimmed = value.trim();
+      if (trimmed) items.push(trimmed);
+    }
+  }
+  return items;
+}
+
+function parseScalarOrList(raw: string, fallbackSlug: string): unknown {
   const value = raw.trim();
   if (value === "true") return true;
   if (value === "false") return false;
@@ -77,20 +135,25 @@ function parseScalarOrList(raw: string): unknown {
     } catch {
       const inner = value.slice(1, -1).trim();
       if (!inner) return [];
-      return inner.split(",").map((item) => unquote(item)).filter(Boolean);
+      return parseYamlInlineList(inner, fallbackSlug);
     }
   }
   return unquote(value);
 }
 
-function parseFrontMatterBlock(block: string): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
+function parseFrontMatterBlock(block: string, fallbackSlug: string): Record<string, unknown> {
+  const result: Record<string, unknown> = Object.create(null);
   for (const line of block.split("\n")) {
-    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line.trim());
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(trimmed);
     if (!match) continue;
     const [, key, raw] = match;
     if (key && raw !== undefined) {
-      result[key] = parseScalarOrList(raw);
+      if (Object.hasOwn(result, key)) {
+        throw new Error(`博客 ${fallbackSlug} front matter 存在重复字段：${key}`);
+      }
+      result[key] = parseScalarOrList(raw, fallbackSlug);
     }
   }
   return result;
@@ -120,13 +183,13 @@ export function formatIssueNumber(issueNumber: number): string {
 }
 
 export function parseBlogPostSource(source: string, fallbackSlug: string): ParsedBlogSource {
-  const text = source.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
-  if (!match || !match[1] || !match[2]) {
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const match = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n([\s\S]*)|$)/.exec(text);
+  if (!match || !match[1]) {
     throw new Error(`博客文件 ${fallbackSlug} 缺少 front matter`);
   }
 
-  const raw = parseFrontMatterBlock(match[1]);
+  const raw = parseFrontMatterBlock(match[1], fallbackSlug);
   const parsed = rawFrontMatterSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("；");
@@ -144,7 +207,7 @@ export function parseBlogPostSource(source: string, fallbackSlug: string): Parse
     throw new Error(`博客 ${slug} 至少需要提供 summary 或 description`);
   }
 
-  const body = match[2].trim();
+  const body = (match[2] ?? "").trim();
   if (body.length < 100) {
     throw new Error(`博客 ${slug} 正文过短（${body.length} 字）`);
   }

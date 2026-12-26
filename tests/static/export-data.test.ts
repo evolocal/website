@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  exportStaticArtifacts,
   renderCloudflareHeaders,
   renderStaticBlogFeedXml,
   renderStaticFeedXml,
@@ -125,4 +129,174 @@ describe("static SEO & headers renderers", () => {
     const previewHeaders = renderCloudflareHeaders(true);
     expect(previewHeaders.split("\n\n")[0] ?? "").toContain("X-Robots-Tag: noindex, nofollow");
   });
+
+  it("strips XML 1.0 control characters and skips invalid dates in RSS and sitemap outputs", () => {
+    const feedXml = renderStaticFeedXml(
+      [
+        {
+          ...SAMPLE_FEED[0]!,
+          id: 99,
+          title: "Bad\u0000Title\u0008Bell\u0007\tKeepTab",
+          excerpt: "Excerpt\u000B\u001B[31m\nKeepLF",
+          publishedAt: "not-a-valid-date",
+        },
+        SAMPLE_FEED[0]!,
+      ],
+      "https://evolocal.ai",
+      "en",
+    );
+    expect(feedXml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    expect(feedXml).toContain("BadTitleBell\tKeepTab");
+    expect(feedXml).toContain("Excerpt[31m\nKeepLF");
+    expect(feedXml).not.toContain("<pubDate>Invalid Date</pubDate>");
+    expect(feedXml).not.toContain("<lastBuildDate>Invalid Date</lastBuildDate>");
+    expect(feedXml).toContain("<lastBuildDate>Tue, 01 Dec 2026 10:00:00 GMT</lastBuildDate>");
+
+    const blogXml = renderStaticBlogFeedXml(
+      [
+        {
+          slug: "bad-post",
+          issueNumber: 1,
+          title: "Blog\u0000Title\u001F",
+          description: "Desc",
+          summary: "Sum\u000B",
+          author: "Author\u0007",
+          tags: ["tag\u0008"],
+          publishedAt: "invalid-date",
+          updatedAt: "invalid-date",
+          readingMinutes: 1,
+          searchTitle: "",
+          searchBody: "",
+        },
+        {
+          slug: "good-post",
+          issueNumber: 2,
+          title: "Good Post",
+          description: "Desc",
+          summary: "Valid summary",
+          author: "Author",
+          tags: ["ai"],
+          publishedAt: "2026-06-01T00:00:00.000Z",
+          updatedAt: "2026-06-01T00:00:00.000Z",
+          readingMinutes: 1,
+          searchTitle: "",
+          searchBody: "",
+        },
+      ],
+      "https://evolocal.ai",
+      "en",
+    );
+    expect(blogXml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    expect(blogXml).not.toContain("<pubDate>Invalid Date</pubDate>");
+    expect(blogXml).not.toContain("<lastBuildDate>Invalid Date</lastBuildDate>");
+    expect(blogXml).toContain("<lastBuildDate>Mon, 01 Jun 2026 00:00:00 GMT</lastBuildDate>");
+
+    const sitemap = renderStaticSitemapXml(
+      {
+        tools: [
+          { slug: "tool\u0000clean", updatedAt: new Date("invalid") },
+          { slug: "valid-tool", updatedAt: new Date("2026-11-01T00:00:00.000Z") },
+        ],
+      },
+      "https://evolocal.ai",
+    );
+    expect(sitemap).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
+    expect(sitemap).toContain("https://evolocal.ai/tools/toolclean");
+    expect(sitemap).not.toContain("Invalid Date");
+    expect(sitemap).toContain("<lastmod>2026-11-01T00:00:00.000Z</lastmod>");
+  });
+
+  it("writes null officialCatalogSha256 when bundle fetch fails and guards unknown facet keys against NaN", async () => {
+    const liveSha = "b".repeat(64);
+    const tempOut = await mkdtemp(path.join(tmpdir(), "evolocal-static-export-"));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("catalog-meta.json")) {
+        return new Response(JSON.stringify({ sha256: liveSha }), { status: 200 });
+      }
+      return new Response("Upstream R2 500", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const now = new Date("2026-06-01T00:00:00.000Z");
+    const toolRow = {
+      slug: "tool-1",
+      name: "Tool 1",
+      tagline: "Tagline",
+      summary: "Summary",
+      bestFor: "Best",
+      highlights: ["H1"],
+      category: "chat",
+      platforms: ["macos", "unexpected_os"],
+      license: "MIT",
+      isOpenSource: true,
+      pricing: "unexpected_tier",
+      hardware: "unexpected_hw",
+      hardwareNote: null,
+      websiteUrl: "https://example.com",
+      repoUrl: null,
+      docsUrl: null,
+      stars: 10,
+      starsFetchedAt: now,
+      featured: false,
+      verifiedAt: now,
+      updatedAt: now,
+      searchTitle: "tool",
+      searchBody: "summary",
+    };
+
+    let selectCall = 0;
+    const fakeDb = {
+      select: () => {
+        const idx = selectCall++;
+        const isToolQuery = idx === 0 || idx === 2;
+        const result = isToolQuery ? [toolRow] : [];
+        const chain = {
+          from: () => chain,
+          innerJoin: () => chain,
+          where: () => chain,
+          orderBy: async () => result,
+        };
+        return chain;
+      },
+    };
+
+    try {
+      const res = await exportStaticArtifacts(fakeDb as never, tempOut, "https://evolocal.ai");
+      const metaJson = JSON.parse(await readFile(path.join(tempOut, "data", "meta.json"), "utf8"));
+      const benchmarksJson = JSON.parse(
+        await readFile(path.join(tempOut, "data", "benchmarks.json"), "utf8"),
+      );
+      const toolsJson = JSON.parse(
+        await readFile(path.join(tempOut, "data", "tools.json"), "utf8"),
+      );
+
+      expect(res.meta.officialCatalogSha256).toBeNull();
+      expect(metaJson.officialCatalogSha256).toBeNull();
+      expect(benchmarksJson.benchmarks).toEqual([]);
+      expect(benchmarksJson.sha256).toBeNull();
+
+      expect(toolsJson.facets.platforms.macos).toBe(1);
+      expect(toolsJson.facets.platforms.unexpected_os).toBeUndefined();
+      expect(toolsJson.facets.pricing.unexpected_tier).toBeUndefined();
+      expect(toolsJson.facets.hardware.unexpected_hw).toBeUndefined();
+      for (const map of [
+        toolsJson.facets.platforms,
+        toolsJson.facets.pricing,
+        toolsJson.facets.hardware,
+      ]) {
+        for (const count of Object.values(map)) {
+          expect(typeof count).toBe("number");
+          expect(Number.isFinite(count)).toBe(true);
+        }
+      }
+    } finally {
+      await rm(tempOut, { recursive: true, force: true });
+    }
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });

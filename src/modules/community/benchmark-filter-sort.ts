@@ -48,13 +48,22 @@ export function filterRows(rows: readonly BenchmarkRow[], filters: BenchmarkFilt
   });
 }
 
-function compareNullsLast(a: number | null, b: number | null, dir: SortDir): number {
+function normalizeSortableNumber(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function compareNullsLast(
+  rawA: number | null | undefined,
+  rawB: number | null | undefined,
+  dir: SortDir,
+): number {
+  const a = normalizeSortableNumber(rawA);
+  const b = normalizeSortableNumber(rawB);
   if (a === null && b === null) return 0;
   if (a === null) return 1;
   if (b === null) return -1;
-  const diff = a - b;
-  if (Math.abs(diff) < 1e-9) return 0;
-  return dir === "asc" ? diff : -diff;
+  if (a === b || Math.abs(a - b) < 1e-9) return 0;
+  return a < b ? (dir === "asc" ? -1 : 1) : (dir === "asc" ? 1 : -1);
 }
 
 function dateValue(iso: string): number | null {
@@ -63,9 +72,16 @@ function dateValue(iso: string): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
+function validMemoryBytes(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 export function memoryFootprint(row: BenchmarkRow): number | null {
-  if (row.peakMemBytes === null && row.peakGpuMemBytes === null) return null;
-  return (row.peakMemBytes ?? 0) + (row.peakGpuMemBytes ?? 0);
+  const ram = validMemoryBytes(row.peakMemBytes);
+  const vram = validMemoryBytes(row.peakGpuMemBytes);
+  if (ram === null && vram === null) return null;
+  const total = (ram ?? 0) + (vram ?? 0);
+  return Number.isFinite(total) ? total : null;
 }
 
 export function tuningGainValue(row: BenchmarkRow): number | null {

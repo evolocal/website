@@ -8,6 +8,7 @@ import {
   fetchPublicUserSubmissions,
   resetPublicBenchmarksCacheForTests,
 } from "@/modules/community/client-api";
+import { fetchAllPages } from "@/modules/community/paged-fetch";
 
 afterEach(() => {
   resetPublicBenchmarksCacheForTests();
@@ -161,4 +162,221 @@ it("logs structured warnings on Edge fallback and column downgrade, and errors o
     event: "admin_check_rpc_failed",
     error: { message: "rpc boom", code: "57014" },
   });
+});
+
+it("prevents out-of-order concurrent ETag responses from poisoning the public benchmarks cache", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://supabase.example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+
+  const v1Payload = {
+    aggregates: [{ artifact_id: "stale-v1" }],
+    submissions: [],
+    aggregateTotal: 1,
+    submissionTotal: 0,
+  };
+  const v2Payload = {
+    aggregates: [{ artifact_id: "fresh-v2" }],
+    submissions: [],
+    aggregateTotal: 1,
+    submissionTotal: 0,
+  };
+
+  let releaseSlowReq!: (res: Response) => void;
+  let callCount = 0;
+
+  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    callCount += 1;
+    const inm = new Headers(init?.headers).get("If-None-Match");
+    if (callCount === 1) {
+      return Response.json(v1Payload, { status: 200, headers: { etag: '"v1"' } });
+    }
+    if (callCount === 2) {
+      expect(inm).toBe('"v1"');
+      return new Promise<Response>((resolve) => {
+        releaseSlowReq = resolve;
+      });
+    }
+    if (callCount === 3) {
+      return Response.json(v2Payload, { status: 200, headers: { etag: '"v2"' } });
+    }
+    expect(inm).toBe('"v2"');
+    return new Response(null, { status: 304, headers: { etag: '"v2"' } });
+  });
+
+  const seed = await fetchPublicBenchmarks();
+  expect(seed.aggregates[0]?.artifact_id).toBe("stale-v1");
+
+  const reqA = fetchPublicBenchmarks();
+  const reqB = fetchPublicBenchmarks();
+
+  const resB = await reqB;
+  expect(resB.aggregates[0]?.artifact_id).toBe("fresh-v2");
+
+  releaseSlowReq(new Response(null, { status: 304, headers: { etag: '"v2"' } }));
+  const resA = await reqA;
+  expect(resA.aggregates[0]?.artifact_id).toBe("fresh-v2");
+
+  const resC = await fetchPublicBenchmarks();
+  expect(resC.aggregates[0]?.artifact_id).toBe("fresh-v2");
+
+  // Slow 200 V1 resolving after fast 200 V2 must not overwrite cached V2.
+  resetPublicBenchmarksCacheForTests();
+  let releaseSlow200!: (res: Response) => void;
+  let seqCall = 0;
+  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    seqCall += 1;
+    if (seqCall === 1) {
+      return new Promise<Response>((resolve) => {
+        releaseSlow200 = resolve;
+      });
+    }
+    if (seqCall === 2) {
+      return Response.json(v2Payload, { status: 200, headers: { etag: '"v2"' } });
+    }
+    expect(new Headers(init?.headers).get("If-None-Match")).toBe('"v2"');
+    return new Response(null, { status: 304, headers: { etag: '"v2"' } });
+  });
+
+  const slowReq = fetchPublicBenchmarks();
+  const fastReq = fetchPublicBenchmarks();
+  expect((await fastReq).aggregates[0]?.artifact_id).toBe("fresh-v2");
+  releaseSlow200(Response.json(v1Payload, { status: 200, headers: { etag: '"v1"' } }));
+  expect((await slowReq).aggregates[0]?.artifact_id).toBe("fresh-v2");
+  expect((await fetchPublicBenchmarks()).aggregates[0]?.artifact_id).toBe("fresh-v2");
+
+  // Single-request 304 with mismatched ETag must not poison cache; falls back to PostgREST.
+  resetPublicBenchmarksCacheForTests();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "test-key");
+  let mismatchCall = 0;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === "/functions/v1/public-benchmarks") {
+      mismatchCall += 1;
+      if (mismatchCall === 1) {
+        return Response.json(v1Payload, { status: 200, headers: { etag: '"v1"' } });
+      }
+      return new Response(null, { status: 304, headers: { etag: '"v2-wrong"' } });
+    }
+    if (url.pathname.endsWith("/public_community_aggregates")) {
+      return Response.json(v2Payload.aggregates, { headers: { "Content-Range": "0-0/1" } });
+    }
+    return Response.json([], { headers: { "Content-Range": "*/0" } });
+  });
+  expect((await fetchPublicBenchmarks()).aggregates[0]?.artifact_id).toBe("stale-v1");
+  expect((await fetchPublicBenchmarks()).aggregates[0]?.artifact_id).toBe("fresh-v2");
+});
+
+it("times out stalled Edge fetches via AbortSignal, rejects truncated/malformed payloads, and throws on Edge 500 without publishable key", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://supabase.example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "test-key");
+
+  const fallbackAgg = { artifact_id: "fallback-model", suite: "zh-core" };
+  let observedSignal: AbortSignal | null | undefined;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === "/functions/v1/public-benchmarks") {
+      observedSignal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    }
+    if (url.pathname.endsWith("/public_community_aggregates")) {
+      return Promise.resolve(Response.json([fallbackAgg], { headers: { "Content-Range": "0-0/1" } }));
+    }
+    return Promise.resolve(Response.json([], { headers: { "Content-Range": "*/0" } }));
+  });
+
+  const timedOut = await fetchPublicBenchmarks({ edgeTimeoutMs: 20 });
+  expect(observedSignal).toBeInstanceOf(AbortSignal);
+  expect(observedSignal?.aborted).toBe(true);
+  expect(timedOut.aggregates).toEqual([fallbackAgg]);
+
+  // Truncated/contradictory & non-object Edge payloads must be rejected and fall back to PostgREST.
+  for (const badPayload of [
+    { aggregates: [], submissions: [], aggregateTotal: 500, submissionTotal: 0 },
+    { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 12 },
+    { aggregates: [null], submissions: [], aggregateTotal: 1, submissionTotal: 0 },
+    { aggregates: [{}], submissions: [], aggregateTotal: 1, submissionTotal: 0 },
+    { aggregates: [{ artifact_id: "m1" }], submissions: [], aggregateTotal: 0, submissionTotal: 0 },
+  ]) {
+    resetPublicBenchmarksCacheForTests();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname === "/functions/v1/public-benchmarks") {
+        return Response.json(badPayload, { status: 200, headers: { etag: '"bad"' } });
+      }
+      if (url.pathname.endsWith("/public_community_aggregates")) {
+        return Response.json([fallbackAgg], { headers: { "Content-Range": "0-0/1" } });
+      }
+      return Response.json([], { headers: { "Content-Range": "*/0" } });
+    });
+    const res = await fetchPublicBenchmarks();
+    expect(res.aggregates).toEqual([fallbackAgg]);
+  }
+
+  // Without publishable key (client === null), an Edge 500 surfaces an error instead of returning empty data.
+  const supabaseBrowser = await import("@/lib/supabase-browser");
+  vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue(null);
+  resetPublicBenchmarksCacheForTests();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+  vi.stubGlobal("fetch", async () => new Response("Internal Server Error", { status: 500 }));
+  await expect(fetchPublicBenchmarks()).rejects.toThrow(/Failed to fetch public benchmarks \(http_500\)/);
+
+  // Static-only mode (no Supabase URL configured) still returns empty data cleanly.
+  resetPublicBenchmarksCacheForTests();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  expect(await fetchPublicBenchmarks()).toEqual({
+    aggregates: [],
+    submissions: [],
+    aggregateTotal: 0,
+    submissionTotal: 0,
+  });
+});
+
+it("fetchAllPages validates pageSize, advances by page.length under max_rows, clamps to cap, and throws on truncation", async () => {
+  await expect(
+    fetchAllPages(async () => ({ data: [{ id: 1 }], error: null, count: null }), {
+      pageSize: 0,
+      cap: 5,
+    }),
+  ).rejects.toThrow(/Invalid pageSize/);
+
+  const dbRows = Array.from({ length: 1800 }, (_, i) => ({ id: i }));
+  const uncappedCountNull = await fetchAllPages(
+    async (from, to) => ({
+      data: dbRows.slice(from, Math.min(to + 1, from + 500)),
+      error: null,
+      count: null,
+    }),
+    { pageSize: 1000, cap: 5000 },
+  );
+  expect(uncappedCountNull.rows).toHaveLength(1800);
+  expect(uncappedCountNull.total).toBe(1800);
+
+  const clamped = await fetchAllPages(
+    async () => ({
+      data: Array.from({ length: 120 }, (_, i) => ({ id: i })),
+      error: null,
+      count: 120,
+    }),
+    { pageSize: 50, cap: 100 },
+  );
+  expect(clamped.rows).toHaveLength(100);
+  expect(clamped.total).toBe(120);
+
+  await expect(
+    fetchAllPages(
+      async (from, to) =>
+        from === 0
+          ? {
+              data: Array.from({ length: to - from + 1 }, (_, i) => ({ id: i })),
+              error: null,
+              count: 2500,
+            }
+          : { data: null, error: null, count: null },
+      { pageSize: 1000, cap: 5000 },
+    ),
+  ).rejects.toThrow(/Pagination truncated/);
 });

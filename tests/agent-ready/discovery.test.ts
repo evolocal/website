@@ -22,6 +22,7 @@ import {
   renderLlmsTxt,
 } from "@/modules/agent-ready/markdown";
 import { buildAgentSkillsBundle } from "@/modules/agent-ready/skills";
+import { MCP_TOOLS } from "@/modules/agent-ready/mcp-tools";
 import type { AgentSiteSnapshot } from "@/modules/agent-ready/types";
 
 const SITE = "https://evolocal.ai";
@@ -229,6 +230,14 @@ describe("AgentReady discovery specs", () => {
     expect(submitSkill?.content).toContain("inferyard update");
     expect(submitSkill?.content).toContain("inferyard submit --run");
     expect(submitSkill?.content).toContain("launch_config");
+
+    const compareSkill = bundle.artifacts.find((a) => a.name === "compare-local-benchmarks");
+    expect(compareSkill).toBeDefined();
+    expect(compareSkill?.content).toContain("optional filters `query`");
+    expect(compareSkill?.content).not.toContain("optional filters `q`");
+    const listBenchmarksTool = MCP_TOOLS.find((tool) => tool.name === "list_benchmarks");
+    expect(Object.keys(listBenchmarksTool?.inputSchema.properties ?? {})).toContain("query");
+    expect(Object.keys(listBenchmarksTool?.inputSchema.properties ?? {})).not.toContain("q");
 
     for (const artifact of bundle.artifacts) {
       expect(artifact.name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

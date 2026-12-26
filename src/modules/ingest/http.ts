@@ -21,6 +21,70 @@ export interface FetchOptions {
   timeoutMs?: number;
 }
 
+const CONTENT_TYPE_CHARSET_RE = /(?:^|;)\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))/i;
+const XML_ENCODING_RE = /^\s*<\?xml\b[^>]*\bencoding\s*=\s*(?:"([^"]+)"|'([^']+)')/i;
+const META_CHARSET_RE = /<meta\b[^>]*\bcharset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'/>;]+))/i;
+
+function detectBomCharset(bytes: Uint8Array): string | null {
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return "utf-8";
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be";
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le";
+  return null;
+}
+
+function extractHeaderCharset(contentType: string | null): string | null {
+  if (!contentType) return null;
+  const match = CONTENT_TYPE_CHARSET_RE.exec(contentType);
+  const label = (match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
+  return label || null;
+}
+
+function extractDocumentCharset(bytes: Uint8Array): string | null {
+  const sampleLen = Math.min(bytes.length, 1024);
+  let ascii = "";
+  for (let i = 0; i < sampleLen; i += 1) {
+    ascii += String.fromCharCode(bytes[i]!);
+  }
+
+  const xmlMatch = XML_ENCODING_RE.exec(ascii.slice(0, 256));
+  const xmlEnc = (xmlMatch?.[1] ?? xmlMatch?.[2] ?? "").trim();
+  if (xmlEnc) return xmlEnc;
+
+  const metaMatch = META_CHARSET_RE.exec(ascii);
+  const metaEnc = (metaMatch?.[1] ?? metaMatch?.[2] ?? metaMatch?.[3] ?? "").trim();
+  return metaEnc || null;
+}
+
+function tryDecode(bytes: Uint8Array, label: string): string | null {
+  try {
+    return new TextDecoder(label).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+export async function decodeResponseText(response: Response): Promise<string> {
+  if (typeof response.arrayBuffer !== "function") {
+    return response.text();
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length === 0) return "";
+
+  const candidates = [
+    detectBomCharset(bytes),
+    extractHeaderCharset(response.headers?.get("content-type") ?? null),
+    extractDocumentCharset(bytes),
+  ];
+
+  for (const label of candidates) {
+    if (!label) continue;
+    const decoded = tryDecode(bytes, label);
+    if (decoded !== null) return decoded;
+  }
+
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
 export async function fetchText(url: string, options: FetchOptions = {}): Promise<string> {
   const response = await fetch(url, {
     headers: {
@@ -31,7 +95,7 @@ export async function fetchText(url: string, options: FetchOptions = {}): Promis
     signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
   });
   if (!response.ok) throw new HttpStatusError(response.status, url);
-  return response.text();
+  return decodeResponseText(response);
 }
 
 export async function fetchJson<T>(url: string, options: FetchOptions = {}): Promise<T> {

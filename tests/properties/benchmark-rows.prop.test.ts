@@ -479,15 +479,19 @@ describe("WEB-56-01: unknown_hardware_isolation_across_index_aggregates_and_summ
             }
             return submission({ id: 100 + i, hardware_class: tok, hardware_label: "Unknown Hardware" });
           });
-          const legacyOnlySub = submission({ id: 999, hardware_class: "legacy-empty-class", hardware_label: "Unknown Hardware" });
+          const unlabeledOnlySub = submission({
+            id: 999,
+            hardware_class: "rtx-4090-24gb",
+            hardware_label: "Unknown Hardware",
+          });
 
           const submissions = mismatchedFirst
-            ? [...mismatchedUnknownSubs, legacyOnlySub, ...validSubs]
-            : [...validSubs, legacyOnlySub, ...mismatchedUnknownSubs];
+            ? [...mismatchedUnknownSubs, unlabeledOnlySub, ...validSubs]
+            : [...validSubs, unlabeledOnlySub, ...mismatchedUnknownSubs];
           const aggregates = [
             ...knownProfiles.map((p, i) => aggregate({ artifact_id: `k-${i}`, hardware_class: p.hwClass })),
             ...unknownTokens.map((tok, i) => aggregate({ artifact_id: `u-${i}`, hardware_class: tok })),
-            aggregate({ artifact_id: "legacy-u", hardware_class: "legacy-empty-class" }),
+            aggregate({ artifact_id: "rtx-preserved", hardware_class: "rtx-4090-24gb" }),
           ];
 
           const hw = buildHardwareIndex([], submissions, aggregates);
@@ -497,13 +501,15 @@ describe("WEB-56-01: unknown_hardware_isolation_across_index_aggregates_and_summ
             expect(resolvedClass).toBe(normalizeHardwareKey(p.hwLabel));
           }
           for (const tok of unknownTokens) expect(isUnknownHardware(hw.resolve(tok))).toBe(true);
-          expect(hw.resolve("legacy-empty-class")).toBe("unknown-hardware");
+          expect(isUnknownHardware(hw.resolve("rtx-4090-24gb"))).toBe(false);
 
           const filteredAggs = filterAggregateRows(aggregates, {}, hw);
           expect(filteredAggs.some((r) => isUnknownHardware(r.hardwareKey, r.hardwareLabel))).toBe(false);
-          expect(filteredAggs).toHaveLength(knownProfiles.length);
+          expect(filteredAggs).toHaveLength(knownProfiles.length + 1);
 
-          const unknownRows = [...mismatchedUnknownSubs, legacyOnlySub].map((s) => submissionToRow(s, undefined, hw));
+          const unknownRows = [...mismatchedUnknownSubs, unlabeledOnlySub].map((s) =>
+            submissionToRow(s, undefined, hw),
+          );
           for (const row of unknownRows) {
             expect(row.hardwareKey).toBe("unknown-hardware");
             expect(row.hardwareLabel).toBe("Unknown Hardware");

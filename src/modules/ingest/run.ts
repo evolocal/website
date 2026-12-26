@@ -56,6 +56,8 @@ function pointsOf(extra: RawEntry["extra"]): number | undefined {
 }
 
 async function runPool<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+  if (items.length === 0) return [];
+  const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
   const results = new Array<R>(items.length);
   let next = 0;
   const lane = async () => {
@@ -64,7 +66,7 @@ async function runPool<T, R>(items: T[], limit: number, worker: (item: T) => Pro
       results[index] = await worker(items[index] as T);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  await Promise.all(Array.from({ length: workerCount }, lane));
   return results;
 }
 
@@ -195,7 +197,8 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
         }
         seenUrls.add(dedupeKey);
 
-        const title = htmlToText(raw.title).replace(/\s+/g, " ").trim();
+        const rawTitle = result.source.type === "rss" ? htmlToText(raw.title) : raw.title;
+        const title = rawTitle.replace(/\s+/g, " ").trim();
         if (!title) continue;
         prepared.push({
           source: result.source,
@@ -256,7 +259,10 @@ export async function runIngest(db: Database, options: IngestOptions): Promise<I
       await db.execute(sql`
         update ${sources} as s
         set
-          last_fetched_at = ${now.toISOString()}::timestamptz,
+          last_fetched_at = case
+            when v.last_status = 'ok' then ${now.toISOString()}::timestamptz
+            else s.last_fetched_at
+          end,
           last_status = v.last_status,
           last_error = v.last_error,
           last_item_count = v.last_item_count

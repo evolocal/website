@@ -86,7 +86,7 @@ Use this skill when comparing real-world local LLM performance (pass rate, decod
 
 ## Data Sources
 
-1. **MCP Tool**: call \`list_benchmarks\` on \`POST ${base}/mcp\` with optional filters \`q\` (model/artifact keyword), \`hardware\`, \`engine\`, \`suite\`, and \`limit\`.
+1. **MCP Tool**: call \`list_benchmarks\` on \`POST ${base}/mcp\` with optional filters \`query\` (model/artifact keyword), \`hardware\`, \`engine\`, \`suite\`, and \`limit\`.
 2. **Markdown Leaderboard Overview**: fetch \`${base}/benchmarks\` (or \`${base}/zh/benchmarks\`) with \`Accept: text/markdown\`.
 3. **Structured JSON Snapshots**:
    - Website official benchmark snapshot: \`GET ${base}/data/benchmarks.json\`

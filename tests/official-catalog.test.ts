@@ -7,6 +7,7 @@ import {
   DEFAULT_CATALOG_META_URL,
   buildModelHomepageUrl,
   fetchOfficialCatalogBrowser,
+  fetchOfficialCatalogData,
   fetchOfficialCatalogSha256,
   hasModelPlatform,
   matchesArtifactSearch,
@@ -481,5 +482,106 @@ describe("official catalog meta sha256 & browser live refresh", () => {
         fetchImpl: emptyFetch as unknown as typeof fetch,
       }),
     ).resolves.toBeNull();
+
+    // Missing evidence with non-empty catalog metadata must also return null so SSR benchmarks are not wiped.
+    const metaOnlyFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            catalog: {
+              models: [
+                {
+                  title: "Qwen3 8B",
+                  publisher: "Qwen",
+                  artifacts: [{ id: "qwen3-8b-q4", quantization: "Q4_K_M", sources: {} }],
+                },
+              ],
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+    await expect(
+      fetchOfficialCatalogBrowser({
+        bundleUrl: "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json",
+        fetchImpl: metaOnlyFetch as unknown as typeof fetch,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects phantom empty evidence rows and sanitizes out-of-range metrics", async () => {
+    const corruptBundle = {
+      catalog: { models: [] },
+      evidence: {
+        "corrupted-artifact": [{}, { engine: "unknown" }, { random: 123 }],
+      },
+    };
+    expect(parseOfficialCatalogBundle(corruptBundle)).toEqual([]);
+    await expect(
+      fetchOfficialCatalogData({
+        bundleUrl: "https://example.test/catalog.bundle.json",
+        strict: true,
+        fetchImpl: (async () =>
+          new Response(JSON.stringify(corruptBundle), { status: 200 })) as unknown as typeof fetch,
+      }),
+    ).rejects.toThrow(/returned 0 benchmarks/);
+
+    const [row] = parseOfficialCatalogBundle({
+      catalog: { models: [] },
+      evidence: {
+        "bad-metrics": [
+          {
+            engine: "llama-cpp",
+            backends: ["metal"],
+            suite: "agent-interaction",
+            speed_metric: "decode_tps",
+            speed_tps: -50,
+            pass_rate: 95,
+            passed: 200,
+            total: 100,
+            context_size: 0,
+            hardware_label: "Apple M4",
+            agent_id: "dima",
+            agent_metrics: {
+              agent_id: "dima",
+              agent_version: "1.0.0",
+              protocol_mode: "native_chat",
+              scenario_id: "s1",
+              context_tier: 131072,
+              actual_context_min_tokens: 1000,
+              actual_context_median_tokens: 2000,
+              actual_context_max_tokens: 3000,
+              sweet_spot_reached: true,
+              cold_prefill_tps: 100,
+              cold_ttft_s: 1.5,
+              prefill_source: "engine",
+              warm_ttft_p50_ms: 100,
+              warm_ttft_p95_ms: 200,
+              incremental_prefill_tps: 500,
+              cache_hit_rate: 0.9,
+              agent_prefix_stability: 0.95,
+              decode_tps_median: 40,
+              decode_curve: [],
+              primary_turns: 5,
+              total_tool_calls: 10,
+              valid_tool_call_rate: 1,
+              protocol_errors: 0,
+              compaction_count: 0,
+              completion_status: "completed",
+              wall_time_s: 20,
+              model_time_s: 15,
+              agent_overhead_s: 5,
+            },
+          },
+        ],
+      },
+    });
+    expect(row).toBeDefined();
+    expect(row?.speed_tps).toBeNull();
+    expect(row?.decode_tps).toBeNull();
+    expect(row?.pass_rate).toBeNull();
+    expect(row?.passed).toBeNull();
+    expect(row?.total).toBeNull();
+    expect(row?.context_size).toBe(131072);
   });
 });

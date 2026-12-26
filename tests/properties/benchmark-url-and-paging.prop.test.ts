@@ -126,10 +126,11 @@ describe("WEB-22-01: fetch_all_pages_complete_and_truthful_total", () => {
             expect(call.to).toBeLessThan(cap);
             expect(call.withCount).toBe(call.from === 0);
             if (i > 0) {
-              expect(call.from).toBe(calls[i - 1]!.to + 1);
+              expect(call.from).toBe(calls[i - 1]!.from + calls[i - 1]!.returned);
             }
             if (i < calls.length - 1) {
-              expect(call.returned).toBe(requested);
+              expect(call.returned).toBeGreaterThan(0);
+              expect(call.returned).toBeLessThanOrEqual(requested);
             }
           }
 
@@ -148,9 +149,7 @@ describe("WEB-22-01: fetch_all_pages_complete_and_truthful_total", () => {
                 ? Math.ceil(expectedRows.length / pageSize)
                 : dataset.length >= cap
                   ? Math.ceil(cap / pageSize)
-                  : dataset.length % pageSize === 0
-                    ? dataset.length / pageSize + 1
-                    : Math.ceil(dataset.length / pageSize);
+                  : Math.ceil(dataset.length / pageSize) + 1;
           expect(calls).toHaveLength(expectedCalls);
         },
       ),
@@ -232,13 +231,20 @@ describe("WEB-26-01: gallery_paging_dedup_and_short_page_termination", () => {
             expect(new Set(actualIds).size).toBe(actualIds.length);
             expect(actualIds).toEqual(expectedIds);
 
+            const prevRawOffset = prev.rawOffset ?? prev.rows.length;
+            const nextRawOffset = prevRawOffset + page.rows.length;
+            const addedCount = expectedIds.length - prev.rows.length;
+            const reportedTotal = page.total ?? prev.total;
             const expectedDone =
-              page.rows.length < pageSize || (page.total ?? prev.total ?? Infinity) <= state.rows.length;
+              page.rows.length === 0 ||
+              page.rows.length < pageSize ||
+              addedCount === 0 ||
+              (reportedTotal !== null && (reportedTotal <= state.rows.length || nextRawOffset >= reportedTotal));
             expect(state.done).toBe(expectedDone);
             if (state.done) {
               expect(state.total).toBe(state.rows.length);
             } else {
-              expect(state.total).toBe(page.total ?? prev.total);
+              expect(state.total).toBe(reportedTotal);
             }
 
             const duplicateReplay = mergeGalleryPage(

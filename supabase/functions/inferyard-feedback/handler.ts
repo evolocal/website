@@ -71,10 +71,20 @@ export interface FeedbackHandlerDeps {
   randomUUID?: () => string;
 }
 
-interface RequestContext {
-  requestId: string;
-  startedAt: number;
-  log: Logger;
+interface RequestContext { requestId: string; startedAt: number; log: Logger; }
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+const isValidHttpStatus = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 200 && v <= 599;
+
+function parsePositiveInt(value: unknown): number | null {
+  if (typeof value === "number") return Number.isSafeInteger(value) && value > 0 ? value : null;
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value.trim())) {
+    const id = Number(value.trim());
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  return null;
 }
 
 export function jsonResponse(
@@ -192,13 +202,17 @@ async function parsePostSubmission(
   if (rawBytes === null) {
     return fail("inferyard_feedback_payload_too_large", 413, { error: "payload_too_large", max_bytes: MAX_BODY_BYTES });
   }
-  if (rawBytes.byteLength === 0) {
-    return fail("inferyard_feedback_empty_payload", 400, { error: "empty_payload" });
+  if (rawBytes.byteLength === 0) return fail("inferyard_feedback_empty_payload", 400, { error: "empty_payload" });
+
+  let rawText: string;
+  try {
+    rawText = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes);
+  } catch {
+    return fail("inferyard_feedback_invalid_utf8", 400, { error: "invalid_utf8" });
   }
 
-  const parsedTicket = parseTicketJson(new TextDecoder().decode(rawBytes), deps.parseTicket, ctx);
+  const parsedTicket = parseTicketJson(rawText, deps.parseTicket, ctx);
   if ("response" in parsedTicket) return parsedTicket;
-
   return { ticket: parsedTicket.ticket, screenshots: [] };
 }
 
@@ -248,37 +262,39 @@ async function handlePostFeedback(
     p_user_id: userId,
   });
   if (syncErr) {
-    ctx.log.warn("inferyard_feedback_profile_sync_failed", {
+    return rejectWithLog(ctx, "inferyard_feedback_profile_sync_failed", 403, { error: "github_profile_sync_failed" }, {
       userId,
-      status: 403,
-      elapsed_ms: Date.now() - ctx.startedAt,
       error: serializeError(syncErr),
     });
-    return jsonResponse({ error: "github_profile_sync_failed" }, 403, ctx.requestId);
   }
+
+  const failIngest = (err: unknown) => {
+    ctx.log.error("inferyard_feedback_ingest_failed", {
+      userId,
+      status: 500,
+      elapsed_ms: Date.now() - ctx.startedAt,
+      error: serializeError(err),
+    });
+    return jsonResponse({ error: "ingest_failed" }, 500, ctx.requestId);
+  };
 
   const { data: result, error: ingestErr } = await adminClient.rpc("ingest_feedback_ticket", {
     p_user_id: userId,
     p_payload: parsed.ticket,
     p_hourly_limit: MAX_TICKETS_PER_HOUR,
   });
-  if (ingestErr || !result || typeof result !== "object") {
-    ctx.log.error("inferyard_feedback_ingest_failed", {
-      userId,
-      status: 500,
-      elapsed_ms: Date.now() - ctx.startedAt,
-      error: serializeError(ingestErr ?? new Error("invalid_rpc_result")),
-    });
-    return jsonResponse({ error: "ingest_failed" }, 500, ctx.requestId);
+  if (ingestErr || !isPlainObject(result) || !isValidHttpStatus(result.http_status)) {
+    return failIngest(ingestErr ?? new Error("invalid_rpc_result"));
   }
 
-  const record = result as Record<string, unknown>;
-  const httpStatus = typeof record.http_status === "number" ? record.http_status : 200;
-  const { http_status: _ignored, ...publicBody } = record;
+  const httpStatus = result.http_status;
+  const { http_status: _ignored, ...publicBody } = result;
   void _ignored;
 
-  const ticketId = Number(publicBody.ticket_id);
-  if (publicBody.outcome !== "created" || !Number.isSafeInteger(ticketId) || ticketId <= 0) {
+  if (publicBody.outcome !== "created") {
+    if (httpStatus < 400 && parsed.screenshots.length > 0) {
+      return failIngest(new Error("unexpected_rpc_outcome"));
+    }
     if (httpStatus >= 400) {
       ctx.log.warn("inferyard_feedback_rejected", {
         userId,
@@ -289,6 +305,11 @@ async function handlePostFeedback(
       });
     }
     return jsonResponse(publicBody, httpStatus, ctx.requestId);
+  }
+
+  const ticketId = parsePositiveInt(publicBody.ticket_id);
+  if (ticketId === null) {
+    return failIngest(new Error("invalid_rpc_ticket_id"));
   }
 
   const attemptedPaths: string[] = [];
@@ -377,12 +398,6 @@ async function handlePostFeedback(
   );
 }
 
-function parseDeleteTicketId(raw: string | null): number | null {
-  if (!raw || !/^[1-9]\d*$/.test(raw.trim())) return null;
-  const id = Number(raw.trim());
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
 async function handleDeleteFeedback(
   req: Request,
   userId: string,
@@ -390,7 +405,7 @@ async function handleDeleteFeedback(
   ctx: RequestContext,
 ): Promise<Response> {
   const { adminClient } = deps;
-  const ticketId = parseDeleteTicketId(new URL(req.url).searchParams.get("id"));
+  const ticketId = parsePositiveInt(new URL(req.url).searchParams.get("id"));
   if (!ticketId) {
     return rejectWithLog(ctx, "inferyard_feedback_invalid_ticket_id", 400, { error: "invalid_ticket_id" }, { userId });
   }
