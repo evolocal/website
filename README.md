@@ -77,5 +77,7 @@ Signing in to `/admin` or enabling community accounts and feedback requires `NEX
 
 | Topic | Link |
 | --- | --- |
-| Design system & component rules | [DESIGN.md](DESIGN.md) |
-| Architecture invariants & coding-agent guide | [AGENTS.md](AGENTS.md) |
+| Century maintenance charter | [MAINTENANCE.md](MAINTENANCE.md) |
+| Network & deployment topology | [topology/topology.json](topology/topology.json) |
+| Editorial design philosophy | [DESIGN.md](DESIGN.md) |
+| Coding-agent charter & safety boundaries | [AGENTS.md](AGENTS.md) |

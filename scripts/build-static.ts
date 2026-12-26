@@ -52,21 +52,27 @@ async function exists(target: string): Promise<boolean> {
   }
 }
 
-// output: "export" 会关闭 cacheComponents，需在临时舞台剥离 "use cache" 与缓存调用。
-async function stripUseCacheDirectives(stageDir: string): Promise<void> {
-  for (const relPath of ["src/modules/content/queries.ts", "src/modules/blog/posts.ts"]) {
+export const CACHE_STRIP_TARGET_FILES = [
+  "src/modules/content/queries.ts",
+  "src/modules/blog/posts.ts",
+] as const;
+
+export function stripUseCacheFromSource(source: string): string {
+  return source
+    .replace(/^import\s+\{[^}]*\}\s+from\s+"next\/cache";\r?\n/m, "")
+    .replace(/^\s*"use cache";\r?\n/gm, "")
+    .replace(/^\s*cacheLife\([^)]*\);\r?\n/gm, "")
+    .replace(/^\s*cacheTag\([^)]*\);\r?\n/gm, "");
+}
+
+export async function stripUseCacheDirectives(stageDir: string): Promise<void> {
+  for (const relPath of CACHE_STRIP_TARGET_FILES) {
     const filePath = path.join(stageDir, relPath);
     const source = await readFile(filePath, "utf8");
-    const transformed = source
-      .replace(/^import\s+\{[^}]*\}\s+from\s+"next\/cache";\r?\n/m, "")
-      .replace(/^\s*"use cache";\r?\n/gm, "")
-      .replace(/^\s*cacheLife\([^)]*\);\r?\n/gm, "")
-      .replace(/^\s*cacheTag\([^)]*\);\r?\n/gm, "");
-    await writeFile(filePath, transformed, "utf8");
+    await writeFile(filePath, stripUseCacheFromSource(source), "utf8");
   }
 }
 
-// output: "export" 遇空 generateStaticParams 会抛错，公开集合为空时移除对应动态路由目录。
 async function configureDynamicDetailRoute(
   stageDir: string,
   routeDirRel: string,
@@ -89,7 +95,6 @@ async function configureDynamicDetailRoute(
   return false;
 }
 
-// 静态导出共用单 Root Layout（默认 lang="en"），导出后把中文 HTML 的 lang 改写为 zh-CN 供爬虫与读屏识别。
 async function patchChineseHtmlLang(dir: string): Promise<void> {
   if (!(await exists(dir))) return;
   const entries = await readdir(dir, { withFileTypes: true });
@@ -122,7 +127,6 @@ function runCommand(cmd: string, args: string[], cwd: string): Promise<void> {
   });
 }
 
-// Turbopack 拒绝跨 root 软链 node_modules，改用 APFS CoW（macOS）或硬链接（Linux）克隆。
 async function cloneNodeModules(stageDir: string): Promise<void> {
   const src = path.join(ROOT, "node_modules");
   const dest = path.join(stageDir, "node_modules");

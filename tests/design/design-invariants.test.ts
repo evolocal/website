@@ -1,0 +1,244 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = process.cwd();
+const SRC_DIR = path.join(ROOT, "src");
+const GLOBALS_CSS_PATH = path.join(SRC_DIR, "app", "globals.css");
+
+const ALLOWED_FLOATING_SHADOW_CSS_FILES = new Set([
+  "src/app/scrollbars.css",
+  "src/components/site/site-chrome.css",
+]);
+
+const ALLOWED_CIRCULAR_DOT_FILES = new Set([
+  "src/components/admin/views/feedback-list-item.tsx",
+  "src/components/site/benchmarks-cells.tsx",
+  "src/components/site/benchmarks-summary.tsx",
+  "src/components/site/benchmarks-tuning-badge.tsx",
+  "src/components/site/community-tool-spotlight.tsx",
+  "src/components/site/filters.tsx",
+  "src/components/ui/dropdown-select.tsx",
+  "src/components/ui/status-select.tsx",
+  "src/components/ui/tab-bar.tsx",
+  "src/views/tool-detail-page.tsx",
+]);
+
+const THEME_TOGGLE_FILE = "src/components/theme-toggle.tsx";
+
+const REQUIRED_THEME_VARS = [
+  "--paper",
+  "--paper-warm",
+  "--paper-green",
+  "--ink",
+  "--ink-2",
+  "--ink-3",
+  "--seal",
+  "--seal-pale",
+  "--seal-tint",
+  "--bar",
+  "--bar-fg",
+  "--bar-muted",
+  "--rule",
+  "--rule-strong",
+  "--amber",
+  "--red",
+  "--red-tint",
+  "--selection",
+] as const;
+
+function walkFiles(dir: string, exts: ReadonlySet<string>): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(fullPath, exts));
+    } else if (entry.isFile() && exts.has(path.extname(entry.name).toLowerCase())) {
+      results.push(fullPath);
+    }
+  }
+  return results.sort();
+}
+
+function collectUiTsxFiles(): string[] {
+  return [
+    ...walkFiles(path.join(SRC_DIR, "components"), new Set([".tsx"])),
+    ...walkFiles(path.join(SRC_DIR, "views"), new Set([".tsx"])),
+    ...walkFiles(path.join(SRC_DIR, "app"), new Set([".tsx"])),
+  ].sort();
+}
+
+function parseBlockVars(css: string, selectorRe: RegExp): Set<string> {
+  const vars = new Set<string>();
+  for (const match of css.matchAll(selectorRe)) {
+    const body = match[1] ?? "";
+    for (const decl of body.matchAll(/(--[a-z0-9-]+)\s*:/gi)) {
+      vars.add(decl[1]!);
+    }
+  }
+  return vars;
+}
+
+describe("editorial design system invariants", () => {
+  const uiTsxFiles = collectUiTsxFiles();
+
+  it("contains zero hardcoded black or white hex literals in UI components, views, and app pages", () => {
+    const literalBwRe = /(?:#000000|#000|#ffffff|#fff)(?![0-9a-fA-F])/i;
+    const violations: string[] = [];
+
+    for (const filePath of uiTsxFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (literalBwRe.test(line)) {
+          violations.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("contains zero box-shadow utilities in UI TSX and restricts CSS box-shadow to floating chrome tokens", () => {
+    const shadowUtilityRe = /(?:^|[\s"'`{,(])(?:[a-z0-9[\]@:_-]+:)*shadow(?:-|[[\]])/;
+    const tsxViolations: string[] = [];
+
+    for (const filePath of uiTsxFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (shadowUtilityRe.test(line)) {
+          tsxViolations.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+    expect(tsxViolations).toEqual([]);
+
+    const cssFiles = walkFiles(SRC_DIR, new Set([".css"]));
+    const cssViolations: string[] = [];
+    let floatingShadowCount = 0;
+
+    for (const filePath of cssFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const css = readFileSync(filePath, "utf8");
+      for (const match of css.matchAll(/box-shadow\s*:\s*([^;{}]+);/gi)) {
+        const value = match[1]!.trim();
+        if (value === "none") continue;
+        if (value === "var(--floating-shadow)" && ALLOWED_FLOATING_SHADOW_CSS_FILES.has(rel)) {
+          floatingShadowCount += 1;
+          continue;
+        }
+        cssViolations.push(`${rel} -> box-shadow: ${value}`);
+      }
+    }
+
+    expect(cssViolations).toEqual([]);
+    expect(floatingShadowCount).toBeLessThanOrEqual(2);
+  });
+
+  it("contains zero italic utilities in UI TSX and forces upright font-style in globals.css", () => {
+    const italicUtilityRe = /(?:^|[\s"'`{,(])(?:[a-z0-9[\]@:_-]+:)*italic(?=[\s"'`},)]|$)/;
+    const violations: string[] = [];
+
+    for (const filePath of uiTsxFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (italicUtilityRe.test(line)) {
+          violations.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+
+    const globalsCss = readFileSync(GLOBALS_CSS_PATH, "utf8");
+    expect(globalsCss).toMatch(
+      /em,\s*i,\s*cite,\s*var,\s*address,\s*dfn\s*\{\s*font-style:\s*normal;\s*\}/,
+    );
+
+    const cssFiles = walkFiles(SRC_DIR, new Set([".css"]));
+    const cssItalicViolations: string[] = [];
+    for (const filePath of cssFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const css = readFileSync(filePath, "utf8");
+      if (/font-style\s*:\s*(?:italic|oblique)/i.test(css)) {
+        cssItalicViolations.push(rel);
+      }
+    }
+    expect(cssItalicViolations).toEqual([]);
+  });
+
+  it("enforces square corners across src/ except explicitly allowlisted circular markers", () => {
+    const allSrcFiles = walkFiles(SRC_DIR, new Set([".ts", ".tsx"]));
+    const roundedTokenRe = /(?:^|[\s"'`{,(])((?:[a-z0-9[\]@:_-]+:)*rounded-[a-z0-9[\]-]+)/g;
+    const violations: string[] = [];
+
+    for (const filePath of allSrcFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        for (const match of line.matchAll(roundedTokenRe)) {
+          const token = match[1]!;
+          if (token.endsWith("rounded-none")) continue;
+          if (token.endsWith("rounded-full")) {
+            if (rel === THEME_TOGGLE_FILE && line.includes("h-11 w-11")) continue;
+            if (ALLOWED_CIRCULAR_DOT_FILES.has(rel) && line.includes("h-[7px] w-[7px]")) continue;
+          }
+          violations.push(`${rel}:${idx + 1} -> ${token}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+
+    const stampSource = readFileSync(
+      path.join(SRC_DIR, "components", "ui", "stamp.tsx"),
+      "utf8",
+    );
+    expect(stampSource).toContain("<circle");
+  });
+
+  it("keeps public copy free of prohibited manual sign-off claims", () => {
+    const forbiddenCopyRe = /人工签审|人工审核|审核人|签字人/;
+    const allSrcFiles = walkFiles(SRC_DIR, new Set([".ts", ".tsx"]));
+    const violations: string[] = [];
+
+    for (const filePath of allSrcFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (forbiddenCopyRe.test(line)) {
+          violations.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("drives light and dark themes strictly through paired CSS variables in globals.css", () => {
+    const globalsCss = readFileSync(GLOBALS_CSS_PATH, "utf8");
+    expect(globalsCss).toContain("@custom-variant dark");
+
+    const rootVars = parseBlockVars(globalsCss, /:root\s*\{([\s\S]*?)\}/g);
+    const darkVars = parseBlockVars(globalsCss, /\.dark\s*\{([\s\S]*?)\}/g);
+
+    for (const token of REQUIRED_THEME_VARS) {
+      expect(rootVars.has(token), `:root missing ${token}`).toBe(true);
+      expect(darkVars.has(token), `.dark missing ${token}`).toBe(true);
+    }
+
+    const darkHardcodedColorRe = /dark:(?:bg|text|border)-\[#[0-9a-fA-F]{3,8}\]/;
+    const violations: string[] = [];
+    for (const filePath of uiTsxFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const source = readFileSync(filePath, "utf8");
+      if (darkHardcodedColorRe.test(source)) {
+        violations.push(rel);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+});
