@@ -4,6 +4,7 @@ import type {
   LaunchConfigRecord,
   LaunchTuningAnswerClass,
 } from "@/modules/community/launch-config";
+import type { SecurityAdvisory } from "@/modules/community/model-security";
 import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 import type { CategoryScoresDisplayMap, OsOpsKey } from "@/modules/community/os-ops";
 
@@ -74,6 +75,7 @@ export interface BenchmarkRow {
   submitterAvatarUrl: string | null;
   sampleCount: number | null;
   contributorCount: number | null;
+  securityAdvisory?: SecurityAdvisory | null;
 }
 
 export interface BenchmarkGroup {

@@ -163,6 +163,8 @@
       "source_refs": [
         "supabase/functions/inferyard-submit/index.ts",
         "supabase/functions/inferyard-submit/handler.ts",
+        "supabase/functions/inferyard-submit/validate.ts",
+        "supabase/functions/inferyard-submit/security.ts",
         "scripts/lib/supabase-sync.ts"
       ]
     },
@@ -206,6 +208,9 @@
       ],
       "source_refs": [
         "src/modules/community/official-catalog.ts",
+        "src/modules/community/official-catalog-parser.ts",
+        "src/modules/community/model-security.ts",
+        "supabase/functions/inferyard-submit/security.ts",
         "src/lib/site.ts",
         "src/modules/community/inferyard-release.ts"
       ]
@@ -319,9 +324,11 @@
       "to": "cloudflare-r2-updates",
       "protocol": "https",
       "auth": "none",
-      "data_contract": "catalog-bundle.v1",
+      "data_contract": "catalog-bundle.v1 (catalog, evidence, optional security)",
       "source_refs": [
-        "src/modules/community/official-catalog.ts"
+        "src/modules/community/official-catalog.ts",
+        "src/modules/community/official-catalog-parser.ts",
+        "src/modules/community/model-security.ts"
       ]
     },
     {
@@ -417,6 +424,18 @@
       "source_refs": [
         "supabase/functions/inferyard-submit/index.ts",
         "supabase/functions/inferyard-submit/handler.ts"
+      ]
+    },
+    {
+      "id": "submit-fn-to-r2-catalog",
+      "from": "supabase-fn-inferyard-submit",
+      "to": "cloudflare-r2-updates",
+      "protocol": "https",
+      "auth": "none",
+      "data_contract": "catalog-bundle.v1 (optional security)",
+      "source_refs": [
+        "supabase/functions/inferyard-submit/handler.ts",
+        "supabase/functions/inferyard-submit/security.ts"
       ]
     },
     {
@@ -581,6 +600,10 @@
       "artifact_contract": "catalog-bundle.v1",
       "source_refs": [
         "src/modules/community/official-catalog.ts",
+        "src/modules/community/official-catalog-parser.ts",
+        "src/modules/community/model-security.ts",
+        "supabase/functions/inferyard-submit/handler.ts",
+        "supabase/functions/inferyard-submit/security.ts",
         "scripts/verify-inferyard-contract.ts"
       ]
     },

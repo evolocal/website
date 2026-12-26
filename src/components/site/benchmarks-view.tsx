@@ -2,6 +2,7 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
+import { buildBenchmarkMatchMeta } from "@/components/site/benchmarks-match-meta";
 import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import {
@@ -11,6 +12,7 @@ import {
   type BenchmarkTabItem,
 } from "@/components/site/benchmarks-tabs";
 import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import {
   resolveCommunityErrorMessage,
   useBenchmarkData,
@@ -26,12 +28,11 @@ import {
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
-import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
   AGENT_INTERACTION_SUITE,
   agentFacetOptions,
   contextTierFacetOptions,
-  formatAgentName,
 } from "@/modules/community/agent-interaction";
 import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
 import {
@@ -40,7 +41,6 @@ import {
   filterAggregateRows,
   filterRows,
   hardwareOptions,
-  modelLabel,
   officialToRow,
   sortRows,
   submissionToRow,
@@ -52,7 +52,12 @@ import {
   type SortKey,
 } from "@/modules/community/benchmark-rows";
 import { clearedFilters, hasActiveFilters } from "@/modules/community/benchmark-url-state";
-import { matchesModelHostSource } from "@/modules/community/catalog-sources";
+import {
+  findBlockedQueryAdvisory,
+  matchBlockedRowAdvisory,
+  type ModelSecurityPolicy,
+  type SecurityAdvisory,
+} from "@/modules/community/model-security";
 import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
@@ -62,66 +67,22 @@ interface BenchmarksViewProps {
   officialBenchmarks?: OfficialBenchmarkEntry[];
   artifactMeta?: Record<string, CatalogArtifactMeta>;
   officialCatalogSha256?: string | null;
+  securityPolicy?: ModelSecurityPolicy | null;
   locale?: Locale;
 }
 
-function buildBenchmarkMatchMeta(
-  row: BenchmarkRow,
-  queryLower: string,
-  locale: Locale,
-): { tag: string; text: string; start: number; length: number } {
-  const tags =
-    locale === "zh"
-      ? { model: "模型", quant: "量化", author: "作者", hardware: "硬件", engine: "引擎", agent: "Agent", suite: "题集", repo: "仓库" }
-      : { model: "Model", quant: "Quant", author: "Author", hardware: "Hardware", engine: "Engine", agent: "Agent", suite: "Suite", repo: "Repo" };
-
-  const title = modelLabel(row);
-  const hardwareDisplay = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
-  const candidates: Array<{ tag: string; text: string }> = [
-    { tag: tags.model, text: `${title} · ${hardwareDisplay} · ${row.engine}/${row.backend}` },
-    { tag: tags.model, text: `${row.artifactId} · ${hardwareDisplay}` },
-    ...(row.meta?.quantization ? [{ tag: tags.quant, text: `${title} (${row.meta.quantization}) · ${hardwareDisplay}` }] : []),
-    ...(row.meta?.model_publisher || row.meta?.artifact_publisher || row.submitter
-      ? [
-          {
-            tag: tags.author,
-            text: `${[row.meta?.model_publisher, row.meta?.artifact_publisher, row.submitter].filter(Boolean).join(" / ")} · ${title}`,
-          },
-        ]
-      : []),
-    { tag: tags.hardware, text: `${hardwareDisplay} · ${title} · ${row.engine}` },
-    { tag: tags.engine, text: `${row.engine} / ${row.backend} · ${title} · ${hardwareDisplay}` },
-    ...(row.agentId
-      ? [{ tag: tags.agent, text: `${formatAgentName(row.agentId)} · ${title} · ${hardwareDisplay}` }]
-      : []),
-    { tag: tags.suite, text: `${row.suite}@${row.bundleVersion} · ${title}` },
-    ...(row.meta?.sources?.map((src) => ({
-      tag: tags.repo,
-      text: `${src.repo} (${src.platform}) · ${title}`,
-    })) ?? []),
-  ];
-
-  for (const candidate of candidates) {
-    const start = candidate.text.toLowerCase().indexOf(queryLower);
-    if (start >= 0) {
-      return { tag: candidate.tag, text: candidate.text, start, length: queryLower.length };
-    }
+function partitionBlockedRows(
+  rows: readonly BenchmarkRow[],
+  policy: ModelSecurityPolicy | null,
+): { visible: BenchmarkRow[]; blocked: Array<{ row: BenchmarkRow; advisory: SecurityAdvisory }> } {
+  const visible: BenchmarkRow[] = [];
+  const blocked: Array<{ row: BenchmarkRow; advisory: SecurityAdvisory }> = [];
+  for (const row of rows) {
+    const advisory = matchBlockedRowAdvisory(row, policy);
+    if (advisory) blocked.push({ row, advisory });
+    else visible.push(row);
   }
-
-  if (
-    row.hardwareKey.toLowerCase().includes(queryLower) ||
-    row.hardwareLabel.toLowerCase().includes(queryLower)
-  ) {
-    return { tag: tags.hardware, text: `${hardwareDisplay} · ${title}`, start: 0, length: hardwareDisplay.length };
-  }
-  const source =
-    row.meta?.sources?.find((src) => matchesModelHostSource(queryLower, src)) ??
-    row.meta?.sources?.[0];
-  if (source) {
-    const label = `${source.platform} · ${source.repo} · ${title}`;
-    return { tag: tags.repo, text: label, start: 0, length: source.platform.length };
-  }
-  return { tag: tags.model, text: `${title} · ${hardwareDisplay}`, start: 0, length: title.length };
+  return { visible, blocked };
 }
 
 function CommunityNotice({
@@ -154,6 +115,7 @@ export function BenchmarksView({
   officialBenchmarks = [],
   artifactMeta = {},
   officialCatalogSha256 = null,
+  securityPolicy: initialSecurityPolicy = null,
   locale: explicitLocale,
 }: BenchmarksViewProps) {
   const contextLocale = useLocale();
@@ -164,14 +126,19 @@ export function BenchmarksView({
   const tab = state.tab;
   const isCommunityTab = tab !== "official";
 
-  const { official, artifactMeta: meta, community, status, error } = useBenchmarkData(
-    officialBenchmarks,
-    artifactMeta,
-    {
-      initialCatalogSha256: officialCatalogSha256,
-      loadCommunity: isCommunityTab,
-    },
-  );
+  const {
+    official,
+    artifactMeta: meta,
+    securityPolicy: loadedSecurityPolicy,
+    community,
+    status,
+    error,
+  } = useBenchmarkData(officialBenchmarks, artifactMeta, {
+    initialCatalogSha256: officialCatalogSha256,
+    initialSecurityPolicy,
+    loadCommunity: isCommunityTab,
+  });
+  const activeSecurityPolicy = loadedSecurityPolicy ?? initialSecurityPolicy ?? null;
   const query = useDeferredValue(state.query);
 
   const hw = useMemo(
@@ -179,13 +146,32 @@ export function BenchmarksView({
     [official, community],
   );
 
-  const rows = useMemo(
-    () => ({
-      official: official.map((row) => officialToRow(row, hw)),
-      aggregates: filterAggregateRows(community.aggregates, meta, hw),
-      submissions: community.submissions.map((row) => submissionToRow(row, meta[row.artifact_id], hw)),
-    }),
-    [official, community, meta, hw],
+  const partitioned = useMemo(() => {
+    const officialPart = partitionBlockedRows(
+      official.map((row) => officialToRow(row, hw)),
+      activeSecurityPolicy,
+    );
+    const aggPart = partitionBlockedRows(
+      filterAggregateRows(community.aggregates, meta, hw),
+      activeSecurityPolicy,
+    );
+    const subPart = partitionBlockedRows(
+      community.submissions.map((row) => submissionToRow(row, meta[row.artifact_id], hw)),
+      activeSecurityPolicy,
+    );
+    return {
+      rows: {
+        official: officialPart.visible,
+        aggregates: aggPart.visible,
+        submissions: subPart.visible,
+      },
+      blocked: [...officialPart.blocked, ...aggPart.blocked, ...subPart.blocked],
+    };
+  }, [official, community, meta, hw, activeSecurityPolicy]);
+  const rows = partitioned.rows;
+  const blockedQueryAdvisory = useMemo(
+    () => findBlockedQueryAdvisory(query, activeSecurityPolicy, partitioned.blocked),
+    [query, activeSecurityPolicy, partitioned.blocked],
   );
 
   const { hardware, platform, reasoning, tuning, engine, quant, suite, agent, contextTier, group, sort: sortKey, dir } = state;
@@ -436,6 +422,10 @@ export function BenchmarksView({
           </span>
         </div>
 
+        {blockedQueryAdvisory && (
+          <ModelSecurityBanner advisory={blockedQueryAdvisory} locale={locale} className="mb-4" />
+        )}
+
         {isCommunityTab && !communityReady ? (
           <CommunityNotice status={status} error={error} locale={locale} />
         ) : (
@@ -470,6 +460,7 @@ export function BenchmarksView({
                 suite={suite}
                 activeMatchKey={activeMatchKey}
                 locale={locale}
+                securityPolicy={activeSecurityPolicy}
               />
             )}
           </>

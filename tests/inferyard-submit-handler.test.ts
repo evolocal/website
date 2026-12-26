@@ -170,7 +170,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
         },
         body: JSON.stringify(VALID_SUBMISSION),
       }),
-      { adminClient },
+      { adminClient, catalogBundleUrl: "off" },
     );
 
     expect(res.status).toBe(201);
@@ -202,7 +202,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
         headers: { Authorization: "Bearer valid-jwt" },
         body: "{not-json",
       }),
-      { adminClient: submitClient },
+      { adminClient: submitClient, catalogBundleUrl: "off" },
     );
     expect(badJsonRes.status).toBe(400);
     expect(await badJsonRes.json()).toEqual({ error: "invalid_payload" });
@@ -237,7 +237,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
           },
           body: JSON.stringify(VALID_SUBMISSION),
         }),
-        { adminClient: submitClient },
+        { adminClient: submitClient, catalogBundleUrl: "off" },
       );
       expect(submitErrRes.status).toBe(500);
       expect(submitErrRes.headers.get("X-Request-Id")).toBe("sub-err-1");
@@ -321,7 +321,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
         headers: { Authorization: "Bearer valid-jwt", "Content-Type": "application/json" },
         body: badBytes,
       }),
-      { adminClient },
+      { adminClient, catalogBundleUrl: "off" },
     );
 
     expect(res.status).toBe(400);
@@ -359,7 +359,7 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
             headers: { Authorization: "Bearer valid-jwt" },
             body: JSON.stringify(VALID_SUBMISSION),
           }),
-          { adminClient },
+          { adminClient, catalogBundleUrl: "off" },
         );
 
         expect(res.status).toBe(500);

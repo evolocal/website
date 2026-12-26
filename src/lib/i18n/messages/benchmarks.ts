@@ -426,6 +426,12 @@ const EN_MESSAGES = {
     quantByPrefix: " · Quant ",
     derivedFrom: (model: string) => `Based on ${model}`,
   },
+  security: {
+    revokedHeading: "Security Notice · Model Revoked",
+    launchDisabledLabel: "Launch disabled for security",
+    advisoryIdLabel: "Advisory",
+    viewAdvisory: "View security advisory",
+  },
 };
 
 export type BenchmarksMessages = typeof EN_MESSAGES;

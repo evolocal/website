@@ -9,6 +9,7 @@ import {
   type GitHubAuthClient,
 } from "../_shared/edge-auth.ts";
 import { createLogger, resolveRequestId, serializeError } from "../_shared/logger.ts";
+import { getCachedSecuritySnapshot, matchBlockedSubmission } from "./security.ts";
 import {
   MAX_BODY_BYTES,
   MAX_SUBMISSIONS_PER_HOUR,
@@ -32,6 +33,10 @@ export interface SubmitAdminClient extends GitHubAuthClient {
 export interface SubmitHandlerDeps {
   adminClient: SubmitAdminClient;
   parseSubmission?: (raw: unknown) => ValidSubmission;
+  fetchImpl?: typeof fetch;
+  catalogBundleUrl?: string;
+  securityPolicyTimeoutMs?: number;
+  now?: () => number;
   siteUrl?: string;
 }
 
@@ -158,6 +163,33 @@ export async function handleSubmitRequest(
       elapsed_ms: Date.now() - startedAt,
     });
     return reply({ error: msg }, 400);
+  }
+
+  const securitySnapshot = await getCachedSecuritySnapshot({
+    fetchImpl: deps.fetchImpl,
+    catalogBundleUrl: deps.catalogBundleUrl,
+    timeoutMs: deps.securityPolicyTimeoutMs,
+    now: deps.now,
+    logger: log,
+  });
+  const blockedAdvisory = matchBlockedSubmission(securitySnapshot, submission);
+  if (blockedAdvisory) {
+    log.warn("inferyard_submit_blocked_model_security", {
+      userId: auth.userId,
+      status: 400,
+      advisory_id: blockedAdvisory.id,
+      artifact_id: submission.artifact_id,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return reply(
+      {
+        error: "blocked_model_security",
+        advisory_id: blockedAdvisory.id,
+        summary: blockedAdvisory.summary,
+        reference_url: blockedAdvisory.reference_url ?? null,
+      },
+      400,
+    );
   }
 
   const { error: syncErr } = await deps.adminClient.rpc("sync_profile_from_github_identity", {

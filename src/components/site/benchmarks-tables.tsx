@@ -49,6 +49,7 @@ import {
   type BenchmarkTab,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
+import type { ModelSecurityPolicy } from "@/modules/community/model-security";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 export const BENCHMARK_PAGE_SIZE = 20;
@@ -65,6 +66,7 @@ export interface BenchmarkTableProps {
   unit?: string;
   locale?: Locale;
   initialOpenDetails?: readonly string[];
+  securityPolicy?: ModelSecurityPolicy | null;
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -93,6 +95,7 @@ function DesktopTable({
   onToggleDetail,
   tableId,
   locale,
+  securityPolicy,
 }: Omit<BenchmarkTableProps, "unit" | "locale" | "suite" | "initialOpenDetails"> & {
   osOpsMode: boolean;
   agentMode: boolean;
@@ -331,7 +334,11 @@ function DesktopTable({
                           className={`${agentMode ? "w-24 ps-1 pe-0" : "w-28 ps-1 pe-1"} whitespace-nowrap py-inset-nested text-end align-top`}
                         >
                           <div className="inline-flex items-center justify-end gap-1">
-                            <BenchmarkQuickLaunchActions row={row} locale={locale} />
+                            <BenchmarkQuickLaunchActions
+                              row={row}
+                              locale={locale}
+                              securityPolicy={securityPolicy}
+                            />
                             <IconButton
                               size="sm"
                               variant="ghost"
@@ -366,6 +373,7 @@ function DesktopTable({
                               kind={kind}
                               mode="incremental"
                               locale={locale}
+                              securityPolicy={securityPolicy}
                             />
                           </td>
                         </tr>
@@ -394,6 +402,7 @@ export function BenchmarkTable({
   unit,
   locale: explicitLocale,
   initialOpenDetails,
+  securityPolicy,
 }: BenchmarkTableProps) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
@@ -445,6 +454,7 @@ export function BenchmarkTable({
         onToggleDetail={onToggleDetail}
         tableId={tableId}
         locale={locale}
+        securityPolicy={securityPolicy}
       />
       <MobileCards
         kind={kind}
@@ -460,6 +470,7 @@ export function BenchmarkTable({
         onToggleDetail={onToggleDetail}
         tableId={tableId}
         locale={locale}
+        securityPolicy={securityPolicy}
       />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-xs text-ink-3">

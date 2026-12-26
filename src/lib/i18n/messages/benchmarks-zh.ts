@@ -378,4 +378,10 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     quantByPrefix: " · 量化 ",
     derivedFrom: (model) => `基于 ${model}`,
   },
+  security: {
+    revokedHeading: "安全通告 · 模型已撤回",
+    launchDisabledLabel: "因安全风险已禁用一键启动",
+    advisoryIdLabel: "通告编号",
+    viewAdvisory: "查看安全通告",
+  },
 };

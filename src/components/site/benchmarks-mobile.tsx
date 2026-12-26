@@ -38,6 +38,7 @@ import {
   type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
 import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
+import type { ModelSecurityPolicy } from "@/modules/community/model-security";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -92,6 +93,7 @@ export function MobileCards({
   onToggleDetail,
   tableId,
   locale = DEFAULT_LOCALE,
+  securityPolicy,
 }: {
   kind: BenchmarkTab;
   groups: BenchmarkGroup[];
@@ -106,6 +108,7 @@ export function MobileCards({
   onToggleDetail?: (key: string) => void;
   tableId?: string;
   locale?: Locale;
+  securityPolicy?: ModelSecurityPolicy | null;
 }) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.table;
@@ -208,7 +211,11 @@ export function MobileCards({
                             <TrailingBlock row={row} kind={kind} align="start" locale={locale} />
                           </div>
                           <div className="flex shrink-0 items-center gap-rel-tight">
-                            <BenchmarkQuickLaunchActions row={row} locale={locale} />
+                            <BenchmarkQuickLaunchActions
+                              row={row}
+                              locale={locale}
+                              securityPolicy={securityPolicy}
+                            />
                             <IconButton
                               size="sm"
                               variant="ghost"
@@ -244,6 +251,7 @@ export function MobileCards({
                           kind={kind}
                           mode="incremental"
                           locale={locale}
+                          securityPolicy={securityPolicy}
                         />
                       </div>
                     )}
