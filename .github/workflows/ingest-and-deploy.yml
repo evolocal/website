@@ -71,7 +71,7 @@ jobs:
           path: |
             ~/.cache/uv
             ~/.local/share/uv
-          key: uv-pluvy-${{ runner.os }}-0.0.7
+          key: uv-pluvy-${{ runner.os }}-0.0.8
           restore-keys: |
             uv-pluvy-${{ runner.os }}-
 

@@ -61,8 +61,17 @@ const AGENT_INTERACTION_SORT_KEYS: readonly SortKey[] = [
   "date",
 ];
 
-interface BenchmarksToolbarProps {
+interface BenchmarksToolbarExtrasProps {
   tabs?: ReactNode;
+  locale?: Locale;
+}
+
+interface BenchmarksToolbarFacetProps {
+  agentOptions?: FacetOption[];
+  contextTierOptions?: FacetOption[];
+}
+
+interface BenchmarksToolbarProps extends BenchmarksToolbarExtrasProps, BenchmarksToolbarFacetProps {
   state: BenchmarkViewState;
   onChange: (patch: Partial<BenchmarkViewState>) => void;
   onSort: (key: SortKey) => void;
@@ -70,11 +79,8 @@ interface BenchmarksToolbarProps {
   engineOptions: FacetOption[];
   quantOptions: FacetOption[];
   suiteOptions: FacetOption[];
-  agentOptions?: FacetOption[];
-  contextTierOptions?: FacetOption[];
   hasFilters: boolean;
   onResetFilters: () => void;
-  locale?: Locale;
 }
 
 export function BenchmarksToolbar({

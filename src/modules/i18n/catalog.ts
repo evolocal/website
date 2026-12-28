@@ -65,11 +65,15 @@ export function localizeToolListItem<
   };
 }
 
+type ToolDetailIdentityKey = "slug" | "tagline" | "summary" | "bestFor";
+type ToolDetailContentKey = "highlights" | "hardwareNote" | "license";
+type ToolDetailLocalizedKey = ToolDetailIdentityKey | ToolDetailContentKey;
+
 export function localizeToolDetail<
-  T extends Pick<
-    ToolDetail,
-    "slug" | "tagline" | "summary" | "bestFor" | "highlights" | "hardwareNote" | "license"
-  > & { name?: string; docsUrl?: string | null },
+  T extends Pick<ToolDetail, ToolDetailLocalizedKey> & {
+    name?: string;
+    docsUrl?: string | null;
+  },
 >(detail: T, locale: Locale = DEFAULT_LOCALE): T {
   if (locale === "zh") return detail;
   const overlay = getToolEnOverlay(detail.slug);

@@ -474,7 +474,7 @@ describe("WEB-52-01: url_sort_sanitization_roundtrip_and_category_scores_normali
           expect(entries.length).toBeLessThanOrEqual(MAX_CATEGORY_SCORES);
           for (const [key, item] of entries) {
             expect(CATEGORY_SCORE_KEY_RE.test(key)).toBe(true);
-            expect(item).toBeDefined();
+            expect(item).toMatchObject({ passed: null, total: null });
             if (!item) continue;
             expect(item.passed).toBeNull();
             expect(item.total).toBeNull();

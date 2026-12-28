@@ -2,16 +2,24 @@ import { fetchJson } from "../http";
 import type { RawEntry, SourceRow } from "../types";
 import type { AdapterContext } from "./rss";
 
-interface AlgoliaStory {
+interface AlgoliaStoryIdentity {
   objectID: string;
   title?: string | null;
   url?: string | null;
+}
+
+interface AlgoliaStoryEngagement {
   points?: number | null;
   num_comments?: number | null;
   created_at_i?: number;
+}
+
+interface AlgoliaStoryBody {
   story_text?: string | null;
   author?: string | null;
 }
+
+type AlgoliaStory = AlgoliaStoryIdentity & AlgoliaStoryEngagement & AlgoliaStoryBody;
 
 interface AlgoliaResponse {
   hits: AlgoliaStory[];

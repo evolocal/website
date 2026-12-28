@@ -123,11 +123,11 @@ function SourcesListView() {
                       variant="ghost"
                       size="sm"
                       disabled={busyKey === `auto-${row.id}`}
-                      onClick={() =>
-                        void handleToggle(`auto-${row.id}`, () =>
+                      onClick={async () => {
+                        await handleToggle(`auto-${row.id}`, () =>
                           setSourceAutoApproveApi(row.id, !row.auto_approve),
-                        )
-                      }
+                        );
+                      }}
                     >
                       {row.auto_approve ? "是" : "否"}
                     </Button>
@@ -137,9 +137,9 @@ function SourcesListView() {
                       variant="ghost"
                       size="sm"
                       disabled={busyKey === `en-${row.id}`}
-                      onClick={() =>
-                        void handleToggle(`en-${row.id}`, () => setSourceEnabledApi(row.id, !row.enabled))
-                      }
+                      onClick={async () => {
+                        await handleToggle(`en-${row.id}`, () => setSourceEnabledApi(row.id, !row.enabled));
+                      }}
                     >
                       <span className={row.enabled ? "text-seal" : "text-ink-3"}>
                         {row.enabled ? "启用" : "停用"}

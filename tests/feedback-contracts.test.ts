@@ -129,7 +129,7 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
       diagnostics: null,
     };
     expect(feedbackTicketInputSchema.safeParse(maxBoundary).success).toBe(true);
-    expect(() => parseFeedbackTicket(maxBoundary)).not.toThrow();
+    expect(parseFeedbackTicket(maxBoundary)).toEqual(maxBoundary);
 
     const invalidCases: Record<string, unknown>[] = [
       { ...minimalValid, schema_version: "feedback-ticket.v2" },

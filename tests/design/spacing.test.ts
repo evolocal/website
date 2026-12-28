@@ -44,7 +44,7 @@ function parseRootTokens(css: string): {
     return map;
   };
 
-  let remainder = clean.replace(/@media\s*([^{]+)\{([\s\S]*?)\}\s*\}/g, (_m, cond: string, inner: string) => {
+  let remainder = clean.replace(/@media\s*([^{]+)\{([\s\S]*?)\}\s*\}/g, (_, cond: string, inner: string) => {
     const rootMatch = inner.match(/:root\s*\{([\s\S]*)/);
     if (rootMatch) {
       mediaBlocks.push({ condition: cond.trim(), tokens: parseDecls(rootMatch[1]!) });
@@ -52,7 +52,7 @@ function parseRootTokens(css: string): {
     return "";
   });
 
-  remainder = remainder.replace(/@theme\s+inline\s*\{([\s\S]*?)\}/g, (_m, inner: string) => {
+  remainder = remainder.replace(/@theme\s+inline\s*\{([\s\S]*?)\}/g, (_, inner: string) => {
     Object.assign(themeInline, parseDecls(inner));
     return "";
   });
@@ -120,7 +120,7 @@ describe("Gestalt 4px spacing token system", () => {
       "--layout-sticky-top",
       "--layout-bottom-bar-height",
     ]) {
-      expect(base[layoutKey], `missing ${layoutKey}`).toBeDefined();
+      expect(base[layoutKey], `missing ${layoutKey}`).toMatch(/\S/);
       const px = resolvePx(base[layoutKey]!, base);
       expect(isExactMultipleOf4(px), `${layoutKey} resolved to ${px}px, expected multiple of 4px`).toBe(true);
     }
@@ -150,7 +150,7 @@ describe("Gestalt 4px spacing token system", () => {
       .filter((k) => k.startsWith("--space-rel-") || k.startsWith("--space-inset-"))
       .map((k) => k.replace(/^--space-/, "--spacing-"));
     for (const themeKey of expectedThemeSpacing) {
-      expect(themeInline[themeKey], `missing @theme inline token ${themeKey}`).toBeDefined();
+      expect(themeInline[themeKey], `missing @theme inline token ${themeKey}`).toMatch(/\S/);
     }
   });
 

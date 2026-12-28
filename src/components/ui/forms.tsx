@@ -100,21 +100,19 @@ export function CheckboxField({ className, children, ...props }: ComponentProps<
   );
 }
 
-export function Field({
-  label,
-  hint,
-  error,
-  htmlFor,
-  children,
-  className,
-}: {
-  label: ReactNode;
+interface FieldMessageProps {
   hint?: ReactNode;
   error?: string | null;
   htmlFor?: string;
+}
+
+interface FieldProps extends FieldMessageProps {
+  label: ReactNode;
   children: ReactNode;
   className?: string;
-}) {
+}
+
+export function Field({ label, hint, error, htmlFor, children, className }: FieldProps) {
   return (
     <div className={className}>
       <Label htmlFor={htmlFor} className="mb-rel-tight">

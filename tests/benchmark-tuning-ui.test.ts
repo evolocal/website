@@ -146,14 +146,14 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       expect(badgeEn).toHaveLength(1);
       expect(badgeEn.text().trim()).toBe(c.enLabel);
       expect(badgeEn.attr("class")).toContain(c.toneClass);
-      expect(badgeEn.attr("title")).toBeTruthy();
+      expect(badgeEn.attr("title")).toMatch(/\S/);
 
       const $zh = load(renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "zh" })));
       const badgeZh = $zh("[data-tuning-class]");
       expect(badgeZh).toHaveLength(1);
       expect(badgeZh.text().trim()).toBe(c.zhLabel);
       expect(badgeZh.attr("class")).toContain(c.toneClass);
-      expect(badgeZh.attr("title")).toBeTruthy();
+      expect(badgeZh.attr("title")).toMatch(/\S/);
       expect(badgeZh.attr("title")).not.toMatch(/人工|签审|审核人|签字/);
     }
   });
@@ -208,7 +208,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect($en("pre code").text()).not.toContain("'<config>'");
 
     const launchHref = $en('a[href^="inferyard://launch?"]').attr("href");
-    expect(launchHref).toBeTruthy();
+    expect(launchHref).toMatch(/^inferyard:\/\/launch\?/);
     const url = new URL(launchHref!);
     expect(url.searchParams.getAll("env")).toEqual(["STRATA_PIN_BY_NEED=1"]);
     expect(url.searchParams.getAll("req_param")).toEqual(["spec_min_p=0.5"]);
@@ -292,7 +292,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect($en.root().text()).toContain("Replace <model> with your local model path.");
 
     const enHref = $en('a[href^="inferyard://launch?"]').attr("href");
-    expect(enHref).toBeTruthy();
+    expect(enHref).toMatch(/^inferyard:\/\/launch\?/);
     const enUrl = new URL(enHref!);
     expect(enUrl.searchParams.get("artifact_id")).toBe("qwen4-35b-a3b-ud-q4-k-m");
     expect(enUrl.searchParams.get("engine")).toBe("splash");
@@ -423,7 +423,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     );
 
     const href = $detailEn('a[href^="inferyard://launch?"]').attr("href");
-    expect(href).toBeTruthy();
+    expect(href).toMatch(/^inferyard:\/\/launch\?/);
     const url = new URL(href!);
     expect(url.searchParams.get("engine")).toBe("splash");
     expect(url.searchParams.get("tune_source")).toBe("splash_auto");
@@ -665,7 +665,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       expect($barEn.root().text()).toContain("Replace <model> with your local model path.");
 
       const href = $barEn('a[href^="inferyard://launch?"]').attr("href");
-      expect(href).toBeTruthy();
+      expect(href).toMatch(/^inferyard:\/\/launch\?/);
       const url = new URL(href!);
       for (const [k, v] of Object.entries(c.expectedParams)) {
         expect(url.searchParams.get(k)).toBe(v);

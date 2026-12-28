@@ -391,10 +391,10 @@ describe("directory search UX & parity", () => {
     let attempt = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn((_: RequestInfo | URL, init?: RequestInit) => {
         attempt += 1;
         if (attempt === 1) {
-          return new Promise<Response>((_resolve, reject) => {
+          return new Promise<Response>((_, reject) => {
             init?.signal?.addEventListener("abort", () => {
               reject(new DOMException("Aborted", "AbortError"));
             });

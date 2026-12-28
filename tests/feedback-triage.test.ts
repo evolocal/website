@@ -453,14 +453,14 @@ describe("Snapshot rendering and normalization", () => {
 
     const outDir = makeTempDir();
     const staleFile = join(outDir, "tickets", "ticket-999.md");
-    writePullSnapshot(outDir, [], {
+    const emptySummary = writePullSnapshot(outDir, [], {
       fetchedAt: "2026-12-15T01:00:00Z",
       projectRef: "bbbbbbbbbbbbbbbbbbbb",
       filters: { statuses: ["open"], sources: ["studio", "cli"], categories: [], limit: 50 },
     });
+    expect(emptySummary.count).toBe(0);
     writeFileSync(staleFile, "stale", "utf8");
     expect(existsSync(staleFile)).toBe(true);
-
     const summary = writePullSnapshot(outDir, [ticket], {
       fetchedAt: "2026-12-15T02:00:00Z",
       projectRef: "bbbbbbbbbbbbbbbbbbbb",

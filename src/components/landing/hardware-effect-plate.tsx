@@ -14,18 +14,26 @@ import {
 
 export type PartialFilterSettings = Partial<Omit<EffectSettings, "filter">>;
 
-export interface HardwareEffectPlateProps {
+interface HardwareEffectPlatePreviewProps {
+  eager?: boolean;
+  defaultFilter?: FilterMode;
+}
+
+interface HardwareEffectPlateThemeProps {
+  initialSettings?: PartialFilterSettings;
+  lightSettings?: PartialFilterSettings;
+  darkSettings?: PartialFilterSettings;
+}
+
+export interface HardwareEffectPlateProps
+  extends HardwareEffectPlatePreviewProps,
+    HardwareEffectPlateThemeProps {
   src: string;
   width: number;
   height: number;
   alt: string;
   objectPosition: string;
   label: string;
-  eager?: boolean;
-  defaultFilter?: FilterMode;
-  initialSettings?: PartialFilterSettings;
-  lightSettings?: PartialFilterSettings;
-  darkSettings?: PartialFilterSettings;
 }
 
 function buildFilterMap(

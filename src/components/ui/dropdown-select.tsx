@@ -12,31 +12,29 @@ import {
   type PointerEvent,
 } from "react";
 
+import type {
+  DropdownSelectA11yProps,
+  DropdownSelectClassProps,
+  DropdownSelectOptionMeta,
+  DropdownSelectStateProps,
+} from "@/components/ui/dropdown-select-types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
-export interface DropdownSelectOption {
+export interface DropdownSelectOption extends DropdownSelectOptionMeta {
   value: string;
   label: string;
-  triggerMeta?: string;
-  count?: number | string;
-  title?: string;
   dividerAfter?: boolean;
 }
 
-export interface DropdownSelectProps {
-  id?: string;
+export interface DropdownSelectProps
+  extends DropdownSelectA11yProps,
+    DropdownSelectStateProps,
+    DropdownSelectClassProps {
   value: string;
   options: readonly DropdownSelectOption[];
   onChange: (value: string) => void;
   ariaLabel: string;
-  ariaLabelledBy?: string;
-  listboxLabel?: string;
-  active?: boolean;
-  align?: "start" | "end";
-  defaultOpen?: boolean;
-  triggerClassName?: string;
-  menuClassName?: string;
 }
 
 const VIEWPORT_MARGIN_PX = 16;

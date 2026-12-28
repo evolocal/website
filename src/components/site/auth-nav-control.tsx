@@ -46,7 +46,7 @@ export function AuthNavControl() {
       setLogin(data.session ? readLogin(data.session.user.user_metadata) : null);
     });
 
-    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = client.auth.onAuthStateChange((_, session) => {
       if (!active) return;
       setLogin(session ? readLogin(session.user.user_metadata) : null);
     });

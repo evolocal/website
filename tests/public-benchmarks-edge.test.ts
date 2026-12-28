@@ -548,8 +548,8 @@ describe("public-benchmarks Edge Function handler", () => {
         ),
       ).toBe(true);
 
-      const slowFetch: typeof fetch = (_input, init) =>
-        new Promise((_resolve, reject) => {
+      const slowFetch: typeof fetch = (_, init) =>
+        new Promise((_, reject) => {
           init?.signal?.addEventListener("abort", () => {
             reject(init.signal?.reason ?? new DOMException("Timed out", "TimeoutError"));
           });
@@ -1030,7 +1030,7 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
     };
     const seenHeaders: Array<HeadersInit | undefined> = [];
 
-    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+    vi.stubGlobal("fetch", async (_: RequestInfo | URL, init?: RequestInit) => {
       seenHeaders.push(init?.headers);
       return Response.json(payload, { status: 200 });
     });

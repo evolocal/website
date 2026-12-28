@@ -8,7 +8,13 @@ export interface InferYardIssueRef {
   url: string;
 }
 
-export interface PullFeedbackOptions {
+export interface FeedbackProjectTargetOptions {
+  projectRef: string | undefined;
+  projectName: string;
+  json: boolean;
+}
+
+export interface PullFeedbackOptions extends FeedbackProjectTargetOptions {
   command: "pull";
   help: boolean;
   statuses: string[];
@@ -16,23 +22,17 @@ export interface PullFeedbackOptions {
   categories: string[];
   limit: number;
   outDir: string;
-  projectRef: string | undefined;
-  projectName: string;
-  json: boolean;
 }
 
-export interface MarkInvestigatingOptions {
+export interface MarkInvestigatingOptions extends FeedbackProjectTargetOptions {
   command: "mark-investigating";
   help: boolean;
   ids: number[];
   issueUrl: InferYardIssueRef | undefined;
   dryRun: boolean;
-  projectRef: string | undefined;
-  projectName: string;
-  json: boolean;
 }
 
-export interface ReplyFeedbackOptions {
+export interface ReplyFeedbackOptions extends FeedbackProjectTargetOptions {
   command: "resolve" | "reply";
   help: boolean;
   ids: number[];
@@ -41,9 +41,6 @@ export interface ReplyFeedbackOptions {
   repliedBy: string | undefined;
   issueUrl: InferYardIssueRef | undefined;
   dryRun: boolean;
-  projectRef: string | undefined;
-  projectName: string;
-  json: boolean;
 }
 
 export type FeedbackTriageOptions =

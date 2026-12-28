@@ -79,11 +79,11 @@ describe("ingest advisory lock guards & diagnostics", () => {
       ),
     ).toThrow(/6543.*5432/i);
 
-    expect(() =>
+    expect(
       assertSessionPoolerConnectionString(
         "postgres://postgres.proj:secret@aws-0-us-west-1.pooler.supabase.com:5432/postgres",
       ),
-    ).not.toThrow();
+    ).toBeUndefined();
 
     await expect(
       withIngestLock(

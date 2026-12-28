@@ -15,25 +15,150 @@
   ],
   "third_party_modules": [],
   "checkers": {
-    "structure.guarded_projection": {"enabled": false},
     "function_size": {"enabled": false},
-    "test.integrity": {"enabled": false},
     "flow.handling": {"enabled": false},
-    "type.contract": {"enabled": false},
-    "type.annotation": {"enabled": false},
-    "type.signature": {"enabled": false},
     "type.broad": {"enabled": false},
-    "type.boundary": {"enabled": false},
-    "unused.parameter": {"enabled": false},
     "unused.function": {"enabled": false},
-    "unused.return": {"enabled": false},
     "type.assertion": {"enabled": false},
-    "type.suppression": {"enabled": false},
-    "imports.wildcard": {"enabled": false},
-    "architecture.owner": {"enabled": false},
-    "architecture.structure": {"enabled": false},
-    "architecture.dispatch": {"enabled": false},
-    "architecture.object_model": {"enabled": false},
+    "architecture.owner": {
+      "owners": [
+        {
+          "name": "agent-ready discovery and MCP",
+          "paths": [
+            "src/modules/agent-ready/*",
+            "src/app/mcp/*",
+            "src/app/.well-known/*",
+            "src/app/llms.txt/*",
+            "src/app/llms-full.txt/*",
+            "src/app/openapi.json/*",
+            "src/app/api/agent-markdown/*",
+            "src/types/*"
+          ]
+        },
+        {
+          "name": "community benchmarks and official catalog",
+          "paths": ["src/modules/community/*"]
+        },
+        {
+          "name": "content ingestion pipeline",
+          "paths": ["src/modules/ingest/*", "src/app/api/cron/ingest/*"]
+        },
+        {
+          "name": "blog and docs editorial",
+          "paths": [
+            "src/modules/blog/*",
+            "src/components/blog/*",
+            "src/components/docs/*",
+            "src/app/blog/*",
+            "src/app/zh/blog/*"
+          ]
+        },
+        {
+          "name": "content seed and tool directory",
+          "paths": ["src/modules/content/*"]
+        },
+        {
+          "name": "site search",
+          "paths": ["src/modules/search/*"]
+        },
+        {
+          "name": "static snapshot export",
+          "paths": ["src/modules/static/*"]
+        },
+        {
+          "name": "landing cloud visual",
+          "paths": [
+            "src/modules/landing/*",
+            "src/components/landing/*",
+            "src/components/effect/*",
+            "src/app/(landing)/*",
+            "src/app/zh/(landing)/*"
+          ]
+        },
+        {
+          "name": "ascii dither rendering",
+          "paths": ["src/modules/ascii-dither/*"]
+        },
+        {
+          "name": "i18n catalog",
+          "paths": ["src/modules/i18n/*"]
+        },
+        {
+          "name": "admin operations console",
+          "paths": ["src/modules/admin/*", "src/components/admin/*", "src/app/admin/*"]
+        },
+        {
+          "name": "admin authentication",
+          "paths": ["src/modules/admin-auth/*"]
+        },
+        {
+          "name": "public site presentation",
+          "paths": [
+            "src/components/site/*",
+            "src/components/ui/*",
+            "src/components/about/*",
+            "src/components/theme-provider.tsx",
+            "src/components/theme-toggle.tsx",
+            "src/views/*"
+          ]
+        },
+        {
+          "name": "public site routes",
+          "paths": ["src/app/(site)/*", "src/app/zh/(site)/*"]
+        },
+        {
+          "name": "site shell and routing",
+          "paths": [
+            "src/app/layout.tsx",
+            "src/app/error.tsx",
+            "src/app/not-found.tsx",
+            "src/app/sitemap.ts",
+            "src/app/robots.txt/*",
+            "src/app/feed.xml/*",
+            "src/app/zh/layout.tsx",
+            "src/app/zh/feed.xml/*",
+            "src/instrumentation.ts",
+            "src/instrumentation-node.ts",
+            "src/proxy.ts"
+          ]
+        },
+        {
+          "name": "database schema and persistence",
+          "paths": ["src/db/*"]
+        },
+        {
+          "name": "shared runtime and i18n infrastructure",
+          "paths": ["src/lib/*"]
+        },
+        {
+          "name": "release and operational scripts",
+          "paths": ["scripts/*"]
+        },
+        {
+          "name": "verification",
+          "paths": ["tests/*"]
+        }
+      ]
+    },
+    "architecture.structure": {
+      "placements": [
+        {
+          "name": "official catalog parsing modules stay in the community domain",
+          "paths": ["src/modules/*/official-catalog*.ts"],
+          "allowed_paths": ["src/modules/community/*"]
+        },
+        {
+          "name": "search tokenizer and query modules stay in the search domain",
+          "paths": ["src/modules/*/tokenize.ts", "src/modules/*/search-queries.ts"],
+          "allowed_paths": ["src/modules/search/*"]
+        },
+        {
+          "name": "database client modules stay in the persistence layer",
+          "paths": ["src/**/client.ts"],
+          "allowed_paths": ["src/db/*"]
+        }
+      ]
+    },
     "architecture.import": {
       "boundaries": [
         {

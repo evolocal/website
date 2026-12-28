@@ -37,14 +37,57 @@ export interface CatalogArtifactMeta {
   securityAdvisory?: SecurityAdvisory;
 }
 
-export interface OfficialBenchmarkEntry {
+interface OfficialBenchmarkSpeed {
+  speed_tps: number | null;
+  pass_rate: number | null;
+}
+
+interface OfficialBenchmarkThroughput {
+  decode_tps: number | null;
+  output_tps: number | null;
+  context_size: number | null;
+}
+
+interface OfficialBenchmarkCounts {
+  passed: number | null;
+  total: number | null;
+}
+
+interface OfficialBenchmarkMemory {
+  peak_mem_bytes: number | null;
+  peak_gpu_mem_bytes: number | null;
+}
+
+interface OfficialBenchmarkLatency {
+  latency_p50_ms: number | null;
+  latency_p95_ms: number | null;
+}
+
+interface OfficialBenchmarkOptionalMetadata {
+  base_model?: string;
+  category_scores?: CategoryScoresRecord | null;
+  launch_config?: LaunchConfigRecord | null;
+}
+
+interface OfficialBenchmarkAgentExtras {
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
+}
+
+export interface OfficialBenchmarkEntry
+  extends OfficialBenchmarkSpeed,
+    OfficialBenchmarkThroughput,
+    OfficialBenchmarkCounts,
+    OfficialBenchmarkMemory,
+    OfficialBenchmarkLatency,
+    OfficialBenchmarkOptionalMetadata,
+    OfficialBenchmarkAgentExtras {
   id: string;
   artifact_id: string;
   model_title: string;
   quantization: string;
   model_publisher: string;
   artifact_publisher: string;
-  base_model?: string;
   sources: ModelHostLink[];
   hardware_label: string;
   engine: string;
@@ -54,64 +97,89 @@ export interface OfficialBenchmarkEntry {
   scorer_version: string;
   reasoning_mode: "off" | "on";
   speed_metric: "decode_tps" | "output_tps";
-  speed_tps: number | null;
-  passed: number | null;
-  total: number | null;
-  pass_rate: number | null;
-  peak_mem_bytes: number | null;
-  peak_gpu_mem_bytes: number | null;
-  decode_tps: number | null;
-  output_tps: number | null;
-  latency_p50_ms: number | null;
-  latency_p95_ms: number | null;
-  context_size: number | null;
   measured_at: string;
-  category_scores?: CategoryScoresRecord | null;
-  launch_config?: LaunchConfigRecord | null;
-  agent_id?: string | null;
-  agent_metrics?: AgentMetricsRecord | null;
 }
 
-interface RawArtifact {
+interface RawArtifactIdentity {
   id?: unknown;
   quantization?: unknown;
+}
+
+interface RawArtifactSources {
   publisher?: unknown;
   sources?: unknown;
 }
 
-interface RawModel {
+type RawArtifact = RawArtifactIdentity & RawArtifactSources;
+
+interface RawModelIdentity {
   title?: unknown;
   publisher?: unknown;
+}
+
+interface RawModelArtifacts {
   base_model?: unknown;
   artifacts?: unknown;
 }
 
-interface RawEvidenceEntry {
+type RawModel = RawModelIdentity & RawModelArtifacts;
+
+interface RawEvidenceIdentity {
   engine?: unknown;
   backends?: unknown;
   suite?: unknown;
+}
+
+interface RawEvidenceVersioning {
   bundle_version?: unknown;
   scorer_version?: unknown;
   reasoning_mode?: unknown;
+}
+
+interface RawEvidenceSpeed {
   speed_metric?: unknown;
   speed_tps?: unknown;
+  pass_rate?: unknown;
+}
+
+interface RawEvidenceCounts {
   passed?: unknown;
   total?: unknown;
-  pass_rate?: unknown;
+  context_size?: unknown;
+}
+
+interface RawEvidenceMemory {
   peak_mem_bytes?: unknown;
   peak_gpu_mem_bytes?: unknown;
+  latency_p50_ms?: unknown;
+}
+
+interface RawEvidenceLatency {
+  latency_p95_ms?: unknown;
   decode_tps?: unknown;
   output_tps?: unknown;
-  latency_p50_ms?: unknown;
-  latency_p95_ms?: unknown;
-  context_size?: unknown;
+}
+
+interface RawEvidenceHardware {
   hardware_label?: unknown;
   measured_at?: unknown;
   category_scores?: unknown;
+}
+
+interface RawEvidenceExtras {
   launch_config?: unknown;
   agent_id?: unknown;
   agent_metrics?: unknown;
 }
+
+type RawEvidenceEntry = RawEvidenceIdentity &
+  RawEvidenceVersioning &
+  RawEvidenceSpeed &
+  RawEvidenceCounts &
+  RawEvidenceMemory &
+  RawEvidenceLatency &
+  RawEvidenceHardware &
+  RawEvidenceExtras;
 
 function asNumberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;

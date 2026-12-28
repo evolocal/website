@@ -10,34 +10,57 @@ export {
 
 export type SecurityAdvisoryStatus = "active" | "revoked" | "superseded";
 export type SecurityAdvisoryAction = "block" | "warn";
-export type SecurityAdvisoryScope = "repo" | "revision" | "publisher" | "sha256" | "template_sha256";
+type SecurityAdvisorySourceScope = "repo" | "publisher";
+type SecurityAdvisoryArtifactScope = "revision" | "sha256" | "template_sha256";
+export type SecurityAdvisoryScope = SecurityAdvisorySourceScope | SecurityAdvisoryArtifactScope;
 
-export interface SecurityAdvisoryMatch {
+interface SecurityAdvisoryRepoMatch {
   repos?: string[];
   publishers?: string[];
+}
+
+interface SecurityAdvisoryHashMatch {
   file_sha256?: string[];
   template_sha256?: string[];
 }
 
-export interface SecurityAdvisory {
+export type SecurityAdvisoryMatch = SecurityAdvisoryRepoMatch & SecurityAdvisoryHashMatch;
+
+interface SecurityAdvisoryScopeSpec {
+  scope?: SecurityAdvisoryScope;
+  platform?: string;
+  repo?: string;
+}
+
+interface SecurityAdvisoryTargetSpec {
+  publisher?: string;
+  revision?: string;
+  sha256?: string[];
+}
+
+interface SecurityAdvisoryDigestSpec {
+  template_sha256?: string[];
+  vector?: string;
+  evidence_urls?: string[];
+}
+
+interface SecurityAdvisoryLifecycle {
+  reference_url?: string;
+  added_at?: string;
+  revoked_reason?: string;
+}
+
+export interface SecurityAdvisory
+  extends SecurityAdvisoryScopeSpec,
+    SecurityAdvisoryTargetSpec,
+    SecurityAdvisoryDigestSpec,
+    SecurityAdvisoryLifecycle {
   id: string;
   status: SecurityAdvisoryStatus;
   severity: string;
   action: SecurityAdvisoryAction;
-  scope?: SecurityAdvisoryScope;
-  platform?: string;
-  repo?: string;
-  publisher?: string;
-  revision?: string;
-  sha256?: string[];
-  template_sha256?: string[];
-  vector?: string;
   reason_code: string;
   summary: string;
-  evidence_urls?: string[];
-  reference_url?: string;
-  added_at?: string;
-  revoked_reason?: string;
   match: SecurityAdvisoryMatch;
 }
 
@@ -49,28 +72,47 @@ export interface ModelSecurityPolicy {
   advisories: SecurityAdvisory[];
 }
 
-export interface SecurityMatchTarget {
+interface SecurityMatchArtifactTarget {
   artifactId?: string | null;
   modelSourceRef?: string | null;
+  modelName?: string | null;
+}
+
+interface SecurityMatchPublisherTarget {
   modelPublisher?: string | null;
   artifactPublisher?: string | null;
-  modelName?: string | null;
   revision?: string | null;
+}
+
+interface SecurityMatchDigestTarget {
   sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
   sourceManifestSha256?: string | null;
   artifactSha256?: string | null;
+}
+
+interface SecurityMatchTemplateTarget {
   templateSha256?: string | null;
+}
+
+export type SecurityMatchTarget = SecurityMatchArtifactTarget &
+  SecurityMatchPublisherTarget &
+  SecurityMatchDigestTarget &
+  SecurityMatchTemplateTarget;
+
+interface RowSecurityMetaIdentity {
+  title?: string;
+  model_publisher?: string;
+  artifact_publisher?: string;
+}
+
+interface RowSecurityMetaSources {
+  sources?: ReadonlyArray<{ repo: string; url?: string }>;
+  securityAdvisory?: SecurityAdvisory | null;
 }
 
 export interface RowSecurityCandidate {
   artifactId: string;
-  meta?: {
-    title?: string;
-    model_publisher?: string;
-    artifact_publisher?: string;
-    sources?: ReadonlyArray<{ repo: string; url?: string }>;
-    securityAdvisory?: SecurityAdvisory | null;
-  };
+  meta?: RowSecurityMetaIdentity & RowSecurityMetaSources;
   securityAdvisory?: SecurityAdvisory | null;
 }
 

@@ -42,27 +42,39 @@ export interface PublicBenchmarksSmokeReport {
   readonly submissionCount: number;
 }
 
-export interface SeedToolComparable {
+interface SeedToolComparablePresentation {
+  readonly highlights?: readonly string[];
+  readonly platforms?: readonly string[];
+  readonly hardwareNote?: string | null;
+}
+
+interface SeedToolComparableLinks {
+  readonly repoUrl?: string | null;
+  readonly repoFullName?: string | null;
+  readonly docsUrl?: string | null;
+}
+
+interface SeedToolComparablePublishing {
+  readonly featured?: boolean;
+  readonly published?: boolean;
+  readonly verifiedAt?: Date | string | null;
+}
+
+export interface SeedToolComparable
+  extends SeedToolComparablePresentation,
+    SeedToolComparableLinks,
+    SeedToolComparablePublishing {
   readonly slug: string;
   readonly name: string;
   readonly tagline: string;
   readonly summary: string;
   readonly bestFor: string;
-  readonly highlights?: readonly string[];
   readonly category: string;
-  readonly platforms?: readonly string[];
   readonly license: string;
   readonly isOpenSource: boolean;
   readonly pricing: string;
   readonly hardware: string;
-  readonly hardwareNote?: string | null;
   readonly websiteUrl: string;
-  readonly repoUrl?: string | null;
-  readonly repoFullName?: string | null;
-  readonly docsUrl?: string | null;
-  readonly featured?: boolean;
-  readonly published?: boolean;
-  readonly verifiedAt?: Date | string | null;
 }
 
 export interface SeedSourceComparable {

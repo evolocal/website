@@ -6,15 +6,21 @@ import { cn } from "@/lib/utils";
 
 const LINK_FOCUS = "rounded-none focus-visible:outline-offset-4";
 
-export interface ListRowProps {
-  href: string;
-  title: ReactNode;
+interface ListRowMediaProps {
   folio?: ReactNode;
-  children?: ReactNode;
   leading?: ReactNode;
   media?: ReactNode;
+}
+
+interface ListRowLayoutProps {
+  children?: ReactNode;
   size?: "md" | "sm";
   wrap?: boolean;
+}
+
+export interface ListRowProps extends ListRowMediaProps, ListRowLayoutProps {
+  href: string;
+  title: ReactNode;
   className?: string;
 }
 

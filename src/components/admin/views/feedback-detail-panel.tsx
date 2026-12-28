@@ -228,11 +228,12 @@ export function FeedbackDetailPanel({
       id: "copy-link",
       label: "复制工单链接",
       icon: <Copy size={14} strokeWidth={1.5} />,
-      onClick: () =>
-        void copyToClipboard(
+      onClick: async () => {
+        await copyToClipboard(
           `${window.location.origin}/admin/feedback?id=${item.id}`,
           `已复制 #${item.id} 工单链接`,
-        ),
+        );
+      },
     },
   ];
   if (hasDiagnostics && item.diagnostics) {
@@ -241,8 +242,9 @@ export function FeedbackDetailPanel({
       id: "copy-diag",
       label: "复制诊断 JSON",
       icon: <Copy size={14} strokeWidth={1.5} />,
-      onClick: () =>
-        void copyToClipboard(JSON.stringify(diagPayload, null, 2), `已复制 #${item.id} 诊断 JSON`),
+      onClick: async () => {
+        await copyToClipboard(JSON.stringify(diagPayload, null, 2), `已复制 #${item.id} 诊断 JSON`);
+      },
     });
   }
   if (item.github_issue_url) {
@@ -287,7 +289,7 @@ export function FeedbackDetailPanel({
             <StatusSelect
               value={item.status}
               options={FEEDBACK_STATUS_OPTIONS}
-              onChange={(next) => void handleStatusChange(next)}
+              onChange={async (next) => { await handleStatusChange(next); }}
               aria-label="切换工单处理状态"
               pending={statusSaving !== null}
               controlSize="sm"
@@ -396,10 +398,10 @@ export function FeedbackDetailPanel({
               const next = e.target.value;
               onReplyDraftChange(next === item.admin_reply ? undefined : next);
             }}
-            onKeyDown={(e) => {
+            onKeyDown={async (e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && replyDirty && !replySaving) {
                 e.preventDefault();
-                void handleSaveReply();
+                await handleSaveReply();
               }
             }}
             placeholder="填写排查结论、修复版本或需要用户补充的信息..."
@@ -428,7 +430,7 @@ export function FeedbackDetailPanel({
               variant="solid"
               size="sm"
               disabled={replySaving || !replyDirty || replyTooLong}
-              onClick={() => void handleSaveReply()}
+              onClick={async () => { await handleSaveReply(); }}
             >
               {replySaving ? "保存中..." : "保存回复"}
             </Button>

@@ -22,7 +22,7 @@ describe("blog module", () => {
       expect(posts.length).toBeGreaterThanOrEqual(4);
 
       const post = posts.find((item) => item.slug === "local-ai-hardware-math");
-      expect(post).toBeDefined();
+      expect(post?.slug).toBe("local-ai-hardware-math");
       expect(post!.issueNumber).toBe(1);
       expect(formatIssueNumber(post!.issueNumber)).toBe("NO.01");
       expect(post!.author).toBe("guoxudong");
@@ -30,21 +30,21 @@ describe("blog module", () => {
       expect(post!.tags).toContain("KV Cache");
 
       const post2 = posts.find((item) => item.slug === "local-ai-formats-quantization");
-      expect(post2).toBeDefined();
+      expect(post2?.slug).toBe("local-ai-formats-quantization");
       expect(post2!.issueNumber).toBe(2);
       expect(formatIssueNumber(post2!.issueNumber)).toBe("NO.02");
       expect(post2!.tags).toContain("GGUF");
       expect(post2!.tags).toContain("MLX");
 
       const post3 = posts.find((item) => item.slug === "local-ai-engines-openai-api");
-      expect(post3).toBeDefined();
+      expect(post3?.slug).toBe("local-ai-engines-openai-api");
       expect(post3!.issueNumber).toBe(3);
       expect(formatIssueNumber(post3!.issueNumber)).toBe("NO.03");
       expect(post3!.tags).toContain("llama.cpp");
       expect(post3!.tags).toContain("OpenAI API");
 
       const post4 = posts.find((item) => item.slug === "local-ai-agent-runtime-params");
-      expect(post4).toBeDefined();
+      expect(post4?.slug).toBe("local-ai-agent-runtime-params");
       expect(post4!.issueNumber).toBe(4);
       expect(formatIssueNumber(post4!.issueNumber)).toBe("NO.04");
       expect(post4!.tags).toContain("Agent");

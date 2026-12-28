@@ -10,13 +10,16 @@ import {
 } from "@/modules/ascii-dither/renderer";
 import type { EffectSettings, FilterMode, PaletteId } from "@/modules/ascii-dither/types";
 
-export interface EffectLayerProps {
-  settings: EffectSettings;
+interface EffectLayerFrameProps {
   objectPosition?: string;
   className?: string;
+  overlay?: ReactNode;
+}
+
+export interface EffectLayerProps extends EffectLayerFrameProps {
+  settings: EffectSettings;
   animate?: boolean;
   phaseOffset?: number;
-  overlay?: ReactNode;
   children: ReactNode;
 }
 

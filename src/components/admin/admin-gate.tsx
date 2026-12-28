@@ -27,13 +27,17 @@ export function useAdminSession(): AdminSessionContextValue {
   return ctx;
 }
 
-type GateState =
+type GatePendingState =
   | { kind: "loading" }
   | { kind: "unconfigured" }
-  | { kind: "unauthenticated" }
+  | { kind: "unauthenticated" };
+
+type GateResolvedState =
   | { kind: "forbidden"; githubLogin?: string; githubId?: string; reason: string }
   | { kind: "error"; message: string }
   | { kind: "authorized"; admin: AdminProfile; workflowConfigured: boolean };
+
+type GateState = GatePendingState | GateResolvedState;
 
 function GateShell({ children }: { children: ReactNode }) {
   return (
@@ -119,9 +123,9 @@ export function AdminGate({ children }: { children: ReactNode }) {
       }
     };
 
-    void runVerify();
+    runVerify().catch(() => undefined);
     const { data: sub } = client.auth.onAuthStateChange(() => {
-      void runVerify();
+      runVerify().catch(() => undefined);
     });
     return () => {
       cancelled = true;
@@ -201,7 +205,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
           使用已授权的 GitHub 账号登录，在线审核待审动态与社区测评、维护工具目录，并触发抓取与线上发布。
         </p>
         <div className="mt-8 border-t border-rule-strong pt-8">
-          <Button variant="solid" disabled={busy} onClick={() => void handleGitHubLogin()}>
+          <Button variant="solid" disabled={busy} onClick={async () => { await handleGitHubLogin(); }}>
             {busy ? "正在跳转 GitHub..." : "使用 GitHub 登录管理后台"}
           </Button>
           <p className="mt-4 font-mono text-xs leading-5 text-ink-3">
@@ -226,7 +230,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
             </p>
           )}
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button variant="outline" disabled={busy} onClick={() => void handleSignOut()}>
+            <Button variant="outline" disabled={busy} onClick={async () => { await handleSignOut(); }}>
               {busy ? "处理中..." : "退出并切换账号"}
             </Button>
             <Link
@@ -254,7 +258,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
             <Button variant="solid" onClick={retryVerify}>
               重试验证
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => void handleSignOut()}>
+            <Button variant="outline" disabled={busy} onClick={async () => { await handleSignOut(); }}>
               退出登录
             </Button>
           </div>

@@ -558,7 +558,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     expect(fallbackUrl.toString()).not.toContain("eyJSECRET");
 
     let sent: { title: string; body: string } | null = null;
-    const outcome = await createGitHubIssueForTicket(ticket, "evolocal/inferyard", { GITHUB_ISSUES_TOKEN: "ghp_tok" }, async (_url, init) => {
+    const outcome = await createGitHubIssueForTicket(ticket, "evolocal/inferyard", { GITHUB_ISSUES_TOKEN: "ghp_tok" }, async (_, init) => {
       sent = JSON.parse(String(init?.body ?? "{}")) as { title: string; body: string };
       return new Response(JSON.stringify({ number: 55, html_url: "https://github.com/evolocal/inferyard/issues/55" }), { status: 201 });
     });

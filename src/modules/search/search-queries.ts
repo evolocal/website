@@ -6,37 +6,22 @@ import type { ToolFilters } from "@/modules/content/filters";
 import type { SourceTrust } from "@/modules/content/contracts";
 import { matchesQuery, relevanceScore, type ParsedQuery } from "./relevance";
 
-export type ToolListItem = Pick<
-  typeof tools.$inferSelect,
-  | "slug"
-  | "name"
-  | "tagline"
-  | "category"
-  | "platforms"
-  | "license"
-  | "isOpenSource"
-  | "pricing"
-  | "hardware"
-  | "stars"
-  | "featured"
-  | "verifiedAt"
->;
+type ToolListIdentityKey = "slug" | "name" | "tagline" | "category";
+type ToolListClassificationKey = "platforms" | "license" | "isOpenSource" | "pricing";
+type ToolListCatalogStateKey = "hardware" | "stars" | "featured" | "verifiedAt";
+type ToolListKey = ToolListIdentityKey | ToolListClassificationKey | ToolListCatalogStateKey;
 
-export type FeedItemListItem = Pick<
-  typeof feedItems.$inferSelect,
-  | "id"
-  | "sourceId"
-  | "url"
-  | "title"
-  | "titleZh"
-  | "excerpt"
-  | "summaryZh"
-  | "author"
-  | "publishedAt"
-  | "itemType"
-  | "score"
-  | "isFeatured"
-> & { sourceName: string; sourceTrust: SourceTrust };
+export type ToolListItem = Pick<typeof tools.$inferSelect, ToolListKey>;
+
+type FeedItemIdentityKey = "id" | "sourceId" | "url" | "title";
+type FeedItemLocalizationKey = "titleZh" | "excerpt" | "summaryZh" | "author";
+type FeedItemClassificationKey = "publishedAt" | "itemType" | "score" | "isFeatured";
+type FeedItemListKey = FeedItemIdentityKey | FeedItemLocalizationKey | FeedItemClassificationKey;
+
+export type FeedItemListItem = Pick<typeof feedItems.$inferSelect, FeedItemListKey> & {
+  sourceName: string;
+  sourceTrust: SourceTrust;
+};
 
 export const publishedTool = eq(tools.published, true);
 export const approvedItem = eq(feedItems.status, "approved");

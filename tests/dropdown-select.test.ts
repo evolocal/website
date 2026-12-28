@@ -84,7 +84,7 @@ describe("DropdownSelect rendering", () => {
     const trigger = $('button[aria-label="按硬件筛选"]');
     expect(trigger.attr("aria-expanded")).toBe("true");
     expect(trigger.attr("data-active")).toBe("true");
-    expect(trigger.attr("aria-controls")).toBeTruthy();
+    expect(trigger.attr("aria-controls")).toMatch(/-listbox$/);
 
     const listbox = $('[role="listbox"]');
     expect(listbox).toHaveLength(1);

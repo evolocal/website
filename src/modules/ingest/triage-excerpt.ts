@@ -77,10 +77,11 @@ export async function fetchSupplementExcerpt(
         return "";
       }
       const data = (await res.json()) as { description?: unknown; language?: unknown; stargazers_count?: unknown };
+      const { description, language: primaryLanguage, stargazers_count } = data;
       const parts = [
-        typeof data.description === "string" ? data.description.trim() : "",
-        typeof data.language === "string" ? `Language: ${data.language}` : "",
-        typeof data.stargazers_count === "number" ? `Stars: ${data.stargazers_count}` : "",
+        typeof description === "string" ? description.trim() : "",
+        typeof primaryLanguage === "string" ? `Language: ${primaryLanguage}` : "",
+        typeof stargazers_count === "number" ? `Stars: ${stargazers_count}` : "",
       ].filter(Boolean);
       return truncate(parts.join(" | "), SUPPLEMENT_LIMIT);
     }

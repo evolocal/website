@@ -175,16 +175,16 @@ describe("executable network & deployment topology", () => {
   });
 
   it("maintains unique IDs, valid edge endpoints, and existing source_refs and workflows on disk", () => {
-    const assertUnique = (ids: string[], label: string) => {
+    const assertUnique = (ids: string[], label: string): void => {
       const seen = new Set<string>();
       for (const id of ids) {
         expect(seen.has(id), `duplicate ${label} id: ${id}`).toBe(false);
         seen.add(id);
       }
-      return seen;
     };
 
-    const nodeIds = assertUnique(
+    const nodeIds = new Set(topology.nodes.map((n) => n.id));
+    assertUnique(
       topology.nodes.map((n) => n.id),
       "node",
     );
@@ -244,7 +244,7 @@ describe("executable network & deployment topology", () => {
     expect(domainValues).toEqual(["evolocal.ai"]);
 
     const edgeNode = topology.nodes.find((n) => n.id === "cloudflare-edge-worker");
-    expect(edgeNode).toBeDefined();
+    expect(edgeNode).toMatchObject({ id: "cloudflare-edge-worker" });
     expect(edgeNode!.endpoints).toContain("https://evolocal.ai");
     expect(edgeNode!.source_refs).toContain("cloudflare.config.ts");
     expect(edgeNode!.source_refs).toContain("worker/index.ts");

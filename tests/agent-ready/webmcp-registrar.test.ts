@@ -44,7 +44,7 @@ describe("WebMCP browser tool contract alignment with /mcp", () => {
           continue;
         }
         const serverTool = serverTools.get(tool.name as (typeof MCP_TOOLS)[number]["name"]);
-        expect(serverTool, `WebMCP tool ${tool.name} must exist in MCP_TOOLS`).toBeDefined();
+        expect(serverTool?.name, `WebMCP tool ${tool.name} must exist in MCP_TOOLS`).toBe(tool.name);
         expect(tool.naturalLanguageProperties.title).toBe(serverTool!.title);
         expect(tool.naturalLanguageProperties.description).toBe(serverTool!.description);
         expect(tool.naturalLanguageProperties.inputSchema).toEqual(serverTool!.inputSchema);
@@ -92,8 +92,8 @@ describe("WebMCP browser tool contract alignment with /mcp", () => {
 
       const listTools = registered.find((tool) => tool.name === "list_local_ai_tools");
       const listBenchmarks = registered.find((tool) => tool.name === "list_benchmarks");
-      expect(listTools).toBeDefined();
-      expect(listBenchmarks).toBeDefined();
+      expect(listTools?.name).toBe("list_local_ai_tools");
+      expect(listBenchmarks?.name).toBe("list_benchmarks");
 
       await listTools!.execute({ category: "inference" });
       await listBenchmarks!.execute({ hardware: "M4" });
@@ -152,7 +152,7 @@ describe("WebMCP browser tool contract alignment with /mcp", () => {
 
       registerWebMcpTools(controller.signal);
       const searchTool = registered.find((tool) => tool.name === "search_evolocal");
-      expect(searchTool).toBeDefined();
+      expect(searchTool?.name).toBe("search_evolocal");
 
       const fallbackRes = (await searchTool!.execute({ query: "Qwen3" })) as {
         benchmarks?: Array<{ id: string }>;

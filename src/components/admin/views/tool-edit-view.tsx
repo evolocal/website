@@ -224,7 +224,7 @@ export function ToolEditView({ id }: { id?: number }) {
 
       <EditLayout
         form={
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-8">
+          <form onSubmit={async (e) => { await handleSave(e); }} className="space-y-8">
             <FormStatus state={status} />
 
             <section className="space-y-5 border-b border-rule pb-8">
@@ -397,7 +397,7 @@ export function ToolEditView({ id }: { id?: number }) {
             <>
               <section className="space-y-rel-group">
                 <h2 className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">发布状态</h2>
-                <Button variant="outline" size="sm" disabled={saving} onClick={() => void handleTogglePublished()}>
+                <Button variant="outline" size="sm" disabled={saving} onClick={async () => { await handleTogglePublished(); }}>
                   {tool.published ? "下架隐藏" : "重新上架"}
                 </Button>
               </section>

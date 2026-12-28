@@ -147,18 +147,18 @@ describe("verify-inferyard-contract pure helpers", () => {
     expect(() => verifyStudioReportSchema({ $id: "urn:other" })).toThrow();
 
     const pad = "x".repeat(1200);
-    expect(() =>
+    expect(
       verifyLiveBenchmarksHtml(
         `<!doctype html><html lang="en"><head><title>Benchmarks · EvoLocal Lab</title></head><body>${pad}</body></html>`,
         "en",
       ),
-    ).not.toThrow();
-    expect(() =>
+    ).toBeUndefined();
+    expect(
       verifyLiveBenchmarksHtml(
         `<!doctype html><html lang="zh-CN"><head><title>实测榜单 · EvoLocal Lab</title></head><body>${pad}</body></html>`,
         "zh",
       ),
-    ).not.toThrow();
+    ).toBeUndefined();
     expect(() =>
       verifyLiveBenchmarksHtml(`<html lang="en"><title>Benchmarks · EvoLocal Lab</title>${pad}</html>`, "zh"),
     ).toThrow();

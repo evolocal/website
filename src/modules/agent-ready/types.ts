@@ -3,7 +3,21 @@ import type { AgentMetricsRecord } from "@/modules/community/agent-interaction";
 import type { HardwareTier, Platform, PricingModel } from "@/modules/content/contracts";
 import type { StaticBlogRecord, StaticFeedRecord, StaticToolRecord } from "@/modules/static/types";
 
-export interface AgentToolDetailRecord {
+interface AgentToolDetailLinks {
+  websiteUrl: string;
+  repoUrl: string | null;
+  docsUrl: string | null;
+}
+
+interface AgentToolDetailCatalogState {
+  hardwareNote: string | null;
+  stars: number | null;
+  verifiedAt: string | null;
+}
+
+export interface AgentToolDetailRecord
+  extends AgentToolDetailLinks,
+    AgentToolDetailCatalogState {
   slug: string;
   name: string;
   tagline: string;
@@ -16,13 +30,7 @@ export interface AgentToolDetailRecord {
   isOpenSource: boolean;
   pricing: PricingModel;
   hardware: HardwareTier;
-  hardwareNote: string | null;
-  websiteUrl: string;
-  repoUrl: string | null;
-  docsUrl: string | null;
-  stars: number | null;
   featured: boolean;
-  verifiedAt: string | null;
   updatedAt: string;
 }
 
@@ -30,7 +38,33 @@ export interface AgentBlogPostRecord extends StaticBlogRecord {
   body: string;
 }
 
-export interface AgentBenchmarkRecord {
+interface AgentBenchmarkThroughput {
+  speedTps: number | null;
+  passRate: number | null;
+  latencyP50Ms: number | null;
+}
+
+interface AgentBenchmarkCapacity {
+  passed: number | null;
+  total: number | null;
+  contextSize: number | null;
+}
+
+interface AgentBenchmarkMemory {
+  peakMemBytes: number | null;
+  peakGpuMemBytes: number | null;
+}
+
+interface AgentBenchmarkAgentExtras {
+  agentId?: string | null;
+  agentMetrics?: AgentMetricsRecord | null;
+}
+
+export interface AgentBenchmarkRecord
+  extends AgentBenchmarkThroughput,
+    AgentBenchmarkCapacity,
+    AgentBenchmarkMemory,
+    AgentBenchmarkAgentExtras {
   id: string;
   artifactId: string;
   modelTitle: string;
@@ -42,17 +76,7 @@ export interface AgentBenchmarkRecord {
   suite: string;
   reasoningMode: "off" | "on";
   speedMetric: "decode_tps" | "output_tps";
-  speedTps: number | null;
-  passRate: number | null;
-  passed: number | null;
-  total: number | null;
-  peakMemBytes: number | null;
-  peakGpuMemBytes: number | null;
-  latencyP50Ms: number | null;
-  contextSize: number | null;
   measuredAt: string;
-  agentId?: string | null;
-  agentMetrics?: AgentMetricsRecord | null;
 }
 
 export interface StaticToolsFullPayload {

@@ -28,15 +28,20 @@ const authorsFileSchema = z.object({
 
 export type RawBlogAuthor = z.infer<typeof authorSchema>;
 
-export interface BlogAuthor {
+interface BlogAuthorIdentity {
   id: string;
   name: string;
   role?: string;
   bio: string;
+}
+
+interface BlogAuthorLinks {
   github?: string;
   x?: string;
   website?: string;
 }
+
+export type BlogAuthor = BlogAuthorIdentity & BlogAuthorLinks;
 
 const parsedAuthors = authorsFileSchema.parse(rawAuthorsData).authors;
 

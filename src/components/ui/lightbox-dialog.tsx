@@ -17,39 +17,67 @@ export interface LightboxImageLink {
   title?: string;
 }
 
-export interface LightboxImageItem {
+interface LightboxImageSource {
   id?: string;
   src?: string;
   alt: string;
+}
+
+interface LightboxImageCaption {
   title?: string;
   caption?: string;
   meta?: string;
+}
+
+interface LightboxImageExternal {
   externalHref?: string;
   links?: readonly LightboxImageLink[];
 }
 
-export interface LightboxLabels {
+export type LightboxImageItem = LightboxImageSource & LightboxImageCaption & LightboxImageExternal;
+
+interface LightboxLabelsAria {
   dialogAria?: (item: LightboxImageItem, index: number, total: number) => string;
   fallbackCaption?: string;
-  prev?: string;
-  next?: string;
-  zoomIn?: string;
-  fitWindow?: string;
-  openExternal?: string;
-  close?: string;
   loadError?: string;
 }
 
-export interface LightboxDialogProps {
-  items: readonly LightboxImageItem[];
+interface LightboxLabelsNavigation {
+  prev?: string;
+  next?: string;
+  close?: string;
+}
+
+interface LightboxLabelsControls {
+  zoomIn?: string;
+  fitWindow?: string;
+  openExternal?: string;
+}
+
+export type LightboxLabels = LightboxLabelsAria & LightboxLabelsNavigation & LightboxLabelsControls;
+
+interface LightboxDialogDisplayProps {
   initialIndex?: number;
   canvas?: boolean;
   zoomable?: boolean;
+}
+
+interface LightboxDialogChromeProps {
   showOpenExternal?: boolean;
   cropMarks?: boolean;
   locale?: Locale;
+}
+
+interface LightboxDialogBehaviourProps {
   labels?: LightboxLabels;
   onImageError?: (item: LightboxImageItem, index: number) => void;
+}
+
+export interface LightboxDialogProps
+  extends LightboxDialogDisplayProps,
+    LightboxDialogChromeProps,
+    LightboxDialogBehaviourProps {
+  items: readonly LightboxImageItem[];
   onClose: () => void;
 }
 

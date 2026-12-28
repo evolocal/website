@@ -256,7 +256,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleSaveProfile(e)} className="mt-rel-block grid gap-rel-cluster sm:grid-cols-2">
+          <form onSubmit={async (e) => { await handleSaveProfile(e); }} className="mt-rel-block grid gap-rel-cluster sm:grid-cols-2">
             <Field htmlFor="me-display-name" label={t.displayNameLabel}>
               <Input
                 id="me-display-name"

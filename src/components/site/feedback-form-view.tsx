@@ -275,7 +275,7 @@ export function FeedbackFormView({ locale: explicitLocale }: { locale?: Locale }
         </Link>
       </div>
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6" noValidate>
+      <form onSubmit={async (e) => { await handleSubmit(e); }} className="space-y-6" noValidate>
         <fieldset>
           <legend className="mb-rel-tight block text-sm leading-6 font-medium text-ink">
             {t.categoryLegend}

@@ -33,38 +33,80 @@ export interface SourceRef {
   name: string;
 }
 
-export interface TriageMeta {
+interface TriageMetaDecision {
   verdict?: "approve" | "maybe" | "reject";
   reason?: string;
+}
+
+interface TriageMetaProvenance {
   model?: string;
   at?: string;
 }
 
-export interface AdminQueueItemRow {
+export type TriageMeta = TriageMetaDecision & TriageMetaProvenance;
+
+interface AdminQueueItemLocalization {
+  title_zh: string | null;
+  summary_zh: string | null;
+  author: string | null;
+}
+
+interface AdminQueueItemPublication {
+  published_at: string | null;
+  approved_at: string | null;
+  decided_at: string | null;
+}
+
+interface AdminQueueItemReview {
+  reject_reason: string | null;
+  raw: Record<string, unknown> | null;
+}
+
+export interface AdminQueueItemRow
+  extends AdminQueueItemLocalization,
+    AdminQueueItemPublication,
+    AdminQueueItemReview {
   id: number;
   source_id: number;
   source_name: string;
   url: string;
   canonical_url: string;
   title: string;
-  title_zh: string | null;
   excerpt: string;
-  summary_zh: string | null;
-  author: string | null;
-  published_at: string | null;
   item_type: FeedItemType;
   score: number;
   status: FeedItemStatus;
-  reject_reason: string | null;
   is_featured: boolean;
-  approved_at: string | null;
-  decided_at: string | null;
-  raw: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface AdminBenchmarkRow {
+interface AdminBenchmarkSpeed {
+  speed_tps: number | null;
+  pass_rate: number | null;
+}
+
+interface AdminBenchmarkCounts {
+  passed: number | null;
+  total: number | null;
+}
+
+interface AdminBenchmarkReview {
+  reject_reason: string | null;
+  reviewed_at: string | null;
+}
+
+interface AdminBenchmarkAgentExtras {
+  category_scores?: CategoryScoresRecord | null;
+  agent_id?: string | null;
+  agent_metrics?: AgentMetricsRecord | null;
+}
+
+export interface AdminBenchmarkRow
+  extends AdminBenchmarkSpeed,
+    AdminBenchmarkCounts,
+    AdminBenchmarkReview,
+    AdminBenchmarkAgentExtras {
   id: number;
   user_id: string;
   github_login: string;
@@ -78,21 +120,12 @@ export interface AdminBenchmarkRow {
   scorer_version: string;
   reasoning_mode: ReasoningMode;
   speed_metric: SpeedMetric;
-  speed_tps: number | null;
-  passed: number | null;
-  total: number | null;
-  pass_rate: number | null;
   hardware_label: string;
   hardware_class: string;
   visibility: SubmissionVisibility;
   note: string;
   status: SubmissionStatus;
-  reject_reason: string | null;
-  reviewed_at: string | null;
   created_at: string;
-  category_scores?: CategoryScoresRecord | null;
-  agent_id?: string | null;
-  agent_metrics?: AgentMetricsRecord | null;
 }
 
 export interface AdminToolSummaryRow {
@@ -108,7 +141,22 @@ export interface AdminToolSummaryRow {
   updated_at: string;
 }
 
-export interface AdminToolDetailRow extends AdminToolSummaryRow {
+interface AdminToolDetailLinks {
+  website_url: string;
+  repo_url: string | null;
+  repo_full_name: string | null;
+  docs_url: string | null;
+}
+
+interface AdminToolDetailMetadata {
+  hardware_note: string | null;
+  stars_fetched_at: string | null;
+}
+
+export interface AdminToolDetailRow
+  extends AdminToolSummaryRow,
+    AdminToolDetailLinks,
+    AdminToolDetailMetadata {
   summary: string;
   best_for: string;
   highlights: string[];
@@ -117,31 +165,37 @@ export interface AdminToolDetailRow extends AdminToolSummaryRow {
   is_open_source: boolean;
   pricing: PricingModel;
   hardware: HardwareTier;
-  hardware_note: string | null;
-  website_url: string;
-  repo_url: string | null;
-  repo_full_name: string | null;
-  docs_url: string | null;
-  stars_fetched_at: string | null;
   created_at: string;
 }
 
-export interface AdminSourceRow {
-  id: number;
-  name: string;
-  type: SourceType;
+interface AdminSourceEndpoint {
   url: string | null;
   query: string | null;
   home_url: string | null;
+}
+
+interface AdminSourceFetchState {
+  min_score: number | null;
+  last_fetched_at: string | null;
+  last_status: string | null;
+}
+
+interface AdminSourceDiagnostics {
+  last_error: string | null;
+  last_item_count: number | null;
+  note: string | null;
+}
+
+export interface AdminSourceRow
+  extends AdminSourceEndpoint,
+    AdminSourceFetchState,
+    AdminSourceDiagnostics {
+  id: number;
+  name: string;
+  type: SourceType;
   trust: SourceTrust;
   auto_approve: boolean;
   enabled: boolean;
-  min_score: number | null;
-  note: string | null;
-  last_fetched_at: string | null;
-  last_status: string | null;
-  last_error: string | null;
-  last_item_count: number | null;
   created_at: string;
   updated_at: string;
 }

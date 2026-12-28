@@ -669,7 +669,7 @@ describe("runTriage concurrency, quota, and atomic JSONB merge", () => {
     } as unknown as Database;
 
     let llmCalls = 0;
-    const abortingFetch: typeof fetch = async (_url, init) => {
+    const abortingFetch: typeof fetch = async (_, init) => {
       llmCalls += 1;
       controller.abort(new Error("advisory lock lost"));
       expect(init?.signal?.aborted).toBe(true);

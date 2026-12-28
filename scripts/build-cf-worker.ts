@@ -44,12 +44,17 @@ export function resolveIsPreviewBuild(
   return false;
 }
 
-export async function buildCloudflareOutput(options?: {
+interface BuildCloudflareOutputPaths {
   root?: string;
   outputRoot?: string;
   assetsDir?: string;
+}
+
+interface BuildCloudflareOutputOptions extends BuildCloudflareOutputPaths {
   isPreview?: boolean;
-}): Promise<void> {
+}
+
+export async function buildCloudflareOutput(options?: BuildCloudflareOutputOptions): Promise<void> {
   const root = options?.root ?? ROOT;
   const outputRoot = options?.outputRoot ?? root;
   const assetsDir = options?.assetsDir ?? path.join(root, "out");

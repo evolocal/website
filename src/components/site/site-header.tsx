@@ -19,7 +19,9 @@ import { localizePath, switchLocalePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
 import { asRoute } from "@/lib/routes";
 
-type FloatingState = "none" | "enter-from" | "entering" | "visible" | "exiting";
+type FloatingEnterState = "enter-from" | "entering";
+type FloatingSettledState = "visible" | "exiting";
+type FloatingState = "none" | FloatingEnterState | FloatingSettledState;
 
 const ENTER_DURATION_MS = 320;
 const EXIT_DURATION_MS = 120;

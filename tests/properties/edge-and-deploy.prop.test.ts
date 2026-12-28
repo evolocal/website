@@ -145,7 +145,7 @@ describe("WEB-16-01: admin_api_helper_parity_and_main_branch_guard", () => {
           expect(isWorkflowDispatchConfigured(env)).toBe(expectedValid);
 
           let fetchCalled = false;
-          const fetchStub: typeof fetch = async (_input, init) => {
+          const fetchStub: typeof fetch = async (_, init) => {
             fetchCalled = true;
             const parsedBody = JSON.parse(String(init?.body ?? "{}")) as { ref?: string };
             expect(parsedBody.ref).toBe("main");
@@ -266,7 +266,7 @@ describe("WEB-64-01: public_benchmarks_etag_canonicalization_and_cdn_boundary", 
           };
 
           const makeFetch = (payloadRow: Record<string, unknown>, seenHeaders: Headers[]): typeof fetch =>
-            async (_url, init) => {
+            async (_, init) => {
               seenHeaders.push(new Headers(init?.headers));
               return new Response(JSON.stringify([payloadRow]), {
                 status: 200,
@@ -402,7 +402,9 @@ describe("WEB-67-02: agent_skills_digest_integrity_and_single_content_type", () 
 });
 
 describe("WEB-68-01: review_probe_sandbox_escape_and_pollution_guardrails", () => {
-  const runGit = (cwd: string, args: string[]) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  const runGit = (cwd: string, args: string[]): void => {
+    execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  };
   const initRepo = (dir: string) => {
     fs.mkdirSync(path.join(dir, "src"), { recursive: true });
     fs.writeFileSync(path.join(dir, ".gitignore"), "ignored-dir/\n*.secret\n");

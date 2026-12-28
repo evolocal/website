@@ -12,7 +12,9 @@ import {
   type OfficialCatalogData,
 } from "@/modules/community/official-catalog";
 
-export type CommunityStatus = "unconfigured" | "idle" | "loading" | "error" | "ready";
+type CommunityIdleStatus = "unconfigured" | "idle";
+type CommunitySettledStatus = "error" | "ready";
+export type CommunityStatus = CommunityIdleStatus | "loading" | CommunitySettledStatus;
 export type CommunityFetchState = "idle" | "ready" | "error";
 
 export const COMMUNITY_LOAD_FAILED = "COMMUNITY_LOAD_FAILED" as const;

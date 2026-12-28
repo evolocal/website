@@ -9,7 +9,9 @@ export const INFERYARD_RELEASE_MANIFEST_URL = "https://updates.evolocal.ai/lates
 export const INFERYARD_GITHUB_RELEASE_API_URL =
   "https://api.github.com/repos/evolocal/inferyard/releases/latest";
 
-export type SiteSocialPlatform = "x" | "github" | "youtube" | "huggingface" | "modelscope";
+type SiteSocialChannel = "x" | "github" | "youtube";
+type SiteModelHub = "huggingface" | "modelscope";
+export type SiteSocialPlatform = SiteSocialChannel | SiteModelHub;
 
 export interface SiteSocialLink {
   id: SiteSocialPlatform;

@@ -65,16 +65,28 @@ function createAxisState(): AxisState {
   };
 }
 
-export interface UseElementScrollbarOptions {
-  viewportRef: RefObject<HTMLElement | null>;
+interface ScrollbarVerticalRailRefs {
   rootRef?: RefObject<HTMLElement | null>;
   railYRef?: RefObject<HTMLElement | null>;
   thumbYRef?: RefObject<HTMLElement | null>;
+}
+
+interface ScrollbarHorizontalRailRefs {
   railXRef?: RefObject<HTMLElement | null>;
   thumbXRef?: RefObject<HTMLElement | null>;
-  axis: "y" | "x" | "both";
+}
+
+interface ScrollbarBehaviourOptions {
   stickyHorizontal?: boolean;
   listenInput?: boolean;
+}
+
+export interface UseElementScrollbarOptions
+  extends ScrollbarVerticalRailRefs,
+    ScrollbarHorizontalRailRefs,
+    ScrollbarBehaviourOptions {
+  viewportRef: RefObject<HTMLElement | null>;
+  axis: "y" | "x" | "both";
 }
 
 export function useElementScrollbar({
@@ -190,7 +202,7 @@ export function useElementScrollbar({
         return true;
       },
 
-      write(_now, dtSeconds) {
+      write(_, dtSeconds) {
         const el = viewportRef.current;
         if (!el) return false;
 

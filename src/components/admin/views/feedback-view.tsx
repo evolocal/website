@@ -73,6 +73,18 @@ function isEditableElement(target: EventTarget | null): boolean {
   );
 }
 
+interface FeedbackNavigationFilterPatch {
+  status?: StatusTab;
+  source?: FeedbackSource | "";
+  category?: FeedbackCategory | "";
+}
+
+interface FeedbackNavigationQueryPatch {
+  q?: string;
+}
+
+type FeedbackNavigationTarget = FeedbackNavigationFilterPatch & FeedbackNavigationQueryPatch;
+
 export function FeedbackView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -209,12 +221,7 @@ export function FeedbackView() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [stepSelection]);
 
-  const navigateWith = (next: {
-    status?: StatusTab;
-    source?: FeedbackSource | "";
-    category?: FeedbackCategory | "";
-    q?: string;
-  }) => {
+  const navigateWith = (next: FeedbackNavigationTarget) => {
     const params = new URLSearchParams();
     const s = next.status ?? statusTab;
     const src = next.source ?? sourceParam;

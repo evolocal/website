@@ -79,6 +79,35 @@ function SecondaryMetrics({
   );
 }
 
+interface MobileCardsModeProps {
+  osOpsMode?: boolean;
+  agentMode?: boolean;
+  locale?: Locale;
+}
+
+interface MobileCardsExpansionProps {
+  activeMatchKey?: string | null;
+  openDetails?: Set<string>;
+  onToggleDetail?: (key: string) => void;
+}
+
+interface MobileCardsTableProps {
+  tableId?: string;
+  securityPolicy?: ModelSecurityPolicy | null;
+}
+
+interface MobileCardsProps
+  extends MobileCardsModeProps,
+    MobileCardsExpansionProps,
+    MobileCardsTableProps {
+  kind: BenchmarkTab;
+  groups: BenchmarkGroup[];
+  groupBy: ResolvedGroupBy;
+  showRank: boolean;
+  expanded: Set<string>;
+  onToggle: (key: string) => void;
+}
+
 export function MobileCards({
   kind,
   groups,
@@ -94,22 +123,7 @@ export function MobileCards({
   tableId,
   locale = DEFAULT_LOCALE,
   securityPolicy,
-}: {
-  kind: BenchmarkTab;
-  groups: BenchmarkGroup[];
-  groupBy: ResolvedGroupBy;
-  showRank: boolean;
-  osOpsMode?: boolean;
-  agentMode?: boolean;
-  activeMatchKey?: string | null;
-  expanded: Set<string>;
-  onToggle: (key: string) => void;
-  openDetails?: Set<string>;
-  onToggleDetail?: (key: string) => void;
-  tableId?: string;
-  locale?: Locale;
-  securityPolicy?: ModelSecurityPolicy | null;
-}) {
+}: MobileCardsProps) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.table;
   const labels = getColumnLabels(kind, locale);

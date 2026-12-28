@@ -11,20 +11,34 @@ const FILL_TONE_CLASS: Record<MetricBarTone, string> = {
   red: "bg-red",
 };
 
-export interface MetricBarProps {
+interface MetricBarRatioProps {
   rate?: number | null;
   percent?: number | null;
-  label?: ReactNode;
   passed?: number | null;
+}
+
+interface MetricBarCountProps {
   total?: number | null;
   ratioLabel?: ReactNode;
+  emptyLabel?: ReactNode;
+}
+
+interface MetricBarAppearanceProps {
   align?: "start" | "end";
   size?: "sm" | "md";
   tone?: MetricBarTone;
-  emptyLabel?: ReactNode;
+}
+
+interface MetricBarLabelProps {
+  label?: ReactNode;
   ariaLabel?: string;
   className?: string;
 }
+
+export type MetricBarProps = MetricBarRatioProps &
+  MetricBarCountProps &
+  MetricBarAppearanceProps &
+  MetricBarLabelProps;
 
 function clampPercent(value: number): number {
   return Math.min(100, Math.max(0, value));

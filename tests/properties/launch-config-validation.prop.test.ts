@@ -25,6 +25,10 @@ const BASE_PAYLOAD = {
   hardware_class: "apple-m4-max-64gb",
 };
 
+function definedFields(source: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined));
+}
+
 const BLOCKED_LOADER_KEYS = new Set([
   "DYLD_INSERT_LIBRARIES",
   "DYLD_LIBRARY_PATH",
@@ -136,18 +140,19 @@ const arbValidTuning = fc
       { nil: undefined },
     ),
   })
-  .map((t) => {
-    const out: Record<string, unknown> = { source: t.source };
-    if (t.answer_class !== undefined) out.answer_class = t.answer_class;
-    if (t.mode !== undefined) out.mode = t.mode;
-    if (t.gain_pct !== undefined) out.gain_pct = t.gain_pct;
-    if (t.base_tps !== undefined) out.base_tps = t.base_tps;
-    if (t.tuned_tps !== undefined) out.tuned_tps = t.tuned_tps;
-    if (t.changed_args !== undefined) out.changed_args = t.changed_args;
-    if (t.changed_env !== undefined) out.changed_env = t.changed_env;
-    if (t.changed_request_params !== undefined) out.changed_request_params = t.changed_request_params;
-    return out;
-  });
+  .map((t) =>
+    definedFields({
+      source: t.source,
+      answer_class: t.answer_class,
+      mode: t.mode,
+      gain_pct: t.gain_pct,
+      base_tps: t.base_tps,
+      tuned_tps: t.tuned_tps,
+      changed_args: t.changed_args,
+      changed_env: t.changed_env,
+      changed_request_params: t.changed_request_params,
+    }),
+  );
 
 const arbValidLaunchConfig = fc
   .record({
@@ -192,18 +197,18 @@ const arbValidLaunchConfig = fc
     request_params: fc.option(arbValidReqParams, { nil: undefined }),
     tuning: fc.option(arbValidTuning, { nil: undefined }),
   })
-  .map((cfg) => {
-    const out: Record<string, unknown> = {};
-    if (cfg.startup_args !== undefined) out.startup_args = cfg.startup_args;
-    if (cfg.context_size !== undefined) out.context_size = cfg.context_size;
-    if (cfg.gpu_layers !== undefined) out.gpu_layers = cfg.gpu_layers;
-    if (cfg.threads !== undefined) out.threads = cfg.threads;
-    if (cfg.formal !== undefined) out.formal = cfg.formal;
-    if (cfg.env !== undefined) out.env = cfg.env;
-    if (cfg.request_params !== undefined) out.request_params = cfg.request_params;
-    if (cfg.tuning !== undefined) out.tuning = cfg.tuning;
-    return out;
-  });
+  .map((cfg) =>
+    definedFields({
+      startup_args: cfg.startup_args,
+      context_size: cfg.context_size,
+      gpu_layers: cfg.gpu_layers,
+      threads: cfg.threads,
+      formal: cfg.formal,
+      env: cfg.env,
+      request_params: cfg.request_params,
+      tuning: cfg.tuning,
+    }),
+  );
 
 function runBoth(launchConfig: unknown) {
   const payload = { ...BASE_PAYLOAD, launch_config: launchConfig };

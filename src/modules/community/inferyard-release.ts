@@ -31,10 +31,13 @@ export interface InferYardReleaseInfo {
   assets: Partial<Record<StudioPlatform, StudioAssetDownload>>;
 }
 
-export interface FetchInferYardReleaseOptions {
+interface InferYardReleaseSourceOptions {
   manifestUrl?: string | null;
   githubApiUrl?: string | null;
   fetchImpl?: typeof fetch;
+}
+
+export interface FetchInferYardReleaseOptions extends InferYardReleaseSourceOptions {
   timeoutMs?: number;
   bypassCache?: boolean;
 }

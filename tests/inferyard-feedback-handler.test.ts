@@ -11,6 +11,7 @@ import {
   type FeedbackHandlerDeps,
 } from "../supabase/functions/inferyard-feedback/handler";
 import { parseFeedbackTicket } from "../supabase/functions/inferyard-feedback/validate";
+import type { FakeAdminOverrides } from "./helpers/inferyard-feedback-overrides";
 
 function makePng(width: number, height: number): Uint8Array {
   const buf = new Uint8Array(33);
@@ -66,14 +67,7 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
     description: "Repro steps",
   };
 
-  function createFakeAdmin(overrides: {
-    failUploadAtCall?: number;
-    throwUploadAtCall?: number;
-    failAttachmentsUpdate?: boolean;
-    failStorageRemove?: boolean;
-    rollbackResult?: { data: unknown; error: { message: string } | null };
-    ticketLookupRow?: Record<string, unknown> | null;
-  } = {}) {
+  function createFakeAdmin(overrides: FakeAdminOverrides = {}) {
     const rpcCalls: Array<{ fn: string; params: Record<string, unknown> | undefined }> = [];
     const uploaded: Array<{ bucket: string; path: string; contentType: string; upsert: boolean }> = [];
     const removed: Array<{ bucket: string; paths: string[] }> = [];
@@ -147,7 +141,7 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
           },
           delete() {
             return {
-              eq(_col: string, idVal: unknown) {
+              eq(_: string, idVal: unknown) {
                 return {
                   eq() {
                     return {
@@ -166,7 +160,7 @@ describe("inferyard-feedback handler: JSON, multipart upload, rollback, and DELE
       storage: {
         from(bucket: string) {
           return {
-            async upload(path: string, _bytes: Uint8Array, options: { contentType: string; upsert: boolean }) {
+            async upload(path: string, _: Uint8Array, options: { contentType: string; upsert: boolean }) {
               uploadCallCount += 1;
               if (overrides.throwUploadAtCall === uploadCallCount) {
                 throw new Error("connection reset after write");

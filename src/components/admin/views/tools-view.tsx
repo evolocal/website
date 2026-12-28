@@ -202,7 +202,7 @@ function ToolsListView() {
                       variant="ghost"
                       size="sm"
                       disabled={busyId === row.id}
-                      onClick={() => void handleToggle(row)}
+                      onClick={async () => { await handleToggle(row); }}
                     >
                       {row.published ? "下架" : "发布"}
                     </Button>

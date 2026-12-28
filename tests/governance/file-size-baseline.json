@@ -2,7 +2,6 @@
   "src/app/(site)/about/about-sections.css": 525,
   "src/components/blog/blog-layout.css": 515,
   "src/components/site/site-chrome.css": 501,
-  "src/components/ui/dropdown-select.tsx": 501,
   "src/db/schema.ts": 531,
   "src/modules/community/client-api.ts": 523,
   "src/modules/ingest/html.ts": 527,

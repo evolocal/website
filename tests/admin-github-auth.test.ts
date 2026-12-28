@@ -67,7 +67,7 @@ describe("admin-api helpers & workflow dispatch", () => {
     });
     expect(querySourceMissingQuery.ok).toBe(false);
     if (!querySourceMissingQuery.ok) {
-      expect(querySourceMissingQuery.fieldErrors.query).toBeDefined();
+      expect(querySourceMissingQuery.fieldErrors.query).toEqual(["检索型来源必须填写查询词"]);
     }
 
     const validFeedEdit = validateFeedItemEdit({

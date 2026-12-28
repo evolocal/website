@@ -33,6 +33,8 @@ import {
   rankClass,
   rankFor,
   visibleRows,
+  type BenchmarkTableDisplayProps,
+  type BenchmarkTableQueryProps,
   type ResolvedGroupBy,
 } from "@/components/site/benchmarks-table-parts";
 import { Button } from "@/components/ui/button";
@@ -49,24 +51,17 @@ import {
   type BenchmarkTab,
   type SortKey,
 } from "@/modules/community/benchmark-rows";
-import type { ModelSecurityPolicy } from "@/modules/community/model-security";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
 export const BENCHMARK_PAGE_SIZE = 20;
 
-export interface BenchmarkTableProps {
+export interface BenchmarkTableProps extends BenchmarkTableQueryProps, BenchmarkTableDisplayProps {
   kind: BenchmarkTab;
   groups: BenchmarkGroup[];
   groupBy: ResolvedGroupBy;
   showRank: boolean;
   sort: BenchmarkSort;
   onSort: (key: SortKey) => void;
-  suite?: string;
-  activeMatchKey?: string | null;
-  unit?: string;
-  locale?: Locale;
-  initialOpenDetails?: readonly string[];
-  securityPolicy?: ModelSecurityPolicy | null;
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {

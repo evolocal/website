@@ -57,4 +57,7 @@ async function main() {
   if (failed) process.exitCode = 1;
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -202,8 +202,8 @@ describe("AgentReady discovery specs", () => {
     expect(buildOpenApiDocument).toBe(buildOpenApiDocumentDirect);
     expect(openapi).toEqual(buildOpenApiDocumentDirect(SITE));
     expect(openapi.openapi).toBe("3.1.0");
-    expect(openapi.paths["/.well-known/search"]).toBeDefined();
-    expect(openapi.paths["/mcp"]).toBeDefined();
+    expect(openapi.paths["/.well-known/search"].get.operationId).toBe("searchSiteForAgents");
+    expect(openapi.paths["/mcp"].post.operationId).toBe("invokeMcpEndpoint");
     expect(Object.keys(openapi.paths)).toEqual([
       "/.well-known/search",
       "/mcp",
@@ -225,14 +225,14 @@ describe("AgentReady discovery specs", () => {
     expect(bundle.index.skills.length).toBe(4);
 
     const submitSkill = bundle.artifacts.find((a) => a.name === "benchmark-and-submit-model");
-    expect(submitSkill).toBeDefined();
+    expect(submitSkill?.name).toBe("benchmark-and-submit-model");
     expect(submitSkill?.content).toContain("https://updates.evolocal.ai/install.sh");
     expect(submitSkill?.content).toContain("inferyard update");
     expect(submitSkill?.content).toContain("inferyard submit --run");
     expect(submitSkill?.content).toContain("launch_config");
 
     const compareSkill = bundle.artifacts.find((a) => a.name === "compare-local-benchmarks");
-    expect(compareSkill).toBeDefined();
+    expect(compareSkill?.name).toBe("compare-local-benchmarks");
     expect(compareSkill?.content).toContain("optional filters `query`");
     expect(compareSkill?.content).not.toContain("optional filters `q`");
     const listBenchmarksTool = MCP_TOOLS.find((tool) => tool.name === "list_benchmarks");

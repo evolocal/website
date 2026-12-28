@@ -85,7 +85,7 @@ describe("feedback-client-api real HTTP body-read timeout & response semantics",
     ).rejects.toThrow(/Network request failed/i);
     expect(Date.now() - deleteStart).toBeLessThan(1500);
 
-    const stall500Server = await startLocalServer((_req, res) => {
+    const stall500Server = await startLocalServer((_, res) => {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.flushHeaders();
       res.write('{"error":');

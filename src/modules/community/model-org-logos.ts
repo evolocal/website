@@ -226,13 +226,23 @@ function canonicalOrgDisplayName(org: string): string {
   return trimmed;
 }
 
-export function resolveModelPublishingIdentity(params: {
+interface ModelPublishingIdentitySourceParams {
   title?: string;
   modelPublisher?: string;
   artifactPublisher?: string;
+}
+
+interface ModelPublishingIdentityLineageParams {
   baseModel?: string;
   sources?: readonly ModelHostLink[];
-}): ModelPublishingIdentity {
+}
+
+type ResolveModelPublishingIdentityParams = ModelPublishingIdentitySourceParams &
+  ModelPublishingIdentityLineageParams;
+
+export function resolveModelPublishingIdentity(
+  params: ResolveModelPublishingIdentityParams,
+): ModelPublishingIdentity {
   const mp = (params.modelPublisher ?? "").trim();
   const ap = (params.artifactPublisher ?? "").trim();
   const bm = (params.baseModel ?? "").trim();

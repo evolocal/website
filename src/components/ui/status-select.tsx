@@ -4,7 +4,9 @@ import { ChevronDown, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export type StatusDotTone = "ink" | "muted" | "seal" | "amber" | "red";
+type StatusDotNeutralTone = "ink" | "muted";
+type StatusDotSignalTone = "seal" | "amber" | "red";
+export type StatusDotTone = StatusDotNeutralTone | StatusDotSignalTone;
 
 const DOT_TONE_CLASS: Record<StatusDotTone, string> = {
   ink: "bg-ink",
@@ -22,18 +24,30 @@ export interface StatusOption<T extends string = string> {
   disabled?: boolean;
 }
 
-export interface StatusSelectProps<T extends string = string> {
+interface StatusSelectFieldProps {
+  id?: string;
+  name?: string;
+  disabled?: boolean;
+}
+
+interface StatusSelectDisplayProps {
+  pending?: boolean;
+  controlSize?: "sm" | "md";
+  className?: string;
+}
+
+interface StatusSelectClassProps {
+  selectClassName?: string;
+}
+
+export interface StatusSelectProps<T extends string = string>
+  extends StatusSelectFieldProps,
+    StatusSelectDisplayProps,
+    StatusSelectClassProps {
   value: T;
   options: readonly StatusOption<T>[];
   onChange: (nextValue: T) => void;
   "aria-label": string;
-  id?: string;
-  name?: string;
-  disabled?: boolean;
-  pending?: boolean;
-  controlSize?: "sm" | "md";
-  className?: string;
-  selectClassName?: string;
 }
 
 export function StatusSelect<T extends string = string>({

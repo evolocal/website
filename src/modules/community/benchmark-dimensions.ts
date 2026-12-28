@@ -5,7 +5,9 @@ import type {
 } from "@/modules/community/benchmark-rows";
 
 export type FacetDimension = "engine" | "quant" | "suite";
-export type GroupBy = "auto" | "model" | "hardware" | "engine" | "quant" | "none";
+type GroupByMode = "auto" | "none";
+type GroupByDimension = "model" | "hardware" | "engine" | "quant";
+export type GroupBy = GroupByMode | GroupByDimension;
 
 export const GROUP_BY_LABEL: Record<GroupBy, string> = {
   auto: "默认",
