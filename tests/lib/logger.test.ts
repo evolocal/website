@@ -147,6 +147,14 @@ describe("structured logger", () => {
       name: "Error",
       message: "raw failure [REDACTED]",
     });
+    expect(
+      serializeError(
+        "trailing hyphen tokens eyJhbGciOi.eyJzdWIiOi.sig12--- sk-proj-abc--- sb_secret_ab-- end",
+      ),
+    ).toEqual({
+      name: "Error",
+      message: "trailing hyphen tokens [REDACTED] [REDACTED] [REDACTED] end",
+    });
 
     const nullProto: Record<string, unknown> = Object.create(null);
     nullProto.self = nullProto;
