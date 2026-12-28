@@ -336,18 +336,34 @@ export function formatStartupArgChipsWithDiff(
   };
 }
 
-export interface InferYardDeepLinkInput {
-  artifactId: string;
+interface InferYardDeepLinkModelIdentity {
   modelTitle?: string | null;
   engine?: string | null;
   contextSize?: number | null;
+}
+
+interface InferYardDeepLinkLaunch {
   launchConfig?: LaunchConfigRecord | null;
+  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+}
+
+interface InferYardDeepLinkPublishers {
   modelSourceRef?: string | null;
   modelPublisher?: string | null;
   artifactPublisher?: string | null;
-  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+}
+
+interface InferYardDeepLinkSecurity {
   securityAdvisory?: SecurityAdvisory | null;
   securityPolicy?: ModelSecurityPolicy | null;
+}
+
+export interface InferYardDeepLinkInput
+  extends InferYardDeepLinkModelIdentity,
+    InferYardDeepLinkLaunch,
+    InferYardDeepLinkPublishers,
+    InferYardDeepLinkSecurity {
+  artifactId: string;
 }
 
 export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | null {

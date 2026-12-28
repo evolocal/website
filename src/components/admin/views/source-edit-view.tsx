@@ -225,7 +225,7 @@ export function SourceEditView({ id }: { id?: number }) {
 
       <EditLayout
         form={
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-8">
+          <form onSubmit={async (e) => { await handleSave(e); }} className="space-y-8">
             <FormStatus state={status} />
 
             <section className="space-y-5 border-b border-rule pb-8">

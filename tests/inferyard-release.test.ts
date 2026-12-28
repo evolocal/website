@@ -456,7 +456,7 @@ describe("fetchInferYardReleaseBrowser", () => {
 
   it("decouples per-caller timeoutMs from shared inFlightCache so an 8000ms caller joining a 5ms caller succeeds", async () => {
     const slowFetch = vi.fn(
-      (_url: string | URL | Request, init?: RequestInit) =>
+      (_: string | URL | Request, init?: RequestInit) =>
         new Promise<Response>((resolve, reject) => {
           const timer = setTimeout(() => {
             resolve(new Response(JSON.stringify(makeR2Manifest("v1.2.3")), { status: 200 }));
@@ -508,8 +508,8 @@ describe("fetchInferYardReleaseBrowser", () => {
     resetInferYardReleaseCache();
     let observedSignal: AbortSignal | null | undefined;
     const hangingFetch = vi.fn(
-      (_url: string | URL | Request, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) => {
+      (_: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
           observedSignal = init?.signal;
           init?.signal?.addEventListener("abort", () =>
             reject(new DOMException("Aborted", "AbortError")),

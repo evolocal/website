@@ -8,6 +8,7 @@ import {
   type ResolvedGroupBy,
 } from "@/lib/i18n/messages/benchmarks";
 import { UNLABELED_QUANT } from "@/modules/community/benchmark-dimensions";
+import type { ModelSecurityPolicy } from "@/modules/community/model-security";
 import {
   isUnknownHardware,
   modelLabel,
@@ -19,6 +20,18 @@ import {
 } from "@/modules/community/benchmark-rows";
 
 export type { ResolvedGroupBy };
+
+export interface BenchmarkTableQueryProps {
+  suite?: string;
+  activeMatchKey?: string | null;
+  unit?: string;
+}
+
+export interface BenchmarkTableDisplayProps {
+  locale?: Locale;
+  initialOpenDetails?: readonly string[];
+  securityPolicy?: ModelSecurityPolicy | null;
+}
 export type ColumnLabels = BenchmarkColumnLabels;
 
 export const COLUMN_LABELS: Record<BenchmarkTab, ColumnLabels> =

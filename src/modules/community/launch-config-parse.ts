@@ -27,15 +27,27 @@ export const MAX_LAUNCH_ENV_VAL_LEN = 128;
 export const MAX_LAUNCH_REQUEST_PARAMS = 8;
 export const MAX_LAUNCH_REQ_PARAM_VAL_LEN = 64;
 
-export interface LaunchConfigRecord {
+interface LaunchConfigProcessSpec {
   command?: string[];
   startup_args?: string[];
+}
+
+interface LaunchConfigResourceSpec {
   context_size?: number | null;
   gpu_layers?: number | null;
   threads?: number | null;
+}
+
+interface LaunchConfigEnvironmentSpec {
   formal?: boolean;
   env?: Record<string, string>;
   request_params?: Record<string, string | number | boolean>;
+}
+
+export interface LaunchConfigRecord
+  extends LaunchConfigProcessSpec,
+    LaunchConfigResourceSpec,
+    LaunchConfigEnvironmentSpec {
   tuning?: LaunchTuningRecord;
 }
 
@@ -374,17 +386,31 @@ function parseRequestParamMap(
   return parsed.length > 0 ? Object.fromEntries(parsed) : undefined;
 }
 
-function assembleLaunchConfig(fields: {
+interface AssembleLaunchConfigProcessFields {
   command?: string[];
   startupArgs?: string[];
+}
+
+interface AssembleLaunchConfigResourceFields {
   contextSize?: number;
   gpuLayers?: number;
   threads?: number;
+}
+
+interface AssembleLaunchConfigEnvironmentFields {
   formal?: boolean;
   env?: Record<string, string>;
   requestParams?: Record<string, string | number | boolean>;
+}
+
+interface AssembleLaunchConfigFields
+  extends AssembleLaunchConfigProcessFields,
+    AssembleLaunchConfigResourceFields,
+    AssembleLaunchConfigEnvironmentFields {
   tuning?: LaunchTuningRecord;
-}): LaunchConfigRecord | null {
+}
+
+function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigRecord | null {
   const { command, startupArgs, contextSize, gpuLayers, threads, formal, env, requestParams, tuning } =
     fields;
   if (

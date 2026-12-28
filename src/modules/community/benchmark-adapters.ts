@@ -24,6 +24,10 @@ import {
   toCategoryScoresDisplay,
 } from "@/modules/community/os-ops";
 
+function valueOrNull<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
 function validPositiveContextSize(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
@@ -134,9 +138,9 @@ export function aggregateToRow(
     speedRange,
     decodeTps: row.speed_metric === "decode_tps" ? row.median_tps : null,
     outputTps: row.speed_metric === "output_tps" ? row.median_tps : null,
-    peakMemBytes: row.median_peak_mem_bytes ?? null,
-    peakGpuMemBytes: row.median_peak_gpu_mem_bytes ?? null,
-    latencyP50Ms: row.median_latency_p50_ms ?? null,
+    peakMemBytes: valueOrNull(row.median_peak_mem_bytes),
+    peakGpuMemBytes: valueOrNull(row.median_peak_gpu_mem_bytes),
+    latencyP50Ms: valueOrNull(row.median_latency_p50_ms),
     latencyP95Ms: null,
     contextSize: validatedContextSize ?? agentMetrics?.context_tier ?? null,
     launchConfig,
@@ -214,10 +218,10 @@ export function submissionToRow(
     speedRange: null,
     decodeTps: row.decode_tps ?? (row.speed_metric === "decode_tps" ? row.speed_tps : null),
     outputTps: row.output_tps ?? (row.speed_metric === "output_tps" ? row.speed_tps : null),
-    peakMemBytes: row.peak_mem_bytes ?? null,
-    peakGpuMemBytes: row.peak_gpu_mem_bytes ?? null,
-    latencyP50Ms: row.latency_p50_ms ?? null,
-    latencyP95Ms: row.latency_p95_ms ?? null,
+    peakMemBytes: valueOrNull(row.peak_mem_bytes),
+    peakGpuMemBytes: valueOrNull(row.peak_gpu_mem_bytes),
+    latencyP50Ms: valueOrNull(row.latency_p50_ms),
+    latencyP95Ms: valueOrNull(row.latency_p95_ms),
     contextSize: validPositiveContextSize(row.context_size) ?? agentMetrics?.context_tier ?? null,
     launchConfig: parseLaunchConfig(row.launch_config),
     agentId,

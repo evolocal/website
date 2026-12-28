@@ -2,15 +2,9 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 export type ClassDictionary = Record<string, unknown>;
 export type ClassArray = ClassValue[];
-export type ClassValue =
-  | ClassArray
-  | ClassDictionary
-  | string
-  | number
-  | bigint
-  | null
-  | boolean
-  | undefined;
+export type ClassPrimitive = string | number | bigint | boolean;
+export type ClassCollection = ClassArray | ClassDictionary;
+export type ClassValue = ClassPrimitive | ClassCollection | null | undefined;
 
 function appendClass(input: ClassValue, out: string[]): void {
   if (!input) return;

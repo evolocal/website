@@ -2,27 +2,38 @@ export const MAX_LAUNCH_CHANGED_ARGS = 16;
 export const MAX_LAUNCH_CHANGED_ENV = 8;
 export const MAX_LAUNCH_CHANGED_REQ_PARAMS = 8;
 
+type LaunchTuningHarnessSource = "strata_auto" | "splash_auto" | "llama_cpp_auto";
+type LaunchTuningRuntimeSource = "mlx_lm_auto" | "vllm_auto" | "inferyard_sweep";
+type LaunchTuningManualSource = "manual";
 export type LaunchTuningSource =
-  | "strata_auto"
-  | "splash_auto"
-  | "llama_cpp_auto"
-  | "mlx_lm_auto"
-  | "vllm_auto"
-  | "inferyard_sweep"
-  | "manual";
+  | LaunchTuningHarnessSource
+  | LaunchTuningRuntimeSource
+  | LaunchTuningManualSource;
 export type LaunchTuningAnswerClass = "exact" | "placement" | "nonrepeatable" | "quality";
 export type LaunchTuningMode = "quick" | "thorough";
 
-export interface LaunchTuningRecord {
-  source: LaunchTuningSource;
+interface LaunchTuningOutcome {
   answer_class?: LaunchTuningAnswerClass;
   mode?: LaunchTuningMode;
   gain_pct?: number;
+}
+
+interface LaunchTuningThroughput {
   base_tps?: number;
   tuned_tps?: number;
+}
+
+interface LaunchTuningChanges {
   changed_args?: string[];
   changed_env?: string[];
   changed_request_params?: string[];
+}
+
+export interface LaunchTuningRecord
+  extends LaunchTuningOutcome,
+    LaunchTuningThroughput,
+    LaunchTuningChanges {
+  source: LaunchTuningSource;
 }
 
 export interface LaunchTuningParseDeps {

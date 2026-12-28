@@ -46,7 +46,7 @@ export function FeedbackDiagnosticsBox({
             variant="ghost"
             size="sm"
             label={copiedKey === "json" ? "已复制 JSON" : "复制诊断 JSON"}
-            onClick={() => void copyText(JSON.stringify(diagnostics, null, 2), "json")}
+            onClick={async () => { await copyText(JSON.stringify(diagnostics, null, 2), "json"); }}
           >
             {copiedKey === "json" ? (
               <Check size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -132,7 +132,7 @@ export function FeedbackDiagnosticsBox({
                   variant="ghost"
                   size="sm"
                   label={copiedKey === "log" ? "已复制日志" : "复制日志"}
-                  onClick={() => void copyText(summary.logTail!, "log")}
+                  onClick={async () => { await copyText(summary.logTail!, "log"); }}
                 >
                   {copiedKey === "log" ? (
                     <Check size={14} strokeWidth={1.5} aria-hidden="true" />

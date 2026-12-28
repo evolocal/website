@@ -32,9 +32,13 @@ const SEED_DIR = path.join(process.cwd(), "content/seed");
 
 type ToolInsert = typeof schema.tools.$inferInsert;
 
-function toolRow(
-  overrides: Partial<ToolInsert> & Pick<ToolInsert, "slug" | "name" | "category" | "tagline" | "summary">,
-): ToolInsert {
+type ToolRowIdentityKey = "slug" | "name" | "category";
+type ToolRowContentKey = "tagline" | "summary";
+type ToolRowOverrides = Partial<ToolInsert> &
+  Pick<ToolInsert, ToolRowIdentityKey> &
+  Pick<ToolInsert, ToolRowContentKey>;
+
+function toolRow(overrides: ToolRowOverrides): ToolInsert {
   const { slug, name, category, tagline, summary, ...rest } = overrides;
   return {
     slug,

@@ -384,8 +384,8 @@ describe("BenchmarkTable row detail expansion & InferYardGuide project details l
 
       const desktopId = desktopBtn.attr("aria-controls");
       const mobileId = mobileBtn.attr("aria-controls");
-      expect(desktopId).toBeTruthy();
-      expect(mobileId).toBeTruthy();
+      expect(desktopId).toMatch(/-d-\d+-\d+$/);
+      expect(mobileId).toMatch(/-m-\d+-\d+$/);
       expect(desktopId).not.toBe(mobileId);
 
       const desktopDetailRow = $expanded(`tr[id="${desktopId}"]`);

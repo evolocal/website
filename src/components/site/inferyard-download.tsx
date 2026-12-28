@@ -118,17 +118,22 @@ export function InferYardDownloadButton({
   );
 }
 
+interface InferYardPlatformLinksViewLayout {
+  locale?: Locale;
+  className?: string;
+}
+
+interface InferYardPlatformLinksViewProps extends InferYardPlatformLinksViewLayout {
+  release: InferYardReleaseInfo | null;
+  platform: StudioPlatform | null;
+}
+
 export function InferYardPlatformLinksView({
   release,
   platform,
   locale = DEFAULT_LOCALE,
   className,
-}: {
-  release: InferYardReleaseInfo | null;
-  platform: StudioPlatform | null;
-  locale?: Locale;
-  className?: string;
-}) {
+}: InferYardPlatformLinksViewProps) {
   const common = getCommonMessages(locale);
   const copy = common.inferyardDownload;
 

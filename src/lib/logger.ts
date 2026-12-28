@@ -1,11 +1,14 @@
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogFields = Record<string, unknown>;
 
-export interface SerializedError {
-  name: string;
-  message: string;
+export interface SerializedErrorDetails {
   code?: string;
   status?: number;
+}
+
+export interface SerializedError extends SerializedErrorDetails {
+  name: string;
+  message: string;
   cause?: SerializedError | string;
   stack?: string;
 }

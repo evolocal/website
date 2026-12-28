@@ -14,19 +14,21 @@ export function EditLayout({ form, side }: { form: ReactNode; side: ReactNode })
   );
 }
 
-export function EditHeader({
-  title,
-  meta,
-  actions,
-  links,
-  breadcrumb,
-}: {
-  title: ReactNode;
+interface EditHeaderContextProps {
   meta?: ReactNode;
+  breadcrumb?: ReactNode;
+}
+
+interface EditHeaderActionsProps {
   actions?: ReactNode;
   links?: ReactNode;
-  breadcrumb?: ReactNode;
-}) {
+}
+
+interface EditHeaderProps extends EditHeaderContextProps, EditHeaderActionsProps {
+  title: ReactNode;
+}
+
+export function EditHeader({ title, meta, actions, links, breadcrumb }: EditHeaderProps) {
   const trailing = links || actions;
 
   return (

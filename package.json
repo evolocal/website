@@ -12,7 +12,7 @@
     "content:hash": "tsx scripts/public-hash.ts",
     "start": "next start",
     "lint": "eslint",
-    "lint:arch": "uvx --python 3.13 --from pluvy==0.0.7 pluvy --all",
+    "lint:arch": "uvx --python 3.13 --from pluvy==0.0.8 pluvy --all",
     "review:probe": "node scripts/review-probe.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

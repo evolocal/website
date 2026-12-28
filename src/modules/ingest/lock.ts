@@ -58,7 +58,7 @@ export async function withIngestLock<T>(
     lostError: null,
   };
   let rejectLockLost: ((error: Error) => void) | null = null;
-  const lockLostPromise = new Promise<never>((_resolve, reject) => {
+  const lockLostPromise = new Promise<never>((_, reject) => {
     rejectLockLost = reject;
   });
   lockLostPromise.catch(() => {});

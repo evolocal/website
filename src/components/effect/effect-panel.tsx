@@ -10,14 +10,17 @@ import {
   type PaletteId,
 } from "@/modules/ascii-dither/types";
 
-export interface EffectPanelProps {
+interface EffectPanelPreviewProps {
+  originalPreviewSrc?: string;
+  originalObjectPosition?: string;
+  className?: string;
+}
+
+export interface EffectPanelProps extends EffectPanelPreviewProps {
   settings: EffectSettings;
   onChange: (patch: Partial<EffectSettings>) => void;
   onFilterChange: (next: FilterMode) => void;
   onReset: () => void;
-  originalPreviewSrc?: string;
-  originalObjectPosition?: string;
-  className?: string;
   ariaLabel?: string;
 }
 

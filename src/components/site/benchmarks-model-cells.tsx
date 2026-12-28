@@ -209,6 +209,35 @@ function PlatformLinks({
   );
 }
 
+interface ModelIdentityTitlesProps {
+  title?: string;
+  quantization?: string;
+}
+
+interface ModelIdentityPublishersProps {
+  modelPublisher?: string;
+  artifactPublisher?: string;
+  baseModel?: string;
+}
+
+interface ModelIdentityLinksProps {
+  sources?: readonly ModelHostLink[];
+  showLinks?: boolean;
+}
+
+interface ModelIdentityLayoutProps {
+  compact?: boolean;
+  locale?: Locale;
+}
+
+interface ModelIdentityProps
+  extends ModelIdentityTitlesProps,
+    ModelIdentityPublishersProps,
+    ModelIdentityLinksProps,
+    ModelIdentityLayoutProps {
+  artifactId: string;
+}
+
 export function ModelIdentity({
   artifactId,
   title,
@@ -220,18 +249,7 @@ export function ModelIdentity({
   compact = false,
   showLinks = true,
   locale = DEFAULT_LOCALE,
-}: {
-  artifactId: string;
-  title?: string;
-  quantization?: string;
-  modelPublisher?: string;
-  artifactPublisher?: string;
-  baseModel?: string;
-  sources?: readonly ModelHostLink[];
-  compact?: boolean;
-  showLinks?: boolean;
-  locale?: Locale;
-}) {
+}: ModelIdentityProps) {
   const displayTitle = title && title !== artifactId ? title : artifactId;
   const hasTitle = displayTitle !== artifactId;
   const identity = resolveModelPublishingIdentity({

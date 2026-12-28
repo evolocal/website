@@ -176,7 +176,7 @@ export function FeedbackIssueBar({
                 ? "自动在所选仓库创建 GitHub Issue 并关联到当前工单"
                 : "打开预填好正文的 GitHub 新建 Issue 页面，创建后可回填链接"
             }
-            onClick={() => void handleCreateGitHubIssue()}
+            onClick={async () => { await handleCreateGitHubIssue(); }}
           >
             {creatingIssue
               ? "处理中..."
@@ -204,10 +204,10 @@ export function FeedbackIssueBar({
             onChange={(e) =>
               setIssueUrlDraft(e.target.value === serverIssueUrl ? null : e.target.value)
             }
-            onKeyDown={(e) => {
+            onKeyDown={async (e) => {
               if (e.key === "Enter" && issueDirty && !savingLink) {
                 e.preventDefault();
-                void handleSaveIssueLink();
+                await handleSaveIssueLink();
               }
             }}
             placeholder="粘贴 GitHub Issue 链接（留空保存可解除关联）"
@@ -219,7 +219,7 @@ export function FeedbackIssueBar({
             size="sm"
             className="h-9"
             disabled={savingLink || !issueDirty}
-            onClick={() => void handleSaveIssueLink()}
+            onClick={async () => { await handleSaveIssueLink(); }}
           >
             {savingLink ? "保存中..." : "保存链接"}
           </Button>

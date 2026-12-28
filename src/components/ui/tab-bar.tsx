@@ -9,7 +9,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-export type TabDotTone = "ink" | "muted" | "seal" | "amber" | "red";
+type TabDotNeutralTone = "ink" | "muted";
+type TabDotSignalTone = "seal" | "amber" | "red";
+export type TabDotTone = TabDotNeutralTone | TabDotSignalTone;
 
 const DOT_TONE_CLASS: Record<TabDotTone, string> = {
   ink: "bg-ink",
@@ -19,12 +21,20 @@ const DOT_TONE_CLASS: Record<TabDotTone, string> = {
   red: "bg-red",
 };
 
-interface TabBarItemBase<T extends string = string> {
+interface TabBarItemBaseIdentity<T extends string = string> {
   id: T;
   label: ReactNode;
+}
+
+interface TabBarItemBaseState {
   count?: number | null;
   dotTone?: TabDotTone;
   dotClassName?: string;
+}
+
+interface TabBarItemBase<T extends string = string>
+  extends TabBarItemBaseIdentity<T>,
+    TabBarItemBaseState {
   disabled?: boolean;
 }
 

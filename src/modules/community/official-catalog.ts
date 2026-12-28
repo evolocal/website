@@ -298,13 +298,23 @@ export async function fetchOfficialCatalogBrowser(options?: {
   }
 }
 
-export async function fetchOfficialCatalogIfChanged(options?: {
-  knownSha256?: string | null;
-  hasInitialData?: boolean;
+interface OfficialCatalogFetchSourceOptions {
   bundleUrl?: string;
   metaUrl?: string | null;
   fetchImpl?: typeof fetch;
-}): Promise<OfficialCatalogData | null> {
+}
+
+interface OfficialCatalogFetchCacheOptions {
+  knownSha256?: string | null;
+  hasInitialData?: boolean;
+}
+
+type FetchOfficialCatalogIfChangedOptions = OfficialCatalogFetchSourceOptions &
+  OfficialCatalogFetchCacheOptions;
+
+export async function fetchOfficialCatalogIfChanged(
+  options?: FetchOfficialCatalogIfChangedOptions,
+): Promise<OfficialCatalogData | null> {
   const rawEnvUrl = process.env.NEXT_PUBLIC_INFERYARD_CATALOG_BUNDLE_URL?.trim();
   const bundleUrl = (
     options?.bundleUrl !== undefined

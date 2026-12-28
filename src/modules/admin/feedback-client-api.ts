@@ -10,14 +10,20 @@ import type {
   FeedbackStatusCounts,
 } from "@/modules/community/feedback-contracts";
 
-export interface AdminFeedbackListParams {
+interface AdminFeedbackListFilterParams {
   status?: FeedbackStatus | "all";
   source?: FeedbackSource | "";
   category?: FeedbackCategory | "";
+}
+
+interface AdminFeedbackListPageParams {
   errorCode?: string;
   q?: string;
   limit?: number;
 }
+
+export type AdminFeedbackListParams = AdminFeedbackListFilterParams &
+  AdminFeedbackListPageParams;
 
 export interface AdminFeedbackListResponse {
   items: AdminFeedbackTicket[];
@@ -54,11 +60,19 @@ export function fetchAdminFeedback(params: AdminFeedbackListParams = {}) {
   return callAdminApi<AdminFeedbackListResponse>("feedback.list", payload);
 }
 
+function definedFields(source: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined));
+}
+
 export function updateAdminFeedback(input: AdminFeedbackUpdateInput) {
-  const payload: Record<string, unknown> = { id: input.id };
-  if (input.status !== undefined) payload.status = input.status;
-  if (input.adminReply !== undefined) payload.adminReply = input.adminReply;
-  if (input.githubIssueUrl !== undefined) payload.githubIssueUrl = input.githubIssueUrl;
+  const payload: Record<string, unknown> = {
+    id: input.id,
+    ...definedFields({
+      status: input.status,
+      adminReply: input.adminReply,
+      githubIssueUrl: input.githubIssueUrl,
+    }),
+  };
   return callAdminApi<{ ticket: AdminFeedbackTicket; message: string }>("feedback.update", payload);
 }
 

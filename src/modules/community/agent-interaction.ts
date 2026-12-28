@@ -1,5 +1,13 @@
 import type { FacetOption } from "@/modules/community/benchmark-dimensions";
 import { AGENT_INTERACTION_SUITE } from "@/modules/community/suites";
+import type {
+  AgentMetricsCaching,
+  AgentMetricsContextWindow,
+  AgentMetricsOverhead,
+  AgentMetricsPrefill,
+  AgentMetricsTooling,
+  AgentMetricsWarmPrefill,
+} from "@/modules/community/agent-metrics-parts";
 
 export { AGENT_INTERACTION_SUITE };
 
@@ -63,35 +71,25 @@ export interface AgentDecodeCurvePoint {
   warm_ttft_median_ms: number | null;
 }
 
-export interface AgentMetricsRecord {
+export interface AgentMetricsRecord
+  extends AgentMetricsContextWindow,
+    AgentMetricsPrefill,
+    AgentMetricsWarmPrefill,
+    AgentMetricsCaching,
+    AgentMetricsTooling,
+    AgentMetricsOverhead {
   agent_id: string;
   agent_version: string;
   protocol_mode: AgentProtocolMode;
   scenario_id: string;
   context_tier: number;
-  actual_context_min_tokens: number | null;
-  actual_context_median_tokens: number | null;
-  actual_context_max_tokens: number | null;
   sweet_spot_reached: boolean;
-  cold_prefill_tps: number | null;
-  cold_ttft_s: number | null;
-  prefill_source: AgentPrefillSource | null;
-  warm_ttft_p50_ms: number | null;
-  warm_ttft_p95_ms: number | null;
-  incremental_prefill_tps: number | null;
-  cache_hit_rate: number | null;
-  agent_prefix_stability: number | null;
-  decode_tps_median: number | null;
   decode_curve: AgentDecodeCurvePoint[];
   primary_turns: number;
   total_tool_calls: number;
-  valid_tool_call_rate: number | null;
   protocol_errors: number;
   compaction_count: number;
   completion_status: AgentCompletionStatus;
-  wall_time_s: number | null;
-  model_time_s: number | null;
-  agent_overhead_s: number | null;
 }
 
 const PROTOCOL_MODE_SET: ReadonlySet<string> = new Set(AGENT_PROTOCOL_MODES);

@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type FactTone = "default" | "muted" | "amber" | "red" | "seal";
+type FactNeutralTone = "default" | "muted";
+type FactSignalTone = "amber" | "red" | "seal";
+export type FactTone = FactNeutralTone | FactSignalTone;
 
 const TONE_CLASS: Record<FactTone, string> = {
   default: "text-ink",
@@ -12,15 +14,24 @@ const TONE_CLASS: Record<FactTone, string> = {
   seal: "text-seal",
 };
 
-export interface FactItemData {
+interface FactItemLayoutData {
   key?: string;
-  label: ReactNode;
-  value: ReactNode;
-  hint?: ReactNode;
   fullWidth?: boolean;
+}
+
+interface FactItemValueData {
+  hint?: ReactNode;
   mono?: boolean;
   tabular?: boolean;
+}
+
+interface FactItemToneData {
   tone?: FactTone;
+}
+
+export interface FactItemData extends FactItemLayoutData, FactItemValueData, FactItemToneData {
+  label: ReactNode;
+  value: ReactNode;
 }
 
 export interface FactItemProps extends Omit<FactItemData, "key"> {
@@ -59,16 +70,30 @@ export function FactItem({
   );
 }
 
-export interface FactGridProps {
+interface FactGridContentProps {
   items?: readonly FactItemData[];
   children?: ReactNode;
+}
+
+interface FactGridStyleProps {
   columns?: 2 | 3;
   surface?: "none" | "subtle";
   bleed?: boolean;
+}
+
+interface FactGridDensityProps {
   density?: "default" | "compact";
+}
+
+interface FactGridClassProps {
   className?: string;
   listClassName?: string;
 }
+
+export type FactGridProps = FactGridContentProps &
+  FactGridStyleProps &
+  FactGridDensityProps &
+  FactGridClassProps;
 
 export function FactGrid({
   items,

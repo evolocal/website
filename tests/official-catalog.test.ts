@@ -447,7 +447,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
         ],
       },
     };
-    const okFetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    const okFetch = vi.fn(async (_: string, init?: RequestInit) => {
       expect(init?.mode).toBe("cors");
       expect(init?.credentials).toBe("omit");
       expect(init?.headers).toBeUndefined();
@@ -575,7 +575,7 @@ describe("official catalog meta sha256 & browser live refresh", () => {
         ],
       },
     });
-    expect(row).toBeDefined();
+    expect(row).toMatchObject({ context_size: 131072, speed_tps: null });
     expect(row?.speed_tps).toBeNull();
     expect(row?.decode_tps).toBeNull();
     expect(row?.pass_rate).toBeNull();

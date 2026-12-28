@@ -108,6 +108,17 @@ export function parseMedianCategoryPassRates(raw: unknown): CategoryScoresDispla
   return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
 
+interface RawCategoryScoreCounts {
+  passed?: unknown;
+  total?: unknown;
+}
+
+interface RawCategoryScoreRates {
+  passRate?: unknown;
+  pass_rate?: unknown;
+}
+
+
 export function normalizeCategoryScoresDisplay(
   input: CategoryScoresDisplayMap | CategoryScoresRecord | null | undefined,
 ): CategoryScoresDisplayMap | null {
@@ -115,12 +126,7 @@ export function normalizeCategoryScoresDisplay(
   const entries: Array<[string, CategoryScoreDisplay]> = [];
   for (const [key, value] of Object.entries(input)) {
     if (!CATEGORY_SCORE_KEY_RE.test(key) || !value || typeof value !== "object") continue;
-    const item = value as {
-      passed?: unknown;
-      total?: unknown;
-      passRate?: unknown;
-      pass_rate?: unknown;
-    };
+    const item = value as RawCategoryScoreCounts & RawCategoryScoreRates;
     const rate = isValidPassRate(item.passRate)
       ? item.passRate
       : isValidPassRate(item.pass_rate)

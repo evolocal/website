@@ -311,7 +311,7 @@ describe("launch-config helpers & submission validation", () => {
       contextSize: 32768,
       launchConfig: expectedSplashTuned,
     });
-    expect(splashAutoLink).toBeTruthy();
+    expect(splashAutoLink).toMatch(/^inferyard:\/\/launch\?/);
     const parsed = new URL(splashAutoLink!);
     expect(parsed.searchParams.get("engine")).toBe("splash");
     expect(parsed.searchParams.get("context_size")).toBe("32768");
@@ -376,7 +376,7 @@ describe("launch-config helpers & submission validation", () => {
       contextSize: 16384,
       launchConfig: expectedLlamaCppTuned,
     });
-    expect(llamaCppLink).toBeTruthy();
+    expect(llamaCppLink).toMatch(/^inferyard:\/\/launch\?/);
     const llamaCppParsed = new URL(llamaCppLink!);
     expect(llamaCppParsed.searchParams.get("engine")).toBe("llama-cpp");
     expect(llamaCppParsed.searchParams.get("context_size")).toBe("16384");
@@ -440,7 +440,7 @@ describe("launch-config helpers & submission validation", () => {
       contextSize: 32768,
       launchConfig: expectedMlxLmTuned,
     });
-    expect(mlxLmLink).toBeTruthy();
+    expect(mlxLmLink).toMatch(/^inferyard:\/\/launch\?/);
     const mlxLmParsed = new URL(mlxLmLink!);
     expect(mlxLmParsed.searchParams.get("engine")).toBe("mlx-lm");
     expect(mlxLmParsed.searchParams.get("context_size")).toBe("32768");
@@ -513,7 +513,7 @@ describe("launch-config helpers & submission validation", () => {
       contextSize: 32768,
       launchConfig: expectedVllmTuned,
     });
-    expect(vllmLink).toBeTruthy();
+    expect(vllmLink).toMatch(/^inferyard:\/\/launch\?/);
     const vllmParsed = new URL(vllmLink!);
     expect(vllmParsed.searchParams.get("engine")).toBe("vllm");
     expect(vllmParsed.searchParams.get("context_size")).toBe("32768");
@@ -611,7 +611,7 @@ describe("launch-config helpers & submission validation", () => {
         },
       },
     });
-    expect(strataLink).toBeTruthy();
+    expect(strataLink).toMatch(/^inferyard:\/\/launch\?/);
     const parsed = new URL(strataLink!);
     expect(parsed.searchParams.getAll("arg")).toEqual(["--kv-resident", "65536", "--kv-grow"]);
     expect(parsed.searchParams.getAll("env")).toEqual(["A_MODE=fast", "STRATA_PIN_BY_NEED=1"]);
@@ -634,7 +634,7 @@ describe("launch-config helpers & submission validation", () => {
         startup_args: ["--kv-format", "nvfp4", "--weights", "auto", "--disable-ane"],
       },
     });
-    expect(splashLink).toBeTruthy();
+    expect(splashLink).toMatch(/^inferyard:\/\/launch\?/);
     const splashParsed = new URL(splashLink!);
     expect(splashParsed.searchParams.get("artifact_id")).toBe("qwen4-35b-a3b-ud-q4-k-m");
     expect(splashParsed.searchParams.get("title")).toBe("Qwen4 35B A3B");
@@ -664,7 +664,7 @@ describe("launch-config helpers & submission validation", () => {
         },
       },
     });
-    expect(splashTunedLink).toBeTruthy();
+    expect(splashTunedLink).toMatch(/^inferyard:\/\/launch\?/);
     const splashTunedParsed = new URL(splashTunedLink!);
     expect(splashTunedParsed.searchParams.get("engine")).toBe("splash");
     expect(splashTunedParsed.searchParams.get("tune_source")).toBe("splash_auto");
@@ -1017,7 +1017,7 @@ describe("launch-config helpers & submission validation", () => {
         startup_args: ["--host", "0.0.0.0", "-H", "0.0.0.0", "-fa", "on"],
       },
     });
-    expect(deepLink).toBeTruthy();
+    expect(deepLink).toMatch(/^inferyard:\/\/launch\?/);
     const deepLinkUrl = new URL(deepLink!);
     expect(deepLinkUrl.searchParams.getAll("arg")).toEqual(["-fa", "on"]);
 
@@ -1079,7 +1079,7 @@ describe("launch-config helpers & submission validation", () => {
       engine: "vllm",
       launchConfig: validVllmTokenizerConfig,
     });
-    expect(deepLink).toBeTruthy();
+    expect(deepLink).toMatch(/^inferyard:\/\/launch\?/);
     const parsedLink = new URL(deepLink!);
     expect(parsedLink.searchParams.getAll("arg")).toEqual([
       "--tokenizer-mode",

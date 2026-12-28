@@ -14,6 +14,22 @@ import type { BenchmarkSummary, TuningFilter } from "@/modules/community/benchma
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { OS_OPS_PLATFORMS, OS_OPS_SUITE } from "@/modules/community/os-ops";
 
+interface StatLabelProps {
+  label: string;
+  mobileLabel?: string;
+  title?: string;
+}
+
+interface StatPresentationProps {
+  accent?: boolean;
+  compactMobile?: boolean;
+}
+
+interface StatProps extends StatLabelProps, StatPresentationProps {
+  value: ReactNode;
+  note: ReactNode;
+}
+
 function Stat({
   label,
   mobileLabel,
@@ -22,15 +38,7 @@ function Stat({
   title,
   accent = false,
   compactMobile = false,
-}: {
-  label: string;
-  mobileLabel?: string;
-  value: ReactNode;
-  note: ReactNode;
-  title?: string;
-  accent?: boolean;
-  compactMobile?: boolean;
-}) {
+}: StatProps) {
   return (
     <div
       className={
@@ -86,6 +94,21 @@ function Unit({ children }: { children: ReactNode }) {
   return <span className="ms-1 text-xs leading-none text-ink-3">{children}</span>;
 }
 
+interface BenchmarksSummaryFilterProps {
+  suite?: string;
+  tuningFilter?: TuningFilter;
+  onSelectTuningFilter?: (next: TuningFilter) => void;
+}
+
+interface BenchmarksSummaryViewProps {
+  loading?: boolean;
+  locale?: Locale;
+}
+
+interface BenchmarksSummaryBarProps extends BenchmarksSummaryFilterProps, BenchmarksSummaryViewProps {
+  summary: BenchmarkSummary;
+}
+
 export function BenchmarksSummaryBar({
   summary,
   suite,
@@ -93,14 +116,7 @@ export function BenchmarksSummaryBar({
   tuningFilter = "all",
   onSelectTuningFilter,
   locale = DEFAULT_LOCALE,
-}: {
-  summary: BenchmarkSummary;
-  suite?: string;
-  loading?: boolean;
-  tuningFilter?: TuningFilter;
-  onSelectTuningFilter?: (next: TuningFilter) => void;
-  locale?: Locale;
-}) {
+}: BenchmarksSummaryBarProps) {
   const t = getBenchmarksMessages(locale).summary;
   const osOpsT = getBenchmarksOsOpsMessages(locale);
   const agentT = getBenchmarksAgentInteractionMessages(locale);

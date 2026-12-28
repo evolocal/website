@@ -12,13 +12,11 @@ export type BenchmarkTab = "official" | "aggregates" | "submissions";
 export type PlatformFilter = "all" | ModelHostPlatform;
 export type ReasoningFilter = "all" | "off" | "on";
 export type TuningFilter = "all" | "tuned" | "exact";
+type BenchmarkMetricSortKey = "pass_rate" | "speed" | "tuning_gain" | "memory";
+type BenchmarkRecencySortKey = "latency" | "date";
 export type SortKey =
-  | "pass_rate"
-  | "speed"
-  | "tuning_gain"
-  | "memory"
-  | "latency"
-  | "date"
+  | BenchmarkMetricSortKey
+  | BenchmarkRecencySortKey
   | OsOpsKey
   | AgentSortKey;
 export type SortDir = "desc" | "asc";
@@ -41,41 +39,73 @@ export interface BenchmarkSort {
   dir: SortDir;
 }
 
-export interface BenchmarkRow {
+interface BenchmarkRowArtifactMetadata {
+  meta?: CatalogArtifactMeta;
+  scorerVersion: string | null;
+  categoryScores: CategoryScoresDisplayMap | null;
+}
+
+interface BenchmarkRowScoring {
+  passRate: number | null;
+  passed: number | null;
+  total: number | null;
+}
+
+interface BenchmarkRowSpeed {
+  speed: number | null;
+  speedRange: string | null;
+  decodeTps: number | null;
+}
+
+interface BenchmarkRowOutputSpeed {
+  outputTps: number | null;
+  latencyP50Ms: number | null;
+  latencyP95Ms: number | null;
+}
+
+interface BenchmarkRowResources {
+  peakMemBytes: number | null;
+  peakGpuMemBytes: number | null;
+  contextSize: number | null;
+}
+
+interface BenchmarkRowAgentExtras {
+  launchConfig: LaunchConfigRecord | null;
+  agentId: string | null;
+  agentMetrics: AgentMetricsRecord | null;
+}
+
+interface BenchmarkRowSubmitter {
+  submitter: string | null;
+  submitterAvatarUrl: string | null;
+  securityAdvisory?: SecurityAdvisory | null;
+}
+
+interface BenchmarkRowSampling {
+  sampleCount: number | null;
+  contributorCount: number | null;
+}
+
+export interface BenchmarkRow
+  extends BenchmarkRowArtifactMetadata,
+    BenchmarkRowScoring,
+    BenchmarkRowSpeed,
+    BenchmarkRowOutputSpeed,
+    BenchmarkRowResources,
+    BenchmarkRowAgentExtras,
+    BenchmarkRowSubmitter,
+    BenchmarkRowSampling {
   key: string;
   artifactId: string;
-  meta?: CatalogArtifactMeta;
   hardwareKey: string;
   hardwareLabel: string;
   engine: string;
   backend: string;
   suite: string;
   bundleVersion: string;
-  scorerVersion: string | null;
   reasoningMode: "off" | "on";
-  passRate: number | null;
-  passed: number | null;
-  total: number | null;
-  categoryScores: CategoryScoresDisplayMap | null;
-  speed: number | null;
   speedMetric: string;
-  speedRange: string | null;
-  decodeTps: number | null;
-  outputTps: number | null;
-  peakMemBytes: number | null;
-  peakGpuMemBytes: number | null;
-  latencyP50Ms: number | null;
-  latencyP95Ms: number | null;
-  contextSize: number | null;
-  launchConfig: LaunchConfigRecord | null;
-  agentId: string | null;
-  agentMetrics: AgentMetricsRecord | null;
   date: string;
-  submitter: string | null;
-  submitterAvatarUrl: string | null;
-  sampleCount: number | null;
-  contributorCount: number | null;
-  securityAdvisory?: SecurityAdvisory | null;
 }
 
 export interface BenchmarkGroup {
@@ -108,13 +138,18 @@ export type OsBestPass = Record<
   { rate: number; label: string; hardware: string; hardwareKey?: string } | null
 >;
 
-export interface AgentBestMetrics {
+interface AgentBestPrefillMetrics {
   coldPrefill: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
   warmTtft: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
   longCtxDecode: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
+}
+
+interface AgentBestEfficiencyMetrics {
   cacheHit: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
   toolValid: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
 }
+
+export interface AgentBestMetrics extends AgentBestPrefillMetrics, AgentBestEfficiencyMetrics {}
 
 export interface BenchmarkTuningGainLeader {
   gainPct: number;
@@ -126,19 +161,19 @@ export interface BenchmarkTuningGainLeader {
   hardwareKey: string;
 }
 
-export interface BenchmarkSummary {
+interface BenchmarkSummaryCounts {
   officialCount: number | null;
   communityCount: number | null;
   communityGroupCount: number | null;
+}
+
+interface BenchmarkSummaryLeaders {
   totalRuns: number | null;
-  modelCount: number;
-  hardwareCount: number;
   bestPass: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
-  bestOsPass: OsBestPass;
-  bestAgentMetrics: AgentBestMetrics;
   bestSpeed: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
-  engineCount: number;
-  quantCount: number;
+}
+
+interface BenchmarkSummaryResourceLeaders {
   lowestMemory: {
     bytes: number;
     ram: number | null;
@@ -148,9 +183,21 @@ export interface BenchmarkSummary {
     hardwareKey?: string;
   } | null;
   bestLatency: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
+  bestTunedGain: BenchmarkTuningGainLeader | null;
+}
+
+export interface BenchmarkSummary
+  extends BenchmarkSummaryCounts,
+    BenchmarkSummaryLeaders,
+    BenchmarkSummaryResourceLeaders {
+  modelCount: number;
+  hardwareCount: number;
+  bestOsPass: OsBestPass;
+  bestAgentMetrics: AgentBestMetrics;
+  engineCount: number;
+  quantCount: number;
   tunedCount: number;
   exactTunedCount: number;
-  bestTunedGain: BenchmarkTuningGainLeader | null;
 }
 
 export interface SummarizeOptions {

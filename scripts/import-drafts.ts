@@ -126,6 +126,7 @@ if (isEntrypoint) {
     console.log(`没有 ${DEFAULT_DRAFTS_DIR} 目录，没有可导入的草稿。`);
   } else {
     mkdirSync(DEFAULT_TOOLS_OUT_DIR, { recursive: true });
-    importTools();
+    const result = importTools();
+    if (result.rejected > 0) process.exitCode = 1;
   }
 }

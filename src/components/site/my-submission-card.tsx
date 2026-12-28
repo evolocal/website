@@ -301,7 +301,7 @@ export function SubmissionCard({
                     tone: "muted",
                   },
                 ]}
-                onChange={(nextVisibility) => void handleVisibilityChange(nextVisibility)}
+                onChange={async (nextVisibility) => { await handleVisibilityChange(nextVisibility); }}
               />
 
               <Button
@@ -360,7 +360,7 @@ export function SubmissionCard({
               variant="solid"
               size="sm"
               disabled={!noteDirty || mutating}
-              onClick={() => void handleSaveNote()}
+              onClick={async () => { await handleSaveNote(); }}
             >
               {savingNote ? t.saving : t.saveChanges}
             </Button>

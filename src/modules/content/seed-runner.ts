@@ -154,6 +154,10 @@ function sourceKey(source: Pick<SeedSource, "type" | "url" | "query">): string {
   return `${source.type}|${source.url ?? ""}|${source.query ?? ""}`;
 }
 
+function valueOrNull<T>(value: T | undefined): T | null {
+  return value ?? null;
+}
+
 type ReadExecutor = Pick<Database, "select">;
 type WriteExecutor = Pick<Database, "select" | "insert" | "delete">;
 
@@ -170,13 +174,13 @@ async function computePlan(db: ReadExecutor, bundle: LoadedSeedBundle, options: 
     sourcesToInsert.push({
       name: source.name,
       type: source.type,
-      url: source.url ?? null,
-      query: source.query ?? null,
-      homeUrl: source.homeUrl ?? null,
+      url: valueOrNull(source.url),
+      query: valueOrNull(source.query),
+      homeUrl: valueOrNull(source.homeUrl),
       trust: source.trust,
       autoApprove: source.autoApprove,
-      minScore: source.minScore ?? null,
-      note: source.note ?? null,
+      minScore: valueOrNull(source.minScore),
+      note: valueOrNull(source.note),
     });
   }
 

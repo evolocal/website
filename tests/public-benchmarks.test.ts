@@ -190,7 +190,7 @@ it("prevents out-of-order concurrent ETag responses from poisoning the public be
   let releaseSlowReq!: (res: Response) => void;
   let callCount = 0;
 
-  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (_: RequestInfo | URL, init?: RequestInit) => {
     callCount += 1;
     const inm = new Headers(init?.headers).get("If-None-Match");
     if (callCount === 1) {
@@ -228,7 +228,7 @@ it("prevents out-of-order concurrent ETag responses from poisoning the public be
   resetPublicBenchmarksCacheForTests();
   let releaseSlow200!: (res: Response) => void;
   let seqCall = 0;
-  vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (_: RequestInfo | URL, init?: RequestInit) => {
     seqCall += 1;
     if (seqCall === 1) {
       return new Promise<Response>((resolve) => {
@@ -280,7 +280,7 @@ it("times out stalled Edge fetches via AbortSignal, rejects truncated/malformed 
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.pathname === "/functions/v1/public-benchmarks") {
       observedSignal = init?.signal;
-      return new Promise<Response>((_resolve, reject) => {
+      return new Promise<Response>((_, reject) => {
         init?.signal?.addEventListener("abort", () =>
           reject(new DOMException("Aborted", "AbortError")),
         );
@@ -473,7 +473,7 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   expect(warnSpy).toHaveBeenCalledTimes(1);
 
   let deleteSignal: AbortSignal | null | undefined;
-  vi.stubGlobal("fetch", async (_url: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (_: RequestInfo | URL, init?: RequestInit) => {
     deleteSignal = init?.signal;
     return new Response("<html><body>Login Required</body></html>", {
       status: 200,
@@ -496,8 +496,8 @@ it("feedback-client-api surfaces per-entry signing errors, bounds request timeou
   vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
   await expect(deleteMyFeedbackTicket(99, "en")).resolves.toBeUndefined();
 
-  const hangingFetch = (_url: RequestInfo | URL, init?: RequestInit) =>
-    new Promise<Response>((_resolve, reject) => {
+  const hangingFetch = (_: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_, reject) => {
       init?.signal?.addEventListener("abort", () =>
         reject(new DOMException("Aborted", "AbortError")),
       );

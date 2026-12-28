@@ -94,7 +94,7 @@ export function DashboardView() {
               variant="outline"
               size="sm"
               disabled={triggerBusy !== null}
-              onClick={() => void handleIngest()}
+              onClick={async () => { await handleIngest(); }}
             >
               {triggerBusy === "ingest" ? "触发中..." : "立即抓取"}
             </Button>
@@ -102,7 +102,7 @@ export function DashboardView() {
               variant="solid"
               size="sm"
               disabled={triggerBusy !== null}
-              onClick={() => void handleDeploy()}
+              onClick={async () => { await handleDeploy(); }}
             >
               {triggerBusy === "deploy" ? "触发中..." : "发布到线上"}
             </Button>

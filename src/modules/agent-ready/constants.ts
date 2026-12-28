@@ -130,20 +130,15 @@ const STATIC_PAGE_PATHS = new Set([
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
 
+type AgentPageKind = "home" | "directory" | "benchmarks" | "pelican";
+type AgentContentKind = "blog-list" | "blog-detail" | "tool-detail" | "feed";
+type ParsedMarkdownKind = AgentPageKind | AgentContentKind | "about";
+
 export interface ParsedMarkdownTarget {
   locale: "en" | "zh";
   canonicalPath: string;
   assetPath: string;
-  kind:
-    | "home"
-    | "directory"
-    | "benchmarks"
-    | "pelican"
-    | "blog-list"
-    | "blog-detail"
-    | "tool-detail"
-    | "feed"
-    | "about";
+  kind: ParsedMarkdownKind;
   slug?: string;
 }
 

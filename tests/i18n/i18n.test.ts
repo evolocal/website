@@ -170,14 +170,21 @@ describe("remembered locale", () => {
     expect(resolveRememberedLocaleRedirect("/tools/ollama", "", "", "zh")).toBeNull();
   });
 
+  type EntryScriptLocationOptions = {
+  pathname: string;
+  search?: string;
+  hash?: string;
+};
+
+type EntryScriptStorageOptions = {
+  stored?: string | null;
+  throwStorage?: boolean;
+};
+
+type EntryScriptOptions = EntryScriptLocationOptions & EntryScriptStorageOptions;
+
   it("synchronizes documentElement.lang in LOCALE_ENTRY_SCRIPT for /zh and /admin before hydration", () => {
-    const runEntryScript = (options: {
-      pathname: string;
-      search?: string;
-      hash?: string;
-      stored?: string | null;
-      throwStorage?: boolean;
-    }) => {
+    const runEntryScript = (options: EntryScriptOptions) => {
       const documentElement = { lang: "en" };
       let replacedTo: string | null = null;
       const sandbox = {
@@ -248,7 +255,7 @@ describe("bilingual content coverage", () => {
         expect(overlay, `Missing English overlay for tool "${tool.slug}"`).not.toBeNull();
         expect(overlay!.highlights).toHaveLength(tool.highlights.length);
         if (CJK_RE.test(tool.name)) {
-          expect(overlay!.name, `Missing English name override for "${tool.slug}"`).toBeTruthy();
+          expect(overlay!.name, `Missing English name override for "${tool.slug}"`).toMatch(/\S/);
           expect(CJK_RE.test(overlay!.name!)).toBe(false);
         }
         expect(CJK_RE.test(overlay!.tagline)).toBe(false);
@@ -258,11 +265,11 @@ describe("bilingual content coverage", () => {
           expect(CJK_RE.test(item)).toBe(false);
         }
         if (tool.hardwareNote) {
-          expect(overlay!.hardwareNote).toBeTruthy();
+          expect(overlay!.hardwareNote).toMatch(/\S/);
           expect(CJK_RE.test(overlay!.hardwareNote!)).toBe(false);
         }
         if (CJK_RE.test(tool.license)) {
-          expect(overlay!.license).toBeTruthy();
+          expect(overlay!.license).toMatch(/\S/);
           expect(CJK_RE.test(overlay!.license!)).toBe(false);
         }
         const localizedList = localizeToolListItem(

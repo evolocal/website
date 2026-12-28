@@ -226,7 +226,7 @@ export function QueueEditView({ id }: { id: number }) {
 
       <EditLayout
         form={
-          <form onSubmit={(e) => void handleSave(e)} className="space-y-6">
+          <form onSubmit={async (e) => { await handleSave(e); }} className="space-y-6">
             <FormStatus state={status} />
 
             <div className="bg-surface-subtle px-inset-nested py-inset-nested-sm">
@@ -295,7 +295,7 @@ export function QueueEditView({ id }: { id: number }) {
               <StatusSelect
                 value={item.status}
                 options={QUEUE_STATUS_OPTIONS}
-                onChange={(next) => void handleStatusChange(next)}
+                onChange={async (next) => { await handleStatusChange(next); }}
                 aria-label="切换动态审核状态"
                 disabled={saving}
                 pending={statusSaving}

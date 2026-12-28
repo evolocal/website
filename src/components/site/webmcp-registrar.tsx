@@ -379,8 +379,10 @@ export function registerWebMcpTools(signal: AbortSignal): number {
 export function WebMcpRegistrar() {
   useEffect(() => {
     const controller = new AbortController();
-    registerWebMcpTools(controller.signal);
-    return () => controller.abort();
+    const registeredCount = registerWebMcpTools(controller.signal);
+    return () => {
+      if (registeredCount > 0) controller.abort();
+    };
   }, []);
 
   return null;

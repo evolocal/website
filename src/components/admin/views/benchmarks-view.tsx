@@ -221,7 +221,7 @@ export function BenchmarkCard({
           <StatusSelect
             value={item.trust_level}
             options={TRUST_OPTIONS}
-            onChange={(next) => void handleTrustChange(next)}
+            onChange={async (next) => { await handleTrustChange(next); }}
             aria-label={`设置 @${item.github_login} 的信任等级`}
             disabled={busy}
             pending={trustSaving}
@@ -246,7 +246,7 @@ export function BenchmarkCard({
               variant="solid"
               size="sm"
               disabled={busy}
-              onClick={() => void run(() => approveBenchmark(item.id))}
+              onClick={async () => { await run(() => approveBenchmark(item.id)); }}
             >
               通过并公开
             </Button>

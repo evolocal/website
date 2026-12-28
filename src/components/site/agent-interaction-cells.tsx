@@ -70,17 +70,22 @@ function formatDecayPct(pct: number): string {
   return rounded > 0 ? `+${rounded.toFixed(1)}%` : `${rounded.toFixed(1)}%`;
 }
 
+interface AgentIdentityBadgesLayout {
+  locale?: Locale;
+  className?: string;
+}
+
+interface AgentIdentityBadgesProps extends AgentIdentityBadgesLayout {
+  agentId: string | null | undefined;
+  protocolMode?: AgentProtocolMode | null;
+}
+
 export function AgentIdentityBadges({
   agentId,
   protocolMode,
   locale = DEFAULT_LOCALE,
   className,
-}: {
-  agentId: string | null | undefined;
-  protocolMode?: AgentProtocolMode | null;
-  locale?: Locale;
-  className?: string;
-}) {
+}: AgentIdentityBadgesProps) {
   const label = agentId ? formatAgentName(agentId) : "";
   if (!label) return null;
   const t = getBenchmarksAgentInteractionMessages(locale).cells;
@@ -299,17 +304,22 @@ export function AgentLongCtxDecodeCell({
   );
 }
 
+interface AgentInlineSummaryLayout {
+  locale?: Locale;
+  className?: string;
+}
+
+interface AgentInlineSummaryProps extends AgentInlineSummaryLayout {
+  agentId?: string | null;
+  metrics: AgentMetricsRecord | null | undefined;
+}
+
 export function AgentInlineSummary({
   agentId,
   metrics,
   locale = DEFAULT_LOCALE,
   className,
-}: {
-  agentId?: string | null;
-  metrics: AgentMetricsRecord | null | undefined;
-  locale?: Locale;
-  className?: string;
-}) {
+}: AgentInlineSummaryProps) {
   const rawAgentId = agentId ?? metrics?.agent_id ?? null;
   const effectiveAgentId = rawAgentId?.trim() || null;
   if (!effectiveAgentId && !metrics) return null;
@@ -390,6 +400,21 @@ function AgentMobileToolStability({
   );
 }
 
+interface AgentMobileGridLayout {
+  locale?: Locale;
+  className?: string;
+}
+
+interface AgentMobileGridDisplayProps {
+  showEmpty?: boolean;
+  memoryLabel?: string;
+  memoryNode?: ReactNode;
+}
+
+interface AgentMobileGridProps extends AgentMobileGridLayout, AgentMobileGridDisplayProps {
+  row: BenchmarkRow;
+}
+
 export function AgentMobileGrid({
   row,
   showEmpty = false,
@@ -397,14 +422,7 @@ export function AgentMobileGrid({
   memoryNode,
   locale = DEFAULT_LOCALE,
   className,
-}: {
-  row: BenchmarkRow;
-  showEmpty?: boolean;
-  memoryLabel?: string;
-  memoryNode?: ReactNode;
-  locale?: Locale;
-  className?: string;
-}) {
+}: AgentMobileGridProps) {
   if (!showEmpty && !row.agentMetrics) return null;
   const labels = getBenchmarksAgentInteractionMessages(locale).mobileLabels;
   const items: Array<{ key: string; label: string; node: ReactNode }> = [

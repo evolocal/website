@@ -22,7 +22,7 @@ describe("CommunityToolSpotlight (InferYard)", () => {
       (item) => item.category === "resources" && item.slug === COMMUNITY_SPOTLIGHT_SLUG,
     );
 
-    expect(inferyard).toBeDefined();
+    expect(inferyard?.slug).toBe(COMMUNITY_SPOTLIGHT_SLUG);
     expect(inferyard?.featured).toBe(true);
     expect(inferyard?.isOpenSource).toBe(true);
     expect(inferyard?.license).toBe("MIT");

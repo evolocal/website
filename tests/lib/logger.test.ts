@@ -128,7 +128,7 @@ describe("structured logger", () => {
 
     expect(serialized.name).toBe("Error");
     expect(serialized.message).toBe("upstream failed with Bearer [REDACTED]");
-    expect(serialized.stack).toBeDefined();
+    expect(serialized.stack).toEqual(expect.any(String));
     expect(serialized.stack!.split("\n").length).toBeLessThanOrEqual(8);
     expect(serialized.cause).toMatchObject({
       name: "Error",

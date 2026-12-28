@@ -4,6 +4,10 @@ import { toSearchField } from "@/modules/search/tokenize";
 
 import type { ToolInput } from "./schemas";
 
+function valueOrNull<T>(value: T | null | undefined): T | null {
+  return value ?? null;
+}
+
 export function repoFullNameOf(repoUrl: string | null | undefined): string | null {
   const match = repoUrl ? /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/?$/.exec(repoUrl) : null;
   return match?.[1] && match?.[2] ? `${match[1]}/${match[2]}` : null;
@@ -25,14 +29,14 @@ export function toolContentValues(input: ToolInput & { verifiedAt?: Date | null 
     isOpenSource: input.isOpenSource,
     pricing: input.pricing,
     hardware: input.hardware,
-    hardwareNote: input.hardwareNote ?? null,
+    hardwareNote: valueOrNull(input.hardwareNote),
     websiteUrl: input.websiteUrl,
-    repoUrl: input.repoUrl ?? null,
+    repoUrl: valueOrNull(input.repoUrl),
     repoFullName: repoFullNameOf(input.repoUrl),
-    docsUrl: input.docsUrl ?? null,
+    docsUrl: valueOrNull(input.docsUrl),
     featured: input.featured,
     published: input.published,
-    verifiedAt: input.verifiedAt ?? null,
+    verifiedAt: valueOrNull(input.verifiedAt),
     searchTitle: toSearchField(input.name, overlay?.name, input.tagline, overlay?.tagline),
     searchBody: toSearchField(
       input.summary,

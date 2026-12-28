@@ -13,25 +13,28 @@ function git(cwd: string, args: string[]): string {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
 }
 
+function runGit(cwd: string, args: string[]): void {
+  execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+}
+
 function initGitRepo(repoDir: string, lockfileContent: string): void {
   fs.mkdirSync(path.join(repoDir, "src"), { recursive: true });
   fs.writeFileSync(path.join(repoDir, "package.json"), JSON.stringify({ name: "fixture-app", private: true }), "utf8");
   fs.writeFileSync(path.join(repoDir, "package-lock.json"), lockfileContent, "utf8");
   fs.writeFileSync(path.join(repoDir, "src/index.txt"), "committed-v1\n", "utf8");
 
-  git(repoDir, ["init", "-q"]);
-  git(repoDir, ["config", "user.name", "Probe Test"]);
-  git(repoDir, ["config", "user.email", "probe@example.com"]);
-  git(repoDir, ["add", "."]);
-  git(repoDir, ["commit", "-q", "-m", "init"]);
+  runGit(repoDir, ["init", "-q"]);
+  runGit(repoDir, ["config", "user.name", "Probe Test"]);
+  runGit(repoDir, ["config", "user.email", "probe@example.com"]);
+  runGit(repoDir, ["add", "."]);
+  runGit(repoDir, ["commit", "-q", "-m", "init"]);
 }
 
-function createFakeDepsRepo(dir: string, lockfileContent: string, markerPkg: string): string {
+function createFakeDepsRepo(dir: string, lockfileContent: string, markerPkg: string): void {
   const nmDir = path.join(dir, "node_modules");
   fs.mkdirSync(path.join(nmDir, markerPkg), { recursive: true });
   fs.writeFileSync(path.join(dir, "package-lock.json"), lockfileContent, "utf8");
   fs.writeFileSync(path.join(nmDir, markerPkg, "index.js"), `export const marker = "${markerPkg}";\n`, "utf8");
-  return nmDir;
 }
 
 function runProbe(args: string[]) {
@@ -53,7 +56,8 @@ describe("scripts/review-probe.mjs", () => {
 
       initGitRepo(targetRepo, MATCHING_LOCKFILE);
       createFakeDepsRepo(staleSibling, STALE_LOCKFILE, "stale-pkg");
-      const matchingNm = createFakeDepsRepo(matchingSibling, MATCHING_LOCKFILE, "matched-pkg");
+      createFakeDepsRepo(matchingSibling, MATCHING_LOCKFILE, "matched-pkg");
+      const matchingNm = path.join(matchingSibling, "node_modules");
 
       fs.writeFileSync(
         probeScript,
@@ -117,7 +121,8 @@ describe("scripts/review-probe.mjs", () => {
       const failingProbe = path.join(tempRoot, "failing-probe.mjs");
 
       initGitRepo(targetRepo, MATCHING_LOCKFILE);
-      const depsNm = createFakeDepsRepo(depsRepo, MATCHING_LOCKFILE, "matched-pkg");
+      createFakeDepsRepo(depsRepo, MATCHING_LOCKFILE, "matched-pkg");
+      const depsNm = path.join(depsRepo, "node_modules");
       fs.writeFileSync(path.join(targetRepo, "src/wip.txt"), "uncommitted-draft\n", "utf8");
       const beforeStatus = git(targetRepo, ["status", "--porcelain=v1", "--untracked-files=all"]);
 
@@ -243,8 +248,8 @@ describe("scripts/review-probe.mjs", () => {
       expect(dirtyRes.stderr).toContain("Repository symlink is not allowed");
       expect(fs.readFileSync(externalMarker, "utf8")).toBe("clean\n");
 
-      git(targetRepo, ["add", "escape-link"]);
-      git(targetRepo, ["commit", "-m", "add symlink"]);
+      runGit(targetRepo, ["add", "escape-link"]);
+      runGit(targetRepo, ["commit", "-m", "add symlink"]);
       const committedRes = runProbe([
         "--repo",
         targetRepo,

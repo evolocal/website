@@ -23,20 +23,40 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   }
 }
 
-export interface ScrollAreaProps {
+interface ScrollAreaLayoutProps {
   axis?: "y" | "x" | "both";
   variant?: "default" | "menu";
   stickyHorizontal?: boolean;
+}
+
+interface ScrollAreaChromeProps {
   insetRail?: boolean;
   surface?: "paper" | "canvas";
   overscrollContain?: boolean;
+}
+
+interface ScrollAreaEdgeProps {
   padEdge?: boolean;
   fill?: boolean;
   className?: string;
+}
+
+interface ScrollAreaViewportProps {
   viewportClassName?: string;
   viewportStyle?: CSSProperties;
   viewportRef?: Ref<HTMLDivElement>;
+}
+
+interface ScrollAreaViewportPassthroughProps {
   viewportProps?: Omit<ComponentPropsWithoutRef<"div">, "className" | "style" | "children">;
+}
+
+export interface ScrollAreaProps
+  extends ScrollAreaLayoutProps,
+    ScrollAreaChromeProps,
+    ScrollAreaEdgeProps,
+    ScrollAreaViewportProps,
+    ScrollAreaViewportPassthroughProps {
   children: ReactNode;
 }
 

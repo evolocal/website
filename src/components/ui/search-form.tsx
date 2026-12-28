@@ -60,17 +60,29 @@ export function reconcileSearchDraft(state: SearchDraftState, nextDefault: strin
   };
 }
 
-export interface SearchFormProps {
-  action: string;
+interface SearchFormInputProps {
   defaultValue?: string;
   placeholder?: string;
+  hiddenParams?: Record<string, string>;
+}
+
+interface SearchFormLayoutProps {
   size?: "md" | "lg";
   className?: string;
-  hiddenParams?: Record<string, string>;
+  locale?: Locale;
+}
+
+interface SearchFormQueryProps {
   onSubmitQuery?: (query: string) => void;
   debounceMs?: number;
   onDebouncedQuery?: (query: string) => void;
-  locale?: Locale;
+}
+
+export interface SearchFormProps
+  extends SearchFormInputProps,
+    SearchFormLayoutProps,
+    SearchFormQueryProps {
+  action: string;
 }
 
 export function SearchForm({

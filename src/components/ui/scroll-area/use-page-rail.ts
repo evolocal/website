@@ -153,7 +153,7 @@ export function usePageRailController({
         return true;
       },
 
-      write(_now, dtSeconds) {
+      write(_, dtSeconds) {
         let keepTicking = false;
         const prevOverflow = rail.dataset.overflow === "true";
         rail.dataset.overflow = hasOverflow ? "true" : "false";

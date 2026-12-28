@@ -559,14 +559,14 @@ describe("WEB-63-04: summarize_null_tab_counts_and_aggregate_sample_summing", ()
         const footprints = all.map((r) => memoryFootprint(r)).filter((v): v is number => v !== null && v > 0);
         const latencies = all.map((r) => r.latencyP50Ms).filter((v): v is number => v !== null);
 
-        expect(summary.bestPass?.rate ?? null).toBe(passRates.length > 0 ? Math.max(...passRates) : null);
-        expect(summary.bestSpeed?.tps ?? null).toBe(speeds.length > 0 ? Math.max(...speeds) : null);
-        expect(summary.lowestMemory?.bytes ?? null).toBe(footprints.length > 0 ? Math.min(...footprints) : null);
-        expect(summary.bestLatency?.ms ?? null).toBe(latencies.length > 0 ? Math.min(...latencies) : null);
+        expect(summary.bestPass?.rate).toBe(passRates.length > 0 ? Math.max(...passRates) : undefined);
+        expect(summary.bestSpeed?.tps).toBe(speeds.length > 0 ? Math.max(...speeds) : undefined);
+        expect(summary.lowestMemory?.bytes).toBe(footprints.length > 0 ? Math.min(...footprints) : undefined);
+        expect(summary.bestLatency?.ms).toBe(latencies.length > 0 ? Math.min(...latencies) : undefined);
 
         for (const osKey of OS_OPS_KEYS) {
           const osRates = all.map((r) => osOpsPassRate(r.categoryScores, osKey)).filter((v): v is number => v !== null);
-          expect(summary.bestOsPass[osKey]?.rate ?? null).toBe(osRates.length > 0 ? Math.max(...osRates) : null);
+          expect(summary.bestOsPass[osKey]?.rate).toBe(osRates.length > 0 ? Math.max(...osRates) : undefined);
         }
 
         const tunedRows = all.filter((r) => Boolean(r.launchConfig?.tuning));
@@ -585,7 +585,7 @@ describe("WEB-63-04: summarize_null_tab_counts_and_aggregate_sample_summing", ()
             : anyGains.length > 0
               ? Math.max(...anyGains)
               : null;
-        expect(summary.bestTunedGain?.gainPct ?? null).toBe(expectedBestGain);
+        expect(summary.bestTunedGain?.gainPct).toBe(expectedBestGain ?? undefined);
       }),
     );
   });

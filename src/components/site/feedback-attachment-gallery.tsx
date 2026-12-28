@@ -20,6 +20,18 @@ function formatAttachmentMeta(item: FeedbackAttachment): string {
   return dims ? `${dims} · ${size}` : size;
 }
 
+interface FeedbackAttachmentGalleryStateProps {
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}
+
+interface FeedbackAttachmentGalleryProps extends FeedbackAttachmentGalleryStateProps {
+  attachments: FeedbackAttachment[];
+  urls: Record<string, string>;
+  locale?: Locale;
+}
+
 export function FeedbackAttachmentGallery({
   attachments,
   urls,
@@ -27,14 +39,7 @@ export function FeedbackAttachmentGallery({
   error = null,
   locale = DEFAULT_LOCALE,
   onRetry,
-}: {
-  attachments: FeedbackAttachment[];
-  urls: Record<string, string>;
-  loading?: boolean;
-  error?: string | null;
-  locale?: Locale;
-  onRetry?: () => void;
-}) {
+}: FeedbackAttachmentGalleryProps) {
   const t = getCommunityFeedbackMessages(locale).attachments;
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [brokenUrlByPath, setBrokenUrlByPath] = useState<Record<string, string>>({});

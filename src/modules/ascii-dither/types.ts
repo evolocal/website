@@ -1,6 +1,8 @@
 export type FilterMode = "ascii" | "dither";
 
-export type PaletteId = "original" | "meadow" | "blue" | "amber" | "lavender" | "mono";
+type NeutralPaletteId = "original" | "mono";
+type ChromaticPaletteId = "meadow" | "blue" | "amber" | "lavender";
+export type PaletteId = NeutralPaletteId | ChromaticPaletteId;
 
 export type InkTone = "shadows" | "highlights";
 

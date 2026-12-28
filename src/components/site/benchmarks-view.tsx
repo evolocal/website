@@ -63,13 +63,18 @@ import type {
   OfficialBenchmarkEntry,
 } from "@/modules/community/official-catalog";
 
-interface BenchmarksViewProps {
+interface BenchmarksViewCatalogProps {
   officialBenchmarks?: OfficialBenchmarkEntry[];
   artifactMeta?: Record<string, CatalogArtifactMeta>;
   officialCatalogSha256?: string | null;
+}
+
+interface BenchmarksViewPresentationProps {
   securityPolicy?: ModelSecurityPolicy | null;
   locale?: Locale;
 }
+
+type BenchmarksViewProps = BenchmarksViewCatalogProps & BenchmarksViewPresentationProps;
 
 function partitionBlockedRows(
   rows: readonly BenchmarkRow[],

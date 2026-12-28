@@ -11,14 +11,19 @@ export interface ArtifactAuthorDisplay {
   secondary: string;
 }
 
-export interface ArtifactSearchMeta {
+interface ArtifactSearchModelMeta {
   title?: string;
   quantization?: string;
   model_publisher?: string;
+}
+
+interface ArtifactSearchPublisherMeta {
   artifact_publisher?: string;
   base_model?: string;
   sources?: readonly ModelHostLink[];
 }
+
+export type ArtifactSearchMeta = ArtifactSearchModelMeta & ArtifactSearchPublisherMeta;
 
 interface RawRepoSource {
   repo?: unknown;

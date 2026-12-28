@@ -230,7 +230,7 @@ describe("WEB-19-01: official_catalog_meta_independent_of_evidence", () => {
           for (const art of model.artifacts) {
             const trimmedId = art.id.trim();
             const entry = meta1[trimmedId];
-            expect(entry).toBeDefined();
+            expect(entry).toMatchObject({ title: rawTitle || trimmedId });
             expect(entry!.title.trim().length).toBeGreaterThan(0);
             expect(entry!.title).toBe(rawTitle || trimmedId);
             expect(entry!.quantization).toBe(art.quantization.trim());

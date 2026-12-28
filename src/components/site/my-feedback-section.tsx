@@ -234,7 +234,7 @@ function FeedbackTicketRow({
           {item.status !== "closed" && confirmClose && (
             <div className="flex flex-wrap items-center gap-rel-tight bg-surface-subtle px-inset-nested-sm py-inset-control-y">
               <span className="text-xs text-ink-2">{t.closeConfirmPrompt}</span>
-              <Button variant="solid" size="sm" disabled={closing} onClick={() => void handleClose()}>
+              <Button variant="solid" size="sm" disabled={closing} onClick={async () => { await handleClose(); }}>
                 {closing ? t.processing : t.confirmClose}
               </Button>
               <Button variant="ghost" size="sm" disabled={closing} onClick={() => setConfirmClose(false)}>

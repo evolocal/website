@@ -52,7 +52,7 @@ function AuthCallbackInner() {
       }
     };
 
-    void finish();
+    finish().catch(() => undefined);
     return () => {
       cancelled = true;
     };

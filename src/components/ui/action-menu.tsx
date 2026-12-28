@@ -9,14 +9,19 @@ import { useLocale } from "@/lib/i18n/context";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-interface ActionMenuItemBase {
+interface ActionMenuItemIdentity {
   id?: string;
   label: string;
   icon?: ReactNode;
+}
+
+interface ActionMenuItemState {
   tone?: "default" | "danger";
   disabled?: boolean;
   dividerBefore?: boolean;
 }
+
+type ActionMenuItemBase = ActionMenuItemIdentity & ActionMenuItemState;
 
 export interface ActionMenuButtonItem extends ActionMenuItemBase {
   onClick: () => void | Promise<void>;
@@ -34,16 +39,28 @@ export interface ActionMenuLinkItem extends ActionMenuItemBase {
 
 export type ActionMenuItem = ActionMenuButtonItem | ActionMenuLinkItem;
 
-export interface ActionMenuProps {
-  items: readonly ActionMenuItem[];
+interface ActionMenuTriggerLabelProps {
   label?: string;
   triggerIcon?: ReactNode;
+}
+
+interface ActionMenuTriggerStyleProps {
   triggerVariant?: "ghost" | "outline";
   triggerSize?: "sm" | "md";
   align?: "start" | "end";
+}
+
+interface ActionMenuSurfaceProps {
   disabled?: boolean;
   className?: string;
   menuClassName?: string;
+}
+
+export interface ActionMenuProps
+  extends ActionMenuTriggerLabelProps,
+    ActionMenuTriggerStyleProps,
+    ActionMenuSurfaceProps {
+  items: readonly ActionMenuItem[];
 }
 
 function isExternalHref(href: string, explicit?: boolean): boolean {

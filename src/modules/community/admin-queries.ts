@@ -10,7 +10,32 @@ import type {
   UserTrustLevel,
 } from "@/modules/community/contracts";
 
-export interface AdminBenchmarkRow {
+interface AdminBenchmarkSpeedScore {
+  speedTps: number | null;
+  passRate: number | null;
+}
+
+interface AdminBenchmarkPassCounts {
+  passed: number | null;
+  total: number | null;
+}
+
+interface AdminBenchmarkReviewState {
+  rejectReason: string | null;
+  reviewedAt: Date | null;
+}
+
+interface AdminBenchmarkAgentExtras {
+  categoryScores: CategoryScoresRecord | null;
+  agentId: string | null;
+  agentMetrics: AgentMetricsRecord | null;
+}
+
+export interface AdminBenchmarkRow
+  extends AdminBenchmarkSpeedScore,
+    AdminBenchmarkPassCounts,
+    AdminBenchmarkReviewState,
+    AdminBenchmarkAgentExtras {
   id: number;
   userId: string;
   githubLogin: string;
@@ -24,21 +49,12 @@ export interface AdminBenchmarkRow {
   scorerVersion: string;
   reasoningMode: string;
   speedMetric: string;
-  speedTps: number | null;
-  passed: number | null;
-  total: number | null;
-  passRate: number | null;
   hardwareLabel: string;
   hardwareClass: string;
   visibility: string;
   note: string;
   status: SubmissionStatus;
-  rejectReason: string | null;
-  reviewedAt: Date | null;
   createdAt: Date;
-  categoryScores: CategoryScoresRecord | null;
-  agentId: string | null;
-  agentMetrics: AgentMetricsRecord | null;
 }
 
 export async function getBenchmarkStatusCounts(): Promise<Record<SubmissionStatus, number>> {

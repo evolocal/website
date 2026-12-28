@@ -14,11 +14,14 @@ import { scoreEntry } from "./score";
 import { findRecentTitleKeys, refreshStars } from "./store";
 import type { AdapterContext, IngestSummary, RawEntry, SourceRow } from "./types";
 
-export interface IngestOptions {
-  trigger: "manual" | "cron";
+interface IngestRuntimeOptions {
   now?: Date;
   githubToken?: string | null;
   concurrency?: number;
+}
+
+export interface IngestOptions extends IngestRuntimeOptions {
+  trigger: "manual" | "cron";
   signal?: AbortSignal;
 }
 

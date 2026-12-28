@@ -57,7 +57,9 @@ export function RunsView() {
     };
   }, [reloadTick]);
 
-  const reload = () => setReloadTick((n) => n + 1);
+  const reload = () => {
+    setReloadTick((n) => n + 1);
+  };
 
   const handleTrigger = async (kind: "ingest" | "deploy") => {
     setBusy(kind);
@@ -111,10 +113,10 @@ export function RunsView() {
           note="展示最近 40 次内容抓取与 AI 初审运行结果"
           actions={
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void handleTrigger("ingest")}>
+              <Button variant="outline" size="sm" disabled={busy !== null} onClick={async () => { await handleTrigger("ingest"); }}>
                 {busy === "ingest" ? "触发中..." : "立即抓取"}
               </Button>
-              <Button variant="solid" size="sm" disabled={busy !== null} onClick={() => void handleTrigger("deploy")}>
+              <Button variant="solid" size="sm" disabled={busy !== null} onClick={async () => { await handleTrigger("deploy"); }}>
                 {busy === "deploy" ? "触发中..." : "发布到线上"}
               </Button>
             </div>
@@ -204,7 +206,7 @@ export function RunsView() {
           </p>
         </div>
 
-        <form onSubmit={(e) => void handleAddAdmin(e)} className="flex flex-wrap items-center gap-rel-tight">
+        <form onSubmit={async (e) => { await handleAddAdmin(e); }} className="flex flex-wrap items-center gap-rel-tight">
           <Input
             controlSize="sm"
             value={newLogin}
@@ -258,7 +260,7 @@ export function RunsView() {
                         variant="outline"
                         size="sm"
                         disabled={busy !== null || (isSelf && row.enabled)}
-                        onClick={() => void handleToggleAdmin(row)}
+                        onClick={async () => { await handleToggleAdmin(row); }}
                       >
                         {row.enabled ? "停用" : "启用"}
                       </Button>

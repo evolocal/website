@@ -28,6 +28,23 @@ import {
   type CategoryScoresRecord,
 } from "@/modules/community/os-ops";
 import { hasSecurityOverrideFlag } from "@/modules/community/model-security";
+import type {
+  BenchmarkModelMetadata,
+  BenchmarkPassCounts,
+  BenchmarkReviewState,
+  BenchmarkSpeedScore,
+  BenchmarkSubmissionAgentExtras,
+  BenchmarkSubmissionRecords,
+  BenchmarkSubmitterAttribution,
+  CommunityAggregateAgentExtras,
+  CommunityAggregateLatencyStats,
+  CommunityAggregateMedianStats,
+  CommunityAggregateTpsDistribution,
+  PublicBenchmarkSvgSubmission,
+  ReportLatencyMetrics,
+  ReportMemoryMetrics,
+  ReportThroughputMetrics,
+} from "@/modules/community/submission-record-parts";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
@@ -327,17 +344,20 @@ export interface PublicUserProfile {
   created_at: string;
 }
 
-export interface ReportMetrics {
-  peak_mem_bytes: number | null;
-  peak_gpu_mem_bytes: number | null;
-  decode_tps: number | null;
-  output_tps: number | null;
-  latency_p50_ms: number | null;
-  latency_p95_ms: number | null;
+export interface ReportMetrics
+  extends ReportMemoryMetrics,
+    ReportThroughputMetrics,
+    ReportLatencyMetrics {
   context_size: number | null;
 }
 
-export interface MyBenchmarkSubmission extends ReportMetrics {
+export interface MyBenchmarkSubmission
+  extends ReportMetrics,
+    BenchmarkSpeedScore,
+    BenchmarkPassCounts,
+    BenchmarkReviewState,
+    BenchmarkSubmissionRecords,
+    BenchmarkSubmissionAgentExtras {
   id: number;
   artifact_id: string;
   engine: string;
@@ -347,27 +367,23 @@ export interface MyBenchmarkSubmission extends ReportMetrics {
   scorer_version: string;
   reasoning_mode: ReasoningMode;
   speed_metric: SpeedMetric;
-  speed_tps: number | null;
-  passed: number | null;
-  total: number | null;
-  pass_rate: number | null;
   hardware_label: string;
   hardware_class: string;
   binding_confidence: BindingConfidence;
   visibility: SubmissionVisibility;
   note: string;
-  note_updated_at: string | null;
   status: SubmissionStatus;
-  reject_reason: string | null;
-  reviewed_at: string | null;
   created_at: string;
-  category_scores?: CategoryScoresRecord | null;
-  launch_config?: LaunchConfigRecord | null;
-  agent_id?: string | null;
-  agent_metrics?: AgentMetricsRecord | null;
 }
 
-export interface PublicBenchmarkSubmission extends ReportMetrics {
+export interface PublicBenchmarkSubmission
+  extends ReportMetrics,
+    BenchmarkSpeedScore,
+    BenchmarkPassCounts,
+    BenchmarkSubmitterAttribution,
+    BenchmarkModelMetadata,
+    BenchmarkSubmissionRecords,
+    BenchmarkSubmissionAgentExtras {
   id: number;
   artifact_id: string;
   engine: string;
@@ -377,27 +393,18 @@ export interface PublicBenchmarkSubmission extends ReportMetrics {
   scorer_version: string;
   reasoning_mode: ReasoningMode;
   speed_metric: SpeedMetric;
-  speed_tps: number | null;
-  passed: number | null;
-  total: number | null;
-  pass_rate: number | null;
   hardware_label: string;
   hardware_class: string;
   visibility: SubmissionVisibility;
-  submitter_login: string | null;
-  submitter_avatar_url: string | null;
   verified_at: string;
   created_at: string;
-  model_title?: string | null;
-  model_quantization?: string | null;
-  model_publisher?: string | null;
-  category_scores?: CategoryScoresRecord | null;
-  launch_config?: LaunchConfigRecord | null;
-  agent_id?: string | null;
-  agent_metrics?: AgentMetricsRecord | null;
 }
 
-export interface PublicCommunityAggregate {
+export interface PublicCommunityAggregate
+  extends CommunityAggregateTpsDistribution,
+    CommunityAggregateMedianStats,
+    CommunityAggregateLatencyStats,
+    CommunityAggregateAgentExtras {
   artifact_id: string;
   hardware_class: string;
   engine: string;
@@ -407,20 +414,9 @@ export interface PublicCommunityAggregate {
   scorer_version: string;
   reasoning_mode: ReasoningMode;
   speed_metric: SpeedMetric;
-  median_tps: number | null;
-  p25_tps: number | null;
-  p75_tps: number | null;
-  median_pass_rate: number | null;
   sample_count: number;
   contributor_count: number;
   updated_at: string;
-  median_peak_mem_bytes: number | null;
-  median_peak_gpu_mem_bytes: number | null;
-  median_latency_p50_ms: number | null;
-  median_category_pass_rates?: Record<string, number> | null;
-  recommended_launch_config?: LaunchConfigRecord | null;
-  agent_id?: string;
-  median_agent_metrics?: AgentMetricsRecord | null;
 }
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
@@ -463,7 +459,10 @@ export function getSubmissionVisibilityLabel(
     : SUBMISSION_VISIBILITY_LABEL_EN[visibility];
 }
 
-export interface PublicBenchmarkSvg {
+export interface PublicBenchmarkSvg
+  extends BenchmarkSubmitterAttribution,
+    BenchmarkModelMetadata,
+    PublicBenchmarkSvgSubmission {
   submission_id: number;
   case_id: string;
   svg: string;
@@ -473,14 +472,7 @@ export interface PublicBenchmarkSvg {
   bundle_version: string;
   reasoning_mode: ReasoningMode;
   speed_metric: SpeedMetric;
-  speed_tps: number | null;
   hardware_label: string;
   hardware_class: string;
-  submitter_login: string | null;
-  submitter_avatar_url: string | null;
   verified_at: string;
-  model_title?: string | null;
-  model_quantization?: string | null;
-  model_publisher?: string | null;
-  category_scores?: CategoryScoresRecord | null;
 }

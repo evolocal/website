@@ -99,7 +99,7 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
         if (table !== "feed_items") throw new Error(`unexpected table ${table}`);
         return {
           update: () => ({
-            in: (_col: string, ids: number[]) => ({
+            in: (_: string, ids: number[]) => ({
               select: async () => {
                 updatedIds = ids;
                 return { data: ids.map((id) => ({ id })), error: null };
@@ -320,15 +320,15 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
     for (const badMinScore of ["   ", false, true, [], [5], {}, "1e1", "0x10", "-1", "21", 1.5]) {
       const res = validateSourceInput({ ...VALID_SOURCE_DATA, minScore: badMinScore });
       expect(res.ok, `minScore=${JSON.stringify(badMinScore)}`).toBe(false);
-      if (!res.ok) expect(res.fieldErrors.minScore).toBeDefined();
+      if (!res.ok) expect(res.fieldErrors.minScore).toEqual(["最低分数阈值需为 0～20 的整数"]);
     }
 
     for (const badBool of ["false", "true", 0, 1, null]) {
       const srcRes = validateSourceInput({ ...VALID_SOURCE_DATA, autoApprove: badBool, enabled: badBool });
       expect(srcRes.ok).toBe(false);
       if (!srcRes.ok) {
-        expect(srcRes.fieldErrors.autoApprove).toBeDefined();
-        expect(srcRes.fieldErrors.enabled).toBeDefined();
+        expect(srcRes.fieldErrors.autoApprove).toEqual(["必须为布尔值"]);
+        expect(srcRes.fieldErrors.enabled).toEqual(["必须为布尔值"]);
       }
 
       const toolRes = validateToolInput({
@@ -339,9 +339,9 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
       });
       expect(toolRes.ok).toBe(false);
       if (!toolRes.ok) {
-        expect(toolRes.fieldErrors.isOpenSource).toBeDefined();
-        expect(toolRes.fieldErrors.featured).toBeDefined();
-        expect(toolRes.fieldErrors.published).toBeDefined();
+        expect(toolRes.fieldErrors.isOpenSource).toEqual(["必须为布尔值"]);
+        expect(toolRes.fieldErrors.featured).toEqual(["必须为布尔值"]);
+        expect(toolRes.fieldErrors.published).toEqual(["必须为布尔值"]);
       }
 
       const feedRes = validateFeedItemEdit({
@@ -350,13 +350,13 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
         isFeatured: badBool,
       });
       expect(feedRes.ok).toBe(false);
-      if (!feedRes.ok) expect(feedRes.fieldErrors.isFeatured).toBeDefined();
+      if (!feedRes.ok) expect(feedRes.fieldErrors.isFeatured).toEqual(["必须为布尔值"]);
     }
 
     for (const badPlatforms of [["macos", "typo-os"], ["macos", 123], ["macos", ""], []]) {
       const res = validateToolInput({ ...VALID_TOOL_DATA, platforms: badPlatforms });
       expect(res.ok, `platforms=${JSON.stringify(badPlatforms)}`).toBe(false);
-      if (!res.ok) expect(res.fieldErrors.platforms).toBeDefined();
+      if (!res.ok) expect(res.fieldErrors.platforms).toEqual([expect.stringMatching(/运行平台/)]);
     }
 
     expect(validateSourceInput({ ...VALID_SOURCE_DATA, minScore: "" })).toMatchObject({

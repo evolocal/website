@@ -31,14 +31,20 @@ export interface TagListItem {
   tone?: TagTone;
 }
 
-export interface TagListProps {
-  items: readonly (string | TagListItem)[];
+interface TagListDisplayProps {
   max?: number;
   tone?: TagTone;
   variant?: "subtle" | "plain";
+}
+
+interface TagListLayoutProps {
   separator?: ReactNode;
   className?: string;
   tagClassName?: string;
+}
+
+export interface TagListProps extends TagListDisplayProps, TagListLayoutProps {
+  items: readonly (string | TagListItem)[];
 }
 
 export function TagList({

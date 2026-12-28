@@ -31,14 +31,20 @@ export interface TriageCandidate {
   points?: number;
 }
 
-export interface TriageOptions {
-  config: LlmTriageConfig;
+interface TriageRuntimeOptions {
   githubToken?: string | null;
   now?: Date;
   concurrency?: number;
+}
+
+interface TriageEnrichmentOptions {
   enrichApprovedLimit?: number;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
+}
+
+export interface TriageOptions extends TriageRuntimeOptions, TriageEnrichmentOptions {
+  config: LlmTriageConfig;
 }
 
 export interface TriageSummary {

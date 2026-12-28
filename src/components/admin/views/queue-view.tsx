@@ -264,7 +264,7 @@ function QueueListView() {
               variant="solid"
               size="sm"
               disabled={busy || selected.size === 0}
-              onClick={() => void runMutation(() => approveAndDeployQueue([...selected]), true)}
+              onClick={async () => { await runMutation(() => approveAndDeployQueue([...selected]), true); }}
             >
               通过并发布到线上
             </Button>
@@ -278,14 +278,14 @@ function QueueListView() {
                 {
                   id: "bulk-approve",
                   label: "仅批量通过",
-                  onClick: () => void runMutation(() => setQueueStatus([...selected], "approved")),
+                  onClick: async () => { await runMutation(() => setQueueStatus([...selected], "approved")); },
                 },
                 {
                   id: "bulk-reject",
                   label: "批量拒绝",
                   tone: "danger",
                   dividerBefore: true,
-                  onClick: () => void runMutation(() => setQueueStatus([...selected], "rejected")),
+                  onClick: async () => { await runMutation(() => setQueueStatus([...selected], "rejected")); },
                 },
               ]}
             />
@@ -359,7 +359,7 @@ function QueueListView() {
                         variant="outline"
                         size="sm"
                         disabled={busy}
-                        onClick={() => void runMutation(() => setQueueStatus([item.id], "approved"))}
+                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "approved")); }}
                       >
                         通过
                       </Button>
@@ -367,7 +367,7 @@ function QueueListView() {
                         variant="ghost"
                         size="sm"
                         disabled={busy}
-                        onClick={() => void runMutation(() => setQueueStatus([item.id], "rejected"))}
+                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "rejected")); }}
                       >
                         拒绝
                       </Button>
@@ -379,7 +379,7 @@ function QueueListView() {
                         variant="outline"
                         size="sm"
                         disabled={busy}
-                        onClick={() => void runMutation(() => setQueueStatus([item.id], "archived"))}
+                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "archived")); }}
                       >
                         归档
                       </Button>
@@ -387,7 +387,7 @@ function QueueListView() {
                         variant="danger"
                         size="sm"
                         disabled={busy}
-                        onClick={() => void runMutation(() => setQueueStatus([item.id], "rejected"))}
+                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "rejected")); }}
                       >
                         拒绝
                       </Button>
@@ -398,7 +398,7 @@ function QueueListView() {
                       variant="outline"
                       size="sm"
                       disabled={busy}
-                      onClick={() => void runMutation(() => setQueueStatus([item.id], "pending"))}
+                      onClick={async () => { await runMutation(() => setQueueStatus([item.id], "pending")); }}
                     >
                       恢复待审
                     </Button>

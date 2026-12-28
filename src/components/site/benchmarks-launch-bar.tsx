@@ -79,13 +79,13 @@ export function BenchmarkQuickLaunchActions({
   });
   const deepLink = buildInferYardDeepLink({
     artifactId: row.artifactId,
-    modelTitle: row.meta?.title ?? null,
+    modelTitle: row.meta?.title,
     engine: row.engine,
     contextSize: row.contextSize,
     launchConfig: row.launchConfig,
-    modelPublisher: row.meta?.model_publisher ?? null,
-    artifactPublisher: row.meta?.artifact_publisher ?? null,
-    sources: row.meta?.sources ?? null,
+    modelPublisher: row.meta?.model_publisher,
+    artifactPublisher: row.meta?.artifact_publisher,
+    sources: row.meta?.sources,
     securityAdvisory: blockedAdvisory,
     securityPolicy,
   });
@@ -192,13 +192,13 @@ export function BenchmarkLaunchBar({
   });
   const deepLink = buildInferYardDeepLink({
     artifactId: row.artifactId,
-    modelTitle: row.meta?.title ?? null,
+    modelTitle: row.meta?.title,
     engine: row.engine,
     contextSize: row.contextSize,
     launchConfig: cfg,
-    modelPublisher: row.meta?.model_publisher ?? null,
-    artifactPublisher: row.meta?.artifact_publisher ?? null,
-    sources: row.meta?.sources ?? null,
+    modelPublisher: row.meta?.model_publisher,
+    artifactPublisher: row.meta?.artifact_publisher,
+    sources: row.meta?.sources,
     securityAdvisory: blockedAdvisory,
     securityPolicy,
   });

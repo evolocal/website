@@ -40,15 +40,18 @@ export interface StaticBlogRecord {
   searchBody: string;
 }
 
-export interface StaticFeedRecord {
+interface StaticFeedLocalization {
+  titleZh: string | null;
+  summaryZh: string | null;
+  author: string | null;
+}
+
+export interface StaticFeedRecord extends StaticFeedLocalization {
   id: number;
   sourceId: number;
   url: string;
   title: string;
-  titleZh: string | null;
   excerpt: string;
-  summaryZh: string | null;
-  author: string | null;
   publishedAt: string | null;
   itemType: FeedItemType;
   score: number;

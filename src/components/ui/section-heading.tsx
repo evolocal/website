@@ -2,6 +2,21 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+interface SectionHeadingLayoutProps {
+  note?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}
+
+interface SectionHeadingTagProps {
+  as?: "h1" | "h2";
+  compact?: boolean;
+}
+
+interface SectionHeadingProps extends SectionHeadingLayoutProps, SectionHeadingTagProps {
+  title: ReactNode;
+}
+
 export function SectionHeading({
   title,
   note,
@@ -9,14 +24,7 @@ export function SectionHeading({
   as: Heading = "h2",
   compact = false,
   className,
-}: {
-  title: ReactNode;
-  note?: ReactNode;
-  actions?: ReactNode;
-  as?: "h1" | "h2";
-  compact?: boolean;
-  className?: string;
-}) {
+}: SectionHeadingProps) {
   return (
     <div
       className={cn(

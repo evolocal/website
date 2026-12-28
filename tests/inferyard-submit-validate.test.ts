@@ -8,6 +8,7 @@ import {
   isAcceptableSvg as isAcceptableSvgEdge,
   parseCommunitySubmission,
 } from "../supabase/functions/inferyard-submit/validate";
+import { expectBothAccept, parseBothAccept } from "./helpers/submission-parity";
 
 const basePayload = {
   schema_version: "community-submission.v1" as const,
@@ -28,13 +29,6 @@ const basePayload = {
   hardware_label: "Apple M4 Max 64GB",
   hardware_class: "apple-m4-max-64g",
 };
-
-function expectBothAccept(payload: Record<string, unknown>) {
-  const edgeOut = parseCommunitySubmission(payload);
-  const zodOut = communitySubmissionInputSchema.parse(payload);
-  expect(edgeOut).toEqual(zodOut);
-  return edgeOut;
-}
 
 function expectBothReject(payload: Record<string, unknown>, edgeError?: string) {
   expect(communitySubmissionInputSchema.safeParse(payload).success).toBe(false);
@@ -201,7 +195,7 @@ describe("inferyard-submit cross-field & normalization validation parity", () =>
   });
 
   it("normalizes valid engine, backend, and hardware_class values without rejecting real clients", () => {
-    const normalized = expectBothAccept({
+    const normalized = parseBothAccept({
       ...basePayload,
       engine: " Llama-CPP ",
       backend: " Metal,  CPU ",
@@ -319,7 +313,7 @@ describe("isAcceptableSvg hardening parity", () => {
 
 describe("launch_config env, request_params, and tuning validation parity", () => {
   it("accepts valid Strata auto-tuned launch_config identically across Edge and Zod", () => {
-    const out = expectBothAccept({
+    const out = parseBothAccept({
       ...basePayload,
       engine: "strata",
       launch_config: {
@@ -399,7 +393,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
     });
 
     expect(
-      expectBothAccept({
+      parseBothAccept({
         ...basePayload,
         launch_config: { env: {}, request_params: {} },
       }).launch_config,
@@ -447,7 +441,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       env: { SPLASH_LOG_LEVEL: "info" },
       request_params: { temperature: 0.2, top_p: 0.9 },
     };
-    const out = expectBothAccept({
+    const out = parseBothAccept({
       ...basePayload,
       artifact_id: "qwen4-35b-a3b-ud-q4-k-m",
       engine: "splash",
@@ -465,7 +459,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       context_size: 16384,
     };
     expect(
-      expectBothAccept({ ...basePayload, engine: "splash", backend: "metal", launch_config: fallbackCfg })
+      parseBothAccept({ ...basePayload, engine: "splash", backend: "metal", launch_config: fallbackCfg })
         .launch_config,
     ).toEqual(fallbackCfg);
 
@@ -481,7 +475,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
     };
     expect(
-      expectBothAccept({
+      parseBothAccept({
         ...basePayload,
         engine: "splash",
         backend: "metal",
@@ -540,7 +534,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
     };
     expect(
-      expectBothAccept({
+      parseBothAccept({
         ...basePayload,
         artifact_id: "qwen3-8b-q4-k-m",
         engine: "llama-cpp",
@@ -562,7 +556,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
     };
     expect(
-      expectBothAccept({
+      parseBothAccept({
         ...basePayload,
         artifact_id: "qwen3-14b-mlx-4bit",
         engine: "mlx-lm",
@@ -591,7 +585,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       },
     };
     expect(
-      expectBothAccept({
+      parseBothAccept({
         ...basePayload,
         artifact_id: "qwen3-32b-awq",
         engine: "vllm",
