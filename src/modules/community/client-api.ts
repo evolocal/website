@@ -84,9 +84,7 @@ export async function ensureAndFetchMyProfile(
   const client = requireClient(locale);
   const rpcRes = await client.rpc("ensure_my_profile");
   if (!rpcRes.error) {
-    if (rpcRes.data) {
-      return rpcRes.data;
-    }
+    if (rpcRes.data) return rpcRes.data;
   } else if (!isMissingRpcError(rpcRes.error, rpcRes.status)) {
     throw new Error(rpcRes.error.message || "Failed to load profile");
   }
