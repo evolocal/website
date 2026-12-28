@@ -295,10 +295,9 @@ export function BenchmarkCard({
 export function BenchmarksView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawStatus = searchParams.get("status") ?? "pending";
-  const status: SubmissionStatus = SUBMISSION_STATUSES.includes(rawStatus as SubmissionStatus)
-    ? (rawStatus as SubmissionStatus)
-    : "pending";
+  const rawStatus = searchParams.get("status");
+  const status: SubmissionStatus =
+    SUBMISSION_STATUSES.find((item) => item === rawStatus) ?? "pending";
 
   const [counts, setCounts] = useState<Record<SubmissionStatus, number>>({
     pending: 0,

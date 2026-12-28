@@ -23,14 +23,6 @@ interface QueryResult<T = unknown> {
   error: { message: string } | null;
 }
 
-interface FeedbackTableChain {
-  select(columns: string): FeedbackTableChain;
-  update(patch: Record<string, unknown>): FeedbackTableChain;
-  delete(): FeedbackTableChain;
-  eq(column: string, value: unknown): FeedbackTableChain;
-  maybeSingle(): PromiseLike<QueryResult<unknown>>;
-}
-
 export interface FeedbackStorageClient {
   from(bucket: string): {
     upload(
@@ -63,6 +55,27 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 const isValidHttpStatus = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 200 && v <= 599;
+
+async function runQuerySteps(
+  initial: unknown,
+  steps: ReadonlyArray<readonly [string, ...unknown[]]>,
+): Promise<QueryResult<unknown>> {
+  let current = initial;
+  for (const [method, ...args] of steps) {
+    if (!isPlainObject(current) || typeof current[method] !== "function") {
+      throw new Error(`Query target missing method ${method}`);
+    }
+    current = Reflect.apply(current[method], current, args);
+  }
+  const resolved: unknown = await Promise.resolve(current);
+  if (!isPlainObject(resolved)) return { data: null, error: null };
+  const rawErr = resolved.error;
+  const error =
+    rawErr === null || rawErr === undefined
+      ? null
+      : { message: isPlainObject(rawErr) && typeof rawErr.message === "string" ? rawErr.message : String(rawErr) };
+  return { data: "data" in resolved ? resolved.data : null, error };
+}
 
 function parsePositiveInt(value: unknown): number | null {
   if (typeof value === "number") return Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -324,12 +337,12 @@ async function handlePostFeedback(
         });
       }
 
-      const updateChain = (adminClient.from("feedback_tickets") as FeedbackTableChain)
-        .update({ attachments: storedAttachments })
-        .eq("id", ticketId)
-        .eq("user_id", userId)
-        .select("id");
-      const updateRes = await (updateChain as unknown as PromiseLike<QueryResult<unknown[]>>);
+      const updateRes = await runQuerySteps(adminClient.from("feedback_tickets"), [
+        ["update", { attachments: storedAttachments }],
+        ["eq", "id", ticketId],
+        ["eq", "user_id", userId],
+        ["select", "id"],
+      ]);
       if (updateRes.error || !Array.isArray(updateRes.data) || updateRes.data.length === 0) {
         throw new Error(updateRes.error?.message ?? "ticket_attachment_update_failed");
       }
@@ -411,19 +424,19 @@ async function handleDeleteFeedback(
     return jsonResponse({ error: errorCode }, status, ctx.requestId, ctx.allowedOrigin);
   };
 
-  const lookupRes = await (adminClient.from("feedback_tickets") as FeedbackTableChain)
-    .select("id, user_id, attachments")
-    .eq("id", ticketId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  const lookupRes = await runQuerySteps(adminClient.from("feedback_tickets"), [
+    ["select", "id, user_id, attachments"],
+    ["eq", "id", ticketId],
+    ["eq", "user_id", userId],
+    ["maybeSingle"],
+  ]);
 
   if (lookupRes.error) return failDelete("lookup", 500, "ticket_lookup_failed", lookupRes.error);
-  if (!lookupRes.data || typeof lookupRes.data !== "object") {
+  if (!isPlainObject(lookupRes.data)) {
     return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId, ctx.allowedOrigin);
   }
 
-  const ticketRow = lookupRes.data as { attachments?: unknown };
-  const ownedPaths = deps.extractOwnedPaths(ticketRow.attachments, userId);
+  const ownedPaths = deps.extractOwnedPaths(lookupRes.data.attachments, userId);
   if (ownedPaths.length > 0) {
     const { error: removeErr } = await adminClient.storage
       .from(FEEDBACK_ATTACHMENTS_BUCKET)
@@ -431,12 +444,12 @@ async function handleDeleteFeedback(
     if (removeErr) return failDelete("attachment_cleanup", 502, "attachment_cleanup_failed", removeErr);
   }
 
-  const deleteChain = (adminClient.from("feedback_tickets") as FeedbackTableChain)
-    .delete()
-    .eq("id", ticketId)
-    .eq("user_id", userId)
-    .select("id");
-  const deleteRes = await (deleteChain as unknown as PromiseLike<QueryResult<unknown[]>>);
+  const deleteRes = await runQuerySteps(adminClient.from("feedback_tickets"), [
+    ["delete"],
+    ["eq", "id", ticketId],
+    ["eq", "user_id", userId],
+    ["select", "id"],
+  ]);
   if (deleteRes.error) return failDelete("delete", 500, "ticket_delete_failed", deleteRes.error);
   if (!Array.isArray(deleteRes.data) || deleteRes.data.length === 0) {
     return jsonResponse({ error: "ticket_not_found" }, 404, ctx.requestId, ctx.allowedOrigin);

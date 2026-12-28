@@ -107,11 +107,11 @@ export function parseXml(input: string): XmlElement | null {
 
     if (lt > pos) {
       const chunk = normalized.slice(pos, lt);
-      if (stack.length === 0) {
+      const top = stack[stack.length - 1];
+      if (!top) {
         if (chunk.trim() !== "") return null;
       } else {
         const decoded = decodeXmlEntities(chunk);
-        const top = stack[stack.length - 1]!;
         top.text += decoded;
         top.nodes.push(decoded);
       }
@@ -126,11 +126,11 @@ export function parseXml(input: string): XmlElement | null {
     }
 
     if (normalized.startsWith("<![CDATA[", pos)) {
-      if (stack.length === 0) return null;
+      const top = stack[stack.length - 1];
+      if (!top) return null;
       const end = normalized.indexOf("]]>", pos + 9);
       if (end === -1) return null;
       const cdata = normalized.slice(pos + 9, end);
-      const top = stack[stack.length - 1]!;
       top.text += cdata;
       top.nodes.push(cdata);
       pos = end + 3;
@@ -151,7 +151,8 @@ export function parseXml(input: string): XmlElement | null {
       let quote = "";
       let closed = false;
       while (pos < len) {
-        const ch = normalized[pos]!;
+        const ch = normalized[pos];
+        if (ch === undefined) break;
         if (quote) {
           if (ch === quote) quote = "";
           pos += 1;
@@ -214,9 +215,8 @@ export function parseXml(input: string): XmlElement | null {
       const wsStart = pos;
       while (pos < len && isWs(normalized.charCodeAt(pos))) pos += 1;
       if (pos > wsStart) sawSpace = true;
-      if (pos >= len) return null;
-
-      const ch = normalized[pos]!;
+      const ch = normalized[pos];
+      if (ch === undefined) return null;
       if (ch === ">") {
         pos += 1;
         closed = true;
@@ -269,10 +269,10 @@ export function parseXml(input: string): XmlElement | null {
       nodes: [],
     };
 
-    if (stack.length === 0) {
+    const parent = stack[stack.length - 1];
+    if (!parent) {
       root = el;
     } else {
-      const parent = stack[stack.length - 1]!;
       parent.children.push(el);
       parent.nodes.push(el);
     }

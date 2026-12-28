@@ -41,9 +41,13 @@ export interface VerifyContractOptions {
   liveSmoke: boolean;
 }
 
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw);
+}
+
 function asObject(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`${label} must be a JSON object`);
-  return raw as Record<string, unknown>;
+  if (!isRecord(raw)) throw new Error(`${label} must be a JSON object`);
+  return raw;
 }
 
 export function parseVerifyArgs(argv: string[]): VerifyContractOptions {
@@ -124,9 +128,10 @@ export function verifyLiveBenchmarksHtml(html: string, locale: "en" | "zh"): voi
 async function verifyCatalogPair(bundleBytes: Uint8Array, metaText: string, label: string) {
   const computedSha = sha256HexSync(bundleBytes);
   const meta = verifyCatalogMetaPayload(JSON.parse(metaText), { sha256: computedSha, bytes: bundleBytes.length });
+  const stubFetch: typeof fetch = async () => new Response(metaText, { status: 200 });
   const parsedSha = await fetchOfficialCatalogSha256({
     metaUrl: DEFAULT_CATALOG_META_URL,
-    fetchImpl: (async () => new Response(metaText, { status: 200 })) as unknown as typeof fetch,
+    fetchImpl: stubFetch,
   });
   if (parsedSha !== computedSha) throw new Error(`${label} fetchOfficialCatalogSha256 mismatch`);
   const bundleDoc: unknown = JSON.parse(new TextDecoder().decode(bundleBytes));
@@ -216,7 +221,10 @@ export async function verifyTopologyCrossRepoContracts(
   }
 
   for (const [id, left] of websiteContracts.entries()) {
-    const right = inferyardContracts.get(id)!;
+    const right = inferyardContracts.get(id);
+    if (!right) {
+      throw new Error(`cross_repo_contracts mismatch: "${id}" missing in inferyard topology.json`);
+    }
     for (const field of ["producer", "consumer", "endpoint", "artifact_contract"] as const) {
       if (left[field] !== right[field]) {
         throw new Error(

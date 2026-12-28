@@ -47,7 +47,7 @@ export interface LaunchTuningParseDeps {
 
 const LAUNCH_CHANGED_ARG_RE = /^--?[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
-const LAUNCH_TUNING_SOURCES = new Set<string>([
+const LAUNCH_TUNING_SOURCES = [
   "strata_auto",
   "splash_auto",
   "llama_cpp_auto",
@@ -55,14 +55,24 @@ const LAUNCH_TUNING_SOURCES = new Set<string>([
   "vllm_auto",
   "inferyard_sweep",
   "manual",
-]);
-const LAUNCH_TUNING_ANSWER_CLASSES = new Set<string>([
+] as const satisfies readonly LaunchTuningSource[];
+
+const LAUNCH_TUNING_ANSWER_CLASSES = [
   "exact",
   "placement",
   "nonrepeatable",
   "quality",
-]);
-const LAUNCH_TUNING_MODES = new Set<string>(["quick", "thorough"]);
+] as const satisfies readonly LaunchTuningAnswerClass[];
+
+const LAUNCH_TUNING_MODES = ["quick", "thorough"] as const satisfies readonly LaunchTuningMode[];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function findOption<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return typeof value === "string" ? allowed.find((item) => item === value) : undefined;
+}
 
 function rejectOrSkip(
   strict: boolean,
@@ -122,51 +132,50 @@ export function parseLaunchTuningRecord(
   deps: LaunchTuningParseDeps,
 ): LaunchTuningRecord | undefined {
   if (raw === undefined || raw === null) return undefined;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     rejectOrSkip(strict);
     return undefined;
   }
-  const rec = raw as Record<string, unknown>;
-  if (typeof rec.source !== "string" || !LAUNCH_TUNING_SOURCES.has(rec.source)) {
+  const source = findOption(raw.source, LAUNCH_TUNING_SOURCES);
+  if (!source) {
     rejectOrSkip(strict);
     return undefined;
   }
-  const out: LaunchTuningRecord = { source: rec.source as LaunchTuningSource };
-  if (rec.answer_class !== undefined && rec.answer_class !== null) {
+  const out: LaunchTuningRecord = { source };
+  if (raw.answer_class !== undefined && raw.answer_class !== null) {
+    const answerClass = findOption(raw.answer_class, LAUNCH_TUNING_ANSWER_CLASSES);
+    if (!answerClass) {
+      rejectOrSkip(strict);
+    } else {
+      out.answer_class = answerClass;
+    }
+  }
+  if (raw.mode !== undefined && raw.mode !== null) {
+    const mode = findOption(raw.mode, LAUNCH_TUNING_MODES);
+    if (!mode) {
+      rejectOrSkip(strict);
+    } else {
+      out.mode = mode;
+    }
+  }
+  if (raw.gain_pct !== undefined && raw.gain_pct !== null) {
     if (
-      typeof rec.answer_class !== "string" ||
-      !LAUNCH_TUNING_ANSWER_CLASSES.has(rec.answer_class)
+      typeof raw.gain_pct !== "number" ||
+      !Number.isFinite(raw.gain_pct) ||
+      raw.gain_pct < -100 ||
+      raw.gain_pct > 10000
     ) {
       rejectOrSkip(strict);
     } else {
-      out.answer_class = rec.answer_class as LaunchTuningAnswerClass;
+      out.gain_pct = Object.is(raw.gain_pct, -0) ? 0 : raw.gain_pct;
     }
   }
-  if (rec.mode !== undefined && rec.mode !== null) {
-    if (typeof rec.mode !== "string" || !LAUNCH_TUNING_MODES.has(rec.mode)) {
-      rejectOrSkip(strict);
-    } else {
-      out.mode = rec.mode as LaunchTuningMode;
-    }
-  }
-  if (rec.gain_pct !== undefined && rec.gain_pct !== null) {
-    if (
-      typeof rec.gain_pct !== "number" ||
-      !Number.isFinite(rec.gain_pct) ||
-      rec.gain_pct < -100 ||
-      rec.gain_pct > 10000
-    ) {
-      rejectOrSkip(strict);
-    } else {
-      out.gain_pct = Object.is(rec.gain_pct, -0) ? 0 : rec.gain_pct;
-    }
-  }
-  const baseTps = parseTuningTps(rec.base_tps, strict);
+  const baseTps = parseTuningTps(raw.base_tps, strict);
   if (baseTps !== undefined) out.base_tps = baseTps;
-  const tunedTps = parseTuningTps(rec.tuned_tps, strict);
+  const tunedTps = parseTuningTps(raw.tuned_tps, strict);
   if (tunedTps !== undefined) out.tuned_tps = tunedTps;
   const changedArgs = parseChangedList(
-    rec.changed_args,
+    raw.changed_args,
     MAX_LAUNCH_CHANGED_ARGS,
     strict,
     (trimmed) => {
@@ -179,7 +188,7 @@ export function parseLaunchTuningRecord(
   );
   if (changedArgs) out.changed_args = changedArgs;
   const changedEnv = parseChangedList(
-    rec.changed_env,
+    raw.changed_env,
     MAX_LAUNCH_CHANGED_ENV,
     strict,
     (trimmed) => {
@@ -190,7 +199,7 @@ export function parseLaunchTuningRecord(
   );
   if (changedEnv) out.changed_env = changedEnv;
   const changedRequestParams = parseChangedList(
-    rec.changed_request_params,
+    raw.changed_request_params,
     MAX_LAUNCH_CHANGED_REQ_PARAMS,
     strict,
     (trimmed) => {

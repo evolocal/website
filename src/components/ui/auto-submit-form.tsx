@@ -45,7 +45,9 @@ export function AutoSubmitForm({
         submit(event.currentTarget);
       }}
       onChange={(event) => {
-        if ((event.target as HTMLElement).tagName === "SELECT") submit(event.currentTarget);
+        if (event.target instanceof HTMLElement && event.target.tagName === "SELECT") {
+          submit(event.currentTarget);
+        }
       }}
     >
       {children}

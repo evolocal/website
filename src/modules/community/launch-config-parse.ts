@@ -321,7 +321,7 @@ function parseEnvMap(raw: unknown, strict: boolean): Record<string, string> | un
     rejectOrSkip(strict);
     return undefined;
   }
-  const entries = Object.entries(raw as Record<string, unknown>);
+  const entries: Array<[string, unknown]> = Object.entries(raw);
   if (entries.length === 0) return undefined;
   if (strict && entries.length > MAX_LAUNCH_ENV_ENTRIES) throw new Error("invalid_launch_config");
 
@@ -351,7 +351,7 @@ function parseRequestParamMap(
     rejectOrSkip(strict);
     return undefined;
   }
-  const entries = Object.entries(raw as Record<string, unknown>);
+  const entries: Array<[string, unknown]> = Object.entries(raw);
   if (entries.length === 0) return undefined;
   if (strict && entries.length > MAX_LAUNCH_REQUEST_PARAMS) {
     throw new Error("invalid_launch_config");
@@ -439,40 +439,42 @@ function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigR
   return out;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function parseLaunchConfig(raw: unknown): LaunchConfigRecord | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const obj = raw as Record<string, unknown>;
+  if (!isRecord(raw)) return null;
   return assembleLaunchConfig({
-    command: normalizeTokenList(obj.command, MAX_LAUNCH_COMMAND_TOKENS, false),
-    startupArgs: normalizeTokenList(obj.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
-    contextSize: parseIntField(obj.context_size, 1, 10_000_000, false),
-    gpuLayers: parseIntField(obj.gpu_layers, -1, 9999, false),
-    threads: parseIntField(obj.threads, 1, 4096, false),
-    formal: typeof obj.formal === "boolean" ? obj.formal : undefined,
-    env: parseEnvMap(obj.env, false),
-    requestParams: parseRequestParamMap(obj.request_params, false),
-    tuning: parseLaunchTuningRecord(obj.tuning, false, TUNING_PARSE_DEPS),
+    command: normalizeTokenList(raw.command, MAX_LAUNCH_COMMAND_TOKENS, false),
+    startupArgs: normalizeTokenList(raw.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
+    contextSize: parseIntField(raw.context_size, 1, 10_000_000, false),
+    gpuLayers: parseIntField(raw.gpu_layers, -1, 9999, false),
+    threads: parseIntField(raw.threads, 1, 4096, false),
+    formal: typeof raw.formal === "boolean" ? raw.formal : undefined,
+    env: parseEnvMap(raw.env, false),
+    requestParams: parseRequestParamMap(raw.request_params, false),
+    tuning: parseLaunchTuningRecord(raw.tuning, false, TUNING_PARSE_DEPS),
   });
 }
 
 export function parseStrictLaunchConfig(raw: unknown): LaunchConfigRecord | null {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_launch_config");
-  const rec = raw as Record<string, unknown>;
+  if (!isRecord(raw)) throw new Error("invalid_launch_config");
   let formal: boolean | undefined;
-  if (rec.formal !== undefined && rec.formal !== null) {
-    if (typeof rec.formal !== "boolean") throw new Error("invalid_launch_config");
-    formal = rec.formal;
+  if (raw.formal !== undefined && raw.formal !== null) {
+    if (typeof raw.formal !== "boolean") throw new Error("invalid_launch_config");
+    formal = raw.formal;
   }
   return assembleLaunchConfig({
-    command: parseStrictTokenArray(rec.command, MAX_LAUNCH_COMMAND_TOKENS, false),
-    startupArgs: parseStrictTokenArray(rec.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
-    contextSize: parseIntField(rec.context_size, 1, 10_000_000, true),
-    gpuLayers: parseIntField(rec.gpu_layers, -1, 9999, true),
-    threads: parseIntField(rec.threads, 1, 4096, true),
+    command: parseStrictTokenArray(raw.command, MAX_LAUNCH_COMMAND_TOKENS, false),
+    startupArgs: parseStrictTokenArray(raw.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
+    contextSize: parseIntField(raw.context_size, 1, 10_000_000, true),
+    gpuLayers: parseIntField(raw.gpu_layers, -1, 9999, true),
+    threads: parseIntField(raw.threads, 1, 4096, true),
     formal,
-    env: parseEnvMap(rec.env, true),
-    requestParams: parseRequestParamMap(rec.request_params, true),
-    tuning: parseLaunchTuningRecord(rec.tuning, true, TUNING_PARSE_DEPS),
+    env: parseEnvMap(raw.env, true),
+    requestParams: parseRequestParamMap(raw.request_params, true),
+    tuning: parseLaunchTuningRecord(raw.tuning, true, TUNING_PARSE_DEPS),
   });
 }

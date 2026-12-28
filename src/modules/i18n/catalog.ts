@@ -41,7 +41,8 @@ const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = toolOverlayMap
 });
 
 export function getToolEnOverlay(slug: string): ToolEnOverlay | null {
-  return Object.hasOwn(TOOL_EN_OVERLAYS, slug) ? TOOL_EN_OVERLAYS[slug]! : null;
+  if (!Object.hasOwn(TOOL_EN_OVERLAYS, slug)) return null;
+  return TOOL_EN_OVERLAYS[slug] ?? null;
 }
 
 export function listToolEnOverlaySlugs(): string[] {

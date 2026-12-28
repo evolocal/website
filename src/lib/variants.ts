@@ -16,7 +16,7 @@ export function createVariants<V extends VariantSchema>(base: string, config: Va
     for (const key in config.variants) {
       const value = props?.[key] ?? defaults?.[key];
       if (value !== undefined) {
-        const cls = config.variants[key]?.[value as string];
+        const cls = config.variants[key]?.[String(value)];
         if (cls) parts.push(cls);
       }
     }

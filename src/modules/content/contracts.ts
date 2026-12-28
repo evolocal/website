@@ -59,23 +59,36 @@ export const TOOL_CATEGORIES = [
   },
 ] as const;
 
-export const TOOL_CATEGORY_IDS = TOOL_CATEGORIES.map((c) => c.id) as [
-  (typeof TOOL_CATEGORIES)[number]["id"],
-  ...(typeof TOOL_CATEGORIES)[number]["id"][],
-];
-
-export const TOOL_CATEGORY_BY_ID = Object.fromEntries(
-  TOOL_CATEGORIES.map((c) => [c.id, c]),
-) as Record<(typeof TOOL_CATEGORIES)[number]["id"], (typeof TOOL_CATEGORIES)[number]>;
-
 export type ToolCategoryId = (typeof TOOL_CATEGORIES)[number]["id"];
 export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
+
+export const TOOL_CATEGORY_IDS = [
+  "inference",
+  "chat",
+  "rag",
+  "agent",
+  "image",
+  "av",
+  "models",
+  "resources",
+] as const satisfies readonly ToolCategoryId[];
+
+export const TOOL_CATEGORY_BY_ID: Record<ToolCategoryId, ToolCategory> = {
+  inference: TOOL_CATEGORIES[0],
+  chat: TOOL_CATEGORIES[1],
+  rag: TOOL_CATEGORIES[2],
+  agent: TOOL_CATEGORIES[3],
+  image: TOOL_CATEGORIES[4],
+  av: TOOL_CATEGORIES[5],
+  models: TOOL_CATEGORIES[6],
+  resources: TOOL_CATEGORIES[7],
+};
 
 export function toolCategory(
   id: string,
   locale: Locale = DEFAULT_LOCALE,
 ): { id: string; label: string; en: string; summary: string } {
-  const found = TOOL_CATEGORY_BY_ID[id as ToolCategoryId];
+  const found = TOOL_CATEGORIES.find((c) => c.id === id);
   if (!found) return { id, label: id, en: id, summary: "" };
   return {
     id: found.id,

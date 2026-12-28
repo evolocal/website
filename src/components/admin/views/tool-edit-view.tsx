@@ -279,7 +279,10 @@ export function ToolEditView({ id }: { id?: number }) {
                 <Select
                   id="tool-category"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as ToolCategoryId)}
+                  onChange={(e) => {
+                    const matched = TOOL_CATEGORIES.find((item) => item.id === e.target.value);
+                    if (matched) setCategory(matched.id);
+                  }}
                 >
                   {TOOL_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -322,7 +325,10 @@ export function ToolEditView({ id }: { id?: number }) {
                   <Select
                     id="tool-pricing"
                     value={pricing}
-                    onChange={(e) => setPricing(e.target.value as PricingModel)}
+                    onChange={(e) => {
+                      const matched = PRICING_MODELS.find((item) => item === e.target.value);
+                      if (matched) setPricing(matched);
+                    }}
                   >
                     {PRICING_MODELS.map((m) => (
                       <option key={m} value={m}>
@@ -335,7 +341,10 @@ export function ToolEditView({ id }: { id?: number }) {
                   <Select
                     id="tool-hardware"
                     value={hardware}
-                    onChange={(e) => setHardware(e.target.value as HardwareTier)}
+                    onChange={(e) => {
+                      const matched = HARDWARE_TIERS.find((item) => item === e.target.value);
+                      if (matched) setHardware(matched);
+                    }}
                   >
                     {HARDWARE_TIERS.map((h) => (
                       <option key={h} value={h}>

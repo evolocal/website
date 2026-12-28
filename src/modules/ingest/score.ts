@@ -28,7 +28,9 @@ const COMPILED: CompiledRule[] = LEXICON.map(compileRule);
 function ruleHits(rule: CompiledRule, text: string): string[] {
   const hits: string[] = [];
   for (let i = 0; i < rule.matchers.length; i++) {
-    if (rule.matchers[i].test(text)) hits.push(rule.terms[i] as string);
+    const matcher = rule.matchers[i];
+    const term = rule.terms[i];
+    if (matcher && term !== undefined && matcher.test(text)) hits.push(term);
   }
   return hits;
 }

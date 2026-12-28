@@ -63,10 +63,12 @@ const resolvedCache = new Map<string, InferYardReleaseInfo>();
 const inFlightCache = new Map<string, InFlightReleaseEntry>();
 const activeInFlightEntries = new Set<InFlightReleaseEntry>();
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return isRecord(value) ? value : null;
 }
 
 function asNonEmptyString(value: unknown): string {
@@ -118,8 +120,8 @@ export function parseInferYardReleaseManifest(raw: unknown): InferYardReleaseInf
 
   const tagName = asNonEmptyString(doc.tag_name);
   const tagMatch = RELEASE_TAG_RE.exec(tagName);
-  if (!tagMatch) return null;
-  const version = tagMatch[1]!;
+  const version = tagMatch?.[1];
+  if (!version) return null;
 
   if (!Array.isArray(doc.assets)) return null;
 

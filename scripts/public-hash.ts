@@ -36,8 +36,14 @@ export async function fetchRemoteHash(
       });
       return null;
     }
-    const data = (await response.json()) as { contentHash?: unknown };
-    if (typeof data.contentHash === "string" && SHA256_HEX.test(data.contentHash)) {
+    const data: unknown = await response.json();
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      "contentHash" in data &&
+      typeof data.contentHash === "string" &&
+      SHA256_HEX.test(data.contentHash)
+    ) {
       return data.contentHash.toLowerCase();
     }
     logger.warn("public_hash_remote_fetch_failed", {

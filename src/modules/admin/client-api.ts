@@ -20,6 +20,21 @@ import type {
 
 const logger = createLogger("admin:client-api");
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseFieldErrors(value: unknown): Record<string, string[]> | undefined {
+  if (!isRecord(value)) return undefined;
+  const result: Record<string, string[]> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (Array.isArray(item) && item.every((entry): entry is string => typeof entry === "string")) {
+      result[key] = item;
+    }
+  }
+  return result;
+}
+
 export class AdminApiError extends Error {
   status: number;
   code: string;
@@ -80,22 +95,20 @@ export async function callAdminApi<T>(action: string, payload: Record<string, un
     );
   }
 
-  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const rawBody = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const body = isRecord(rawBody) ? rawBody : {};
     const rawError = typeof body.error === "string" ? body.error : `请求失败（HTTP ${response.status}）`;
     throw new AdminApiError(rawError, {
       status: response.status,
       code: rawError,
-      fieldErrors:
-        body.fieldErrors && typeof body.fieldErrors === "object"
-          ? (body.fieldErrors as Record<string, string[]>)
-          : undefined,
+      fieldErrors: parseFieldErrors(body.fieldErrors),
       githubLogin: typeof body.githubLogin === "string" ? body.githubLogin : undefined,
       githubId: typeof body.githubId === "string" ? body.githubId : undefined,
     });
   }
 
-  return body as T;
+  return rawBody;
 }
 
 export async function checkAmIAdmin(): Promise<boolean> {

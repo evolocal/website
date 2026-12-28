@@ -127,8 +127,10 @@ export async function getToolFacets(): Promise<ToolFacets> {
   };
   for (const row of rows) {
     if (isSafeDynamicKey(row.category)) {
-      facets.categories[row.category] =
-        (Object.hasOwn(facets.categories, row.category) ? facets.categories[row.category]! : 0) + 1;
+      const currentCount = Object.hasOwn(facets.categories, row.category)
+        ? facets.categories[row.category] ?? 0
+        : 0;
+      facets.categories[row.category] = currentCount + 1;
     }
     if (Object.hasOwn(facets.pricing, row.pricing)) {
       facets.pricing[row.pricing] += 1;
@@ -218,8 +220,10 @@ export async function getFeedFacets(): Promise<FeedFacets> {
   const sourceNames = new Map<number, string>();
   for (const row of rows) {
     if (isSafeDynamicKey(row.itemType)) {
-      facets.types[row.itemType] =
-        (Object.hasOwn(facets.types, row.itemType) ? facets.types[row.itemType]! : 0) + 1;
+      const currentCount = Object.hasOwn(facets.types, row.itemType)
+        ? facets.types[row.itemType] ?? 0
+        : 0;
+      facets.types[row.itemType] = currentCount + 1;
     }
     if (!sourceNames.has(row.sourceId)) sourceNames.set(row.sourceId, row.sourceName);
   }

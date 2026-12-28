@@ -156,7 +156,10 @@ export function FeedbackIssueBar({
           <Select
             controlSize="sm"
             value={repo}
-            onChange={(e) => setRepo(e.target.value as FeedbackGitHubRepo)}
+            onChange={(e) => {
+              const matched = FEEDBACK_GITHUB_REPOS.find((item) => item === e.target.value);
+              if (matched) setRepo(matched);
+            }}
             aria-label={`选择 #${item.id} 目标 GitHub 仓库`}
             className="w-48 bg-paper font-mono text-xs"
           >

@@ -305,8 +305,12 @@ export async function handleMcpRequest(
   const parsed = jsonRpcRequestSchema.safeParse(body);
   if (!parsed.success) {
     const rawMethod =
-      body && typeof body === "object" && !Array.isArray(body) && typeof (body as Record<string, unknown>).method === "string"
-        ? ((body as Record<string, unknown>).method as string)
+      body &&
+      typeof body === "object" &&
+      !Array.isArray(body) &&
+      "method" in body &&
+      typeof body.method === "string"
+        ? body.method
         : undefined;
     logger.warn("mcp_jsonrpc_invalid_request", {
       method: rawMethod,
@@ -333,7 +337,7 @@ export async function handleMcpRequest(
       const initParams = initializeParamsSchema.safeParse(params);
       const requestedVersion = initParams.success ? initParams.data?.protocolVersion : undefined;
       const protocolVersion =
-        requestedVersion && (MCP_SUPPORTED_PROTOCOLS as readonly string[]).includes(requestedVersion)
+        requestedVersion && MCP_SUPPORTED_PROTOCOLS.some((protocol) => protocol === requestedVersion)
           ? requestedVersion
           : MCP_SUPPORTED_PROTOCOLS[0];
       return jsonRpcOk(id, {

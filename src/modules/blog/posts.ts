@@ -33,9 +33,11 @@ export async function getAdjacentBlogPosts(
   const posts = await loadCachedBlogPosts(locale);
   const index = posts.findIndex((post) => post.slug === slug);
   if (index === -1) return { newer: null, older: null };
+  const newerPost = index > 0 ? posts[index - 1] : undefined;
+  const olderPost = index < posts.length - 1 ? posts[index + 1] : undefined;
   return {
-    newer: index > 0 ? toBlogSummary(posts[index - 1]!) : null,
-    older: index < posts.length - 1 ? toBlogSummary(posts[index + 1]!) : null,
+    newer: newerPost ? toBlogSummary(newerPost) : null,
+    older: olderPost ? toBlogSummary(olderPost) : null,
   };
 }
 

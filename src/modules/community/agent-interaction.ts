@@ -92,9 +92,10 @@ export interface AgentMetricsRecord
   completion_status: AgentCompletionStatus;
 }
 
-const PROTOCOL_MODE_SET: ReadonlySet<string> = new Set(AGENT_PROTOCOL_MODES);
-const PREFILL_SOURCE_SET: ReadonlySet<string> = new Set(AGENT_PREFILL_SOURCES);
-const COMPLETION_STATUS_SET: ReadonlySet<string> = new Set(AGENT_COMPLETION_STATUSES);
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const findOption = <T extends string>(v: unknown, list: readonly T[]): T | null =>
+  typeof v === "string" ? (list.find((item) => item === v) ?? null) : null;
 
 const KNOWN_AGENT_LABELS: ReadonlyMap<string, string> = new Map(
   KNOWN_AGENTS.map((entry) => [entry.id, entry.label]),
@@ -167,22 +168,21 @@ function parseStrictDecodeCurve(raw: unknown): AgentDecodeCurvePoint[] {
     throw new Error("invalid_decode_curve");
   }
   return raw.map((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+    if (!isRecord(item)) {
       throw new Error("invalid_decode_curve");
     }
-    const point = item as Record<string, unknown>;
-    const bucket = reqTrimmedString(point, "bucket", MAX_BUCKET_LEN, "invalid_decode_curve");
-    const minTokens = reqInt(point, "min_tokens", 0, MAX_AGENT_CONTEXT_TIER, "invalid_decode_curve");
+    const bucket = reqTrimmedString(item, "bucket", MAX_BUCKET_LEN, "invalid_decode_curve");
+    const minTokens = reqInt(item, "min_tokens", 0, MAX_AGENT_CONTEXT_TIER, "invalid_decode_curve");
     const maxTokens = reqInt(
-      point,
+      item,
       "max_tokens",
       minTokens,
       MAX_AGENT_CONTEXT_TIER,
       "invalid_decode_curve",
     );
-    const turns = reqInt(point, "turns", 1, MAX_TURNS, "invalid_decode_curve");
+    const turns = reqInt(item, "turns", 1, MAX_TURNS, "invalid_decode_curve");
     const decodeTpsMedian = nullableNumber(
-      point,
+      item,
       "decode_tps_median",
       0,
       MAX_DECODE_TPS,
@@ -190,7 +190,7 @@ function parseStrictDecodeCurve(raw: unknown): AgentDecodeCurvePoint[] {
       "invalid_decode_curve",
     );
     const warmTtftMedianMs = nullableNumber(
-      point,
+      item,
       "warm_ttft_median_ms",
       0,
       MAX_LATENCY_MS,
@@ -216,18 +216,18 @@ export function parseAgentId(raw: unknown): string | null {
 
 export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     throw new Error("invalid_agent_metrics");
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = raw;
 
   const agentId = obj.agent_id;
   if (typeof agentId !== "string" || !AGENT_ID_RE.test(agentId)) {
     throw new Error("invalid_agent_id");
   }
   const agentVersion = reqTrimmedString(obj, "agent_version", MAX_AGENT_VERSION_LEN);
-  const protocolMode = obj.protocol_mode;
-  if (typeof protocolMode !== "string" || !PROTOCOL_MODE_SET.has(protocolMode)) {
+  const protocolMode = findOption(obj.protocol_mode, AGENT_PROTOCOL_MODES);
+  if (!protocolMode) {
     throw new Error("invalid_agent_metrics");
   }
   const scenarioId = reqTrimmedString(obj, "scenario_id", MAX_SCENARIO_ID_LEN);
@@ -255,10 +255,10 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
   const rawPrefillSource = obj.prefill_source;
   let prefillSource: AgentPrefillSource | null = null;
   if (rawPrefillSource !== undefined && rawPrefillSource !== null) {
-    if (typeof rawPrefillSource !== "string" || !PREFILL_SOURCE_SET.has(rawPrefillSource)) {
+    prefillSource = findOption(rawPrefillSource, AGENT_PREFILL_SOURCES);
+    if (!prefillSource) {
       throw new Error("invalid_agent_metrics");
     }
-    prefillSource = rawPrefillSource as AgentPrefillSource;
   }
 
   const warmTtftP50Ms = nullableNumber(obj, "warm_ttft_p50_ms", 0, MAX_LATENCY_MS, false);
@@ -288,8 +288,8 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
   }
   const compactionCount = reqInt(obj, "compaction_count", 0, MAX_TURNS);
 
-  const completionStatus = obj.completion_status;
-  if (typeof completionStatus !== "string" || !COMPLETION_STATUS_SET.has(completionStatus)) {
+  const completionStatus = findOption(obj.completion_status, AGENT_COMPLETION_STATUSES);
+  if (!completionStatus) {
     throw new Error("invalid_agent_metrics");
   }
 
@@ -303,7 +303,7 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
   return {
     agent_id: agentId,
     agent_version: agentVersion,
-    protocol_mode: protocolMode as AgentProtocolMode,
+    protocol_mode: protocolMode,
     scenario_id: scenarioId,
     context_tier: contextTier,
     actual_context_min_tokens: actualContextMin,
@@ -325,7 +325,7 @@ export function parseStrictAgentMetrics(raw: unknown): AgentMetricsRecord | null
     valid_tool_call_rate: validToolCallRate,
     protocol_errors: protocolErrors,
     compaction_count: compactionCount,
-    completion_status: completionStatus as AgentCompletionStatus,
+    completion_status: completionStatus,
     wall_time_s: wallTimeS,
     model_time_s: modelTimeS,
     agent_overhead_s: agentOverheadS,
@@ -428,9 +428,9 @@ export function computeDecodeDecay(
         Number.isFinite(point.min_tokens),
     )
     .sort((a, b) => a.min_tokens - b.min_tokens || a.max_tokens - b.max_tokens);
-  if (valid.length < 2) return null;
-  const first = valid[0]!;
-  const last = valid[valid.length - 1]!;
+  const first = valid[0];
+  const last = valid[valid.length - 1];
+  if (!first || !last || valid.length < 2) return null;
   const pct = ((last.decode_tps_median - first.decode_tps_median) / first.decode_tps_median) * 100;
   return {
     pct,

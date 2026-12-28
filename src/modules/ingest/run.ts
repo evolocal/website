@@ -68,12 +68,14 @@ async function runPool<T, R>(
   if (items.length === 0) return [];
   const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
   const results = new Array<R>(items.length);
-  let next = 0;
+  const iterator = items.entries();
   const lane = async () => {
-    while (next < items.length) {
+    while (true) {
       assertNotAborted(signal);
-      const index = next++;
-      results[index] = await worker(items[index] as T);
+      const step = iterator.next();
+      if (step.done) break;
+      const [index, item] = step.value;
+      results[index] = await worker(item);
       assertNotAborted(signal);
     }
   };

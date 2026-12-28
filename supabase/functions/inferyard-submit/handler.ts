@@ -30,14 +30,22 @@ export interface SubmitAdminClient extends GitHubAuthClient {
   rpc(fn: string, params?: Record<string, unknown>): PromiseLike<RpcResult<unknown>>;
 }
 
-export interface SubmitHandlerDeps {
-  adminClient: SubmitAdminClient;
-  parseSubmission?: (raw: unknown) => ValidSubmission;
+export interface SubmitHandlerSecurityDeps {
   fetchImpl?: typeof fetch;
   catalogBundleUrl?: string;
   securityPolicyTimeoutMs?: number;
+}
+
+export interface SubmitHandlerRuntimeDeps {
+  parseSubmission?: (raw: unknown) => ValidSubmission;
   now?: () => number;
   siteUrl?: string;
+}
+
+export interface SubmitHandlerDeps
+  extends SubmitHandlerSecurityDeps,
+    SubmitHandlerRuntimeDeps {
+  adminClient: SubmitAdminClient;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

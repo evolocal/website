@@ -130,7 +130,7 @@ const categoryScoresSchema = z
       ctx.addIssue({ code: "custom", message: "invalid_category_scores" });
       return z.NEVER;
     }
-    const entries = Object.entries(raw as Record<string, unknown>);
+    const entries: Array<[string, unknown]> = Object.entries(raw);
     if (entries.length === 0) return null;
     if (entries.length > MAX_CATEGORY_SCORES) {
       ctx.addIssue({ code: "custom", message: "too_many_category_scores" });

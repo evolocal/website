@@ -10,12 +10,21 @@ export type Database = NodePgDatabase<typeof schema>;
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 const poolLogger = createLogger("db:pool");
 
+function hasUniqueViolationCode(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    value.code === POSTGRES_UNIQUE_VIOLATION
+  );
+}
+
 export function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const direct = (error as { code?: unknown }).code;
-  if (direct === POSTGRES_UNIQUE_VIOLATION) return true;
-  const cause = (error as { cause?: unknown }).cause;
-  return typeof cause === "object" && cause !== null && (cause as { code?: unknown }).code === POSTGRES_UNIQUE_VIOLATION;
+  if (hasUniqueViolationCode(error)) return true;
+  if (typeof error === "object" && error !== null && "cause" in error) {
+    return hasUniqueViolationCode(error.cause);
+  }
+  return false;
 }
 
 declare global {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -62,7 +62,9 @@ function gateXAt(cursor: number): number {
   const lo = Math.floor(clamped);
   const hi = Math.min(GATE_XS.length - 1, lo + 1);
   const t = clamped - lo;
-  return GATE_XS[lo]! + (GATE_XS[hi]! - GATE_XS[lo]!) * t;
+  const loX = GATE_XS[lo] ?? GATE_XS[0];
+  const hiX = GATE_XS[hi] ?? loX;
+  return loX + (hiX - loX) * t;
 }
 
 export function QualitySignalShowcase({
@@ -207,7 +209,7 @@ export function QualitySignalShowcase({
             p.x = -0.04;
             p.y = 0.14 + ((p.seed * 72 + now * 0.00013) % 72) / 100;
           }
-          const targetY = LANE_YS[p.lane]!;
+          const targetY = LANE_YS[p.lane] ?? LANE_YS[0];
           if (p.keep && p.x > GATE_XS[0]) {
             const pull = p.x > GATE_XS[1] ? 4.8 : 2.1;
             p.y += (targetY - p.y) * Math.min(1, pull * dt);
@@ -416,7 +418,7 @@ export function QualitySignalShowcase({
           className="ab-signal-plate__foot"
           role="group"
           aria-label={locale === "zh" ? "内容筛选阶段" : "Content filtering stages"}
-          style={{ "--active-gate": activeGate } as CSSProperties}
+          style={{ "--active-gate": activeGate }}
         >
           <span aria-hidden="true" className="ab-signal-plate__slider" />
           {stages.map((stage, idx) => {

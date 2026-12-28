@@ -19,7 +19,7 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   if (typeof ref === "function") {
     ref(value);
   } else {
-    (ref as { current: T | null }).current = value;
+    ref.current = value;
   }
 }
 

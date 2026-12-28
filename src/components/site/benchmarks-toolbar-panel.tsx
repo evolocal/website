@@ -388,7 +388,10 @@ export function BenchmarksFilterPanel({
                   value: key,
                   label: t.sortLabels[key],
                 }))}
-                onChange={(nextSort) => onSort(nextSort as SortKey)}
+                onChange={(nextSort) => {
+                  const matched = sortKeys.find((key) => key === nextSort);
+                  if (matched) onSort(matched);
+                }}
                 triggerClassName="min-w-[112px]"
                 menuClassName="min-w-[160px]"
               />
@@ -420,7 +423,10 @@ export function BenchmarksFilterPanel({
                 value: group,
                 label: t.groupByLabels[group],
               }))}
-              onChange={(group) => onChange({ group: group as GroupBy })}
+              onChange={(nextGroup) => {
+                const matched = GROUP_OPTIONS.find((item) => item === nextGroup);
+                if (matched) onChange({ group: matched });
+              }}
               triggerClassName="min-w-[104px]"
               menuClassName="min-w-[144px]"
             />

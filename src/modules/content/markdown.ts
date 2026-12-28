@@ -15,10 +15,11 @@ export function extractHeadings(body: string): ArticleHeading[] {
   for (const line of body.split(/\r?\n/)) {
     if (openFence) {
       const closeMatch = line.match(FENCE_CLOSE_PATTERN);
+      const closeMarker = closeMatch?.[1];
       if (
-        closeMatch &&
-        closeMatch[1]![0] === openFence.char &&
-        closeMatch[1]!.length >= openFence.length
+        closeMarker &&
+        closeMarker[0] === openFence.char &&
+        closeMarker.length >= openFence.length
       ) {
         openFence = null;
       }
@@ -26,10 +27,10 @@ export function extractHeadings(body: string): ArticleHeading[] {
     }
 
     const fenceMatch = line.match(FENCE_OPEN_PATTERN);
-    if (fenceMatch) {
-      const marker = fenceMatch[1]!;
-      const char = marker[0] as "`" | "~";
-      const info = fenceMatch[2]!;
+    const marker = fenceMatch?.[1];
+    const info = fenceMatch?.[2];
+    if (marker && info !== undefined) {
+      const char = marker[0] === "~" ? "~" : "`";
       if (char === "~" || !info.includes("`")) {
         openFence = { char, length: marker.length };
         continue;
@@ -37,8 +38,9 @@ export function extractHeadings(body: string): ArticleHeading[] {
     }
 
     const match = line.match(HEADING_PATTERN);
-    if (!match) continue;
-    const text = match[2]!
+    const rawHeading = match?.[2];
+    if (!match || rawHeading === undefined) continue;
+    const text = rawHeading
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
       .replace(/[*_`]/g, "")
       .trim();

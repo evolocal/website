@@ -18,14 +18,16 @@ import {
   type StudioPlatform,
 } from "@/modules/community/inferyard-release";
 
-interface NavigatorWithUserAgentData extends Navigator {
-  userAgentData?: { platform?: string };
+function readUserAgentPlatform(): string {
+  if (!("userAgentData" in navigator)) return "";
+  const data = navigator.userAgentData;
+  if (!data || typeof data !== "object" || !("platform" in data)) return "";
+  return typeof data.platform === "string" ? data.platform : "";
 }
 
 function detectClientStudioPlatform(): StudioPlatform | null {
   if (typeof navigator === "undefined") return null;
-  const nav = navigator as NavigatorWithUserAgentData;
-  const platformHint = nav.userAgentData?.platform || navigator.platform || "";
+  const platformHint = readUserAgentPlatform() || navigator.platform || "";
   return detectStudioPlatform(navigator.userAgent || "", platformHint);
 }
 

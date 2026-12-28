@@ -11,8 +11,8 @@ function runTokens(run: string, cjk: boolean): string[] {
   }
   const chars = Array.from(run);
   if (chars.length === 1) {
-    const ch = chars[0]!;
-    return STOP_SINGLE_CHARS.has(ch) ? [] : [ch];
+    const [ch] = chars;
+    return ch !== undefined && !STOP_SINGLE_CHARS.has(ch) ? [ch] : [];
   }
   const bigrams: string[] = [];
   for (let i = 0; i < chars.length - 1; i++) bigrams.push(`${chars[i]}${chars[i + 1]}`);

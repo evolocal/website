@@ -20,14 +20,17 @@ export type AgentProtocolMode =
 
 export type AgentPrefillSource = "engine" | "client_ttft";
 
-export type AgentCompletionStatus =
-  | "completed"
-  | "task_failed"
-  | "tool_protocol_error"
-  | "context_overflow"
-  | "timeout"
-  | "cancelled"
-  | "engine_error";
+const AGENT_COMPLETION_STATUSES = [
+  "completed",
+  "task_failed",
+  "tool_protocol_error",
+  "context_overflow",
+  "timeout",
+  "cancelled",
+  "engine_error",
+] as const;
+
+export type AgentCompletionStatus = (typeof AGENT_COMPLETION_STATUSES)[number];
 
 export interface AgentDecodeCurvePoint {
   bucket: string;
@@ -38,52 +41,83 @@ export interface AgentDecodeCurvePoint {
   warm_ttft_median_ms: number | null;
 }
 
-export interface AgentMetrics {
+export interface AgentMetricsContextWindow {
+  actual_context_min_tokens: number | null;
+  actual_context_median_tokens: number | null;
+  actual_context_max_tokens: number | null;
+}
+
+export interface AgentMetricsPrefill {
+  cold_prefill_tps: number | null;
+  cold_ttft_s: number | null;
+  prefill_source: AgentPrefillSource | null;
+}
+
+export interface AgentMetricsWarmPrefill {
+  warm_ttft_p50_ms: number | null;
+  warm_ttft_p95_ms: number | null;
+  incremental_prefill_tps: number | null;
+}
+
+export interface AgentMetricsCaching {
+  cache_hit_rate: number | null;
+  agent_prefix_stability: number | null;
+  decode_tps_median: number | null;
+}
+
+export interface AgentMetricsTooling {
+  valid_tool_call_rate: number | null;
+  wall_time_s: number | null;
+  model_time_s: number | null;
+}
+
+export interface AgentMetricsOverhead {
+  agent_overhead_s: number | null;
+}
+
+export interface AgentMetrics
+  extends AgentMetricsContextWindow,
+    AgentMetricsPrefill,
+    AgentMetricsWarmPrefill,
+    AgentMetricsCaching,
+    AgentMetricsTooling,
+    AgentMetricsOverhead {
   agent_id: string;
   agent_version: string;
   protocol_mode: AgentProtocolMode;
   scenario_id: string;
   context_tier: number;
-  actual_context_min_tokens: number | null;
-  actual_context_median_tokens: number | null;
-  actual_context_max_tokens: number | null;
   sweet_spot_reached: boolean;
-  cold_prefill_tps: number | null;
-  cold_ttft_s: number | null;
-  prefill_source: AgentPrefillSource | null;
-  warm_ttft_p50_ms: number | null;
-  warm_ttft_p95_ms: number | null;
-  incremental_prefill_tps: number | null;
-  cache_hit_rate: number | null;
-  agent_prefix_stability: number | null;
-  decode_tps_median: number | null;
   decode_curve: AgentDecodeCurvePoint[];
   primary_turns: number;
   total_tool_calls: number;
-  valid_tool_call_rate: number | null;
   protocol_errors: number;
   compaction_count: number;
   completion_status: AgentCompletionStatus;
-  wall_time_s: number | null;
-  model_time_s: number | null;
-  agent_overhead_s: number | null;
 }
 
-const PROTOCOL_MODES = new Set<string>([
-  "native_chat",
-  "native_responses",
-  "responses_to_chat_bridge",
-]);
-const PREFILL_SOURCES = new Set<string>(["engine", "client_ttft"]);
-const COMPLETION_STATUSES = new Set<string>([
-  "completed",
-  "task_failed",
-  "tool_protocol_error",
-  "context_overflow",
-  "timeout",
-  "cancelled",
-  "engine_error",
-]);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isProtocolMode(value: unknown): value is AgentProtocolMode {
+  return (
+    value === "native_chat" ||
+    value === "native_responses" ||
+    value === "responses_to_chat_bridge"
+  );
+}
+
+function isPrefillSource(value: unknown): value is AgentPrefillSource {
+  return value === "engine" || value === "client_ttft";
+}
+
+function isCompletionStatus(value: unknown): value is AgentCompletionStatus {
+  return (
+    typeof value === "string" &&
+    AGENT_COMPLETION_STATUSES.some((status) => status === value)
+  );
+}
 
 function reqTrimmedString(
   obj: Record<string, unknown>,
@@ -152,22 +186,21 @@ function parseDecodeCurve(raw: unknown): AgentDecodeCurvePoint[] {
     throw new Error("invalid_decode_curve");
   }
   return raw.map((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+    if (!isRecord(item)) {
       throw new Error("invalid_decode_curve");
     }
-    const point = item as Record<string, unknown>;
-    const bucket = reqTrimmedString(point, "bucket", MAX_BUCKET_LEN, "invalid_decode_curve");
-    const minTokens = reqInt(point, "min_tokens", 0, MAX_AGENT_CONTEXT_TIER, "invalid_decode_curve");
+    const bucket = reqTrimmedString(item, "bucket", MAX_BUCKET_LEN, "invalid_decode_curve");
+    const minTokens = reqInt(item, "min_tokens", 0, MAX_AGENT_CONTEXT_TIER, "invalid_decode_curve");
     const maxTokens = reqInt(
-      point,
+      item,
       "max_tokens",
       minTokens,
       MAX_AGENT_CONTEXT_TIER,
       "invalid_decode_curve",
     );
-    const turns = reqInt(point, "turns", 1, MAX_TURNS, "invalid_decode_curve");
+    const turns = reqInt(item, "turns", 1, MAX_TURNS, "invalid_decode_curve");
     const decodeTpsMedian = nullableNumber(
-      point,
+      item,
       "decode_tps_median",
       0,
       MAX_DECODE_TPS,
@@ -175,7 +208,7 @@ function parseDecodeCurve(raw: unknown): AgentDecodeCurvePoint[] {
       "invalid_decode_curve",
     );
     const warmTtftMedianMs = nullableNumber(
-      point,
+      item,
       "warm_ttft_median_ms",
       0,
       MAX_LATENCY_MS,
@@ -195,10 +228,10 @@ function parseDecodeCurve(raw: unknown): AgentDecodeCurvePoint[] {
 
 export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     throw new Error("invalid_agent_metrics");
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = raw;
 
   const agentId = obj.agent_id;
   if (typeof agentId !== "string" || !AGENT_ID_RE.test(agentId)) {
@@ -206,7 +239,7 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   }
   const agentVersion = reqTrimmedString(obj, "agent_version", MAX_AGENT_VERSION_LEN);
   const protocolMode = obj.protocol_mode;
-  if (typeof protocolMode !== "string" || !PROTOCOL_MODES.has(protocolMode)) {
+  if (!isProtocolMode(protocolMode)) {
     throw new Error("invalid_agent_metrics");
   }
   const scenarioId = reqTrimmedString(obj, "scenario_id", MAX_SCENARIO_ID_LEN);
@@ -245,10 +278,10 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   const rawPrefillSource = obj.prefill_source;
   let prefillSource: AgentPrefillSource | null = null;
   if (rawPrefillSource !== undefined && rawPrefillSource !== null) {
-    if (typeof rawPrefillSource !== "string" || !PREFILL_SOURCES.has(rawPrefillSource)) {
+    if (!isPrefillSource(rawPrefillSource)) {
       throw new Error("invalid_agent_metrics");
     }
-    prefillSource = rawPrefillSource as AgentPrefillSource;
+    prefillSource = rawPrefillSource;
   }
 
   const warmTtftP50Ms = nullableNumber(obj, "warm_ttft_p50_ms", 0, MAX_LATENCY_MS, false);
@@ -282,7 +315,7 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   const compactionCount = reqInt(obj, "compaction_count", 0, MAX_TURNS);
 
   const completionStatus = obj.completion_status;
-  if (typeof completionStatus !== "string" || !COMPLETION_STATUSES.has(completionStatus)) {
+  if (!isCompletionStatus(completionStatus)) {
     throw new Error("invalid_agent_metrics");
   }
 
@@ -296,7 +329,7 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   return {
     agent_id: agentId,
     agent_version: agentVersion,
-    protocol_mode: protocolMode as AgentProtocolMode,
+    protocol_mode: protocolMode,
     scenario_id: scenarioId,
     context_tier: contextTier,
     actual_context_min_tokens: actualContextMin,
@@ -318,7 +351,7 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
     valid_tool_call_rate: validToolCallRate,
     protocol_errors: protocolErrors,
     compaction_count: compactionCount,
-    completion_status: completionStatus as AgentCompletionStatus,
+    completion_status: completionStatus,
     wall_time_s: wallTimeS,
     model_time_s: modelTimeS,
     agent_overhead_s: agentOverheadS,

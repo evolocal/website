@@ -62,13 +62,22 @@ function parseIdList(
   return { ok: true, ids: [...unique] };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function readEnv(key: string): string | undefined {
+  const value = Deno.env.get(key);
+  return typeof value === "string" ? value : undefined;
+}
+
 function readWorkflowEnv() {
   return {
-    GITHUB_DEPLOY_TOKEN: Deno.env.get("GITHUB_DEPLOY_TOKEN") ?? undefined,
-    GITHUB_DEPLOY_REPO: Deno.env.get("GITHUB_DEPLOY_REPO") ?? undefined,
-    GITHUB_DEPLOY_WORKFLOW: Deno.env.get("GITHUB_DEPLOY_WORKFLOW") ?? undefined,
-    GITHUB_INGEST_WORKFLOW: Deno.env.get("GITHUB_INGEST_WORKFLOW") ?? undefined,
-    GITHUB_DEPLOY_REF: Deno.env.get("GITHUB_DEPLOY_REF") ?? undefined,
+    GITHUB_DEPLOY_TOKEN: readEnv("GITHUB_DEPLOY_TOKEN"),
+    GITHUB_DEPLOY_REPO: readEnv("GITHUB_DEPLOY_REPO"),
+    GITHUB_DEPLOY_WORKFLOW: readEnv("GITHUB_DEPLOY_WORKFLOW"),
+    GITHUB_INGEST_WORKFLOW: readEnv("GITHUB_INGEST_WORKFLOW"),
+    GITHUB_DEPLOY_REF: readEnv("GITHUB_DEPLOY_REF"),
   };
 }
 
@@ -130,12 +139,13 @@ export async function dispatchAdminAction(
       if (feedbackCountsRes.error) return fail(feedbackCountsRes.error.message, 500);
       if (runsRes.error) return fail(runsRes.error.message, 500);
 
-      const pendingData = (pendingRes.data as { items?: unknown[]; total?: number } | null) ?? {};
+      const pendingItems =
+        isRecord(pendingRes.data) && Array.isArray(pendingRes.data.items) ? pendingRes.data.items : [];
       return ok({
         queueCounts: queueCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, archived: 0 },
         benchmarkCounts: benchmarkCountsRes.data ?? { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
         feedbackCounts: feedbackCountsRes.data ?? { open: 0, investigating: 0, resolved: 0, closed: 0 },
-        pendingPreview: Array.isArray(pendingData.items) ? pendingData.items : [],
+        pendingPreview: pendingItems,
         latestRun: runsRes.data?.[0] ?? null,
         workflowConfigured,
       });
@@ -166,10 +176,10 @@ export async function dispatchAdminAction(
       if (countsRes.error) return fail(countsRes.error.message, 500);
       if (sourcesRes.error) return fail(sourcesRes.error.message, 500);
 
-      const listData = (listRes.data as { items?: unknown[]; total?: number } | null) ?? {};
+      const listRecord = isRecord(listRes.data) ? listRes.data : {};
       return ok({
-        items: Array.isArray(listData.items) ? listData.items : [],
-        total: Number(listData.total ?? 0),
+        items: Array.isArray(listRecord.items) ? listRecord.items : [],
+        total: Number(listRecord.total ?? 0),
         page,
         pageSize: 20,
         counts: countsRes.data ?? { pending: 0, approved: 0, rejected: 0, archived: 0 },
@@ -402,10 +412,18 @@ export async function dispatchAdminAction(
         if (!ghRes.ok) {
           return fail(`未找到 GitHub 用户 @${rawLogin}（HTTP ${ghRes.status}）。`, 404);
         }
-        const ghUser = (await ghRes.json()) as { id?: number; login?: string };
-        if (!ghUser.id || !ghUser.login) return fail("无法解析 GitHub 用户 ID。", 502);
-        githubId = String(ghUser.id);
-        githubLogin = ghUser.login;
+        const rawGhUser: unknown = await ghRes.json();
+        if (
+          !isRecord(rawGhUser) ||
+          typeof rawGhUser.id !== "number" ||
+          !rawGhUser.id ||
+          typeof rawGhUser.login !== "string" ||
+          !rawGhUser.login
+        ) {
+          return fail("无法解析 GitHub 用户 ID。", 502);
+        }
+        githubId = String(rawGhUser.id);
+        githubLogin = rawGhUser.login;
       } else if (!/^\d+$/.test(githubId)) {
         return fail("GitHub ID 必须为纯数字。", 400);
       }

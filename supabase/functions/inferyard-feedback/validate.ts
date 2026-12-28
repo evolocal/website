@@ -41,12 +41,24 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 const MAX_DIAGNOSTICS_DEPTH = 12;
 const FORBIDDEN_DIAGNOSTICS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isFeedbackSource(value: unknown): value is FeedbackSource {
+  return value === "studio" || value === "cli" || value === "web";
+}
+
+function isFeedbackCategory(value: unknown): value is FeedbackCategory {
+  return value === "bug" || value === "feature" || value === "model_request" || value === "other";
+}
+
 function hasSensitiveValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === "string") return value.trim().length > 0;
   if (typeof value === "number" || typeof value === "boolean") return true;
   if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
   return false;
 }
 
@@ -62,6 +74,25 @@ export function redactSecretString(value: string): string {
   let out = value;
   for (const [pattern, replacement] of SECRET_PATTERNS) {
     out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
+function sanitizeDiagnosticsObject(value: object, depth: number): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [rawKey, rawVal] of Object.entries(value)) {
+    const key = sanitizeSingleLine(rawKey);
+    if (!key || FORBIDDEN_DIAGNOSTICS_KEYS.has(key)) continue;
+    const sanitizedVal =
+      SENSITIVE_KEY_RE.test(key) && hasSensitiveValue(rawVal)
+        ? "[REDACTED]"
+        : sanitizeDiagnosticsNode(rawVal, depth + 1);
+    Object.defineProperty(out, key, {
+      value: sanitizedVal,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return out;
 }
@@ -84,32 +115,17 @@ function sanitizeDiagnosticsNode(value: unknown, depth: number): unknown {
     return value.map((item) => sanitizeDiagnosticsNode(item, depth + 1));
   }
   if (typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [rawKey, rawVal] of Object.entries(value as Record<string, unknown>)) {
-      const key = sanitizeSingleLine(rawKey);
-      if (!key || FORBIDDEN_DIAGNOSTICS_KEYS.has(key)) continue;
-      const sanitizedVal =
-        SENSITIVE_KEY_RE.test(key) && hasSensitiveValue(rawVal)
-          ? "[REDACTED]"
-          : sanitizeDiagnosticsNode(rawVal, depth + 1);
-      Object.defineProperty(out, key, {
-        value: sanitizedVal,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    }
-    return out;
+    return sanitizeDiagnosticsObject(value, depth);
   }
   return null;
 }
 
 export function sanitizeDiagnostics(raw: unknown): Record<string, unknown> | null {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     throw new Error("invalid_diagnostics");
   }
-  return sanitizeDiagnosticsNode(raw, 0) as Record<string, unknown>;
+  return sanitizeDiagnosticsObject(raw, 0);
 }
 
 function codePointLength(value: string): number {
@@ -144,34 +160,33 @@ function optMultiline(obj: Record<string, unknown>, key: string, maxLen: number)
 }
 
 export function parseFeedbackTicket(raw: unknown): ValidFeedbackTicket {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     throw new Error("invalid_payload");
   }
-  const obj = raw as Record<string, unknown>;
-  if (obj.schema_version !== FEEDBACK_SCHEMA_VERSION) {
+  if (raw.schema_version !== FEEDBACK_SCHEMA_VERSION) {
     throw new Error("unsupported_schema_version");
   }
 
-  const source = obj.source;
-  if (typeof source !== "string" || !FEEDBACK_SOURCES.has(source as FeedbackSource)) {
+  const source = raw.source;
+  if (!isFeedbackSource(source)) {
     throw new Error("invalid_source");
   }
-  const category = obj.category;
-  if (typeof category !== "string" || !FEEDBACK_CATEGORIES.has(category as FeedbackCategory)) {
+  const category = raw.category;
+  if (!isFeedbackCategory(category)) {
     throw new Error("invalid_category");
   }
 
   return {
     schema_version: FEEDBACK_SCHEMA_VERSION,
-    source: source as FeedbackSource,
-    category: category as FeedbackCategory,
-    title: reqSingleLine(obj, "title", 140),
-    description: optMultiline(obj, "description", 4000),
-    error_code: optSingleLine(obj, "error_code", 120),
-    app_version: optSingleLine(obj, "app_version", 64),
-    os_platform: optSingleLine(obj, "os_platform", 64),
-    hardware_label: optSingleLine(obj, "hardware_label", 160),
-    hardware_class: optSingleLine(obj, "hardware_class", 120),
-    diagnostics: sanitizeDiagnostics(obj.diagnostics),
+    source,
+    category,
+    title: reqSingleLine(raw, "title", 140),
+    description: optMultiline(raw, "description", 4000),
+    error_code: optSingleLine(raw, "error_code", 120),
+    app_version: optSingleLine(raw, "app_version", 64),
+    os_platform: optSingleLine(raw, "os_platform", 64),
+    hardware_label: optSingleLine(raw, "hardware_label", 160),
+    hardware_class: optSingleLine(raw, "hardware_class", 120),
+    diagnostics: sanitizeDiagnostics(raw.diagnostics),
   };
 }

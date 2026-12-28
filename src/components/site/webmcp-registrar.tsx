@@ -60,11 +60,31 @@ function asLimit(value: unknown, fallback: number, max: number): number {
     : fallback;
 }
 
-async function fetchJsonOptional<T>(url: string): Promise<T | null> {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStaticToolsFullPayload(value: unknown): value is StaticToolsFullPayload {
+  return isRecord(value) && Array.isArray(value.tools);
+}
+
+function isStaticBenchmarksPayload(value: unknown): value is StaticBenchmarksPayload {
+  return isRecord(value) && Array.isArray(value.benchmarks);
+}
+
+function toSchemaRecord(schema: (typeof MCP_TOOLS)[number]["inputSchema"]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(schema));
+}
+
+async function fetchJsonOptional<T>(
+  url: string,
+  validate: (value: unknown) => value is T,
+): Promise<T | null> {
   try {
     const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) return null;
-    return (await res.json()) as T;
+    const data: unknown = await res.json();
+    return validate(data) ? data : null;
   } catch {
     return null;
   }
@@ -84,12 +104,15 @@ async function callMcpToolFallback(name: McpToolName, args: Record<string, unkno
   if (!res.ok) {
     return { error: `MCP request failed (${res.status})` };
   }
-  const payload = (await res.json()) as { result?: { structuredContent?: unknown }; error?: unknown };
-  return payload.result?.structuredContent ?? payload;
+  const payload: unknown = await res.json();
+  if (isRecord(payload) && isRecord(payload.result) && payload.result.structuredContent !== undefined) {
+    return payload.result.structuredContent;
+  }
+  return payload;
 }
 
 function loadFullTools(): Promise<StaticToolsFullPayload | null> {
-  fullToolsPromise ??= fetchJsonOptional<StaticToolsFullPayload>("/data/tools-full.json").then((data) => {
+  fullToolsPromise ??= fetchJsonOptional("/data/tools-full.json", isStaticToolsFullPayload).then((data) => {
     if (!data) fullToolsPromise = null;
     return data;
   });
@@ -97,7 +120,7 @@ function loadFullTools(): Promise<StaticToolsFullPayload | null> {
 }
 
 function loadBenchmarksSnapshot(): Promise<StaticBenchmarksPayload | null> {
-  benchmarksPromise ??= fetchJsonOptional<StaticBenchmarksPayload>("/data/benchmarks.json").then((data) => {
+  benchmarksPromise ??= fetchJsonOptional("/data/benchmarks.json", isStaticBenchmarksPayload).then((data) => {
     if (!data) benchmarksPromise = null;
     return data;
   });
@@ -115,7 +138,7 @@ function buildWebMcpTools(): ToolDefinition[] {
       name: searchSpec.name,
       title: searchSpec.title,
       description: searchSpec.description,
-      inputSchema: searchSpec.inputSchema as unknown as Record<string, unknown>,
+      inputSchema: toSchemaRecord(searchSpec.inputSchema),
       outputSchema: {
         type: "object",
         properties: {
@@ -177,7 +200,7 @@ function buildWebMcpTools(): ToolDefinition[] {
       name: listToolsSpec.name,
       title: listToolsSpec.title,
       description: listToolsSpec.description,
-      inputSchema: listToolsSpec.inputSchema as unknown as Record<string, unknown>,
+      inputSchema: toSchemaRecord(listToolsSpec.inputSchema),
       outputSchema: {
         type: "object",
         properties: { total: { type: "integer" }, items: { type: "array" } },
@@ -224,7 +247,7 @@ function buildWebMcpTools(): ToolDefinition[] {
       name: toolDetailSpec.name,
       title: toolDetailSpec.title,
       description: toolDetailSpec.description,
-      inputSchema: toolDetailSpec.inputSchema as unknown as Record<string, unknown>,
+      inputSchema: toSchemaRecord(toolDetailSpec.inputSchema),
       outputSchema: { type: "object" },
       annotations: toolDetailSpec.annotations,
       execute: async (args) => {
@@ -245,7 +268,7 @@ function buildWebMcpTools(): ToolDefinition[] {
       name: listBenchmarksSpec.name,
       title: listBenchmarksSpec.title,
       description: listBenchmarksSpec.description,
-      inputSchema: listBenchmarksSpec.inputSchema as unknown as Record<string, unknown>,
+      inputSchema: toSchemaRecord(listBenchmarksSpec.inputSchema),
       outputSchema: {
         type: "object",
         properties: { total: { type: "integer" }, items: { type: "array" } },

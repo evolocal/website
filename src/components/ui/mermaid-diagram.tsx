@@ -45,7 +45,8 @@ function parseNodeToken(token: string): { id: string; lines: string[] | null } |
 
   const bracketMatch = /^([A-Za-z_][\w-]*)\s*(?:\[([\s\S]+)\]|\(([\s\S]+)\)|\{([\s\S]+)\})$/.exec(trimmed);
   if (bracketMatch) {
-    const id = bracketMatch[1]!;
+    const id = bracketMatch[1];
+    if (!id) return null;
     const rawLabel = bracketMatch[2] ?? bracketMatch[3] ?? bracketMatch[4] ?? "";
     const normalized = unquoteLabel(rawLabel).replace(/\\n|<br\s*\/?>/gi, "\n");
     const lines = normalized
@@ -56,8 +57,8 @@ function parseNodeToken(token: string): { id: string; lines: string[] | null } |
   }
 
   const bareMatch = /^([A-Za-z_][\w-]*)$/.exec(trimmed);
-  if (bareMatch) {
-    return { id: bareMatch[1]!, lines: null };
+  if (bareMatch && bareMatch[1]) {
+    return { id: bareMatch[1], lines: null };
   }
   return null;
 }
@@ -75,7 +76,7 @@ function splitEdgeChain(line: string): Array<{ token: string; edgeLabel?: string
   };
 
   while (cursor < line.length) {
-    const ch = line[cursor]!;
+    const ch = line.charAt(cursor);
     if (inQuotes) {
       current += ch;
       if (ch === inQuotes && line[cursor - 1] !== "\\") inQuotes = null;
@@ -127,10 +128,14 @@ export function parseMermaidFlowchart(source: string): MermaidFlowchart | null {
 
   if (rawLines.length < 2) return null;
 
-  const headerMatch = /^(?:flowchart|graph)\s+(LR|RL|TD|TB)\b/i.exec(rawLines[0]!);
-  if (!headerMatch) return null;
+  const firstLine = rawLines[0];
+  if (!firstLine) return null;
 
-  const direction = headerMatch[1]!.toUpperCase() as MermaidFlowchart["direction"];
+  const headerMatch = /^(?:flowchart|graph)\s+(LR|RL|TD|TB)\b/i.exec(firstLine);
+  const rawDir = headerMatch?.[1]?.toUpperCase();
+  const direction: MermaidFlowchart["direction"] | null =
+    rawDir === "LR" || rawDir === "RL" || rawDir === "TD" || rawDir === "TB" ? rawDir : null;
+  if (!direction) return null;
   const nodeMap = new Map<string, MermaidFlowNode>();
   const edges: MermaidFlowEdge[] = [];
 
@@ -149,7 +154,9 @@ export function parseMermaidFlowchart(source: string): MermaidFlowchart | null {
     if (!parts) return null;
 
     if (parts.length === 1) {
-      const node = parseNodeToken(parts[0]!.token);
+      const onlyPart = parts[0];
+      if (!onlyPart) return null;
+      const node = parseNodeToken(onlyPart.token);
       if (!node) return null;
       upsertNode(node.id, node.lines);
       continue;
@@ -164,8 +171,9 @@ export function parseMermaidFlowchart(source: string): MermaidFlowchart | null {
     }
 
     for (let i = 0; i < parsedNodes.length - 1; i++) {
-      const from = parsedNodes[i]!;
-      const to = parsedNodes[i + 1]!;
+      const from = parsedNodes[i];
+      const to = parsedNodes[i + 1];
+      if (!from || !to) continue;
       edges.push({ from: from.id, to: to.id, label: from.edgeLabel });
     }
   }
@@ -178,8 +186,10 @@ export function parseMermaidFlowchart(source: string): MermaidFlowchart | null {
 function isSimpleLinearChain(chart: MermaidFlowchart): boolean {
   if (chart.edges.length !== chart.nodes.length - 1) return false;
   for (let i = 0; i < chart.edges.length; i++) {
-    const edge = chart.edges[i]!;
-    if (edge.from !== chart.nodes[i]!.id || edge.to !== chart.nodes[i + 1]!.id) {
+    const edge = chart.edges[i];
+    const fromNode = chart.nodes[i];
+    const toNode = chart.nodes[i + 1];
+    if (!edge || !fromNode || !toNode || edge.from !== fromNode.id || edge.to !== toNode.id) {
       return false;
     }
   }
@@ -188,16 +198,16 @@ function isSimpleLinearChain(chart: MermaidFlowchart): boolean {
 
 function splitHeadline(raw: string): ParsedHeadline {
   const match = /^(\d+)[.、]\s*(.+)$/.exec(raw.trim());
-  if (match) {
-    return { index: match[1]!.padStart(2, "0"), title: match[2]!.trim() };
+  if (match && match[1] && match[2]) {
+    return { index: match[1].padStart(2, "0"), title: match[2].trim() };
   }
   return { title: raw.trim() };
 }
 
 function parseDetailLine(line: string): DetailLine {
   const kvMatch = /^([^:：]{1,12})[:：]\s*(.+)$/.exec(line);
-  if (kvMatch) {
-    return { kind: "kv", label: kvMatch[1]!.trim(), value: kvMatch[2]!.trim() };
+  if (kvMatch && kvMatch[1] && kvMatch[2]) {
+    return { kind: "kv", label: kvMatch[1].trim(), value: kvMatch[2].trim() };
   }
   return { kind: "text", text: line };
 }
@@ -215,8 +225,9 @@ function cleanParenSubline(line: string): string {
 
 function shouldUsePipelineLayout(nodes: readonly MermaidFlowNode[], horizontal: boolean): boolean {
   if (!horizontal || nodes.length < 4 || nodes.length > 5) return false;
-  const first = nodes[0]!;
-  const last = nodes[nodes.length - 1]!;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  if (!first || !last) return false;
   const middle = nodes.slice(1, -1);
   return first.lines.length <= 2 && last.lines.length <= 2 && middle.some((node) => node.lines.length >= 3);
 }
@@ -324,9 +335,9 @@ export function MermaidDiagram({
   const orderedEdges = chart.direction === "RL" ? [...chart.edges].reverse() : chart.edges;
   const horizontal = chart.direction === "LR" || chart.direction === "RL";
 
-  if (shouldUsePipelineLayout(orderedNodes, horizontal)) {
-    const inputNode = orderedNodes[0]!;
-    const outputNode = orderedNodes[orderedNodes.length - 1]!;
+  const inputNode = orderedNodes[0];
+  const outputNode = orderedNodes[orderedNodes.length - 1];
+  if (shouldUsePipelineLayout(orderedNodes, horizontal) && inputNode && outputNode) {
     const stages = orderedNodes.slice(1, -1);
 
     return (

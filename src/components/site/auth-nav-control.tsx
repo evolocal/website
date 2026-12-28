@@ -37,8 +37,12 @@ export function AuthNavControl() {
 
     let active = true;
     const readLogin = (meta: Record<string, unknown> | undefined) => {
-      const name = (meta?.user_name || meta?.preferred_username || meta?.name) as string | undefined;
-      return name?.trim() || t.mySpace;
+      for (const candidate of [meta?.user_name, meta?.preferred_username, meta?.name]) {
+        if (typeof candidate === "string" && candidate.trim()) {
+          return candidate.trim();
+        }
+      }
+      return t.mySpace;
     };
 
     void client.auth.getSession().then(({ data }) => {

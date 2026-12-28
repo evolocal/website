@@ -41,7 +41,7 @@ function SliderRow({ id, label, value, suffix = "", onChange }: SliderRowProps) 
       <div className="ef-slider-wrap">
         <div
           className="ef-slider-track"
-          style={{ "--pct": value / 100 } as React.CSSProperties}
+          style={{ "--pct": value / 100 }}
           aria-hidden="true"
         >
           <div className="ef-slider-fill" />
@@ -93,7 +93,7 @@ export function EffectPanel({
         : {},
     },
     ...PALETTES.map((p) => ({
-      id: p.id as PaletteId,
+      id: p.id,
       label: p.label,
       style: {
         background: `linear-gradient(135deg, ${p.stops[1]} 0%, ${p.stops[2]} 100%)`,
@@ -121,7 +121,7 @@ export function EffectPanel({
           className="ef-seg"
           role="tablist"
           aria-label="Filter mode"
-          style={{ "--seg-idx": settings.filter === "ascii" ? 0 : 1 } as React.CSSProperties}
+          style={{ "--seg-idx": settings.filter === "ascii" ? 0 : 1 }}
         >
           <span className="ef-seg__pill" aria-hidden="true" />
           <button
@@ -174,7 +174,7 @@ export function EffectPanel({
             className="ef-seg"
             role="radiogroup"
             aria-label="Sample tones"
-            style={{ "--seg-idx": settings.inkTone === "shadows" ? 0 : 1 } as React.CSSProperties}
+            style={{ "--seg-idx": settings.inkTone === "shadows" ? 0 : 1 }}
           >
             <span className="ef-seg__pill" aria-hidden="true" />
             {toneOptions.map((opt) => (

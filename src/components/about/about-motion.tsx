@@ -20,10 +20,9 @@ export function AboutMotionController() {
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const node = entry.target as HTMLElement;
-          node.dataset.revealed = "true";
-          io.unobserve(node);
+          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
+          entry.target.dataset.revealed = "true";
+          io.unobserve(entry.target);
         }
       },
       { threshold: 0.01, rootMargin: "0px 0px 40px 0px" },

@@ -238,7 +238,10 @@ export function SourceEditView({ id }: { id?: number }) {
                   <Select
                     id="source-type"
                     value={type}
-                    onChange={(e) => setType(e.target.value as SourceType)}
+                    onChange={(e) => {
+                      const matched = SOURCE_TYPES.find((item) => item === e.target.value);
+                      if (matched) setType(matched);
+                    }}
                   >
                     {SOURCE_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -279,7 +282,10 @@ export function SourceEditView({ id }: { id?: number }) {
                   <Select
                     id="source-trust"
                     value={trust}
-                    onChange={(e) => setTrust(e.target.value as SourceTrust)}
+                    onChange={(e) => {
+                      const matched = SOURCE_TRUST_LEVELS.find((item) => item === e.target.value);
+                      if (matched) setTrust(matched);
+                    }}
                   >
                     {SOURCE_TRUST_LEVELS.map((lv) => (
                       <option key={lv} value={lv}>

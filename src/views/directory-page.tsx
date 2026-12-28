@@ -27,9 +27,6 @@ import {
   getPricingLabel,
   PLATFORM_LABELS,
   toolCategory,
-  type HardwareTier,
-  type Platform,
-  type PricingModel,
 } from "@/modules/content/contracts";
 import {
   buildHref,
@@ -41,9 +38,6 @@ import {
 } from "@/modules/content/filters";
 import { PAGE_SIZE, getTool, getToolFacets, listTools } from "@/modules/content/queries";
 import type { StaticToolRecord } from "@/modules/static/types";
-
-const FILTER_KEYS = ["category", "platform", "pricing", "hardware", "open"] as const;
-type FilterKey = (typeof FILTER_KEYS)[number];
 
 export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getContentMessages(locale).directory;
@@ -92,38 +86,50 @@ async function DirectoryBody({
     return buildHref(directoryPath, next);
   };
 
-  const labelFor = (key: FilterKey, value: string): string => {
-    switch (key) {
-      case "category":
-        return toolCategory(value, locale).label;
-      case "platform":
-        return PLATFORM_LABELS[value as Platform] ?? value;
-      case "pricing":
-        return getPricingLabel(value as PricingModel, locale) ?? value;
-      case "hardware":
-        return getHardwareLabel(value as HardwareTier, locale) ?? value;
-      case "open":
-        return value === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource;
-    }
-  };
-
   const sep = locale === "zh" ? "：" : ": ";
-  const chips = [
-    ...(filters.q
-      ? [
-          {
-            key: "q",
-            label: `${t.directory.queryChipTitle}${sep}${filters.q}`,
-            href: clearHrefFor("q"),
-          },
-        ]
-      : []),
-    ...FILTER_KEYS.filter((key) => filters[key] !== undefined).map((key) => ({
-      key,
-      label: `${t.directory.filterChipTitles[key]}${sep}${labelFor(key, filters[key] as string)}`,
-      href: clearHrefFor(key),
-    })),
-  ];
+  const chips: Array<{ key: string; label: string; href: string }> = [];
+  if (filters.q) {
+    chips.push({
+      key: "q",
+      label: `${t.directory.queryChipTitle}${sep}${filters.q}`,
+      href: clearHrefFor("q"),
+    });
+  }
+  if (filters.category !== undefined) {
+    chips.push({
+      key: "category",
+      label: `${t.directory.filterChipTitles.category}${sep}${toolCategory(filters.category, locale).label}`,
+      href: clearHrefFor("category"),
+    });
+  }
+  if (filters.platform !== undefined) {
+    chips.push({
+      key: "platform",
+      label: `${t.directory.filterChipTitles.platform}${sep}${PLATFORM_LABELS[filters.platform]}`,
+      href: clearHrefFor("platform"),
+    });
+  }
+  if (filters.pricing !== undefined) {
+    chips.push({
+      key: "pricing",
+      label: `${t.directory.filterChipTitles.pricing}${sep}${getPricingLabel(filters.pricing, locale)}`,
+      href: clearHrefFor("pricing"),
+    });
+  }
+  if (filters.hardware !== undefined) {
+    chips.push({
+      key: "hardware",
+      label: `${t.directory.filterChipTitles.hardware}${sep}${getHardwareLabel(filters.hardware, locale)}`,
+      href: clearHrefFor("hardware"),
+    });
+  }
+  if (filters.open !== undefined) {
+    chips.push({
+      key: "open",
+      label: `${t.directory.filterChipTitles.open}${sep}${filters.open === "false" ? t.directory.onlyClosedSource : t.directory.onlyOpenSource}`,
+      href: clearHrefFor("open"),
+    });
+  }
 
   const pages = totalPages(total, PAGE_SIZE.tools);
   const hasAnyFilter = filters.q !== "" || chips.length > 0;

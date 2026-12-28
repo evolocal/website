@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, FolderGit2, MessageSquarePlus, MessageSquareWarning, Rss } from "lucide-react";
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
 
 import "@/app/(site)/about/about.css";
 import "@/app/(site)/about/about-sections.css";
@@ -133,7 +132,7 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
               key={band.href}
               className="ab-bands__item"
               data-reveal="stagger"
-              style={{ "--stagger": idx } as CSSProperties}
+              style={{ "--stagger": idx }}
             >
               <Link href={asRoute(localizePath(band.href, locale))} className="ab-band">
                 <span className="ab-band__num">{band.index}</span>
@@ -175,7 +174,7 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
           <div
             className="ab-polarity__pane ab-polarity__pane--out"
             data-reveal="pane"
-            style={{ "--stagger": 1 } as CSSProperties}
+            style={{ "--stagger": 1 }}
           >
             <div className="ab-polarity__head">
               <h2 className="ab-polarity__title">{t.refusalsTitle}</h2>
@@ -253,7 +252,7 @@ export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } =
                 <li
                   key={channel.href}
                   data-reveal="stagger"
-                  style={{ "--stagger": idx } as CSSProperties}
+                  style={{ "--stagger": idx }}
                 >
                   {channel.kind === "internal" ? (
                     <Link href={asRoute(channel.href)} className="ab-close__link">

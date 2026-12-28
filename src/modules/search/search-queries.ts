@@ -93,9 +93,15 @@ function nameTokenMatch(table: ToolsTable, token: string): SQL {
 function nameFamilyMatch(table: ToolsTable, query: ParsedQuery): SQL {
   const groupMatches = query.groups.map((group) => {
     const tokenMatches = group.map((token) => nameTokenMatch(table, token));
-    return tokenMatches.length === 1 ? tokenMatches[0]! : sql`(${sql.join(tokenMatches, sql` or `)})`;
+    const firstToken = tokenMatches[0];
+    if (tokenMatches.length === 1 && firstToken) return firstToken;
+    return sql`(${sql.join(tokenMatches, sql` or `)})`;
   });
-  const allGroupsMatch = groupMatches.length === 1 ? groupMatches[0]! : sql`(${sql.join(groupMatches, sql` and `)})`;
+  const firstGroup = groupMatches[0];
+  const allGroupsMatch =
+    groupMatches.length === 1 && firstGroup
+      ? firstGroup
+      : sql`(${sql.join(groupMatches, sql` and `)})`;
   return sql`(${exactToolMatch(table, query.raw)} or ${allGroupsMatch})`;
 }
 

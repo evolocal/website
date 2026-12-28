@@ -3,7 +3,8 @@
   "include": [
     "src/*",
     "scripts/*",
-    "tests/*"
+    "supabase/functions/*",
+    "worker/*"
   ],
   "exclude": [
     ".next/*",
@@ -18,8 +19,6 @@
     "function_size": {"enabled": false},
     "flow.handling": {"enabled": false},
     "type.broad": {"enabled": false},
-    "unused.function": {"enabled": false},
-    "type.assertion": {"enabled": false},
     "architecture.owner": {
       "owners": [
         {
@@ -135,8 +134,28 @@
           "paths": ["scripts/*"]
         },
         {
-          "name": "verification",
-          "paths": ["tests/*"]
+          "name": "supabase edge shared runtime",
+          "paths": ["supabase/functions/_shared/*"]
+        },
+        {
+          "name": "supabase admin edge api",
+          "paths": ["supabase/functions/admin-api/*"]
+        },
+        {
+          "name": "supabase feedback edge api",
+          "paths": ["supabase/functions/inferyard-feedback/*"]
+        },
+        {
+          "name": "supabase benchmark submission edge api",
+          "paths": ["supabase/functions/inferyard-submit/*"]
+        },
+        {
+          "name": "supabase public benchmarks edge api",
+          "paths": ["supabase/functions/public-benchmarks/*"]
+        },
+        {
+          "name": "cloudflare worker edge proxy",
+          "paths": ["worker/*"]
         }
       ]
     },
@@ -358,6 +377,131 @@
             "@/modules/admin-auth/*",
             "src/modules/admin-auth",
             "src/modules/admin-auth/*"
+          ]
+        },
+        {
+          "name": "Supabase Edge Functions stay isolated from Next.js, React, Node built-ins, Drizzle, and website src/worker modules",
+          "sources": ["supabase/functions/*"],
+          "forbidden_imports": [
+            "pg",
+            "pg/*",
+            "npm:pg*",
+            "drizzle-orm",
+            "drizzle-orm/*",
+            "npm:drizzle-orm*",
+            "server-only",
+            "npm:server-only*",
+            "iron-session",
+            "npm:iron-session*",
+            "react",
+            "react/*",
+            "react-dom",
+            "react-dom/*",
+            "npm:react*",
+            "next",
+            "next/*",
+            "npm:next*",
+            "node:*",
+            "fs",
+            "fs/*",
+            "path",
+            "path/*",
+            "os",
+            "child_process",
+            "crypto",
+            "http",
+            "https",
+            "net",
+            "tls",
+            "dns",
+            "stream",
+            "stream/*",
+            "url",
+            "util",
+            "zlib",
+            "buffer",
+            "worker_threads",
+            "vm",
+            "process",
+            "@/*",
+            "src/*",
+            "worker",
+            "worker/*"
+          ]
+        },
+        {
+          "name": "Cloudflare Worker stays isolated from database, Next.js, React, Node built-ins, UI, admin/ingest, and Supabase Edge Functions",
+          "sources": ["worker/*"],
+          "forbidden_imports": [
+            "pg",
+            "pg/*",
+            "npm:pg*",
+            "drizzle-orm",
+            "drizzle-orm/*",
+            "npm:drizzle-orm*",
+            "server-only",
+            "npm:server-only*",
+            "iron-session",
+            "npm:iron-session*",
+            "react",
+            "react/*",
+            "react-dom",
+            "react-dom/*",
+            "npm:react*",
+            "next",
+            "next/*",
+            "npm:next*",
+            "node:*",
+            "fs",
+            "fs/*",
+            "path",
+            "path/*",
+            "os",
+            "child_process",
+            "crypto",
+            "http",
+            "https",
+            "net",
+            "tls",
+            "dns",
+            "stream",
+            "stream/*",
+            "url",
+            "util",
+            "zlib",
+            "buffer",
+            "worker_threads",
+            "vm",
+            "process",
+            "@/db",
+            "@/db/*",
+            "src/db",
+            "src/db/*",
+            "@/app",
+            "@/app/*",
+            "src/app",
+            "src/app/*",
+            "@/views",
+            "@/views/*",
+            "src/views",
+            "src/views/*",
+            "@/components",
+            "@/components/*",
+            "src/components",
+            "src/components/*",
+            "@/modules/admin",
+            "@/modules/admin/*",
+            "src/modules/admin",
+            "src/modules/admin/*",
+            "@/modules/admin-auth",
+            "@/modules/admin-auth/*",
+            "src/modules/admin-auth",
+            "src/modules/admin-auth/*",
+            "@/modules/ingest",
+            "@/modules/ingest/*",
+            "src/modules/ingest",
+            "src/modules/ingest/*",
+            "supabase/*"
           ]
         }
       ]

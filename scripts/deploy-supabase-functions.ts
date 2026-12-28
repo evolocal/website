@@ -50,16 +50,16 @@ function parseOptionalBool(raw: string, flag: string): boolean | null {
 }
 
 function readFlagValue(argv: readonly string[], index: number, flag: string): [string, number] {
-  const current = argv[index]!;
+  const current = argv[index];
+  if (current === undefined) {
+    throw new Error(`${flag} requires a value`);
+  }
   const eqIndex = current.indexOf("=");
   if (eqIndex !== -1) {
     return [current.slice(eqIndex + 1), index];
   }
-  if (index + 1 >= argv.length) {
-    throw new Error(`${flag} requires a value`);
-  }
-  const next = argv[index + 1]!;
-  if (next.startsWith("--")) {
+  const next = argv[index + 1];
+  if (next === undefined || next.startsWith("--")) {
     throw new Error(`${flag} requires a value`);
   }
   return [next, index + 1];
@@ -107,8 +107,8 @@ export function parseDeployArgs(argv: readonly string[]): DeployCliOptions {
   let syncSeedOverride: boolean | null = null;
 
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i]!;
-    if (arg === "--") continue;
+    const arg = argv[i];
+    if (arg === undefined || arg === "--") continue;
     if (arg === "--detect-scope") {
       detectScope = true;
     } else if (arg === "--github-output") {
@@ -275,7 +275,10 @@ function runDeploy(target: string): void {
   );
 
   for (const slug of slugs) {
-    const entry = REGISTRY_BY_SLUG.get(slug)!;
+    const entry = REGISTRY_BY_SLUG.get(slug);
+    if (!entry) {
+      throw new Error(`Unknown Edge Function slug "${slug}"`);
+    }
     const args = buildSupabaseDeployArgs(entry, projectRef);
     console.log(`[deploy-supabase] Deploying ${slug} to project ${projectRef}...`);
     const result = spawnSync("npx", args, {

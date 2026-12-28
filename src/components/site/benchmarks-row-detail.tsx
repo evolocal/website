@@ -93,13 +93,14 @@ function orderedCategoryEntries(
     if (rankB !== undefined) return 1;
     return a.localeCompare(b);
   });
-  return valid.map(([key, score]) => ({
-    key,
-    label: Object.prototype.hasOwnProperty.call(labels, key)
-      ? labels[key]!
-      : formatFallbackCategoryLabel(key),
-    score,
-  }));
+  return valid.map(([key, score]) => {
+    const knownLabel = Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : undefined;
+    return {
+      key,
+      label: knownLabel !== undefined ? knownLabel : formatFallbackCategoryLabel(key),
+      score,
+    };
+  });
 }
 
 export function BenchmarkRowDetail({

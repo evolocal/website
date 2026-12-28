@@ -57,7 +57,8 @@ const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quan
 const SORT_DIRS: readonly SortDir[] = ["desc", "asc"];
 
 function pick<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
-  return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  if (value === null) return fallback;
+  return allowed.find((item) => item === value) ?? fallback;
 }
 
 export function parseHashTab(hash?: string): BenchmarkTab | null {
@@ -65,17 +66,15 @@ export function parseHashTab(hash?: string): BenchmarkTab | null {
   const cleaned = hash.replace(/^#/, "").trim().toLowerCase();
   if (!cleaned) return null;
   const stripped = cleaned.replace(/^benchmarks-(?:tab|panel)-/, "");
-  return (TABS as readonly string[]).includes(stripped) ? (stripped as BenchmarkTab) : null;
+  return TABS.find((item) => item === stripped) ?? null;
 }
 
 export function parseViewState(queryString: string, hash?: string): BenchmarkViewState {
   const params = new URLSearchParams(queryString);
   const d = DEFAULT_VIEW_STATE;
   const rawTab = params.get("tab");
-  const tab =
-    rawTab !== null && (TABS as readonly string[]).includes(rawTab)
-      ? (rawTab as BenchmarkTab)
-      : (parseHashTab(hash) ?? d.tab);
+  const matchedTab = rawTab !== null ? TABS.find((item) => item === rawTab) : undefined;
+  const tab = matchedTab !== undefined ? matchedTab : (parseHashTab(hash) ?? d.tab);
   const suite = params.get("suite")?.trim().toLowerCase() || d.suite;
   const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
   const incompatibleSort =

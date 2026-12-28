@@ -25,31 +25,14 @@ interface ArtifactSearchPublisherMeta {
 
 export type ArtifactSearchMeta = ArtifactSearchModelMeta & ArtifactSearchPublisherMeta;
 
-interface RawRepoSource {
-  repo?: unknown;
-}
-
-interface RawPolystrataGgufSources {
-  huggingface_repo?: unknown;
-  modelscope_repo?: unknown;
-}
-
-interface RawPolystrataSource {
-  gguf_sources?: unknown;
-}
-
-interface RawArtifactSources {
-  hf?: unknown;
-  modelscope?: unknown;
-  polystrata?: unknown;
-}
-
 const REPO_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return isRecord(value) ? value : null;
 }
 
 function parseRepoSlug(value: unknown): [string, string] | null {
@@ -90,13 +73,13 @@ export function buildModelHomepageUrl(platform: ModelHostPlatform, repo: string)
 }
 
 export function extractModelSources(rawSources: unknown): ModelHostLink[] {
-  const sourcesObj = asRecord(rawSources) as RawArtifactSources | null;
+  const sourcesObj = asRecord(rawSources);
   if (!sourcesObj) return [];
 
-  const hfObj = asRecord(sourcesObj.hf) as RawRepoSource | null;
-  const msObj = asRecord(sourcesObj.modelscope) as RawRepoSource | null;
-  const polyObj = asRecord(sourcesObj.polystrata) as RawPolystrataSource | null;
-  const polyGguf = asRecord(polyObj?.gguf_sources) as RawPolystrataGgufSources | null;
+  const hfObj = asRecord(sourcesObj.hf);
+  const msObj = asRecord(sourcesObj.modelscope);
+  const polyObj = asRecord(sourcesObj.polystrata);
+  const polyGguf = asRecord(polyObj?.gguf_sources);
 
   const hfRepo = parseRepoSlug(hfObj?.repo) ?? parseRepoSlug(polyGguf?.huggingface_repo);
   const msRepo = parseRepoSlug(msObj?.repo) ?? parseRepoSlug(polyGguf?.modelscope_repo);

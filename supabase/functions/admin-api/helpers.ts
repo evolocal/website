@@ -87,8 +87,8 @@ export function tokenize(text: string): string[] {
     } else {
       const chars = Array.from(run);
       if (chars.length === 1) {
-        const ch = chars[0]!;
-        if (!STOP_SINGLE_CHARS.has(ch)) tokens.push(ch);
+        const [ch] = chars;
+        if (ch && !STOP_SINGLE_CHARS.has(ch)) tokens.push(ch);
       } else {
         for (let i = 0; i < chars.length - 1; i++) tokens.push(`${chars[i]}${chars[i + 1]}`);
       }
@@ -177,23 +177,29 @@ function parseOptionalBoolean(
   return value;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseMutationError(value: unknown): { message: string; code?: string } | null {
+  if (!isRecord(value) || typeof value.message !== "string") return null;
+  return typeof value.code === "string"
+    ? { message: value.message, code: value.code }
+    : { message: value.message };
+}
+
 export async function executeMutationReturningCount(
   query: unknown,
   selectColumn = "id",
 ): Promise<{ count: number; error: { message: string; code?: string } | null }> {
-  const chain = query as {
-    select?: (
-      columns: string,
-    ) => PromiseLike<{ data?: unknown; error: { message: string; code?: string } | null }>;
-  };
-  const res =
-    typeof chain?.select === "function"
-      ? await chain.select(selectColumn)
-      : await (query as PromiseLike<{
-          data?: unknown;
-          error: { message: string; code?: string } | null;
-        }>);
-  if (res.error) return { count: 0, error: res.error };
+  const target =
+    isRecord(query) && typeof query.select === "function"
+      ? Reflect.apply(query.select, query, [selectColumn])
+      : query;
+  const res: unknown = await Promise.resolve(target);
+  if (!isRecord(res)) return { count: 0, error: null };
+  const error = parseMutationError(res.error);
+  if (error) return { count: 0, error };
   if (Array.isArray(res.data)) return { count: res.data.length, error: null };
   if (res.data === null || res.data === undefined) return { count: 0, error: null };
   return { count: 1, error: null };
@@ -222,7 +228,7 @@ export interface ValidFeedItemEdit {
 }
 
 export function validateFeedItemEdit(raw: unknown): ValidationResult<ValidFeedItemEdit> {
-  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const obj: Record<string, unknown> = isRecord(raw) ? raw : {};
   const errors: FieldErrors = {};
 
   const titleZh = asOptionalString(obj.titleZh);
@@ -267,7 +273,7 @@ export interface ValidToolInput {
 }
 
 export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput> {
-  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const obj: Record<string, unknown> = isRecord(raw) ? raw : {};
   const errors: FieldErrors = {};
 
   const slug = asTrimmedString(obj.slug);
@@ -373,21 +379,27 @@ export function validateToolInput(raw: unknown): ValidationResult<ValidToolInput
   };
 }
 
-export interface ValidSourceInput {
-  name: string;
-  type: string;
+export interface ValidSourceEndpoints {
   url: string | null;
   query: string | null;
   homeUrl: string | null;
-  trust: string;
-  autoApprove: boolean;
-  enabled: boolean;
+}
+
+export interface ValidSourceFiltering {
   minScore: number | null;
   note: string | null;
 }
 
+export interface ValidSourceInput extends ValidSourceEndpoints, ValidSourceFiltering {
+  name: string;
+  type: string;
+  trust: string;
+  autoApprove: boolean;
+  enabled: boolean;
+}
+
 export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceInput> {
-  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const obj: Record<string, unknown> = isRecord(raw) ? raw : {};
   const errors: FieldErrors = {};
 
   const name = asTrimmedString(obj.name);
