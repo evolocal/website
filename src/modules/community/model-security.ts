@@ -117,9 +117,23 @@ export interface RowSecurityCandidate {
 }
 
 const logger = createLogger("community:model-security");
-const VALID_STATUSES = new Set<string>(["active", "revoked", "superseded"]);
-const VALID_ACTIONS = new Set<string>(["block", "warn"]);
-const VALID_SCOPES = new Set<string>(["repo", "revision", "publisher", "sha256", "template_sha256"]);
+const VALID_STATUSES = [
+  "active",
+  "revoked",
+  "superseded",
+] as const satisfies readonly SecurityAdvisoryStatus[];
+const VALID_ACTIONS = ["block", "warn"] as const satisfies readonly SecurityAdvisoryAction[];
+const VALID_SCOPES = [
+  "repo",
+  "revision",
+  "publisher",
+  "sha256",
+  "template_sha256",
+] as const satisfies readonly SecurityAdvisoryScope[];
+
+function findOption<T extends string>(value: string | null, allowed: readonly T[]): T | null {
+  return value !== null ? (allowed.find((item) => item === value) ?? null) : null;
+}
 
 function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): string[] {
   const out: string[] = [];
@@ -137,12 +151,12 @@ function parseAdvisory(rawItem: unknown, index: number): SecurityAdvisory | null
   const e = asPlainObject(rawItem);
   if (!e) { logger.warn("model_security_advisory_malformed", { index, reason: "not_an_object" }); return null; }
   const id = asNonEmptyString(e.id);
-  const status = asNonEmptyString(e.status);
+  const status = findOption(asNonEmptyString(e.status), VALID_STATUSES);
   const rawAction = asNonEmptyString(e.action) ?? asNonEmptyString(e.severity);
-  const action = rawAction && VALID_ACTIONS.has(rawAction) ? (rawAction as SecurityAdvisoryAction) : null;
+  const action = findOption(rawAction, VALID_ACTIONS);
   const severity = asNonEmptyString(e.severity) ?? action;
-  const rawScope = asNonEmptyString(e.scope);
-  const scope = rawScope && VALID_SCOPES.has(rawScope) ? (rawScope as SecurityAdvisoryScope) : undefined;
+  const matchedScope = findOption(asNonEmptyString(e.scope), VALID_SCOPES);
+  const scope = matchedScope !== null ? matchedScope : undefined;
   const summary = asNonEmptyString(e.summary);
   const vector = asNonEmptyString(e.vector) ?? undefined;
   const reasonCode = asNonEmptyString(e.reason_code) ?? vector ?? "security_advisory";
@@ -155,7 +169,7 @@ function parseAdvisory(rawItem: unknown, index: number): SecurityAdvisory | null
   const tmplSha = collectMany(normalizeSha256Hex, rawMatch?.template_sha256, e.template_sha256);
   const revision = normalizeRevisionHex(asNonEmptyString(e.revision));
   const invalidRev = scope === "revision" && (!revision || repos.length === 0);
-  if (!id || !status || !VALID_STATUSES.has(status) || !action || !severity || !summary || invalidRev || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
+  if (!id || !status || !action || !severity || !summary || invalidRev || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
     logger.warn("model_security_advisory_malformed", { index, advisory_id: id ?? undefined, reason: "invalid_fields" });
     return null;
   }
@@ -165,7 +179,7 @@ function parseAdvisory(rawItem: unknown, index: number): SecurityAdvisory | null
   const addedAt = asNonEmptyString(e.added_at);
   const revokedReason = asNonEmptyString(e.revoked_reason);
   return {
-    id, status: status as SecurityAdvisoryStatus, severity, action, reason_code: reasonCode, summary,
+    id, status, severity, action, reason_code: reasonCode, summary,
     ...(scope ? { scope } : {}), ...(platform ? { platform } : {}), ...(repo ? { repo } : {}),
     ...(publisher ? { publisher } : {}), ...(revision ? { revision } : {}),
     ...(fileSha.length ? { sha256: fileSha } : {}), ...(tmplSha.length ? { template_sha256: tmplSha } : {}),
@@ -274,7 +288,8 @@ export function matchBlockedRowAdvisory(row: RowSecurityCandidate, policy?: Mode
 export function hasSecurityOverrideFlag(raw: unknown, depth = 0): boolean {
   if (depth > 5 || raw === null || raw === undefined || typeof raw !== "object") return false;
   if (Array.isArray(raw)) return raw.some((item) => hasSecurityOverrideFlag(item, depth + 1));
-  const obj = raw as Record<string, unknown>;
+  const obj = asPlainObject(raw);
+  if (!obj) return false;
   if (obj.security_override === true) return true;
   const nested = asPlainObject(obj.security);
   if (nested && (nested.override === true || nested.security_override === true)) return true;

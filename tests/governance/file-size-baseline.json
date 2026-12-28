@@ -5,8 +5,6 @@
   "src/db/schema.ts": 531,
   "src/modules/community/client-api.ts": 523,
   "src/modules/ingest/html.ts": 527,
-  "supabase/functions/admin-api/handlers-feedback.ts": 662,
-  "supabase/functions/public-benchmarks/handler.ts": 591,
   "tests/admin-feedback-handlers.test.ts": 1266,
   "tests/agent-ready/worker-and-mcp.test.ts": 900,
   "tests/benchmark-agent-interaction-ui.test.ts": 865,

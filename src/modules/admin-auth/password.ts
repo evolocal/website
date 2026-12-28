@@ -81,11 +81,22 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   if (typeof password !== "string" || typeof stored !== "string") return false;
   const parts = stored.split("$");
-  if (parts.length !== 6 || parts[0] !== "scrypt") return false;
-  const params = parseScryptParams(parts[1]!, parts[2]!, parts[3]!);
+  if (parts.length !== 6) return false;
+  const [scheme, nRaw, rRaw, pRaw, saltRaw, keyRaw] = parts;
+  if (
+    scheme !== "scrypt" ||
+    nRaw === undefined ||
+    rRaw === undefined ||
+    pRaw === undefined ||
+    saltRaw === undefined ||
+    keyRaw === undefined
+  ) {
+    return false;
+  }
+  const params = parseScryptParams(nRaw, rRaw, pRaw);
   if (!params) return false;
-  const salt = decodeCanonicalBase64Url(parts[4]!, SALT_LENGTH);
-  const expected = decodeCanonicalBase64Url(parts[5]!, KEY_LENGTH);
+  const salt = decodeCanonicalBase64Url(saltRaw, SALT_LENGTH);
+  const expected = decodeCanonicalBase64Url(keyRaw, KEY_LENGTH);
   if (!salt || !expected) return false;
   const actual = await scrypt(password, salt, KEY_LENGTH, params);
   return timingSafeEqual(expected, actual);

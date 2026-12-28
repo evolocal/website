@@ -256,7 +256,10 @@ export function QueueEditView({ id }: { id: number }) {
               <Select
                 id="itemType"
                 value={itemType}
-                onChange={(e) => setItemType(e.target.value as FeedItemType)}
+                onChange={(e) => {
+                  const matched = FEED_ITEM_TYPES.find((item) => item === e.target.value);
+                  if (matched) setItemType(matched);
+                }}
               >
                 {FEED_ITEM_TYPES.map((t) => (
                   <option key={t} value={t}>

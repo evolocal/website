@@ -47,6 +47,10 @@ function enGroupUnit(groupBy: ResolvedGroupBy, count: number, kind: BenchmarkTab
   return enRowUnit(kind, count);
 }
 
+function typedRecord<K extends string, V>(record: Record<K, V>): Record<K, V> {
+  return record;
+}
+
 const EN_MESSAGES = {
   page: {
     metaTitle: "Benchmarks",
@@ -180,14 +184,14 @@ const EN_MESSAGES = {
     unlabeledQuant: "Unlabeled",
     groupLabel: "Group",
     groupAria: "Group by",
-    groupByLabels: {
+    groupByLabels: typedRecord<GroupBy, string>({
       auto: "Default",
       model: "By model",
       hardware: "By hardware",
       engine: "By engine",
       quant: "By quant",
       none: "Flat",
-    } as Record<GroupBy, string>,
+    }),
     platformLabel: "Host",
     platformAll: "All",
     reasoningLabel: "Reasoning",
@@ -199,7 +203,7 @@ const EN_MESSAGES = {
     tuningTuned: "Tuned",
     tuningExact: "Exact only",
     sortLabel: "Sort",
-    sortLabels: {
+    sortLabels: typedRecord<SortKey, string>({
       pass_rate: "Pass rate",
       speed: "Speed",
       tuning_gain: "Tuning gain",
@@ -213,14 +217,14 @@ const EN_MESSAGES = {
       warm_ttft: "Warm TTFT",
       cache_hit: "KV Cache Hit",
       tool_valid: "Tool Valid",
-    } as Record<SortKey, string>,
+    }),
     sortActiveAria: (label: string, dir: SortDir) =>
       `${label}, ${dir === "asc" ? "ascending" : "descending"}, click to toggle`,
     reset: "Reset",
   },
   tabs: {
     tablistAria: "Benchmark data sources",
-    items: {
+    items: typedRecord<BenchmarkTab, BenchmarkTabCopy>({
       official: {
         tab: "Official Baselines",
         title: "Official Catalog Baselines",
@@ -237,7 +241,7 @@ const EN_MESSAGES = {
         title: "Latest Verified Community Runs",
         empty: "No individual community runs match the current filters.",
       },
-    } as Record<BenchmarkTab, BenchmarkTabCopy>,
+    }),
   },
   community: {
     unconfigured:
@@ -248,7 +252,7 @@ const EN_MESSAGES = {
       `Showing the latest ${loaded} of ${total} community records. Filters and summary stats apply to loaded rows only.`,
     clearAllFilters: "Clear all filters",
   },
-  columns: {
+  columns: typedRecord<BenchmarkTab, BenchmarkColumnLabels>({
     official: { pass: "Pass Rate", speed: "Speed", memory: "RAM / VRAM", latency: "Latency", trailing: "Measured" },
     aggregates: {
       pass: "Median Pass",
@@ -264,7 +268,7 @@ const EN_MESSAGES = {
       latency: "Latency",
       trailing: "Contributor / Date",
     },
-  } as Record<BenchmarkTab, BenchmarkColumnLabels>,
+  }),
   table: {
     modelAuthor: "Model / Author",
     hardwareEngine: "Hardware / Engine",
@@ -278,10 +282,11 @@ const EN_MESSAGES = {
       return pluralEn(count, "more run");
     },
     expandMoreAgentModel: (count: number) => pluralEn(count, "more config"),
-    groupHeadingPrefix: { hardware: "Hardware", engine: "Engine", quant: "Quant" } as Record<
-      Exclude<ResolvedGroupBy, "model" | "none">,
-      string
-    >,
+    groupHeadingPrefix: typedRecord<Exclude<ResolvedGroupBy, "model" | "none">, string>({
+      hardware: "Hardware",
+      engine: "Engine",
+      quant: "Quant",
+    }),
     groupHeadingCount: (count: number) => pluralEn(count, "run"),
     formatRowCount: (tab: BenchmarkTab, count: number) => `${count} ${enRowUnit(tab, count)}`,
     formatGroupCount: (groupBy: ResolvedGroupBy, count: number) => `${count} ${enGroupUnit(groupBy, count)}`,
@@ -326,12 +331,12 @@ const EN_MESSAGES = {
     derivedFromLabel: "Derived From",
     artifactIdLabel: "Artifact ID",
     samplesLabel: "Samples",
-    dateLabels: {
+    dateLabels: typedRecord<BenchmarkTab, string>({
       official: "Measured",
       aggregates: "Updated",
       submissions: "Verified",
-    } as Record<BenchmarkTab, string>,
-    categoryLabels: {
+    }),
+    categoryLabels: typedRecord<string, string>({
       instruction: "Instruction",
       extraction: "Extraction",
       qa: "QA",
@@ -341,7 +346,7 @@ const EN_MESSAGES = {
       os_windows: "Windows",
       os_linux: "Linux",
       os_macos: "macOS",
-    } as Record<string, string>,
+    }),
     launchConfigHeading: "Launch Command & Parameters",
     recommendedLaunchHeading: "Recommended Launch Config",
     copyCommand: "Copy Command",
@@ -367,19 +372,19 @@ const EN_MESSAGES = {
   },
   tuning: {
     badgeGeneric: "Tuned",
-    badgeByClass: {
+    badgeByClass: typedRecord<LaunchTuningAnswerClass, string>({
       exact: "Tuned · Exact",
       placement: "Tuned · Placement",
       nonrepeatable: "Tuned · Non-repeatable",
       quality: "Tuned · Lossy",
-    } as Record<LaunchTuningAnswerClass, string>,
-    classLabel: {
+    }),
+    classLabel: typedRecord<LaunchTuningAnswerClass, string>({
       exact: "Exact",
       placement: "Placement",
       nonrepeatable: "Non-repeatable",
       quality: "Lossy",
-    } as Record<LaunchTuningAnswerClass, string>,
-    sourceLabel: {
+    }),
+    sourceLabel: typedRecord<LaunchTuningSource, string>({
       strata_auto: "Strata Auto-Tune",
       splash_auto: "Splash Auto-Tune",
       llama_cpp_auto: "llama.cpp Auto-Tune",
@@ -387,13 +392,13 @@ const EN_MESSAGES = {
       vllm_auto: "vLLM Auto-Tune",
       inferyard_sweep: "InferYard Sweep",
       manual: "Manual Tune",
-    } as Record<LaunchTuningSource, string>,
-    modeLabel: {
+    }),
+    modeLabel: typedRecord<LaunchTuningMode, string>({
       quick: "Quick mode",
       thorough: "Thorough mode",
-    } as Record<LaunchTuningMode, string>,
+    }),
     tooltipGeneric: "Run used tuned launch parameters.",
-    tooltipByClass: {
+    tooltipByClass: typedRecord<LaunchTuningAnswerClass, string>({
       exact: "Tuned for speed without changing model answers compared to standard settings.",
       placement:
         "Tuned layer placement or memory layout; answers may differ slightly from standard settings.",
@@ -401,7 +406,7 @@ const EN_MESSAGES = {
         "Tuned with non-deterministic runtime optimizations; repeated runs on the same prompt may vary slightly.",
       quality:
         "Tuned with quality-trading optimizations; answers may differ noticeably from standard settings.",
-    } as Record<LaunchTuningAnswerClass, string>,
+    }),
     formatTooltipMeta: (parts: readonly string[]) => ` (${parts.join(", ")})`,
     panelHeading: "Tuning Comparison",
     baselineLabel: "Baseline",

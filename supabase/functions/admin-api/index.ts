@@ -22,6 +22,10 @@ export type ParsedAdminActionBody =
       cause?: unknown;
     };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function parseAdminActionBody(rawBytes: Uint8Array): ParsedAdminActionBody {
   let rawText: string;
   try {
@@ -37,27 +41,22 @@ export function parseAdminActionBody(rawBytes: Uint8Array): ParsedAdminActionBod
     return { ok: false, error: "invalid_json", event: "admin_api_invalid_json", cause: err };
   }
 
-  if (parsedRaw === null || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
+  if (!isRecord(parsedRaw)) {
     return { ok: false, error: "invalid_json", event: "admin_api_invalid_json" };
   }
 
-  const parsedBody = parsedRaw as { action?: unknown; payload?: unknown };
-  const action = typeof parsedBody.action === "string" ? parsedBody.action.trim() : "";
+  const action = typeof parsedRaw.action === "string" ? parsedRaw.action.trim() : "";
   if (!action) {
     return { ok: false, error: "missing_action", event: "admin_api_missing_action" };
   }
 
-  if (parsedBody.payload === undefined) {
+  if (parsedRaw.payload === undefined) {
     return { ok: true, action, payload: {} };
   }
-  if (
-    parsedBody.payload === null ||
-    typeof parsedBody.payload !== "object" ||
-    Array.isArray(parsedBody.payload)
-  ) {
+  if (!isRecord(parsedRaw.payload)) {
     return { ok: false, error: "invalid_payload", event: "admin_api_invalid_payload" };
   }
-  return { ok: true, action, payload: parsedBody.payload as Record<string, unknown> };
+  return { ok: true, action, payload: parsedRaw.payload };
 }
 
 function jsonResponse(
@@ -145,7 +144,7 @@ export async function handleAdminRequest(
   const { data: profile, error: syncErr } = await adminClient.rpc("sync_profile_from_github_identity", {
     p_user_id: auth.userId,
   });
-  if (syncErr || !profile || typeof profile !== "object" || Array.isArray(profile)) {
+  if (syncErr || !isRecord(profile)) {
     log.warn("admin_api_profile_sync_failed", {
       user_id: auth.userId,
       status: 403,
@@ -154,13 +153,9 @@ export async function handleAdminRequest(
     });
     return reply({ error: "github_profile_sync_failed" }, 403);
   }
-  const p = profile as {
-    github_id?: string;
-    github_login?: string;
-    display_name?: string;
-    avatar_url?: string;
-  };
-  if (!p.github_id || !p.github_login) {
+  const githubId = typeof profile.github_id === "string" ? profile.github_id : "";
+  const githubLogin = typeof profile.github_login === "string" ? profile.github_login : "";
+  if (!githubId || !githubLogin) {
     log.warn("admin_api_identity_incomplete", {
       user_id: auth.userId,
       status: 403,
@@ -168,19 +163,22 @@ export async function handleAdminRequest(
     });
     return reply({ error: "github_identity_incomplete" }, 403);
   }
+  const displayName =
+    typeof profile.display_name === "string" ? profile.display_name : githubLogin;
+  const avatarUrl = typeof profile.avatar_url === "string" ? profile.avatar_url : "";
 
   const { data: adminRow, error: adminErr } = await adminClient
     .from("admin_github_accounts")
     .select("id, github_id, github_login, enabled")
-    .eq("github_id", p.github_id)
+    .eq("github_id", githubId)
     .eq("enabled", true)
     .maybeSingle();
 
   if (adminErr) {
     log.error("admin_api_whitelist_lookup_failed", {
       user_id: auth.userId,
-      github_id: p.github_id,
-      github_login: p.github_login,
+      github_id: githubId,
+      github_login: githubLogin,
       status: 500,
       elapsed_ms: Date.now() - startedAt,
       error: serializeError(adminErr),
@@ -190,34 +188,34 @@ export async function handleAdminRequest(
   if (!adminRow) {
     log.warn("admin_api_forbidden", {
       user_id: auth.userId,
-      github_id: p.github_id,
-      github_login: p.github_login,
+      github_id: githubId,
+      github_login: githubLogin,
       status: 403,
       elapsed_ms: Date.now() - startedAt,
     });
     return reply(
       {
         error: "admin_forbidden",
-        githubId: p.github_id,
-        githubLogin: p.github_login,
+        githubId,
+        githubLogin,
       },
       403,
     );
   }
 
-  if (adminRow.github_login !== p.github_login) {
+  if (adminRow.github_login !== githubLogin) {
     await adminClient
       .from("admin_github_accounts")
-      .update({ github_login: p.github_login, updated_at: new Date().toISOString() })
+      .update({ github_login: githubLogin, updated_at: new Date().toISOString() })
       .eq("id", adminRow.id);
   }
 
   const verifiedAdmin: VerifiedAdmin = {
     userId: auth.userId,
-    githubId: p.github_id,
-    githubLogin: p.github_login,
-    displayName: p.display_name ?? p.github_login,
-    avatarUrl: p.avatar_url ?? "",
+    githubId,
+    githubLogin,
+    displayName,
+    avatarUrl,
   };
 
   const rawBytes = await readBoundedBytes(req, MAX_BODY_BYTES);

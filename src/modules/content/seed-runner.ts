@@ -44,8 +44,8 @@ export function parseSeedArgs(argv: readonly string[]): SeedOptions {
   const unknown: string[] = [];
 
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i]!;
-    if (arg === "--") continue;
+    const arg = argv[i];
+    if (arg === undefined || arg === "--") continue;
     if (arg === "--out") {
       const next = argv[i + 1];
       if (!next || next.startsWith("-")) {
@@ -106,8 +106,8 @@ export const SEED_USAGE = [
   "  2. npm run db:seed -- --update --prune",
 ].join("\n");
 
-function readJson<T>(filePath: string): T {
-  return JSON.parse(readFileSync(filePath, "utf8")) as T;
+function readJson(filePath: string): unknown {
+  return JSON.parse(readFileSync(filePath, "utf8"));
 }
 
 function failValidation(label: string, issues: Array<{ path: PropertyKey[]; message: string }>): never {
@@ -116,7 +116,7 @@ function failValidation(label: string, issues: Array<{ path: PropertyKey[]; mess
 }
 
 export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
-  const parsedSources = seedSourcesFileSchema.safeParse(readJson<unknown>(join(seedDir, "sources.json")));
+  const parsedSources = seedSourcesFileSchema.safeParse(readJson(join(seedDir, "sources.json")));
   if (!parsedSources.success) failValidation("sources.json", parsedSources.error.issues);
 
   const toolsDir = join(seedDir, "tools");
@@ -127,7 +127,7 @@ export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
   const toolRows: Array<typeof tools.$inferInsert> = [];
 
   for (const file of toolFiles) {
-    const parsed = seedToolsFileSchema.safeParse(readJson<unknown>(join(toolsDir, file)));
+    const parsed = seedToolsFileSchema.safeParse(readJson(join(toolsDir, file)));
     if (!parsed.success) failValidation(file, parsed.error.issues);
     for (const tool of parsed.data.tools) {
       if (seenSlugs.has(tool.slug)) {

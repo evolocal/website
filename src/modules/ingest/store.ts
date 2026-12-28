@@ -16,14 +16,16 @@ export async function findRecentTitleKeys(
   now: Date,
   signal?: AbortSignal,
 ): Promise<Set<string>> {
-  const unique = [...new Set(titleKeys.filter((key): key is string => typeof key === "string" && key.length > 0))];
+  const uniqueKeys = [
+    ...new Set(titleKeys.filter((key): key is string => typeof key === "string" && key.length > 0)),
+  ];
   const seen = new Set<string>();
-  if (unique.length === 0) return seen;
+  if (uniqueKeys.length === 0) return seen;
 
   const cutoff = new Date(now.getTime() - TITLE_WINDOW_DAYS * DAY_MS);
-  for (let i = 0; i < unique.length; i += TITLE_LOOKUP_CHUNK) {
+  for (let i = 0; i < uniqueKeys.length; i += TITLE_LOOKUP_CHUNK) {
     assertNotAborted(signal);
-    const chunk = unique.slice(i, i + TITLE_LOOKUP_CHUNK);
+    const chunk = uniqueKeys.slice(i, i + TITLE_LOOKUP_CHUNK);
     const rows = await db
       .select({ titleKey: feedItems.titleKey })
       .from(feedItems)
@@ -72,7 +74,8 @@ export async function refreshStars(
   let failedCount = 0;
   for (const row of rows) {
     assertNotAborted(options.signal);
-    const fullName = row.repoFullName as string;
+    const fullName = row.repoFullName;
+    if (!fullName) continue;
     try {
       const repo = await fetchJson<GitHubRepo>(`https://api.github.com/repos/${fullName}`, {
         headers,
@@ -91,7 +94,13 @@ export async function refreshStars(
       updates.push({ id: row.id, stars: repo.stargazers_count });
     } catch (error) {
       if (options.signal?.aborted) throw abortError(options.signal);
-      const status = (error as { status?: number }).status;
+      const status =
+        typeof error === "object" &&
+        error !== null &&
+        "status" in error &&
+        typeof error.status === "number"
+          ? error.status
+          : undefined;
       if (status === 403 || status === 429 || status === 401) {
         rateError = `GitHub 接口返回 ${status}，可能是请求额度用完了`;
         logger.warn("github_stars_rate_limited", {

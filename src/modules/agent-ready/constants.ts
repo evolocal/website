@@ -118,14 +118,14 @@ export function acceptsMarkdown(acceptHeader: string | null | undefined): boolea
   return markdownQuality >= htmlQuality;
 }
 
-const STATIC_PAGE_PATHS = new Set([
-  "/",
-  "/directory",
-  "/benchmarks",
-  "/benchmarks/pelican",
-  "/blog",
-  "/feed",
-  "/about",
+const STATIC_PAGE_KINDS: ReadonlyMap<string, ParsedMarkdownKind> = new Map([
+  ["/", "home"],
+  ["/directory", "directory"],
+  ["/benchmarks", "benchmarks"],
+  ["/benchmarks/pelican", "pelican"],
+  ["/blog", "blog-list"],
+  ["/feed", "feed"],
+  ["/about", "about"],
 ]);
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -165,46 +165,38 @@ export function parseMarkdownRoute(pathname: string): ParsedMarkdownTarget | nul
   }
 
   const localePrefix = locale === "zh" ? "/zh" : "";
-  if (STATIC_PAGE_PATHS.has(basePath)) {
+  const staticKind = STATIC_PAGE_KINDS.get(basePath);
+  if (staticKind !== undefined) {
     const assetSlug = basePath === "/" ? "/index" : basePath;
-    const kindMap: Record<string, ParsedMarkdownTarget["kind"]> = {
-      "/": "home",
-      "/directory": "directory",
-      "/benchmarks": "benchmarks",
-      "/benchmarks/pelican": "pelican",
-      "/blog": "blog-list",
-      "/feed": "feed",
-      "/about": "about",
-    };
     return {
       locale,
       canonicalPath: basePath === "/" ? localePrefix || "/" : `${localePrefix}${basePath}`,
       assetPath: `/md${localePrefix}${assetSlug}.md`,
-      kind: kindMap[basePath]!,
+      kind: staticKind,
     };
   }
 
   const toolMatch = /^\/tools\/([^/]+)$/.exec(basePath);
-  if (toolMatch && SAFE_SLUG.test(toolMatch[1]!)) {
-    const slug = toolMatch[1]!;
+  const toolSlug = toolMatch?.[1];
+  if (toolSlug && SAFE_SLUG.test(toolSlug)) {
     return {
       locale,
-      canonicalPath: `${localePrefix}/tools/${slug}`,
-      assetPath: `/md${localePrefix}/tools/${slug}.md`,
+      canonicalPath: `${localePrefix}/tools/${toolSlug}`,
+      assetPath: `/md${localePrefix}/tools/${toolSlug}.md`,
       kind: "tool-detail",
-      slug,
+      slug: toolSlug,
     };
   }
 
   const blogMatch = /^\/blog\/([^/]+)$/.exec(basePath);
-  if (blogMatch && SAFE_SLUG.test(blogMatch[1]!)) {
-    const slug = blogMatch[1]!;
+  const blogSlug = blogMatch?.[1];
+  if (blogSlug && SAFE_SLUG.test(blogSlug)) {
     return {
       locale,
-      canonicalPath: `${localePrefix}/blog/${slug}`,
-      assetPath: `/md${localePrefix}/blog/${slug}.md`,
+      canonicalPath: `${localePrefix}/blog/${blogSlug}`,
+      assetPath: `/md${localePrefix}/blog/${blogSlug}.md`,
       kind: "blog-detail",
-      slug,
+      slug: blogSlug,
     };
   }
 

@@ -15,11 +15,20 @@ export function formatDateTime(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function isTriageVerdict(value: unknown): value is NonNullable<TriageMeta["verdict"]> {
+  return value === "approve" || value === "maybe" || value === "reject";
+}
+
 export function extractTriage(raw: Record<string, unknown> | null | undefined): TriageMeta | null {
   if (!raw || typeof raw !== "object") return null;
   const triage = raw.triage;
-  if (!triage || typeof triage !== "object") return null;
-  return triage as TriageMeta;
+  if (!triage || typeof triage !== "object" || Array.isArray(triage)) return null;
+  const result: TriageMeta = {};
+  if ("verdict" in triage && isTriageVerdict(triage.verdict)) result.verdict = triage.verdict;
+  if ("reason" in triage && typeof triage.reason === "string") result.reason = triage.reason;
+  if ("model" in triage && typeof triage.model === "string") result.model = triage.model;
+  if ("at" in triage && typeof triage.at === "string") result.at = triage.at;
+  return result;
 }
 
 export function extractMatchedTerms(raw: Record<string, unknown> | null | undefined): string[] {

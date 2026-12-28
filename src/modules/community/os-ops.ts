@@ -51,24 +51,27 @@ function isConsistentPassRate(passed: number, total: number, passRate: number): 
   return passed <= total && Math.abs(passRate - passed / total) <= PASS_RATE_TOLERANCE;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function parseCategoryScores(raw: unknown): CategoryScoresRecord | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!isRecord(raw)) return null;
   const parsed: Array<[string, CategoryScoreRecord]> = [];
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(raw)) {
     if (parsed.length >= MAX_CATEGORY_SCORES) break;
     if (!CATEGORY_SCORE_KEY_RE.test(key)) continue;
-    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
-    const item = value as Record<string, unknown>;
-    if (!isValidCount(item.passed, 0) || !isValidCount(item.total, 1) || item.passed > item.total) {
+    if (!isRecord(value)) continue;
+    if (!isValidCount(value.passed, 0) || !isValidCount(value.total, 1) || value.passed > value.total) {
       continue;
     }
-    const rawRate = item.pass_rate;
+    const rawRate = value.pass_rate;
     const passRate =
-      rawRate === undefined || rawRate === null ? item.passed / item.total : rawRate;
-    if (!isValidPassRate(passRate) || !isConsistentPassRate(item.passed, item.total, passRate)) {
+      rawRate === undefined || rawRate === null ? value.passed / value.total : rawRate;
+    if (!isValidPassRate(passRate) || !isConsistentPassRate(value.passed, value.total, passRate)) {
       continue;
     }
-    parsed.push([key, { passed: item.passed, total: item.total, pass_rate: passRate }]);
+    parsed.push([key, { passed: value.passed, total: value.total, pass_rate: passRate }]);
   }
   return parsed.length > 0 ? Object.fromEntries(parsed) : null;
 }
@@ -98,9 +101,9 @@ export function toCategoryScoresDisplay(
 }
 
 export function parseMedianCategoryPassRates(raw: unknown): CategoryScoresDisplayMap | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!isRecord(raw)) return null;
   const entries: Array<[string, CategoryScoreDisplay]> = [];
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(raw)) {
     if (entries.length >= MAX_CATEGORY_SCORES) break;
     if (!CATEGORY_SCORE_KEY_RE.test(key) || !isValidPassRate(value)) continue;
     entries.push([key, { passed: null, total: null, passRate: value }]);
@@ -108,33 +111,21 @@ export function parseMedianCategoryPassRates(raw: unknown): CategoryScoresDispla
   return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
 
-interface RawCategoryScoreCounts {
-  passed?: unknown;
-  total?: unknown;
-}
-
-interface RawCategoryScoreRates {
-  passRate?: unknown;
-  pass_rate?: unknown;
-}
-
-
 export function normalizeCategoryScoresDisplay(
   input: CategoryScoresDisplayMap | CategoryScoresRecord | null | undefined,
 ): CategoryScoresDisplayMap | null {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  if (!isRecord(input)) return null;
   const entries: Array<[string, CategoryScoreDisplay]> = [];
   for (const [key, value] of Object.entries(input)) {
-    if (!CATEGORY_SCORE_KEY_RE.test(key) || !value || typeof value !== "object") continue;
-    const item = value as RawCategoryScoreCounts & RawCategoryScoreRates;
-    const rate = isValidPassRate(item.passRate)
-      ? item.passRate
-      : isValidPassRate(item.pass_rate)
-        ? item.pass_rate
+    if (!CATEGORY_SCORE_KEY_RE.test(key) || !isRecord(value)) continue;
+    const rate = isValidPassRate(value.passRate)
+      ? value.passRate
+      : isValidPassRate(value.pass_rate)
+        ? value.pass_rate
         : null;
     if (rate === null) continue;
-    const passed = isValidCount(item.passed, 0) ? item.passed : null;
-    const total = isValidCount(item.total, 1) ? item.total : null;
+    const passed = isValidCount(value.passed, 0) ? value.passed : null;
+    const total = isValidCount(value.total, 1) ? value.total : null;
     const hasConsistentCounts =
       passed !== null && total !== null && isConsistentPassRate(passed, total, rate);
     entries.push([

@@ -161,14 +161,14 @@ export function directoryFilterGroups({
   const t = getContentMessages(locale);
   const titles = t.directory.filterGroupTitles;
   const any = { value: "", label: t.common.any };
-  const activeOf = (key: string): string | undefined => {
-    const value = (filters as unknown as Record<string, unknown>)[key];
-    return typeof value === "string" ? value : undefined;
-  };
-
-  const group = (title: string, key: string, options: FilterOption[]): FilterGroupData => ({
+  const group = (
+    title: string,
+    key: string,
+    active: string | undefined,
+    options: FilterOption[],
+  ): FilterGroupData => ({
     title,
-    active: activeOf(key),
+    active,
     options: [{ ...any, href: clearHrefFor(key) }, ...options],
   });
 
@@ -176,6 +176,7 @@ export function directoryFilterGroups({
     group(
       titles.category,
       "category",
+      filters.category,
       TOOL_CATEGORIES.map((category) => ({
         value: category.id,
         label: toolCategory(category.id, locale).label,
@@ -186,6 +187,7 @@ export function directoryFilterGroups({
     group(
       titles.platform,
       "platform",
+      filters.platform,
       PLATFORMS.map((platform) => ({
         value: platform,
         label: PLATFORM_LABELS[platform],
@@ -196,6 +198,7 @@ export function directoryFilterGroups({
     group(
       titles.hardware,
       "hardware",
+      filters.hardware,
       HARDWARE_TIERS.map((tier) => ({
         value: tier,
         label: getHardwareLabel(tier, locale),
@@ -207,6 +210,7 @@ export function directoryFilterGroups({
     group(
       titles.pricing,
       "pricing",
+      filters.pricing,
       PRICING_MODELS.map((model) => ({
         value: model,
         label: getPricingLabel(model, locale),
@@ -214,7 +218,7 @@ export function directoryFilterGroups({
         href: hrefFor("pricing", model),
       })),
     ),
-    group(titles.open, "open", [
+    group(titles.open, "open", filters.open, [
       { value: "true", label: t.directory.onlyOpenSource, count: facets.open, href: hrefFor("open", "true") },
     ]),
   ];

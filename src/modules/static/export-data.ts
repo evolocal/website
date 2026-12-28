@@ -256,10 +256,10 @@ export async function exportStaticArtifacts(
       row.category !== "constructor" &&
       row.category !== "prototype"
     ) {
-      toolFacets.categories[row.category] =
-        (Object.hasOwn(toolFacets.categories, row.category)
-          ? toolFacets.categories[row.category]!
-          : 0) + 1;
+      const currentCount = Object.hasOwn(toolFacets.categories, row.category)
+        ? toolFacets.categories[row.category] ?? 0
+        : 0;
+      toolFacets.categories[row.category] = currentCount + 1;
     }
     if (Object.hasOwn(toolFacets.pricing, row.pricing)) {
       toolFacets.pricing[row.pricing] += 1;

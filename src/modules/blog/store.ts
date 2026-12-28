@@ -22,18 +22,23 @@ export function scoreBlogRecord(
   return scoreSearchRecord(record, queryGroups);
 }
 
+function isEnoentError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
+}
+
 async function readLocalizedPostFile(
   slug: string,
   locale: Locale,
 ): Promise<{ source: string; filePath: string } | null> {
-  const candidates = locale === "en" ? ["index.en.md", "index.md"] : ["index.zh.md", "index.md"];
+  const candidates =
+    locale === "en" ? (["index.en.md", "index.md"] as const) : (["index.zh.md", "index.md"] as const);
   for (const filename of candidates) {
     const filePath = path.join(process.cwd(), "content", "blog", slug, filename);
     try {
       const source = await readFile(filePath, "utf8");
       return { source, filePath };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      if (isEnoentError(error)) continue;
       logger.error("blog_post_parse_failed", {
         slug,
         file: filePath,
@@ -45,7 +50,7 @@ async function readLocalizedPostFile(
   }
   logger.warn("blog_post_parse_failed", {
     slug,
-    file: path.join(process.cwd(), "content", "blog", slug, candidates[0]!),
+    file: path.join(process.cwd(), "content", "blog", slug, candidates[0]),
     locale,
     error: "missing_markdown_file",
   });
@@ -57,7 +62,7 @@ export async function readAllBlogPosts(locale: Locale = DEFAULT_LOCALE): Promise
   try {
     entries = await readdir(path.join(process.cwd(), "content", "blog"), { withFileTypes: true });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (isEnoentError(error)) {
       logger.warn("blog_dir_missing", { dir: path.join(process.cwd(), "content", "blog"), locale });
       return [];
     }

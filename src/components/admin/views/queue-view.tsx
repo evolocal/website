@@ -59,10 +59,9 @@ function QueueListView() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const rawStatus = searchParams.get("status") ?? "pending";
-  const status: FeedItemStatus = FEED_ITEM_STATUSES.includes(rawStatus as FeedItemStatus)
-    ? (rawStatus as FeedItemStatus)
-    : "pending";
+  const rawStatus = searchParams.get("status");
+  const status: FeedItemStatus =
+    FEED_ITEM_STATUSES.find((item) => item === rawStatus) ?? "pending";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const sourceId = Number(searchParams.get("source")) || undefined;
   const itemType = searchParams.get("type") ?? "";

@@ -61,7 +61,8 @@ function extractDocumentCharset(bytes: Uint8Array): string | null {
   const sampleLen = Math.min(bytes.length, 1024);
   let ascii = "";
   for (let i = 0; i < sampleLen; i += 1) {
-    ascii += String.fromCharCode(bytes[i]!);
+    const byte = bytes[i];
+    if (byte !== undefined) ascii += String.fromCharCode(byte);
   }
 
   const xmlMatch = XML_ENCODING_RE.exec(ascii.slice(0, 256));
@@ -132,7 +133,7 @@ export async function fetchJson<T>(url: string, options: FetchOptions = {}): Pro
   });
   assertNotAborted(options.signal);
   if (!response.ok) throw new HttpStatusError(response.status, url);
-  const data = (await response.json()) as T;
+  const data = await response.json();
   assertNotAborted(options.signal);
   return data;
 }

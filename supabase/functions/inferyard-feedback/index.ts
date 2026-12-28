@@ -51,9 +51,25 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "server_not_configured" }, 500, requestId, allowedOrigin);
   }
 
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
-  }) as unknown as FeedbackAdminClient;
+  });
+  const adminClient: FeedbackAdminClient = {
+    auth: {
+      getUser: (token) => supabase.auth.getUser(token),
+    },
+    from: (table) => supabase.from(table),
+    rpc: (fn, params) => supabase.rpc(fn, params),
+    storage: {
+      from: (bucket) => {
+        const storageBucket = supabase.storage.from(bucket);
+        return {
+          upload: (path, fileBody, options) => storageBucket.upload(path, fileBody, options),
+          remove: (paths) => storageBucket.remove(paths),
+        };
+      },
+    },
+  };
 
   return handleFeedbackRequest(req, {
     adminClient,

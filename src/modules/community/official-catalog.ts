@@ -106,8 +106,8 @@ export async function fetchOfficialCatalogSha256(options?: {
       });
       return null;
     }
-    const data = (await res.json()) as { sha256?: unknown };
-    if (typeof data.sha256 === "string" && SHA256_HEX.test(data.sha256)) {
+    const data = asCatalogRecord(await res.json());
+    if (data && typeof data.sha256 === "string" && SHA256_HEX.test(data.sha256)) {
       return data.sha256.toLowerCase();
     }
     logger.warn("official_catalog_meta_fetch_failed", {
@@ -185,7 +185,7 @@ export async function fetchOfficialCatalogData(options?: {
       return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
     }
     const rawBytes = new Uint8Array(await res.arrayBuffer());
-    const parsed = JSON.parse(new TextDecoder().decode(rawBytes)) as unknown;
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(rawBytes));
     if (!asCatalogRecord(parsed)) {
       alreadyLogged = true;
       const shapeErr = new Error(`Official catalog payload is not a JSON object from ${logUrl}`);

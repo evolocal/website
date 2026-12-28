@@ -143,7 +143,7 @@ export function extractDiagnosticsSummary(
   if (typeof rawDetails === "string") {
     errorDetailText = nonEmptyString(rawDetails);
   } else if (rawDetails && typeof rawDetails === "object" && !Array.isArray(rawDetails)) {
-    for (const [key, val] of Object.entries(rawDetails as Record<string, unknown>)) {
+    for (const [key, val] of Object.entries(rawDetails)) {
       const formatted = formatDetailValue(val);
       if (formatted) {
         errorDetails.push({ key, label: key, value: formatted });

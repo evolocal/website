@@ -22,6 +22,7 @@ export function FeedbackDiagnosticsBox({
   const [copiedKey, setCopiedKey] = useState<"json" | "log" | null>(null);
 
   if (!summary) return null;
+  const { logTail } = summary;
 
   const copyText = async (text: string, key: "json" | "log") => {
     try {
@@ -124,7 +125,7 @@ export function FeedbackDiagnosticsBox({
             </div>
           )}
 
-          {summary.logTail && (
+          {logTail && (
             <div>
               <div className="flex items-center justify-between gap-rel-tight">
                 <p className="font-mono text-[11px] tracking-[0.06em] text-ink-3">日志尾部</p>
@@ -132,7 +133,7 @@ export function FeedbackDiagnosticsBox({
                   variant="ghost"
                   size="sm"
                   label={copiedKey === "log" ? "已复制日志" : "复制日志"}
-                  onClick={async () => { await copyText(summary.logTail!, "log"); }}
+                  onClick={async () => { await copyText(logTail, "log"); }}
                 >
                   {copiedKey === "log" ? (
                     <Check size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -148,7 +149,7 @@ export function FeedbackDiagnosticsBox({
                 viewportClassName="max-h-52 py-inset-nested-sm ps-inset-nested-sm"
               >
                 <pre className="font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
-                  {summary.logTail}
+                  {logTail}
                 </pre>
               </ScrollArea>
             </div>

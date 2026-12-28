@@ -43,24 +43,39 @@ export interface ScreenshotFileLike {
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
-const VALID_CONTENT_TYPES = new Set<string>(["image/png", "image/jpeg", "image/webp"]);
 const FILENAME_CTRL_RE = /[\u0000-\u001F\u007F]/g;
 const HAS_CTRL_RE = /[\u0000-\u001F\u007F]/;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isAttachmentContentType(value: unknown): value is FeedbackAttachmentContentType {
+  return value === "image/png" || value === "image/jpeg" || value === "image/webp";
+}
+
+function byteAt(bytes: Uint8Array, offset: number): number {
+  const value = bytes[offset];
+  if (value === undefined) {
+    throw new RangeError(`Byte offset ${offset} out of bounds`);
+  }
+  return value;
+}
+
 function readUint16BE(bytes: Uint8Array, offset: number): number {
-  return (bytes[offset]! << 8) | bytes[offset + 1]!;
+  return (byteAt(bytes, offset) << 8) | byteAt(bytes, offset + 1);
 }
 
 function readUint16LE(bytes: Uint8Array, offset: number): number {
-  return bytes[offset]! | (bytes[offset + 1]! << 8);
+  return byteAt(bytes, offset) | (byteAt(bytes, offset + 1) << 8);
 }
 
 function readUint32BE(bytes: Uint8Array, offset: number): number {
   return (
-    ((bytes[offset]! << 24) |
-      (bytes[offset + 1]! << 16) |
-      (bytes[offset + 2]! << 8) |
-      bytes[offset + 3]!) >>>
+    ((byteAt(bytes, offset) << 24) |
+      (byteAt(bytes, offset + 1) << 16) |
+      (byteAt(bytes, offset + 2) << 8) |
+      byteAt(bytes, offset + 3)) >>>
     0
   );
 }
@@ -124,7 +139,7 @@ function detectJpeg(bytes: Uint8Array): DetectedImageInfo | null {
     }
     if (offset >= bytes.length) return null;
 
-    const marker = bytes[offset]!;
+    const marker = byteAt(bytes, offset);
     offset += 1;
 
     if (marker === 0x00 || marker === 0xd8) return null;
@@ -179,7 +194,7 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
 
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x20) {
     if (bytes.length < 30) return null;
-    if ((bytes[20]! & 0x01) !== 0) return null;
+    if ((byteAt(bytes, 20) & 0x01) !== 0) return null;
     if (bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
     const width = readUint16LE(bytes, 26) & 0x3fff;
     const height = readUint16LE(bytes, 28) & 0x3fff;
@@ -190,7 +205,11 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x4c) {
     if (bytes.length < 25 || bytes[20] !== 0x2f) return null;
     const bits =
-      (bytes[21]! | (bytes[22]! << 8) | (bytes[23]! << 16) | (bytes[24]! << 24)) >>> 0;
+      (byteAt(bytes, 21) |
+        (byteAt(bytes, 22) << 8) |
+        (byteAt(bytes, 23) << 16) |
+        (byteAt(bytes, 24) << 24)) >>>
+      0;
     const width = (bits & 0x3fff) + 1;
     const height = ((bits >>> 14) & 0x3fff) + 1;
     return { content_type: "image/webp", ext: "webp", width, height };
@@ -198,8 +217,8 @@ function detectWebp(bytes: Uint8Array): DetectedImageInfo | null {
 
   if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x58) {
     if (bytes.length < 30) return null;
-    const width = ((bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16)) >>> 0) + 1;
-    const height = ((bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16)) >>> 0) + 1;
+    const width = ((byteAt(bytes, 24) | (byteAt(bytes, 25) << 8) | (byteAt(bytes, 26) << 16)) >>> 0) + 1;
+    const height = ((byteAt(bytes, 27) | (byteAt(bytes, 28) << 8) | (byteAt(bytes, 29) << 16)) >>> 0) + 1;
     if (width === 0 || height === 0) return null;
     return { content_type: "image/webp", ext: "webp", width, height };
   }
@@ -262,7 +281,8 @@ export async function validateScreenshotFiles(
 
   const screenshots: ValidatedScreenshot[] = [];
   for (let i = 0; i < files.length; i += 1) {
-    const file = files[i]!;
+    const file = files[i];
+    if (!file) continue;
     if (typeof file.size === "number") {
       if (file.size === 0) {
         return { ok: false, status: 400, error: "empty_screenshot" };
@@ -322,18 +342,17 @@ export function parseStoredAttachments(raw: unknown): FeedbackAttachment[] {
   if (!Array.isArray(raw)) return [];
   const out: FeedbackAttachment[] = [];
   for (const item of raw) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const obj = item as Record<string, unknown>;
-    const path = typeof obj.path === "string" ? obj.path.trim() : "";
-    const filename = typeof obj.filename === "string" ? obj.filename.trim() : "";
-    const contentType = typeof obj.content_type === "string" ? obj.content_type : "";
-    const sizeBytes = typeof obj.size_bytes === "number" ? obj.size_bytes : NaN;
-    const width = parseNullableDimension(obj.width);
-    const height = parseNullableDimension(obj.height);
+    if (!isRecord(item)) continue;
+    const path = typeof item.path === "string" ? item.path.trim() : "";
+    const filename = typeof item.filename === "string" ? item.filename.trim() : "";
+    const contentType = item.content_type;
+    const sizeBytes = typeof item.size_bytes === "number" ? item.size_bytes : NaN;
+    const width = parseNullableDimension(item.width);
+    const height = parseNullableDimension(item.height);
     if (
       !path ||
       !filename ||
-      !VALID_CONTENT_TYPES.has(contentType) ||
+      !isAttachmentContentType(contentType) ||
       !Number.isSafeInteger(sizeBytes) ||
       sizeBytes <= 0 ||
       width === undefined ||
@@ -344,7 +363,7 @@ export function parseStoredAttachments(raw: unknown): FeedbackAttachment[] {
     out.push({
       path,
       filename,
-      content_type: contentType as FeedbackAttachmentContentType,
+      content_type: contentType,
       size_bytes: sizeBytes,
       width,
       height,
@@ -368,8 +387,8 @@ export function extractOwnedAttachmentPaths(attachments: unknown, userId: string
   const paths: string[] = [];
   const seen = new Set<string>();
   for (const item of attachments) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const rawPath = (item as Record<string, unknown>).path;
+    if (!isRecord(item)) continue;
+    const rawPath = item.path;
     if (typeof rawPath !== "string") continue;
     const p = rawPath.trim();
     if (

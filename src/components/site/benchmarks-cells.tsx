@@ -153,8 +153,17 @@ export function SpeedBlock({
 }
 
 export function LatencyBlock({ row }: { row: BenchmarkRow }) {
-  if (row.latencyP50Ms === null && row.latencyP95Ms === null) return DASH;
-  if (row.latencyP50Ms === null && row.latencyP95Ms !== null) {
+  if (row.latencyP50Ms !== null) {
+    return (
+      <div className="font-mono tabular-nums">
+        <div className="text-sm text-ink">{formatLatency(row.latencyP50Ms)}</div>
+        <div className="mt-rel-atomic text-[11px] text-ink-3">
+          P50{row.latencyP95Ms !== null ? ` · P95 ${formatLatency(row.latencyP95Ms)}` : ""}
+        </div>
+      </div>
+    );
+  }
+  if (row.latencyP95Ms !== null) {
     return (
       <div className="font-mono tabular-nums">
         <div className="text-sm text-ink">{formatLatency(row.latencyP95Ms)}</div>
@@ -162,14 +171,7 @@ export function LatencyBlock({ row }: { row: BenchmarkRow }) {
       </div>
     );
   }
-  return (
-    <div className="font-mono tabular-nums">
-      <div className="text-sm text-ink">{formatLatency(row.latencyP50Ms!)}</div>
-      <div className="mt-rel-atomic text-[11px] text-ink-3">
-        P50{row.latencyP95Ms !== null ? ` · P95 ${formatLatency(row.latencyP95Ms)}` : ""}
-      </div>
-    </div>
-  );
+  return DASH;
 }
 
 export function ResourceBlock({

@@ -73,21 +73,23 @@ function parseYamlInlineList(inner: string, fallbackSlug: string): string[] {
   while (i < len) {
     while (i < len && (inner[i] === " " || inner[i] === "\t" || inner[i] === ",")) i++;
     if (i >= len) break;
-    const ch = inner[i]!;
+    const ch = inner[i];
+    if (ch === undefined) break;
     if (ch === "'" || ch === '"') {
       const quote = ch;
       i++;
       let value = "";
       let closed = false;
       while (i < len) {
-        const c = inner[i]!;
+        const c = inner[i];
+        if (c === undefined) break;
         if (quote === "'" && c === "'" && inner[i + 1] === "'") {
           value += "'";
           i += 2;
           continue;
         }
-        if (quote === '"' && c === "\\" && i + 1 < len) {
-          const next = inner[i + 1]!;
+        const next = inner[i + 1];
+        if (quote === '"' && c === "\\" && next !== undefined) {
           value += next === "n" ? "\n" : next === "t" ? "\t" : next;
           i += 2;
           continue;
@@ -112,8 +114,10 @@ function parseYamlInlineList(inner: string, fallbackSlug: string): string[] {
       if (trimmed) items.push(trimmed);
     } else {
       let value = "";
-      while (i < len && inner[i] !== ",") {
-        value += inner[i]!;
+      while (i < len) {
+        const c = inner[i];
+        if (c === undefined || c === ",") break;
+        value += c;
         i++;
       }
       if (i < len && inner[i] === ",") i++;

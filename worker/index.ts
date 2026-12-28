@@ -30,6 +30,14 @@ import type {
   StaticToolRecord,
   StaticToolsPayload,
 } from "@/modules/static/types";
+import {
+  isAgentBenchmarkRecord,
+  isAgentToolDetailRecord,
+  isRecord,
+  isStaticBlogRecord,
+  isStaticFeedRecord,
+  isStaticToolRecord,
+} from "./asset-records";
 
 export interface AssetsFetcher {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
@@ -80,6 +88,7 @@ async function loadAssetJsonArray<TPayload extends object, TItem>(
   origin: string,
   assetPath: string,
   field: ArrayPropertyKey<TPayload, TItem>,
+  isItem: (value: unknown) => value is TItem,
   log: Logger,
 ): Promise<TItem[]> {
   let response: Response;
@@ -123,12 +132,8 @@ async function loadAssetJsonArray<TPayload extends object, TItem>(
     });
   }
 
-  if (
-    parsed === null ||
-    typeof parsed !== "object" ||
-    Array.isArray(parsed) ||
-    !Array.isArray((parsed as Record<string, unknown>)[field])
-  ) {
+  const rawItems = isRecord(parsed) ? parsed[field] : undefined;
+  if (!Array.isArray(rawItems) || !rawItems.every(isItem)) {
     log.error("worker_asset_load_failed", {
       asset_path: assetPath,
       status: response.status,
@@ -142,7 +147,7 @@ async function loadAssetJsonArray<TPayload extends object, TItem>(
     );
   }
 
-  return (parsed as Record<string, unknown>)[field] as TItem[];
+  return rawItems;
 }
 
 function createAssetsDataProvider(
@@ -156,58 +161,68 @@ function createAssetsDataProvider(
   let benchmarksPromise: Promise<AgentBenchmarkRecord[]> | null = null;
   const blogPromises: Partial<Record<Locale, Promise<StaticBlogRecord[]>>> = {};
 
+  const getToolDetails = () => {
+    toolDetailsPromise ??= loadAssetJsonArray<StaticToolsFullPayload, AgentToolDetailRecord>(
+      assets,
+      origin,
+      "/data/tools-full.json",
+      "tools",
+      isAgentToolDetailRecord,
+      log,
+    );
+    return toolDetailsPromise;
+  };
+
   return {
-    getTools() {
+    getTools: () => {
       toolsPromise ??= loadAssetJsonArray<StaticToolsPayload, StaticToolRecord>(
         assets,
         origin,
         "/data/tools.json",
         "tools",
+        isStaticToolRecord,
         log,
       );
       return toolsPromise;
     },
-    getToolDetails() {
-      toolDetailsPromise ??= loadAssetJsonArray<StaticToolsFullPayload, AgentToolDetailRecord>(
-        assets,
-        origin,
-        "/data/tools-full.json",
-        "tools",
-        log,
-      );
-      return toolDetailsPromise;
-    },
-    async getToolDetail(slug: string) {
-      const details = await this.getToolDetails();
+    getToolDetails,
+    getToolDetail: async (slug: string) => {
+      const details = await getToolDetails();
       return details.find((tool) => tool.slug === slug) ?? null;
     },
-    getBlogPosts(locale: Locale) {
+    getBlogPosts: (locale: Locale) => {
+      const existing = blogPromises[locale];
+      if (existing) return existing;
       const path = locale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
-      blogPromises[locale] ??= loadAssetJsonArray<StaticBlogPayload, StaticBlogRecord>(
+      const created = loadAssetJsonArray<StaticBlogPayload, StaticBlogRecord>(
         assets,
         origin,
         path,
         "posts",
+        isStaticBlogRecord,
         log,
       );
-      return blogPromises[locale]!;
+      blogPromises[locale] = created;
+      return created;
     },
-    getFeed() {
+    getFeed: () => {
       feedPromise ??= loadAssetJsonArray<StaticFeedPayload, StaticFeedRecord>(
         assets,
         origin,
         "/data/feed.json",
         "items",
+        isStaticFeedRecord,
         log,
       );
       return feedPromise;
     },
-    getBenchmarks() {
+    getBenchmarks: () => {
       benchmarksPromise ??= loadAssetJsonArray<StaticBenchmarksPayload, AgentBenchmarkRecord>(
         assets,
         origin,
         "/data/benchmarks.json",
         "benchmarks",
+        isAgentBenchmarkRecord,
         log,
       );
       return benchmarksPromise;
@@ -438,7 +453,7 @@ export async function handleWorkerFetch(
 }
 
 const worker = {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  fetch: async (request: Request, env: WorkerEnv): Promise<Response> => {
     const requestId = resolveRequestId(request.headers);
     const startedAt = Date.now();
     try {

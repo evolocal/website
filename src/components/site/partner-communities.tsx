@@ -1,5 +1,4 @@
 import { ArrowUpRight } from "lucide-react";
-import type { CSSProperties } from "react";
 
 import "./partner-communities.css";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -28,7 +27,7 @@ export function PartnerCommunitiesStrip({
           key={partner.slug}
           className="partner-strip__item"
           data-reveal={revealStagger ? "stagger" : undefined}
-          style={revealStagger ? ({ "--stagger": idx } as CSSProperties) : undefined}
+          style={revealStagger ? { "--stagger": idx } : undefined}
         >
           <a
             href={partner.url}

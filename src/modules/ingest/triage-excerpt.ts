@@ -55,8 +55,10 @@ export async function fetchSupplementExcerpt(
         });
         return "";
       }
-      const data = (await res.json()) as { body?: unknown };
-      return typeof data.body === "string" ? truncate(htmlToText(data.body), SUPPLEMENT_LIMIT) : "";
+      const data: unknown = await res.json();
+      return typeof data === "object" && data !== null && "body" in data && typeof data.body === "string"
+        ? truncate(htmlToText(data.body), SUPPLEMENT_LIMIT)
+        : "";
     }
 
     const repoMatch = parsed.hostname === "github.com" ? /^\/([^/]+)\/([^/]+)\/?$/.exec(parsed.pathname) : null;
@@ -76,12 +78,15 @@ export async function fetchSupplementExcerpt(
         });
         return "";
       }
-      const data = (await res.json()) as { description?: unknown; language?: unknown; stargazers_count?: unknown };
-      const { description, language: primaryLanguage, stargazers_count } = data;
+      const data: unknown = await res.json();
+      if (!data || typeof data !== "object") return "";
+      const description = "description" in data ? data.description : undefined;
+      const primaryLanguage = "language" in data ? data.language : undefined;
+      const stargazersCount = "stargazers_count" in data ? data.stargazers_count : undefined;
       const parts = [
         typeof description === "string" ? description.trim() : "",
         typeof primaryLanguage === "string" ? `Language: ${primaryLanguage}` : "",
-        typeof stargazers_count === "number" ? `Stars: ${stargazers_count}` : "",
+        typeof stargazersCount === "number" ? `Stars: ${stargazersCount}` : "",
       ].filter(Boolean);
       return truncate(parts.join(" | "), SUPPLEMENT_LIMIT);
     }

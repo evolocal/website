@@ -20,6 +20,10 @@ const fail = (error: string, status = 400, extra?: Record<string, unknown>): Han
   body: { error, ...(extra ?? {}) },
 });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function parsePosInt(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -248,13 +252,15 @@ export async function handleCatalogAction(
       ]);
       if (sourceRes.error) return fail(sourceRes.error.message, 500);
       if (!sourceRes.data) return fail("来源不存在", 404);
-      if (countsRes.error || !countsRes.data || typeof countsRes.data !== "object") {
+      if (countsRes.error || !isRecord(countsRes.data)) {
         return fail(countsRes.error?.message || "无法读取来源关联动态数量，请重试。", 500);
       }
-      const feedCounts = countsRes.data as { total?: number; approved?: number };
       return ok({
         source: sourceRes.data,
-        feedCounts: { total: Number(feedCounts.total ?? 0), approved: Number(feedCounts.approved ?? 0) },
+        feedCounts: {
+          total: Number(countsRes.data.total ?? 0),
+          approved: Number(countsRes.data.approved ?? 0),
+        },
       });
     }
 

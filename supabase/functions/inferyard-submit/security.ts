@@ -7,16 +7,26 @@ export const SECURITY_POLICY_TIMEOUT_MS = 2500;
 
 export type EdgeSecurityAdvisoryStatus = "active" | "revoked" | "superseded";
 export type EdgeSecurityAdvisoryAction = "block" | "warn";
-export type EdgeSecurityAdvisoryScope = "repo" | "revision" | "publisher" | "sha256" | "template_sha256";
+type EdgeSecurityLocationScope = "repo" | "revision" | "publisher";
+type EdgeSecurityHashScope = "sha256" | "template_sha256";
+export type EdgeSecurityAdvisoryScope = EdgeSecurityLocationScope | EdgeSecurityHashScope;
 
-export interface EdgeSecurityAdvisoryMatch {
+export interface EdgeSecurityAdvisorySourceMatch {
   repos?: string[];
   publishers?: string[];
+}
+
+export interface EdgeSecurityAdvisoryMatch extends EdgeSecurityAdvisorySourceMatch {
   file_sha256?: string[];
   template_sha256?: string[];
 }
 
-export interface EdgeSecurityAdvisory {
+export interface EdgeSecurityAdvisoryReferences {
+  evidence_urls?: string[];
+  reference_url?: string;
+}
+
+export interface EdgeSecurityAdvisory extends EdgeSecurityAdvisoryReferences {
   id: string;
   status: EdgeSecurityAdvisoryStatus;
   severity: string;
@@ -25,8 +35,6 @@ export interface EdgeSecurityAdvisory {
   revision?: string;
   reason_code: string;
   summary: string;
-  evidence_urls?: string[];
-  reference_url?: string;
   match: EdgeSecurityAdvisoryMatch;
 }
 
@@ -55,9 +63,6 @@ const defaultLogger = createLogger("edge:inferyard-submit");
 const SHA256_RE = /^[0-9a-f]{64}$/i;
 const REV_RE = /^[0-9a-f]{40}$/i;
 const REPO_SEG_RE = /^[A-Za-z0-9._-]+$/;
-const VALID_STATUSES = new Set<string>(["active", "revoked", "superseded"]);
-const VALID_ACTIONS = new Set<string>(["block", "warn"]);
-const VALID_SCOPES = new Set<string>(["repo", "revision", "publisher", "sha256", "template_sha256"]);
 const HF_HOSTS = new Set(["huggingface.co", "www.huggingface.co", "hf.co", "www.hf.co", "hf-mirror.com", "www.hf-mirror.com"]);
 const MS_HOSTS = new Set(["modelscope.cn", "www.modelscope.cn"]);
 
@@ -67,8 +72,29 @@ export function resetSecurityPolicyCacheForTests(): void {
   policyCache.clear();
 }
 
-const asObj = (v: unknown): Record<string, unknown> | null =>
-  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isAdvisoryStatus(value: unknown): value is EdgeSecurityAdvisoryStatus {
+  return value === "active" || value === "revoked" || value === "superseded";
+}
+
+function isAdvisoryAction(value: unknown): value is EdgeSecurityAdvisoryAction {
+  return value === "block" || value === "warn";
+}
+
+function isAdvisoryScope(value: unknown): value is EdgeSecurityAdvisoryScope {
+  return (
+    value === "repo" ||
+    value === "revision" ||
+    value === "publisher" ||
+    value === "sha256" ||
+    value === "template_sha256"
+  );
+}
+
+const asObj = (v: unknown): Record<string, unknown> | null => (isRecord(v) ? v : null);
 const asStr = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 function safeUrlForLog(rawUrl: string): string {
@@ -114,30 +140,36 @@ function formatRepoPair(ownerRaw: string, repoRaw: string): string | null {
   return REPO_SEG_RE.test(owner) && REPO_SEG_RE.test(repo) ? `${owner.toLowerCase()}/${repo.toLowerCase()}` : null;
 }
 
+function formatSegmentPair(segs: readonly string[], startIndex: number): string | null {
+  const owner = segs[startIndex];
+  const repo = segs[startIndex + 1];
+  return owner !== undefined && repo !== undefined ? formatRepoPair(owner, repo) : null;
+}
+
 export function normalizeEdgeRepoRef(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const text = raw.trim().replace(/^ollama:/i, "").trim();
   if (!text) return null;
   if (text.toLowerCase().startsWith("models--")) {
     const parts = text.slice(8).split("--");
-    return parts.length === 2 ? formatRepoPair(parts[0]!, parts[1]!) : null;
+    return parts.length === 2 ? formatSegmentPair(parts, 0) : null;
   }
   const clean = text.split(/[?#]/, 1)[0] ?? "";
   const lower = clean.toLowerCase();
   if (lower.startsWith("hf://") || lower.startsWith("modelscope://")) {
     const segs = clean.slice(clean.indexOf("://") + 3).split("/").filter(Boolean);
     if (lower.startsWith("modelscope://") && segs[0]?.toLowerCase() === "models") segs.shift();
-    return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+    return formatSegmentPair(segs, 0);
   }
   if (lower.startsWith("https://") || lower.startsWith("http://")) {
     try {
       const parsed = new URL(text);
       const host = parsed.hostname.toLowerCase();
       const segs = parsed.pathname.split("/").filter(Boolean);
-      if (HF_HOSTS.has(host)) return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+      if (HF_HOSTS.has(host)) return formatSegmentPair(segs, 0);
       if (MS_HOSTS.has(host)) {
         if (segs[0]?.toLowerCase() === "models") segs.shift();
-        return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+        return formatSegmentPair(segs, 0);
       }
       return null;
     } catch {
@@ -146,25 +178,27 @@ export function normalizeEdgeRepoRef(raw: string | null | undefined): string | n
   }
   const segs = clean.split("/").filter(Boolean);
   if (segs.length >= 3) {
-    const first = segs[0]!.toLowerCase();
-    if (HF_HOSTS.has(first)) return formatRepoPair(segs[1]!, segs[2]!);
+    const firstSegment = segs[0];
+    if (firstSegment === undefined) return null;
+    const first = firstSegment.toLowerCase();
+    if (HF_HOSTS.has(first)) return formatSegmentPair(segs, 1);
     if (MS_HOSTS.has(first)) {
       const off = segs[1]?.toLowerCase() === "models" ? 2 : 1;
-      return segs.length >= off + 2 ? formatRepoPair(segs[off]!, segs[off + 1]!) : null;
+      return formatSegmentPair(segs, off);
     }
     return null;
   }
-  return segs.length === 2 && !clean.includes("://") ? formatRepoPair(segs[0]!, segs[1]!) : null;
+  return segs.length === 2 && !clean.includes("://") ? formatSegmentPair(segs, 0) : null;
 }
 
 export function hasSecurityOverride(raw: unknown, depth = 0): boolean {
   if (depth > 5 || raw === null || raw === undefined || typeof raw !== "object") return false;
   if (Array.isArray(raw)) return raw.some((item) => hasSecurityOverride(item, depth + 1));
-  const obj = raw as Record<string, unknown>;
-  if (obj.security_override === true) return true;
-  const nested = asObj(obj.security);
+  if (!isRecord(raw)) return false;
+  if (raw.security_override === true) return true;
+  const nested = asObj(raw.security);
   if (nested && (nested.override === true || nested.security_override === true)) return true;
-  return Object.values(obj).some((v) => Boolean(v && typeof v === "object" && hasSecurityOverride(v, depth + 1)));
+  return Object.values(raw).some((v) => Boolean(v && typeof v === "object" && hasSecurityOverride(v, depth + 1)));
 }
 
 function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): string[] {
@@ -186,12 +220,13 @@ function parseAdvisory(rawItem: unknown, index: number, log: Logger): EdgeSecuri
     return null;
   }
   const id = asStr(e.id);
-  const status = asStr(e.status);
+  const rawStatus = asStr(e.status);
+  const status = isAdvisoryStatus(rawStatus) ? rawStatus : null;
   const rawAction = asStr(e.action) ?? asStr(e.severity);
-  const action = rawAction && VALID_ACTIONS.has(rawAction) ? (rawAction as EdgeSecurityAdvisoryAction) : null;
+  const action = isAdvisoryAction(rawAction) ? rawAction : null;
   const severity = asStr(e.severity) ?? action;
   const rawScope = asStr(e.scope);
-  const scope = rawScope && VALID_SCOPES.has(rawScope) ? (rawScope as EdgeSecurityAdvisoryScope) : undefined;
+  const scope = isAdvisoryScope(rawScope) ? rawScope : undefined;
   const summary = asStr(e.summary);
   const reasonCode = asStr(e.reason_code) ?? asStr(e.vector) ?? "security_advisory";
   const evidenceUrls = collectMany((u) => safeExternalUrl(u) ?? null, e.evidence_urls);
@@ -203,12 +238,12 @@ function parseAdvisory(rawItem: unknown, index: number, log: Logger): EdgeSecuri
   const tmplSha = collectMany(normalizeSha256, rawMatch?.template_sha256, e.template_sha256);
   const rawRev = asStr(e.revision);
   const revision = rawRev && REV_RE.test(rawRev) ? rawRev.toLowerCase() : undefined;
-  if (!id || !status || !VALID_STATUSES.has(status) || !action || !severity || !summary || (scope === "revision" && (!revision || repos.length === 0)) || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
+  if (!id || !status || !action || !severity || !summary || (scope === "revision" && (!revision || repos.length === 0)) || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
     log.warn("inferyard_submit_security_advisory_malformed", { index, advisory_id: id ?? undefined, reason: "invalid_fields" });
     return null;
   }
   return {
-    id, status: status as EdgeSecurityAdvisoryStatus, severity, action, reason_code: reasonCode, summary,
+    id, status, severity, action, reason_code: reasonCode, summary,
     ...(scope ? { scope } : {}), ...(revision ? { revision } : {}),
     ...(evidenceUrls.length ? { evidence_urls: evidenceUrls } : {}), ...(referenceUrl ? { reference_url: referenceUrl } : {}),
     match: {
@@ -329,23 +364,38 @@ function classifyFetchError(err: unknown): { reason: string; error_name: string 
   return { reason: "network_error", error_name: name };
 }
 
+function readDenoEnvVar(key: string): string | undefined {
+  const denoGlobal = Reflect.get(globalThis, "Deno");
+  if (!isRecord(denoGlobal)) return undefined;
+  const envObj = denoGlobal.env;
+  if (!isRecord(envObj) || typeof envObj.get !== "function") return undefined;
+  const val: unknown = Reflect.apply(envObj.get, envObj, [key]);
+  return typeof val === "string" ? val : undefined;
+}
+
 function resolveCatalogBundleUrl(explicitUrl?: string): string | null {
-  let raw = explicitUrl;
-  if (raw === undefined) {
-    const denoGlobal = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
-    raw = denoGlobal?.env?.get?.("INFERYARD_CATALOG_BUNDLE_URL") ?? DEFAULT_CATALOG_BUNDLE_URL;
-  }
+  const raw =
+    explicitUrl !== undefined
+      ? explicitUrl
+      : (readDenoEnvVar("INFERYARD_CATALOG_BUNDLE_URL") ?? DEFAULT_CATALOG_BUNDLE_URL);
   const trimmed = raw.trim();
   return !trimmed || trimmed.toLowerCase() === "off" || trimmed.toLowerCase() === "disabled" ? null : trimmed;
 }
 
-export async function getCachedSecuritySnapshot(options?: {
+export interface SecuritySnapshotFetchOptions {
   fetchImpl?: typeof fetch;
   catalogBundleUrl?: string;
   timeoutMs?: number;
+}
+
+export interface SecuritySnapshotOptions extends SecuritySnapshotFetchOptions {
   now?: () => number;
   logger?: Logger;
-}): Promise<EdgeSecurityBundleSnapshot | null> {
+}
+
+export async function getCachedSecuritySnapshot(
+  options?: SecuritySnapshotOptions,
+): Promise<EdgeSecurityBundleSnapshot | null> {
   const bundleUrl = resolveCatalogBundleUrl(options?.catalogBundleUrl);
   if (!bundleUrl) return null;
   const nowFn = options?.now ?? Date.now;
@@ -367,7 +417,8 @@ export async function getCachedSecuritySnapshot(options?: {
       log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, status: res.status, elapsed_ms: Math.max(0, nowFn() - startedAt) });
       return null;
     }
-    const parsed = parseEdgeSecurityBundle((await res.json()) as unknown, log);
+    const body: unknown = await res.json();
+    const parsed = parseEdgeSecurityBundle(body, log);
     if (!parsed.malformed) {
       policyCache.set(bundleUrl, { snapshot: parsed, expiresAt: nowFn() + SECURITY_POLICY_CACHE_TTL_MS });
     }

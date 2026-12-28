@@ -68,11 +68,11 @@ export async function readAdminId(token: string | undefined): Promise<number | n
     decipher.setAuthTag(tag);
     const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
 
-    const data = JSON.parse(plaintext) as { adminId?: unknown; exp?: unknown };
+    const data: unknown = JSON.parse(plaintext);
     if (!data || typeof data !== "object") return null;
-    if (typeof data.exp !== "number" || !Number.isFinite(data.exp)) return null;
+    if (!("exp" in data) || typeof data.exp !== "number" || !Number.isFinite(data.exp)) return null;
     if (data.exp <= Math.floor(Date.now() / 1000)) return null;
-    if (typeof data.adminId !== "number" || !Number.isSafeInteger(data.adminId)) return null;
+    if (!("adminId" in data) || typeof data.adminId !== "number" || !Number.isSafeInteger(data.adminId)) return null;
     return data.adminId;
   } catch {
     return null;

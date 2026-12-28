@@ -291,9 +291,10 @@ export function BenchmarksView({
     };
     const dimensionNodes = collect("[data-sb-group-heading]");
     const candidates = dimensionNodes.length > 0 ? dimensionNodes : collect("[data-sb-row-group]");
-    if (candidates.length === 0) return null;
+    const firstCandidate = candidates[0];
+    if (!firstCandidate) return null;
 
-    let current = candidates[0]!;
+    let current = firstCandidate;
     for (const item of candidates) {
       if (item.top <= viewportCenterY) {
         current = item;

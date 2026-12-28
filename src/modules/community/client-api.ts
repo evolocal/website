@@ -60,14 +60,21 @@ export async function getBrowserSession(): Promise<Session | null> {
   return data.session;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isRowArray<T>(value: unknown): value is T[] {
+  return Array.isArray(value) && value.every(isPlainObject);
+}
+
 function isMissingRpcError(err: unknown, status?: number): boolean {
   if (status === 404) return true;
-  if (!err || typeof err !== "object") return false;
-  const record = err as { code?: unknown; status?: unknown; message?: unknown };
-  if (record.status === 404) return true;
-  const code = typeof record.code === "string" ? record.code.trim().toUpperCase() : "";
+  if (!isPlainObject(err)) return false;
+  if (err.status === 404) return true;
+  const code = typeof err.code === "string" ? err.code.trim().toUpperCase() : "";
   if (code === "PGRST202" || code === "42883") return true;
-  const message = typeof record.message === "string" ? record.message : "";
+  const message = typeof err.message === "string" ? err.message : "";
   return /could not find the function|function .* does not exist|\bPGRST202\b|\b42883\b/i.test(message);
 }
 
@@ -78,9 +85,9 @@ export async function ensureAndFetchMyProfile(
   const rpcRes = await client.rpc("ensure_my_profile");
   if (!rpcRes.error) {
     if (rpcRes.data) {
-      return rpcRes.data as UserProfileRecord;
+      return rpcRes.data;
     }
-  } else if (!isMissingRpcError(rpcRes.error, (rpcRes as { status?: number }).status)) {
+  } else if (!isMissingRpcError(rpcRes.error, rpcRes.status)) {
     throw new Error(rpcRes.error.message || "Failed to load profile");
   }
   const { data, error } = await client
@@ -90,7 +97,7 @@ export async function ensureAndFetchMyProfile(
   if (error) {
     throw new Error(error.message);
   }
-  return (data as UserProfileRecord | null) ?? null;
+  return data ?? null;
 }
 
 export async function updateMyProfile(
@@ -111,7 +118,7 @@ export async function updateMyProfile(
     .select("id, user_id, github_id, github_login, display_name, avatar_url, bio, trust_level, created_at, updated_at")
     .single();
   if (error) throw new Error(error.message);
-  return data as UserProfileRecord;
+  return data;
 }
 
 const REPORT_METRIC_COLUMNS =
@@ -185,7 +192,7 @@ export async function fetchMySubmissions(
       .order("id", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return (data ?? []) as unknown as MyBenchmarkSubmission[];
+    return isRowArray<MyBenchmarkSubmission>(data) ? data : [];
   });
 }
 
@@ -205,7 +212,7 @@ export async function updateMySubmission(
     .select("id, visibility, note, note_updated_at, status")
     .single();
   if (error) throw new Error(error.message);
-  return data as Partial<MyBenchmarkSubmission>;
+  return data;
 }
 
 export async function withdrawMySubmission(
@@ -237,7 +244,7 @@ export async function fetchPublicUserProfile(login: string): Promise<PublicUserP
     .eq("github_login", login.trim())
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return (data as PublicUserProfile | null) ?? null;
+  return data ?? null;
 }
 
 export async function fetchPublicUserSubmissions(login: string): Promise<PublicBenchmarkSubmission[]> {
@@ -256,7 +263,7 @@ export async function fetchPublicUserSubmissions(login: string): Promise<PublicB
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return (data ?? []) as unknown as PublicBenchmarkSubmission[];
+    return isRowArray<PublicBenchmarkSubmission>(data) ? data : [];
   });
 }
 
@@ -286,15 +293,11 @@ export function resetPublicBenchmarksCacheForTests(): void {
   benchmarksCacheEpoch += 1;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function isNonNegativeSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-function isValidPublicBenchmarkEntry(entry: unknown): boolean {
+function isValidPublicEntry(entry: unknown): boolean {
   return isPlainObject(entry) && typeof entry.artifact_id === "string" && entry.artifact_id.trim().length > 0;
 }
 
@@ -314,15 +317,13 @@ function parsePublicBenchmarksPayload(raw: unknown): PublicBenchmarksResult | nu
   ) {
     return null;
   }
-  if (!aggregates.every(isValidPublicBenchmarkEntry) || !submissions.every(isValidPublicBenchmarkEntry)) {
+  if (
+    !aggregates.every((entry): entry is PublicCommunityAggregate => isValidPublicEntry(entry)) ||
+    !submissions.every((entry): entry is PublicBenchmarkSubmission => isValidPublicEntry(entry))
+  ) {
     return null;
   }
-  return {
-    aggregates: aggregates as PublicCommunityAggregate[],
-    submissions: submissions as PublicBenchmarkSubmission[],
-    aggregateTotal,
-    submissionTotal,
-  };
+  return { aggregates, submissions, aggregateTotal, submissionTotal };
 }
 
 interface EdgeFetchOutcome {
@@ -467,7 +468,7 @@ export async function fetchPublicBenchmarks(options?: {
           .order("suite").order("bundle_version").order("scorer_version")
           .order("reasoning_mode").order("speed_metric");
         const res = await (columns.includes("agent_id") ? base.order("agent_id") : base).range(from, to);
-        return { data: res.data as PublicCommunityAggregate[] | null, error: res.error, count: res.count };
+        return { data: isRowArray<PublicCommunityAggregate>(res.data) ? res.data : null, error: res.error, count: res.count };
       }),
     ),
     withColumnFallbacks("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, (columns) =>
@@ -479,7 +480,7 @@ export async function fetchPublicBenchmarks(options?: {
           .order("verified_at", { ascending: false })
           .order("id", { ascending: false })
           .range(from, to);
-        return { data: res.data as PublicBenchmarkSubmission[] | null, error: res.error, count: res.count };
+        return { data: isRowArray<PublicBenchmarkSubmission>(res.data) ? res.data : null, error: res.error, count: res.count };
       }),
     ),
   ]);
@@ -513,6 +514,6 @@ export async function fetchPublicBenchmarkSvgs(
       .order("case_id")
       .range(from, to);
     if (error) throw new Error(error.message);
-    return { rows: (data ?? []) as unknown as PublicBenchmarkSvg[], total: count };
+    return { rows: isRowArray<PublicBenchmarkSvg>(data) ? data : [], total: count };
   });
 }

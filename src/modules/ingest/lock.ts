@@ -11,9 +11,21 @@ interface IngestLockState {
   locked: boolean;
 }
 
+function isIngestLockState(value: unknown): value is IngestLockState {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "locked" in value &&
+    typeof value.locked === "boolean"
+  );
+}
+
 function state(): IngestLockState {
-  const globals = globalThis as typeof globalThis & { [LOCK_KEY]?: IngestLockState };
-  return (globals[LOCK_KEY] ??= { locked: false });
+  const existing: unknown = Reflect.get(globalThis, LOCK_KEY);
+  if (isIngestLockState(existing)) return existing;
+  const created: IngestLockState = { locked: false };
+  Reflect.set(globalThis, LOCK_KEY, created);
+  return created;
 }
 
 export type IngestLockResult<T> = { acquired: true; value: T } | { acquired: false };

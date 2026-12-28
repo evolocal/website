@@ -1,13 +1,19 @@
 export type LogLevel = "debug" | "info" | "warn" | "error";
 export type LogFields = Record<string, unknown>;
 
-export interface SerializedError {
-  name: string;
-  message: string;
+export interface SerializedErrorDetail {
   code?: string;
   status?: number;
+}
+
+export interface SerializedErrorTrace {
   cause?: SerializedError | string;
   stack?: string;
+}
+
+export interface SerializedError extends SerializedErrorDetail, SerializedErrorTrace {
+  name: string;
+  message: string;
 }
 
 export interface Logger {
@@ -106,28 +112,38 @@ function formatBoundedStack(stack: string): string {
   return `${joined.slice(0, MAX_STACK_CHARS - 3)}...`;
 }
 
+function getObjectProp(target: object, key: string): unknown {
+  return key in target ? Reflect.get(target, key) : undefined;
+}
+
+function attachErrorMetadata(out: SerializedError, target: object, depth: number): void {
+  const code = getObjectProp(target, "code");
+  if (typeof code === "string" && code.trim()) {
+    out.code = code.trim();
+  } else if (typeof code === "number" && Number.isFinite(code)) {
+    out.code = String(code);
+  }
+  const status = getObjectProp(target, "status");
+  if (typeof status === "number" && Number.isFinite(status)) {
+    out.status = status;
+  }
+  const cause = getObjectProp(target, "cause");
+  if (cause !== undefined && depth < MAX_CAUSE_DEPTH) {
+    out.cause =
+      cause instanceof Error ||
+      (typeof cause === "object" && cause !== null && "message" in cause)
+        ? serializeError(cause, depth + 1)
+        : redactString(safeFallbackString(cause));
+  }
+}
+
 export function serializeError(err: unknown, depth = 0): SerializedError {
   if (err instanceof Error) {
     const out: SerializedError = {
       name: err.name || "Error",
       message: redactString(err.message || ""),
     };
-    const record = err as Error & { code?: unknown; status?: unknown; cause?: unknown };
-    if (typeof record.code === "string" && record.code.trim()) {
-      out.code = record.code.trim();
-    } else if (typeof record.code === "number" && Number.isFinite(record.code)) {
-      out.code = String(record.code);
-    }
-    if (typeof record.status === "number" && Number.isFinite(record.status)) {
-      out.status = record.status;
-    }
-    if (record.cause !== undefined && depth < MAX_CAUSE_DEPTH) {
-      out.cause =
-        record.cause instanceof Error ||
-        (typeof record.cause === "object" && record.cause !== null && "message" in record.cause)
-          ? serializeError(record.cause, depth + 1)
-          : redactString(safeFallbackString(record.cause));
-    }
+    attachErrorMetadata(out, err, depth);
     if (typeof err.stack === "string" && err.stack.trim()) {
       out.stack = formatBoundedStack(err.stack);
     }
@@ -135,28 +151,15 @@ export function serializeError(err: unknown, depth = 0): SerializedError {
   }
 
   if (err && typeof err === "object") {
-    const record = err as Record<string, unknown>;
-    const name = typeof record.name === "string" && record.name.trim() ? record.name.trim() : "Error";
+    const rawName = getObjectProp(err, "name");
+    const rawMessage = getObjectProp(err, "message");
+    const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : "Error";
     const message =
-      typeof record.message === "string"
-        ? redactString(record.message)
-        : redactString(safeFallbackString(record));
+      typeof rawMessage === "string"
+        ? redactString(rawMessage)
+        : redactString(safeFallbackString(err));
     const out: SerializedError = { name, message };
-    if (typeof record.code === "string" && record.code.trim()) {
-      out.code = record.code.trim();
-    } else if (typeof record.code === "number" && Number.isFinite(record.code)) {
-      out.code = String(record.code);
-    }
-    if (typeof record.status === "number" && Number.isFinite(record.status)) {
-      out.status = record.status;
-    }
-    if (record.cause !== undefined && depth < MAX_CAUSE_DEPTH) {
-      out.cause =
-        record.cause instanceof Error ||
-        (typeof record.cause === "object" && record.cause !== null && "message" in record.cause)
-          ? serializeError(record.cause, depth + 1)
-          : redactString(safeFallbackString(record.cause));
-    }
+    attachErrorMetadata(out, err, depth);
     return out;
   }
 
@@ -214,7 +217,7 @@ export function redactValue(value: unknown, depth = 0, seen = new WeakSet<object
     }
 
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    for (const [key, entry] of Object.entries(value)) {
       if (entry === undefined) continue;
       out[key] = isSecretKey(key) ? REDACTED : redactValue(entry, depth + 1, seen);
     }

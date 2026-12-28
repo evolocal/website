@@ -3,11 +3,14 @@ export interface WorkflowTriggerResult {
   message: string;
 }
 
-interface WorkflowEnv {
-  GITHUB_DEPLOY_TOKEN?: string;
-  GITHUB_DEPLOY_REPO?: string;
+interface WorkflowNamesEnv {
   GITHUB_DEPLOY_WORKFLOW?: string;
   GITHUB_INGEST_WORKFLOW?: string;
+}
+
+interface WorkflowEnv extends WorkflowNamesEnv {
+  GITHUB_DEPLOY_TOKEN?: string;
+  GITHUB_DEPLOY_REPO?: string;
   GITHUB_DEPLOY_REF?: string;
 }
 

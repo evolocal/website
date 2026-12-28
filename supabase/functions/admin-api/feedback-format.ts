@@ -18,7 +18,27 @@ export interface ParsedGitHubIssueLink {
   url: string;
 }
 
-export interface FeedbackTicketRow {
+export interface FeedbackTicketDiagnostics {
+  diagnostics: Record<string, unknown> | null;
+  attachments?: FeedbackAttachment[];
+}
+
+export interface FeedbackTicketAdminReply {
+  admin_reply: string;
+  admin_replied_at: string | null;
+  admin_replied_by: string | null;
+}
+
+export interface FeedbackTicketGitHubLink {
+  github_issue_repo: string | null;
+  github_issue_number: number | null;
+  github_issue_url: string | null;
+}
+
+export interface FeedbackTicketRow
+  extends FeedbackTicketDiagnostics,
+    FeedbackTicketAdminReply,
+    FeedbackTicketGitHubLink {
   id: number;
   user_id: string;
   schema_version: string;
@@ -32,14 +52,6 @@ export interface FeedbackTicketRow {
   os_platform: string;
   hardware_label: string;
   hardware_class: string;
-  diagnostics: Record<string, unknown> | null;
-  attachments?: FeedbackAttachment[];
-  admin_reply: string;
-  admin_replied_at: string | null;
-  admin_replied_by: string | null;
-  github_issue_repo: string | null;
-  github_issue_number: number | null;
-  github_issue_url: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -11,10 +11,12 @@ const HF_HOSTS = new Set([
 ]);
 const MS_HOSTS = new Set(["modelscope.cn", "www.modelscope.cn"]);
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function asPlainObject(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return isPlainObject(value) ? value : null;
 }
 
 export function asNonEmptyString(value: unknown): string | null {
@@ -66,30 +68,36 @@ function formatRepoPair(ownerRaw: string, repoRaw: string): string | null {
     : null;
 }
 
+function formatSegPair(segs: readonly string[], offset = 0): string | null {
+  const owner = segs[offset];
+  const repo = segs[offset + 1];
+  return owner !== undefined && repo !== undefined ? formatRepoPair(owner, repo) : null;
+}
+
 export function normalizeSecurityRepoRef(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const text = raw.trim().replace(/^ollama:/i, "").trim();
   if (!text) return null;
   if (text.toLowerCase().startsWith("models--")) {
     const parts = text.slice(8).split("--");
-    return parts.length === 2 ? formatRepoPair(parts[0]!, parts[1]!) : null;
+    return parts.length === 2 ? formatSegPair(parts) : null;
   }
   const clean = text.split(/[?#]/, 1)[0] ?? "";
   const lower = clean.toLowerCase();
   if (lower.startsWith("hf://") || lower.startsWith("modelscope://")) {
     const segs = clean.slice(clean.indexOf("://") + 3).split("/").filter(Boolean);
     if (lower.startsWith("modelscope://") && segs[0]?.toLowerCase() === "models") segs.shift();
-    return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+    return formatSegPair(segs);
   }
   if (lower.startsWith("https://") || lower.startsWith("http://")) {
     try {
       const parsed = new URL(text);
       const host = parsed.hostname.toLowerCase();
       const segs = parsed.pathname.split("/").filter(Boolean);
-      if (HF_HOSTS.has(host)) return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+      if (HF_HOSTS.has(host)) return formatSegPair(segs);
       if (MS_HOSTS.has(host)) {
         if (segs[0]?.toLowerCase() === "models") segs.shift();
-        return segs.length >= 2 ? formatRepoPair(segs[0]!, segs[1]!) : null;
+        return formatSegPair(segs);
       }
       return null;
     } catch {
@@ -97,16 +105,16 @@ export function normalizeSecurityRepoRef(raw: string | null | undefined): string
     }
   }
   const segs = clean.split("/").filter(Boolean);
-  if (segs.length >= 3) {
-    const first = segs[0]!.toLowerCase();
-    if (HF_HOSTS.has(first)) return formatRepoPair(segs[1]!, segs[2]!);
+  const first = segs[0]?.toLowerCase();
+  if (segs.length >= 3 && first !== undefined) {
+    if (HF_HOSTS.has(first)) return formatSegPair(segs, 1);
     if (MS_HOSTS.has(first)) {
       const off = segs[1]?.toLowerCase() === "models" ? 2 : 1;
-      return segs.length >= off + 2 ? formatRepoPair(segs[off]!, segs[off + 1]!) : null;
+      return formatSegPair(segs, off);
     }
     return null;
   }
-  return segs.length === 2 && !clean.includes("://") ? formatRepoPair(segs[0]!, segs[1]!) : null;
+  return segs.length === 2 && !clean.includes("://") ? formatSegPair(segs) : null;
 }
 
 export function extractPublisherFromRepo(repo: string): string {

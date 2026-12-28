@@ -35,18 +35,15 @@ import { errorToActionState } from "./admin-view-helpers";
 type StatusTab = "all" | FeedbackStatus;
 
 function parseStatusTab(raw: string | null): StatusTab {
-  if (raw && FEEDBACK_STATUSES.includes(raw as FeedbackStatus)) {
-    return raw as FeedbackStatus;
-  }
-  return "all";
+  return FEEDBACK_STATUSES.find((item) => item === raw) ?? "all";
 }
 
 function parseSource(raw: string | null): FeedbackSource | "" {
-  return raw && FEEDBACK_SOURCES.includes(raw as FeedbackSource) ? (raw as FeedbackSource) : "";
+  return FEEDBACK_SOURCES.find((item) => item === raw) ?? "";
 }
 
 function parseCategory(raw: string | null): FeedbackCategory | "" {
-  return raw && FEEDBACK_CATEGORIES.includes(raw as FeedbackCategory) ? (raw as FeedbackCategory) : "";
+  return FEEDBACK_CATEGORIES.find((item) => item === raw) ?? "";
 }
 
 function parsePositiveId(raw: string | null): number | null {
@@ -302,7 +299,7 @@ export function FeedbackView() {
           <Select
             controlSize="sm"
             value={sourceParam}
-            onChange={(e) => navigateWith({ source: e.target.value as FeedbackSource | "" })}
+            onChange={(e) => navigateWith({ source: parseSource(e.target.value) })}
             aria-label="按来源筛选"
             className="text-xs"
           >
@@ -317,7 +314,7 @@ export function FeedbackView() {
           <Select
             controlSize="sm"
             value={categoryParam}
-            onChange={(e) => navigateWith({ category: e.target.value as FeedbackCategory | "" })}
+            onChange={(e) => navigateWith({ category: parseCategory(e.target.value) })}
             aria-label="按分类筛选"
             className="text-xs"
           >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 import { clamp, type MatchSnippet } from "./scrollbar-math";
 
@@ -124,7 +124,7 @@ export function PageLandmarkTicks({
           className="sb-tick"
           data-active={activeId === tick.id ? "true" : "false"}
           data-hovered={hoveredId === tick.id ? "true" : "false"}
-          style={{ top: `${tick.y}px`, "--sb-tick-idx": idx } as CSSProperties}
+          style={{ top: `${tick.y}px`, "--sb-tick-idx": idx }}
           onPointerDown={(e) => {
             if (e.pointerType !== "touch") e.preventDefault();
           }}

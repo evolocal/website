@@ -118,7 +118,7 @@ export function interceptSamePathClick(
   ) {
     return;
   }
-  const target = event.target as HTMLElement | null;
+  const target = event.target instanceof Element ? event.target : null;
   const anchor = target?.closest("a");
   if (!anchor || anchor.target === "_blank") return;
   const rawHref = anchor.getAttribute("href");

@@ -45,7 +45,8 @@ export function extractJsonObject(text: string): unknown {
   if (start < 0 || end <= start) {
     throw new Error("模型返回中不包含有效 JSON 对象");
   }
-  return JSON.parse(candidate.slice(start, end + 1)) as unknown;
+  const parsed: unknown = JSON.parse(candidate.slice(start, end + 1));
+  return parsed;
 }
 
 export interface LlmTriageConfig {
@@ -63,7 +64,7 @@ const DEFAULT_MODE: TriageMode = "auto";
 const DEFAULT_MAX_ITEMS = 25;
 const DEFAULT_MAX_AUTO_APPROVE = 8;
 
-const isTriageMode = (value: string): value is TriageMode => (TRIAGE_MODES as readonly string[]).includes(value);
+const isTriageMode = (value: string): value is TriageMode => TRIAGE_MODES.some((mode) => mode === value);
 
 function parseHttpBaseUrl(rawValue: string | undefined): string {
   const trimmed = rawValue?.trim();

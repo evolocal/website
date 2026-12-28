@@ -76,13 +76,13 @@ export function findTypeaheadOptionIndex(
 
   for (let offset = 0; offset < options.length; offset += 1) {
     const idx = (start + offset) % options.length;
-    if (options[idx]!.label.toLowerCase().startsWith(normalized)) {
+    if (options[idx]?.label.toLowerCase().startsWith(normalized)) {
       return idx;
     }
   }
   for (let offset = 0; offset < options.length; offset += 1) {
     const idx = (start + offset) % options.length;
-    if (options[idx]!.label.toLowerCase().includes(normalized)) {
+    if (options[idx]?.label.toLowerCase().includes(normalized)) {
       return idx;
     }
   }
@@ -180,8 +180,7 @@ export function DropdownSelect({
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: globalThis.PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && rootRef.current?.contains(target)) return;
+      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
       closeMenu(false);
     };
     const handleWindowResize = () => {
@@ -345,8 +344,7 @@ export function DropdownSelect({
       className="relative inline-block max-w-full"
       onBlur={(event) => {
         if (!open) return;
-        const related = event.relatedTarget as Node | null;
-        if (related && rootRef.current?.contains(related)) return;
+        if (event.relatedTarget instanceof Node && rootRef.current?.contains(event.relatedTarget)) return;
         closeMenu(false);
       }}
     >

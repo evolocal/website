@@ -186,7 +186,10 @@ export function BenchmarksToolbar({
                 value: key,
                 label: t.sortLabels[key],
               }))}
-              onChange={(nextSort) => onSort(nextSort as SortKey)}
+              onChange={(nextSort) => {
+                const matched = sortKeys.find((key) => key === nextSort);
+                if (matched) onSort(matched);
+              }}
               triggerClassName="min-w-[120px]"
               menuClassName="min-w-[160px]"
             />

@@ -100,87 +100,6 @@ export interface OfficialBenchmarkEntry
   measured_at: string;
 }
 
-interface RawArtifactIdentity {
-  id?: unknown;
-  quantization?: unknown;
-}
-
-interface RawArtifactSources {
-  publisher?: unknown;
-  sources?: unknown;
-}
-
-type RawArtifact = RawArtifactIdentity & RawArtifactSources;
-
-interface RawModelIdentity {
-  title?: unknown;
-  publisher?: unknown;
-}
-
-interface RawModelArtifacts {
-  base_model?: unknown;
-  artifacts?: unknown;
-}
-
-type RawModel = RawModelIdentity & RawModelArtifacts;
-
-interface RawEvidenceIdentity {
-  engine?: unknown;
-  backends?: unknown;
-  suite?: unknown;
-}
-
-interface RawEvidenceVersioning {
-  bundle_version?: unknown;
-  scorer_version?: unknown;
-  reasoning_mode?: unknown;
-}
-
-interface RawEvidenceSpeed {
-  speed_metric?: unknown;
-  speed_tps?: unknown;
-  pass_rate?: unknown;
-}
-
-interface RawEvidenceCounts {
-  passed?: unknown;
-  total?: unknown;
-  context_size?: unknown;
-}
-
-interface RawEvidenceMemory {
-  peak_mem_bytes?: unknown;
-  peak_gpu_mem_bytes?: unknown;
-  latency_p50_ms?: unknown;
-}
-
-interface RawEvidenceLatency {
-  latency_p95_ms?: unknown;
-  decode_tps?: unknown;
-  output_tps?: unknown;
-}
-
-interface RawEvidenceHardware {
-  hardware_label?: unknown;
-  measured_at?: unknown;
-  category_scores?: unknown;
-}
-
-interface RawEvidenceExtras {
-  launch_config?: unknown;
-  agent_id?: unknown;
-  agent_metrics?: unknown;
-}
-
-type RawEvidenceEntry = RawEvidenceIdentity &
-  RawEvidenceVersioning &
-  RawEvidenceSpeed &
-  RawEvidenceCounts &
-  RawEvidenceMemory &
-  RawEvidenceLatency &
-  RawEvidenceHardware &
-  RawEvidenceExtras;
-
 function asNumberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
@@ -207,10 +126,12 @@ function asNonEmptyString(value: unknown, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
+function isCatalogRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function asCatalogRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return isCatalogRecord(value) ? value : null;
 }
 
 function indexArtifacts(
@@ -221,14 +142,14 @@ function indexArtifacts(
   const catalog = asCatalogRecord(catalogObj);
   if (!catalog || !Array.isArray(catalog.models)) return meta;
   for (const rawModel of catalog.models) {
-    const model = asCatalogRecord(rawModel) as RawModel | null;
+    const model = asCatalogRecord(rawModel);
     if (!model) continue;
     const title = asNonEmptyString(model.title);
     const modelPublisher = asNonEmptyString(model.publisher);
     const baseModel = asNonEmptyString(model.base_model);
     if (!Array.isArray(model.artifacts)) continue;
     for (const rawArt of model.artifacts) {
-      const art = asCatalogRecord(rawArt) as RawArtifact | null;
+      const art = asCatalogRecord(rawArt);
       if (!art) continue;
       const id = asNonEmptyString(art.id);
       if (!id) continue;
@@ -291,7 +212,7 @@ function parseCatalogBundleWithPolicy(
       });
     if (blockedAdvisory) continue;
     rawList.forEach((rawItem, idx) => {
-      const item = asCatalogRecord(rawItem) as RawEvidenceEntry | null;
+      const item = asCatalogRecord(rawItem);
       if (!item) return;
       const rawEngine = asNonEmptyString(item.engine);
       const rawSuite = asNonEmptyString(item.suite);

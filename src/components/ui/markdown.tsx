@@ -52,7 +52,7 @@ function buildComponents(locale: Locale, assetBasePath?: string): Components {
   const opensInNewTab = getCommonMessages(locale).markdown.opensInNewTab;
 
   return {
-    a({ node, href, title, className, children, ...rest }) {
+    a: ({ node, href, title, className, children, ...rest }) => {
       void node;
       if (!href) return <>{children}</>;
       if (href.startsWith("#")) {
@@ -76,7 +76,7 @@ function buildComponents(locale: Locale, assetBasePath?: string): Components {
         </a>
       );
     },
-    p({ node, className, children }) {
+    p: ({ node, className, children }) => {
       const onlyChild = node?.children.length === 1 ? node.children[0] : null;
       if (onlyChild && onlyChild.type === "element" && onlyChild.tagName === "img") {
         const rawSrc = typeof onlyChild.properties?.src === "string" ? onlyChild.properties.src : undefined;
@@ -89,12 +89,12 @@ function buildComponents(locale: Locale, assetBasePath?: string): Components {
       }
       return <p className={className}>{children}</p>;
     },
-    img({ src, alt, title }) {
+    img: ({ src, alt, title }) => {
       const resolvedSrc = resolveAssetSrc(typeof src === "string" ? src : undefined, assetBasePath);
       if (!resolvedSrc) return null;
       return <ZoomableImage src={resolvedSrc} alt={alt ?? ""} title={title} locale={locale} />;
     },
-    pre({ children }) {
+    pre: ({ children }) => {
       const mermaidCode = extractMermaidCode(children);
       if (mermaidCode !== null) {
         return <MermaidDiagram code={mermaidCode} locale={locale} />;

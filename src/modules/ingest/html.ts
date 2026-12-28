@@ -231,9 +231,8 @@ function scanHtmlTag(html: string, start: number, parseAttrs: boolean): ScannedT
 
   while (pos < len) {
     while (pos < len && isWs(html.charCodeAt(pos))) pos += 1;
-    if (pos >= len) break;
-
-    const ch = html[pos]!;
+    const ch = html[pos];
+    if (ch === undefined) break;
     if (ch === ">") return { name, closing, selfClosing, hasAttrs, attrs, end: pos + 1 };
     if (ch === "/") {
       if (html[pos + 1] === ">") {

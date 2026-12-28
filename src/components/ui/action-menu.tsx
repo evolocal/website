@@ -100,7 +100,7 @@ export function ActionMenu({
     if (!open) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      if (rootRef.current && (!(event.target instanceof Node) || !rootRef.current.contains(event.target))) {
         setOpen(false);
         setArmedIndex(null);
       }
@@ -178,7 +178,7 @@ export function ActionMenu({
       ref={rootRef}
       className={cn("relative inline-flex", className)}
       onBlur={(event) => {
-        if (open && !rootRef.current?.contains(event.relatedTarget as Node | null)) {
+        if (open && (!(event.relatedTarget instanceof Node) || !rootRef.current?.contains(event.relatedTarget))) {
           closeMenu();
         }
       }}

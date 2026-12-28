@@ -101,7 +101,8 @@ export function pagination(currentPage: number, totalPages: number): Array<numbe
   const sorted = [...pages].filter((page) => page >= 1 && page <= totalPages).sort((a, b) => a - b);
   const result: Array<number | "gap"> = [];
   sorted.forEach((page, index) => {
-    if (index > 0 && page - (sorted[index - 1] as number) > 1) result.push("gap");
+    const prev = sorted[index - 1];
+    if (prev !== undefined && page - prev > 1) result.push("gap");
     result.push(page);
   });
   return result;

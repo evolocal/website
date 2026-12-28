@@ -361,8 +361,8 @@ export async function checkLiveEdgeHttpSmoke(
       return null;
     });
     const errorCode =
-      typeof body === "object" && body !== null && !Array.isArray(body)
-        ? (body as Record<string, unknown>).error
+      typeof body === "object" && body !== null && !Array.isArray(body) && "error" in body
+        ? body.error
         : null;
     if (errorCode !== "missing_bearer_token") {
       logger.error("verify_smoke_submit_unexpected_error_code", {

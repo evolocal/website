@@ -80,7 +80,46 @@ const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
 };
 const SUPPORTED_SCORERS = new Set(["phase2.v3", "phase2.v2", "phase2.v1"]);
 
-export interface ValidSubmission {
+export interface ValidSubmissionScoreMetrics {
+  speed_tps: number | null;
+  passed: number | null;
+  total: number | null;
+}
+
+export interface ValidSubmissionMemoryMetrics {
+  pass_rate: number | null;
+  peak_mem_bytes: number | null;
+  peak_gpu_mem_bytes: number | null;
+}
+
+export interface ValidSubmissionThroughputMetrics {
+  decode_tps: number | null;
+  output_tps: number | null;
+  context_size: number | null;
+}
+
+export interface ValidSubmissionLatencyMetrics {
+  latency_p50_ms: number | null;
+  latency_p95_ms: number | null;
+}
+
+export interface ValidSubmissionStructuredExtras {
+  category_scores: CategoryScores | null;
+  launch_config: LaunchConfig | null;
+}
+
+export interface ValidSubmissionAgentExtras {
+  agent_id: string | null;
+  agent_metrics: AgentMetrics | null;
+}
+
+export interface ValidSubmission
+  extends ValidSubmissionScoreMetrics,
+    ValidSubmissionMemoryMetrics,
+    ValidSubmissionThroughputMetrics,
+    ValidSubmissionLatencyMetrics,
+    ValidSubmissionStructuredExtras,
+    ValidSubmissionAgentExtras {
   schema_version: "community-submission.v1";
   source_manifest_sha256: string;
   artifact_id: string;
@@ -96,26 +135,11 @@ export interface ValidSubmission {
   scorer_version: string;
   reasoning_mode: "off" | "on";
   speed_metric: "decode_tps" | "output_tps";
-  speed_tps: number | null;
-  passed: number | null;
-  total: number | null;
-  pass_rate: number | null;
-  peak_mem_bytes: number | null;
-  peak_gpu_mem_bytes: number | null;
-  decode_tps: number | null;
-  output_tps: number | null;
-  latency_p50_ms: number | null;
-  latency_p95_ms: number | null;
-  context_size: number | null;
   hardware_label: string;
   hardware_class: string;
   visibility: "public" | "anonymous";
   note: string;
   svg_outputs: SvgOutput[];
-  category_scores: CategoryScores | null;
-  launch_config: LaunchConfig | null;
-  agent_id: string | null;
-  agent_metrics: AgentMetrics | null;
 }
 
 export interface CategoryScore {
@@ -131,6 +155,10 @@ export interface SvgOutput {
   svg: string;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function parseSvgOutputs(obj: Record<string, unknown>, suite: string): SvgOutput[] {
   const raw = obj.svg_outputs;
   if (raw === undefined) return [];
@@ -138,8 +166,8 @@ function parseSvgOutputs(obj: Record<string, unknown>, suite: string): SvgOutput
   if (raw.length > 0 && suite !== SVG_SUITE) throw new Error("svg_outputs_not_allowed");
   const seen = new Set<string>();
   return raw.map((item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("invalid_svg_outputs");
-    const { case_id: caseId, svg } = item as Record<string, unknown>;
+    if (!isRecord(item)) throw new Error("invalid_svg_outputs");
+    const { case_id: caseId, svg } = item;
     if (typeof caseId !== "string" || !SVG_CASE_ID_RE.test(caseId) || seen.has(caseId)) {
       throw new Error("invalid_svg_outputs");
     }
@@ -152,20 +180,19 @@ function parseSvgOutputs(obj: Record<string, unknown>, suite: string): SvgOutput
 function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | null {
   const raw = obj.category_scores;
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid_category_scores");
-  const entries = Object.entries(raw as Record<string, unknown>);
+  if (!isRecord(raw)) throw new Error("invalid_category_scores");
+  const entries = Object.entries(raw);
   if (entries.length === 0) return null;
   if (entries.length > MAX_CATEGORY_SCORES) throw new Error("invalid_category_scores");
   const parsed: Array<[string, CategoryScore]> = [];
   for (const [key, value] of entries) {
     if (!CATEGORY_SCORE_KEY_RE.test(key)) throw new Error("invalid_category_scores");
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
+    if (!isRecord(value)) {
       throw new Error("invalid_category_scores");
     }
-    const item = value as Record<string, unknown>;
-    const passed = item.passed;
-    const total = item.total;
-    const passRate = item.pass_rate;
+    const passed = value.passed;
+    const total = value.total;
+    const passRate = value.pass_rate;
     if (
       typeof passed !== "number" ||
       !Number.isInteger(passed) ||
@@ -265,10 +292,10 @@ function isConsistentSpeed(speedTps: number, metricTps: number): boolean {
 }
 
 export function parseCommunitySubmission(raw: unknown): ValidSubmission {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     throw new Error("invalid_json_object");
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = raw;
   if (hasSecurityOverride(obj)) {
     throw new Error("security_override_not_allowed");
   }

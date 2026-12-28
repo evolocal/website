@@ -44,8 +44,8 @@ function parseReferenceBlock(paragraph: Paragraph): ParsedReference[] | null {
   const refs: ParsedReference[] = [];
   for (const line of lines) {
     const match = REF_LINE_RE.exec(line);
-    if (!match) return null;
-    refs.push({ num: match[1]!, label: match[2]!.trim(), url: match[3]!.trim() });
+    if (!match || !match[1] || !match[2] || !match[3]) return null;
+    refs.push({ num: match[1], label: match[2].trim(), url: match[3].trim() });
   }
   return refs;
 }
@@ -112,8 +112,8 @@ function linkifyInlineCitations(tree: Root, refNums: Set<string>, locale: Locale
       let cursor = 0;
       let match: RegExpExecArray | null;
       while ((match = CITE_RE.exec(child.value)) !== null) {
-        const num = match[1]!;
-        if (!refNums.has(num)) continue;
+        const num = match[1];
+        if (!num || !refNums.has(num)) continue;
 
         if (match.index > cursor) {
           nextChildren.push({ type: "text", value: child.value.slice(cursor, match.index) });

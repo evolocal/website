@@ -166,7 +166,8 @@ export function LightboxDialog({
   if (total === 0) return null;
 
   const safeIndex = Math.min(Math.max(activeIndex, 0), total - 1);
-  const current = items[safeIndex]!;
+  const current = items[safeIndex];
+  if (!current) return null;
   const itemKey = current.id ?? `${safeIndex}:${current.src ?? ""}`;
   const isFailed = Boolean(current.src) && failedSrcByKey[itemKey] === current.src;
   const canDisplayImage = Boolean(current.src) && !isFailed;
@@ -331,8 +332,9 @@ export function LightboxDialog({
               onClick={zoomable ? toggleZoom : undefined}
               onLoad={(event) => setNaturalWidth(event.currentTarget.naturalWidth || null)}
               onError={() => {
-                if (current.src) {
-                  setFailedSrcByKey((prev) => ({ ...prev, [itemKey]: current.src! }));
+                const failedSrc = current.src;
+                if (failedSrc) {
+                  setFailedSrcByKey((prev) => ({ ...prev, [itemKey]: failedSrc }));
                 }
                 onImageError?.(current, safeIndex);
               }}

@@ -80,7 +80,7 @@ export function importTools(
     }
 
     const fileCategory = isRecord(data) && typeof data.category === "string" ? data.category : categoryFromFile;
-    if (!(TOOL_CATEGORY_IDS as readonly string[]).includes(fileCategory)) {
+    if (!TOOL_CATEGORY_IDS.some((id) => id === fileCategory)) {
       console.error(`${file}: 分类“${fileCategory}”不在定义里，整份跳过`);
       continue;
     }
@@ -92,7 +92,7 @@ export function importTools(
 
     tools.forEach((tool, index) => {
       const slug = isRecord(tool) && typeof tool.slug === "string" ? tool.slug : "";
-      const parsed = seedToolSchema.safeParse({ ...((isRecord(tool) ? tool : {}) as object), category: fileCategory });
+      const parsed = seedToolSchema.safeParse({ ...(isRecord(tool) ? tool : {}), category: fileCategory });
       if (!parsed.success) {
         failed.push({ index, slug, issues: parsed.error.issues.map((i) => `${i.path.join(".") || "(根)"}: ${i.message}`) });
         return;

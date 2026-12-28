@@ -231,8 +231,7 @@ export function readDrizzleJournalMigrations(drizzleDir: string): DrizzleMigrati
 
   const seenTags = new Set<string>();
   const migrations: DrizzleMigrationRecord[] = [];
-  for (let i = 0; i < parsed.data.entries.length; i += 1) {
-    const entry = parsed.data.entries[i]!;
+  for (const [i, entry] of parsed.data.entries.entries()) {
     if (entry.idx !== i) {
       throw new Error(
         `Drizzle journal idx must be sequential (expected ${i}, got ${entry.idx} for tag "${entry.tag}")`,

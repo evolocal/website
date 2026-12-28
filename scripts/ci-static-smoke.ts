@@ -64,7 +64,8 @@ async function assertRouteHtml(candidates: string[], expectedLang?: string): Pro
       }
       return candidate;
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
+      const code =
+        typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
       if (code === "ENOENT") continue;
       throw error;
     }
@@ -79,12 +80,18 @@ async function verifyExportedArtifacts(): Promise<void> {
   await assertRouteHtml(["out/zh/benchmarks/index.html", "out/zh/benchmarks.html"], "zh-CN");
 
   const metaRaw = await assertNonEmptyFile("out/data/meta.json");
-  const meta = JSON.parse(metaRaw) as { contentHash?: unknown; counts?: { tools?: unknown } };
-  if (typeof meta.contentHash !== "string" || !SHA256_RE.test(meta.contentHash)) {
+  const meta: unknown = JSON.parse(metaRaw);
+  const contentHash =
+    typeof meta === "object" && meta !== null && "contentHash" in meta ? meta.contentHash : undefined;
+  if (typeof contentHash !== "string" || !SHA256_RE.test(contentHash)) {
     throw new Error("out/data/meta.json 缺少合法的 64 位 contentHash");
   }
-  if (typeof meta.counts?.tools !== "number" || meta.counts.tools <= 0) {
-    throw new Error(`out/data/meta.json 工具数异常：${String(meta.counts?.tools)}`);
+  const counts =
+    typeof meta === "object" && meta !== null && "counts" in meta ? meta.counts : undefined;
+  const toolsCount =
+    typeof counts === "object" && counts !== null && "tools" in counts ? counts.tools : undefined;
+  if (typeof toolsCount !== "number" || toolsCount <= 0) {
+    throw new Error(`out/data/meta.json 工具数异常：${String(toolsCount)}`);
   }
 
   const sitemap = await assertNonEmptyFile("out/sitemap.xml");
@@ -96,11 +103,12 @@ async function verifyExportedArtifacts(): Promise<void> {
 
   const cfOutput = await readBuildOutput(ROOT);
   const workerNames = Object.keys(cfOutput.workers);
-  if (workerNames.length === 0) {
+  const firstWorkerName = workerNames[0];
+  if (!firstWorkerName) {
     throw new Error(".cloudflare/output/v1/ 未包含任何 Worker 输出");
   }
-  const primaryWorker = cfOutput.workers[workerNames[0]!]!;
-  if (!primaryWorker.bundleDir) {
+  const primaryWorker = cfOutput.workers[firstWorkerName];
+  if (!primaryWorker?.bundleDir) {
     throw new Error("Cloudflare Worker 输出缺少 bundleDir");
   }
   const bundleInfo = await stat(path.join(primaryWorker.bundleDir, "index.js"));

@@ -84,15 +84,25 @@ function stripNul(value: string): string {
   return value.replaceAll("\u0000", "");
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function sanitizeTriagePayload(raw: unknown): unknown {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
-  const record = raw as Record<string, unknown>;
+  if (!isRecord(raw)) return raw;
   return {
-    ...record,
-    ...(typeof record.reason === "string" ? { reason: stripNul(record.reason) } : {}),
-    ...(typeof record.titleZh === "string" ? { titleZh: stripNul(record.titleZh) } : {}),
-    ...(typeof record.summaryZh === "string" ? { summaryZh: stripNul(record.summaryZh) } : {}),
+    ...raw,
+    ...(typeof raw.reason === "string" ? { reason: stripNul(raw.reason) } : {}),
+    ...(typeof raw.titleZh === "string" ? { titleZh: stripNul(raw.titleZh) } : {}),
+    ...(typeof raw.summaryZh === "string" ? { summaryZh: stripNul(raw.summaryZh) } : {}),
   };
+}
+
+function extractChoiceContent(decoded: unknown): unknown {
+  if (!isRecord(decoded) || !Array.isArray(decoded.choices)) return undefined;
+  const first: unknown = decoded.choices[0];
+  if (!isRecord(first) || !isRecord(first.message)) return undefined;
+  return first.message.content;
 }
 
 function resolveConcurrency(value: number | undefined): number {
@@ -157,13 +167,9 @@ export async function callLlmTriage(
 
   const rawBody = await response.text();
   assertNotAborted(signal);
-  let envelope: { choices?: Array<{ message?: { content?: unknown } }> } | null = null;
+  let content: unknown;
   try {
-    const decoded: unknown = JSON.parse(rawBody);
-    envelope =
-      decoded && typeof decoded === "object"
-        ? (decoded as { choices?: Array<{ message?: { content?: unknown } }> })
-        : null;
+    content = extractChoiceContent(JSON.parse(rawBody));
   } catch (error) {
     const bodySnippet = redactString(rawBody.replace(/\s+/g, " ").trim()).slice(0, LLM_ERROR_SNIPPET_LIMIT);
     logger.error("triage_llm_invalid_json", {
@@ -178,7 +184,6 @@ export async function callLlmTriage(
       `LLM 返回非 JSON 响应（HTTP ${response.status}）${bodySnippet ? `：${bodySnippet}` : ""}`,
     );
   }
-  const content = envelope?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("LLM 返回内容为空");
   }
@@ -209,12 +214,13 @@ async function runPool<T>(
 ): Promise<void> {
   if (items.length === 0) return;
   const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
-  let index = 0;
+  const iterator = items.values();
   const lane = async () => {
-    while (index < items.length) {
+    while (true) {
       if (signal?.aborted) return;
-      const current = items[index++] as T;
-      await worker(current);
+      const step = iterator.next();
+      if (step.done) break;
+      await worker(step.value);
     }
   };
   await Promise.all(Array.from({ length: workerCount }, lane));

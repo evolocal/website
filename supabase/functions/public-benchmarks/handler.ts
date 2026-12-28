@@ -4,6 +4,29 @@ import {
   serializeError,
   type Logger,
 } from "../_shared/logger.ts";
+import {
+  ALLOW_METHODS,
+  CORS_HEADERS,
+  CORS_PREFLIGHT_HEADERS,
+  NO_STORE_CACHE_CONTROL,
+  PUBLIC_CACHE_CONTROL,
+  canonicalizeJsonValue,
+  computeStrongEtag,
+  errorResponse,
+  isRecord,
+  matchesIfNoneMatch,
+  parseContentRangeTotal,
+} from "./http.ts";
+
+export {
+  ALLOW_METHODS,
+  CORS_HEADERS,
+  CORS_PREFLIGHT_HEADERS,
+  NO_STORE_CACHE_CONTROL,
+  PUBLIC_CACHE_CONTROL,
+  computeStrongEtag,
+  matchesIfNoneMatch,
+};
 
 const SVG_SUITE = "zh-svg-pelican";
 const PUBLIC_PAGE_SIZE = 1000;
@@ -11,23 +34,6 @@ const PUBLIC_BENCHMARK_ROW_CAP = 5000;
 const MAX_PAGINATION_ATTEMPTS = 2;
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 const logger = createLogger("edge:public-benchmarks");
-
-export const ALLOW_METHODS = "GET, HEAD, OPTIONS";
-export const PUBLIC_CACHE_CONTROL =
-  "public, max-age=30, s-maxage=300, stale-while-revalidate=600";
-export const NO_STORE_CACHE_CONTROL = "no-store";
-
-export const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": ALLOW_METHODS,
-  "Access-Control-Allow-Headers": "If-None-Match, Accept",
-  "Access-Control-Expose-Headers": "ETag, Cache-Control",
-} as const;
-
-export const CORS_PREFLIGHT_HEADERS = {
-  ...CORS_HEADERS,
-  "Access-Control-Max-Age": "86400",
-} as const;
 
 const REPORT_METRIC_COLUMNS =
   "peak_gpu_mem_bytes, decode_tps, output_tps, latency_p50_ms, latency_p95_ms, context_size";
@@ -60,13 +66,16 @@ const SUBMISSION_ORDER = "verified_at.desc,id.desc";
 
 type PublicBenchmarkView = "public_community_aggregates" | "public_benchmark_submissions";
 
-export interface PublicBenchmarksHandlerDeps {
-  supabaseUrl?: string;
-  supabaseAnonKey?: string;
-  fetchImpl?: typeof fetch;
+export interface PublicBenchmarksQueryDeps {
   pageSize?: number;
   rowCap?: number;
   timeoutMs?: number;
+}
+
+export interface PublicBenchmarksHandlerDeps extends PublicBenchmarksQueryDeps {
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  fetchImpl?: typeof fetch;
 }
 
 interface PageResult {
@@ -86,42 +95,33 @@ class SnapshotInconsistentError extends Error {
 }
 
 function rowIdentityKey(view: PublicBenchmarkView, row: unknown): string | null {
-  if (row === null || typeof row !== "object" || Array.isArray(row)) return null;
-  const record = row as Record<string, unknown>;
+  if (!isRecord(row)) return null;
   if (view === "public_benchmark_submissions") {
-    return record.id !== undefined && record.id !== null ? String(record.id) : null;
+    return row.id !== undefined && row.id !== null ? String(row.id) : null;
   }
-  if (typeof record.artifact_id === "string") {
-    const agentMetrics =
-      record.median_agent_metrics &&
-      typeof record.median_agent_metrics === "object" &&
-      !Array.isArray(record.median_agent_metrics)
-        ? (record.median_agent_metrics as Record<string, unknown>)
-        : null;
-    const launchConfig =
-      record.recommended_launch_config &&
-      typeof record.recommended_launch_config === "object" &&
-      !Array.isArray(record.recommended_launch_config)
-        ? (record.recommended_launch_config as Record<string, unknown>)
-        : null;
+  if (typeof row.artifact_id === "string") {
+    const agentMetrics = isRecord(row.median_agent_metrics) ? row.median_agent_metrics : null;
+    const launchConfig = isRecord(row.recommended_launch_config)
+      ? row.recommended_launch_config
+      : null;
     const contextTier =
       agentMetrics?.context_tier ??
-      (record.suite === "agent-interaction" ? (launchConfig?.context_size ?? null) : null);
+      (row.suite === "agent-interaction" ? (launchConfig?.context_size ?? null) : null);
     return JSON.stringify([
-      record.artifact_id,
-      record.hardware_class ?? "",
-      record.engine ?? "",
-      record.backend ?? "",
-      record.suite ?? "",
-      record.bundle_version ?? "",
-      record.scorer_version ?? "",
-      record.reasoning_mode ?? "",
-      record.speed_metric ?? "",
-      record.agent_id ?? "",
+      row.artifact_id,
+      row.hardware_class ?? "",
+      row.engine ?? "",
+      row.backend ?? "",
+      row.suite ?? "",
+      row.bundle_version ?? "",
+      row.scorer_version ?? "",
+      row.reasoning_mode ?? "",
+      row.speed_metric ?? "",
+      row.agent_id ?? "",
       contextTier ?? "",
     ]);
   }
-  return record.id !== undefined && record.id !== null ? JSON.stringify(["id", record.id]) : null;
+  return row.id !== undefined && row.id !== null ? JSON.stringify(["id", row.id]) : null;
 }
 
 class UpstreamQueryError extends Error {
@@ -139,119 +139,8 @@ function isNewApiKey(key: string): boolean {
   return key.startsWith("sb_publishable_") || key.startsWith("sb_secret_");
 }
 
-function parseContentRangeTotal(header: string | null): number | null {
-  if (!header) return null;
-  const slash = header.lastIndexOf("/");
-  if (slash < 0) return null;
-  const rawTotal = header.slice(slash + 1).trim();
-  if (!/^\d+$/.test(rawTotal)) return null;
-  const parsed = Number.parseInt(rawTotal, 10);
-  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
-}
-
 function isMissingColumnErrorPayload(code: unknown, message: string): boolean {
   return code === "42703" || /column .* does not exist|42703/i.test(message);
-}
-
-function canonicalizeJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(canonicalizeJsonValue);
-  }
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(record).sort()) {
-      if (record[key] !== undefined) {
-        sorted[key] = canonicalizeJsonValue(record[key]);
-      }
-    }
-    return sorted;
-  }
-  return value;
-}
-
-export async function computeStrongEtag(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return `"${hex}"`;
-}
-
-function stripWeakPrefix(entityTag: string): string {
-  return entityTag.startsWith("W/") ? entityTag.slice(2) : entityTag;
-}
-
-export function matchesIfNoneMatch(headerValue: string | null, currentEtag: string): boolean {
-  if (!headerValue) return false;
-  const trimmed = headerValue.trim();
-  if (!trimmed) return false;
-  if (trimmed === "*") return true;
-
-  const currentOpaqueTag = stripWeakPrefix(currentEtag.trim());
-  if (!currentOpaqueTag.startsWith('"') || !currentOpaqueTag.endsWith('"')) {
-    return false;
-  }
-
-  let i = 0;
-  const len = trimmed.length;
-  while (i < len) {
-    while (i < len && (trimmed[i] === " " || trimmed[i] === "\t" || trimmed[i] === ",")) {
-      i++;
-    }
-    if (i >= len) break;
-
-    if (trimmed[i] === "W" && trimmed[i + 1] === "/") {
-      i += 2;
-    }
-
-    if (trimmed[i] !== '"') {
-      while (i < len && trimmed[i] !== ",") i++;
-      continue;
-    }
-
-    const start = i;
-    i++;
-    while (i < len && trimmed[i] !== '"') {
-      i++;
-    }
-    if (i >= len) {
-      break;
-    }
-    i++;
-    const opaqueTag = trimmed.slice(start, i);
-
-    while (i < len && (trimmed[i] === " " || trimmed[i] === "\t")) {
-      i++;
-    }
-    if (i === len || trimmed[i] === ",") {
-      if (opaqueTag === currentOpaqueTag) {
-        return true;
-      }
-    } else {
-      while (i < len && trimmed[i] !== ",") i++;
-    }
-  }
-
-  return false;
-}
-
-function errorResponse(
-  status: number,
-  error: string,
-  options?: { headOnly?: boolean; requestId?: string; extraHeaders?: Record<string, string> },
-): Response {
-  const body = options?.headOnly ? null : JSON.stringify({ error });
-  return new Response(body, {
-    status,
-    headers: {
-      ...CORS_HEADERS,
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": NO_STORE_CACHE_CONTROL,
-      ...(options?.requestId ? { "X-Request-Id": options.requestId } : {}),
-      ...options?.extraHeaders,
-    },
-  });
 }
 
 async function fetchPostgrestPage(params: {
@@ -306,11 +195,10 @@ async function fetchPostgrestPage(params: {
     let message = rawText || `http_${res.status}`;
     try {
       const parsed: unknown = JSON.parse(rawText);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const record = parsed as Record<string, unknown>;
-        code = record.code;
-        if (typeof record.message === "string" && record.message) {
-          message = record.message;
+      if (isRecord(parsed)) {
+        code = parsed.code;
+        if (typeof parsed.message === "string" && parsed.message) {
+          message = parsed.message;
         }
       }
     } catch {

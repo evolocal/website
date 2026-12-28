@@ -115,8 +115,9 @@ function formatEnvPrefix(
   const existingKeys = new Set<string>();
   for (const token of existingTokens) {
     const match = /^([A-Z][A-Z0-9_]*)=/.exec(token);
-    if (!match) break;
-    existingKeys.add(match[1]!);
+    const key = match?.[1];
+    if (!key) break;
+    existingKeys.add(key);
   }
   return Object.entries(env)
     .filter(([key]) => !existingKeys.has(key))
@@ -147,9 +148,8 @@ const CORE_PARAM_FLAGS: Readonly<Record<"gpu_layers" | "threads", readonly strin
 function canonicalizeFlagName(flag: string): string {
   const trimmed = flag.trim();
   const normalized = trimmed.startsWith("--") ? trimmed.toLowerCase() : trimmed;
-  return Object.hasOwn(FLAG_CANONICAL_ALIASES, normalized)
-    ? FLAG_CANONICAL_ALIASES[normalized]!
-    : normalized;
+  if (!Object.hasOwn(FLAG_CANONICAL_ALIASES, normalized)) return normalized;
+  return FLAG_CANONICAL_ALIASES[normalized] ?? normalized;
 }
 
 function hasArgFlag(args: readonly string[], flag: string): boolean {
@@ -274,9 +274,10 @@ function pairStartupArgs(args: readonly string[] | undefined): string[] {
   if (!args || args.length === 0) return [];
   const paired: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    const token = args[i]!;
-    if (token.startsWith("-") && !token.includes("=") && i + 1 < args.length) {
-      const next = args[i + 1]!;
+    const token = args[i];
+    if (token === undefined) continue;
+    const next = args[i + 1];
+    if (token.startsWith("-") && !token.includes("=") && next !== undefined) {
       if (!next.startsWith("-") || isNegativeNumberToken(next)) {
         paired.push(`${token} ${next}`);
         i++;

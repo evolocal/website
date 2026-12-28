@@ -127,7 +127,7 @@ export function BlogAuthorPopover({
     };
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      if (rootRef.current && (!(event.target instanceof Node) || !rootRef.current.contains(event.target))) {
         setOpen(false);
       }
     };
@@ -151,7 +151,7 @@ export function BlogAuthorPopover({
       onMouseLeave={scheduleClose}
       onFocus={openNow}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false);
         }
       }}
