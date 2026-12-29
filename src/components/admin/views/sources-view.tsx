@@ -30,7 +30,7 @@ import {
   SOURCE_TRUST_LABELS,
   SOURCE_TYPE_LABELS,
 } from "@/modules/content/contracts";
-import { clampPage, parseStrictPositiveInt, totalPages } from "@/modules/content/filters";
+import { clampPage, parsePositiveId, totalPages } from "@/modules/content/filters";
 
 import {
   buildAdminListUrl,
@@ -56,7 +56,7 @@ const SOURCE_STATUS_LABELS: Record<SourceStatusFilter, string> = {
 export function SourcesView() {
   const searchParams = useSearchParams();
   if (searchParams.get("new") === "1") return <SourceEditView />;
-  const editId = parseStrictPositiveInt(searchParams.get("id"));
+  const editId = parsePositiveId(searchParams.get("id"));
   if (editId !== undefined) return <SourceEditView id={editId} />;
   return <SourcesListView />;
 }

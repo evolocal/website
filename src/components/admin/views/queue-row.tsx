@@ -42,6 +42,7 @@ export function QueueRow({
           <Checkbox
             aria-label={`选择 ${displayTitle}`}
             checked={checked}
+            disabled={busy}
             onChange={(e) => onToggleSelect(e.target.checked)}
           />
         </label>

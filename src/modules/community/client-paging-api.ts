@@ -60,29 +60,31 @@ function quoteFilter(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-function parsePagedSubmissionsEdgeBody(
-  raw: unknown,
-  fallbackPage: number,
-  fallbackPageSize: number,
-): PagedSubmissionsResult | null {
+function parsePagedSubmissionsEdgeBody(raw: unknown): PagedSubmissionsResult | null {
   if (!isPlainObject(raw) || !Array.isArray(raw.submissions)) return null;
+  if (
+    typeof raw.submissionTotal !== "number" ||
+    !Number.isSafeInteger(raw.submissionTotal) ||
+    raw.submissionTotal < 0 ||
+    typeof raw.page !== "number" ||
+    !Number.isSafeInteger(raw.page) ||
+    raw.page < 1 ||
+    typeof raw.pageSize !== "number" ||
+    !Number.isSafeInteger(raw.pageSize) ||
+    raw.pageSize < 1
+  ) {
+    return null;
+  }
   if (!isRowArray<PublicBenchmarkSubmission>(raw.submissions)) return null;
-  const total =
-    typeof raw.submissionTotal === "number" ? raw.submissionTotal : raw.submissions.length;
-  const page = typeof raw.page === "number" && raw.page >= 1 ? Math.trunc(raw.page) : fallbackPage;
-  const pageSize =
-    typeof raw.pageSize === "number" && raw.pageSize >= 1
-      ? Math.trunc(raw.pageSize)
-      : fallbackPageSize;
   const snapshotBefore =
     typeof raw.snapshotBefore === "string" && raw.snapshotBefore.trim()
       ? raw.snapshotBefore
       : null;
   return {
     items: raw.submissions,
-    total,
-    page,
-    pageSize,
+    total: raw.submissionTotal,
+    page: raw.page,
+    pageSize: raw.pageSize,
     snapshotBefore,
   };
 }
@@ -141,11 +143,7 @@ export async function fetchPublicSubmissionsPaged(
         signal: controller.signal,
       });
       if (res.ok) {
-        const parsed = parsePagedSubmissionsEdgeBody(
-          await res.json(),
-          requestedPage,
-          pageSize,
-        );
+        const parsed = parsePagedSubmissionsEdgeBody(await res.json());
         if (parsed) return parsed;
       } else {
         edgeError = new Error(`HTTP ${res.status}`);

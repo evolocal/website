@@ -15,6 +15,7 @@ import {
   pageRange,
   pagination,
   parseFeedFilters,
+  parsePositiveId,
   parseSearchFilters,
   parseStrictPositiveInt,
   parseToolFilters,
@@ -126,6 +127,11 @@ describe("fixed-slot pagination math & strict filter parsing", () => {
   });
 
   it("rejects non-integer floats and clamps out-of-range pages cleanly", () => {
+    expect(parsePositiveId("10001")).toBe(10001);
+    expect(parsePositiveId("79999")).toBe(79999);
+    expect(parsePositiveId("99999999999999999999")).toBeUndefined();
+    expect(parsePositiveId("0")).toBeUndefined();
+    expect(parseStrictPositiveInt("10001")).toBe(10000);
     expect(parseStrictPositiveInt("2.5")).toBeUndefined();
     expect(parseStrictPositiveInt("0")).toBeUndefined();
     expect(parseStrictPositiveInt("-3")).toBeUndefined();

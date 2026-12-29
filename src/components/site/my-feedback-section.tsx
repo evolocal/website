@@ -276,7 +276,6 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
 
   const [tickets, setTickets] = useState<MyFeedbackTicket[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [exhausted, setExhausted] = useState(false);
@@ -292,6 +291,7 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
   const signedUrlsRef = useRef<Record<string, string>>({});
   const requestedPathsRef = useRef<Set<string>>(new Set());
   const deepLinkAttemptedRef = useRef<Set<number>>(new Set());
+  const contiguousIdsRef = useRef<Set<number>>(new Set());
   const articleNodesRef = useRef<Map<number, HTMLElement>>(new Map());
   const focusTicketIdRef = useRef<number | null>(null);
   const pendingScrollIdRef = useRef<number | null>(null);
@@ -334,11 +334,11 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
     setLoadMoreError(null);
     setAnnouncement("");
     try {
-      const res = await fetchMyFeedbackTicketsPaged({ page: 1, pageSize: FEEDBACK_PAGE_SIZE, locale });
+      const res = await fetchMyFeedbackTicketsPaged({ offset: 0, pageSize: FEEDBACK_PAGE_SIZE, locale });
       if (seq !== seqRef.current) return;
+      contiguousIdsRef.current = new Set(res.items.map((item) => item.id));
       setTickets(res.items);
       setTotal(res.total);
-      setPage(res.page);
       setExhausted(res.items.length < FEEDBACK_PAGE_SIZE || res.items.length >= res.total);
       void signAttachmentPaths(collectPaths(res.items));
     } catch (err) {
@@ -365,15 +365,19 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
     setLoadingMore(true);
     setLoadMoreError(null);
     try {
-      const res = await fetchMyFeedbackTicketsPaged({ page: page + 1, pageSize: FEEDBACK_PAGE_SIZE, locale });
+      const res = await fetchMyFeedbackTicketsPaged({
+        offset: contiguousIdsRef.current.size,
+        pageSize: FEEDBACK_PAGE_SIZE,
+        locale,
+      });
       if (seq !== seqRef.current) return;
+      for (const item of res.items) contiguousIdsRef.current.add(item.id);
       const seen = new Set(tickets.map((item) => item.id));
       const added = res.items.filter((item) => !seen.has(item.id));
       const merged = [...tickets, ...added];
       setTickets(merged);
       setTotal(res.total);
-      setPage(res.page);
-      setExhausted(added.length === 0 || res.items.length < FEEDBACK_PAGE_SIZE || merged.length >= res.total);
+      setExhausted(res.items.length < FEEDBACK_PAGE_SIZE || merged.length >= res.total);
       if (added.length > 0) {
         const firstNew = added[0];
         if (firstNew) focusTicketIdRef.current = firstNew.id;
@@ -386,7 +390,7 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
     } finally {
       if (seq === seqRef.current) setLoadingMore(false);
     }
-  }, [loadingMore, page, tickets, locale, commonList, signAttachmentPaths, communityMe.feedbackLoadMoreFailed]);
+  }, [loadingMore, tickets, locale, commonList, signAttachmentPaths, communityMe.feedbackLoadMoreFailed]);
 
   useEffect(() => {
     const targetFocus = focusTicketIdRef.current;
@@ -471,7 +475,7 @@ export function MyFeedbackSection({ locale: explicitLocale }: { locale?: Locale 
                   attachmentsError={paths.some((p) => failedPaths.has(p)) ? attachmentErrMsg : null}
                   onRetryAttachments={() => { void signAttachmentPaths(paths, true); }}
                   onUpdated={(next) => setTickets((prev) => prev.map((row) => (row.id === next.id ? next : row)))}
-                  onDeleted={() => { setTickets((prev) => prev.filter((row) => row.id !== item.id)); setTotal((prev) => Math.max(0, prev - 1)); }}
+                  onDeleted={() => { contiguousIdsRef.current.delete(item.id); setTickets((prev) => prev.filter((row) => row.id !== item.id)); setTotal((prev) => Math.max(0, prev - 1)); }}
                 />
               );
             })}

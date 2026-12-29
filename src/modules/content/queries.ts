@@ -26,7 +26,7 @@ import { parseQuery } from "@/modules/search/relevance";
 import { PAGE_SIZE, SEARCH_LIMITS, type HardwareTier, type Platform, type PricingModel } from "./contracts";
 import {
   clampPage,
-  parseStrictPositiveInt,
+  parsePositiveId,
   type FeedFilters,
   type SearchFilters,
   type ToolFilters,
@@ -239,7 +239,7 @@ export async function listFeedItems(filters: FeedFilters): Promise<{
     .from(feedItems)
     .where(where);
   const total = totals[0]?.total ?? 0;
-  const maxId = parseStrictPositiveInt(totals[0]?.maxId, Number.MAX_SAFE_INTEGER);
+  const maxId = parsePositiveId(totals[0]?.maxId);
   const resolvedPage = clampPage(requestedPage, total, pageSize);
   const items =
     total === 0

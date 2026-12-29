@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import type { AdminQueueItemRow } from "@/modules/admin/client-types";
 
+const MAX_QUEUE_EXCLUDE_IDS = 200;
+
 interface QueueSelectionState {
   filterKey: string;
   mode: "ids" | "all-matching";
@@ -62,6 +64,9 @@ export function useQueueSelection(options: {
         if (nextExcluded.size >= total) {
           return emptySelection(filterKey);
         }
+        if (nextExcluded.size > MAX_QUEUE_EXCLUDE_IDS) {
+          return curr;
+        }
         return { ...curr, excludedIds: nextExcluded };
       }
       const nextSelected = new Set(curr.selectedIds);
@@ -85,7 +90,15 @@ export function useQueueSelection(options: {
         return { ...curr, selectedIds: nextSelected };
       }
       if (curr.mode === "all-matching") {
-        return emptySelection(filterKey);
+        const nextExcluded = new Set(curr.excludedIds);
+        for (const item of items) nextExcluded.add(item.id);
+        if (nextExcluded.size >= total) {
+          return emptySelection(filterKey);
+        }
+        if (nextExcluded.size > MAX_QUEUE_EXCLUDE_IDS) {
+          return curr;
+        }
+        return { ...curr, excludedIds: nextExcluded };
       }
       const nextSelected = new Set(curr.selectedIds);
       for (const item of items) nextSelected.delete(item.id);

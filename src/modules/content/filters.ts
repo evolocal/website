@@ -16,17 +16,22 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 
 const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-export function parseStrictPositiveInt(value: unknown, max = 10_000): number | undefined {
+export function parsePositiveId(value: unknown): number | undefined {
   if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 1 ? Math.min(value, max) : undefined;
+    return Number.isSafeInteger(value) && value >= 1 ? value : undefined;
   }
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (!/^[1-9]\d*$/.test(trimmed)) return undefined;
     const parsed = Number(trimmed);
-    return Number.isSafeInteger(parsed) && parsed >= 1 ? Math.min(parsed, max) : undefined;
+    return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : undefined;
   }
   return undefined;
+}
+
+export function parseStrictPositiveInt(value: unknown, max = 10_000): number | undefined {
+  const parsed = parsePositiveId(value);
+  return parsed === undefined ? undefined : Math.min(parsed, max);
 }
 
 const pageField = z
@@ -46,7 +51,7 @@ const optionalPageSizeField = z
 const optionalBeforeIdField = z
   .unknown()
   .optional()
-  .transform((value) => parseStrictPositiveInt(value, Number.MAX_SAFE_INTEGER));
+  .transform((value) => parsePositiveId(value));
 
 export const toolFiltersSchema = z.object({
   q: z.string().trim().max(120).catch(""),
@@ -64,7 +69,7 @@ export const feedFiltersSchema = z.object({
   source: z
     .unknown()
     .optional()
-    .transform((value) => parseStrictPositiveInt(value, Number.MAX_SAFE_INTEGER))
+    .transform((value) => parsePositiveId(value))
     .optional(),
   type: z.enum(FEED_ITEM_TYPES).optional().catch(undefined),
   sort: z.enum(FEED_SORTS).catch("latest"),

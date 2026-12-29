@@ -32,7 +32,7 @@ import {
   FEED_ITEM_TYPES,
   type FeedItemStatus,
 } from "@/modules/content/contracts";
-import { parseStrictPositiveInt, totalPages } from "@/modules/content/filters";
+import { parsePositiveId, totalPages } from "@/modules/content/filters";
 
 import {
   buildAdminListUrl,
@@ -60,7 +60,7 @@ const QUEUE_STATUS_DOT_TONE: Record<FeedItemStatus, TabDotTone> = {
 
 export function QueueView() {
   const searchParams = useSearchParams();
-  const editId = parseStrictPositiveInt(searchParams.get("id"));
+  const editId = parsePositiveId(searchParams.get("id"));
   if (editId !== undefined) {
     return <QueueEditView id={editId} returnQuery={searchParams.get("return")} />;
   }
@@ -76,7 +76,7 @@ function QueueListView() {
     FEED_ITEM_STATUSES.find((item) => item === rawStatus) ?? "pending";
   const page = parseAdminPage(searchParams.get("page"));
   const pageSize = parseAdminPageSize(searchParams.get("pageSize"));
-  const sourceId = parseStrictPositiveInt(searchParams.get("source"));
+  const sourceId = parsePositiveId(searchParams.get("source"));
   const rawType = searchParams.get("type");
   const itemType = FEED_ITEM_TYPES.find((t) => t === rawType) ?? "";
   const qParam = searchParams.get("q") ?? "";
@@ -95,6 +95,7 @@ function QueueListView() {
   const [sources, setSources] = useState<SourceRef[]>([]);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [fetchedKey, setFetchedKey] = useState<string | null>(null);
+  const [lastSuccessViewKey, setLastSuccessViewKey] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionState, setActionState] = useState<ActionState | null>(null);
@@ -104,6 +105,15 @@ function QueueListView() {
   const listTopRef = useRef<HTMLDivElement | null>(null);
 
   const selection = useQueueSelection({ filterKey, items, total });
+
+  const currentViewKey = JSON.stringify({
+    status,
+    page,
+    pageSize,
+    sourceId: sourceId ?? null,
+    itemType,
+    qParam,
+  });
 
   const queryKey = JSON.stringify({
     status,
@@ -119,6 +129,9 @@ function QueueListView() {
   const initialLoading = !hasLoadedOnce && isPending;
   const refreshing = hasLoadedOnce && isPending;
   const activeLoadError = loadError && loadError.key === queryKey ? loadError.message : null;
+  const viewMatchesQuery =
+    hasLoadedOnce && !refreshing && !activeLoadError && lastSuccessViewKey === currentViewKey;
+  const interactionsLocked = busy || !viewMatchesQuery;
 
   const navigate = (overrides: Record<string, string | number | undefined>) => {
     const url = buildAdminListUrl("/admin/queue", {
@@ -153,6 +166,16 @@ function QueueListView() {
         setHasLoadedOnce(true);
         setLoadError(null);
         setFetchedKey(queryKey);
+        setLastSuccessViewKey(
+          JSON.stringify({
+            status,
+            page: res.page,
+            pageSize,
+            sourceId: sourceId ?? null,
+            itemType,
+            qParam,
+          }),
+        );
         if (res.page !== page) {
           const syncedUrl = buildAdminListUrl("/admin/queue", {
             status,
@@ -185,6 +208,7 @@ function QueueListView() {
   });
 
   const runMutation = async (fn: () => Promise<{ message: string }>, reloadOnError = false) => {
+    if (interactionsLocked) return;
     setBusy(true);
     setActionState(null);
     try {
@@ -269,12 +293,20 @@ function QueueListView() {
           aiApproveCount={aiApproveIds.length}
           aiRejectCount={aiRejectIds.length}
           selectAllMatching={selection.mode === "all-matching"}
-          busy={busy || refreshing}
-          onTogglePageAll={selection.togglePageAll}
-          onSelectAllMatching={selection.selectAllMatching}
+          busy={interactionsLocked}
+          onTogglePageAll={(checked) => {
+            if (!interactionsLocked) selection.togglePageAll(checked);
+          }}
+          onSelectAllMatching={() => {
+            if (!interactionsLocked) selection.selectAllMatching();
+          }}
           onClearSelection={selection.resetSelection}
-          onSelectAiApprove={() => selection.selectSpecificIds(aiApproveIds)}
-          onSelectAiReject={() => selection.selectSpecificIds(aiRejectIds)}
+          onSelectAiApprove={() => {
+            if (!interactionsLocked) selection.selectSpecificIds(aiApproveIds);
+          }}
+          onSelectAiReject={() => {
+            if (!interactionsLocked) selection.selectSpecificIds(aiRejectIds);
+          }}
           onApproveAndDeploy={async () => {
             await runMutation(
               () =>
@@ -321,7 +353,7 @@ function QueueListView() {
           aria-busy={refreshing || undefined}
           className={cn(
             "divide-y divide-rule border-t border-b border-ink transition-opacity",
-            refreshing && "pointer-events-none opacity-60",
+            !viewMatchesQuery && "pointer-events-none opacity-60",
           )}
         >
           {items.map((item) => {
@@ -334,10 +366,12 @@ function QueueListView() {
                 item={item}
                 status={status}
                 checked={selection.isRowSelected(item.id)}
-                busy={busy}
+                busy={interactionsLocked}
                 editHref={editHref}
                 onOpenEdit={() => saveAdminReturnQuery("queue", currentListQuery)}
-                onToggleSelect={(checked) => selection.toggleRow(item.id, checked)}
+                onToggleSelect={(checked) => {
+                  if (!interactionsLocked) selection.toggleRow(item.id, checked);
+                }}
                 onSetStatus={async (nextStatus) => {
                   await runMutation(() => setQueueStatus([item.id], nextStatus));
                 }}

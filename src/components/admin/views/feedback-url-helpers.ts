@@ -7,7 +7,7 @@ import {
   type FeedbackSource,
   type FeedbackStatus,
 } from "@/modules/community/feedback-contracts";
-import { parseStrictPositiveInt } from "@/modules/content/filters";
+import { parsePositiveId } from "@/modules/content/filters";
 
 import {
   buildAdminListUrl,
@@ -39,7 +39,7 @@ export function parseFeedbackCategory(raw: string | null): FeedbackCategory | ""
 export function parseFeedbackUrlState(searchParams: {
   get: (key: string) => string | null;
 }): FeedbackUrlState {
-  const rawId = parseStrictPositiveInt(searchParams.get("id"));
+  const rawId = parsePositiveId(searchParams.get("id"));
   const rawQ = searchParams.get("q");
   return {
     status: parseFeedbackStatusTab(searchParams.get("status")),

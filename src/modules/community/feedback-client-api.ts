@@ -257,26 +257,41 @@ export interface MyFeedbackTicketsPage {
   pageSize: number;
 }
 
-export async function fetchMyFeedbackTicketsPaged(options: {
+interface FeedbackTicketsRangeOptions {
   page?: number;
+  offset?: number;
   pageSize?: number;
+}
+
+interface FeedbackTicketsLocaleOptions {
   locale?: Locale;
-} = {}): Promise<MyFeedbackTicketsPage> {
+}
+
+export type FetchMyFeedbackTicketsPagedOptions = FeedbackTicketsRangeOptions &
+  FeedbackTicketsLocaleOptions;
+
+export async function fetchMyFeedbackTicketsPaged(
+  options: FetchMyFeedbackTicketsPagedOptions = {},
+): Promise<MyFeedbackTicketsPage> {
   const locale = options.locale ?? DEFAULT_LOCALE;
   const pageSize = Math.min(Math.max(Math.trunc(options.pageSize ?? 10), 1), 100);
-  const requestedPage = Math.max(1, Math.trunc(options.page ?? 1));
+  const hasExplicitOffset =
+    typeof options.offset === "number" && Number.isFinite(options.offset) && options.offset >= 0;
+  const from = hasExplicitOffset
+    ? Math.trunc(options.offset ?? 0)
+    : (Math.max(1, Math.trunc(options.page ?? 1)) - 1) * pageSize;
+  const requestedPage = Math.floor(from / pageSize) + 1;
   const client = requireClient(locale);
   const api = getCommunityFeedbackMessages(locale).api;
 
-  const queryRange = (from: number, to: number) =>
+  const queryRange = (start: number, end: number) =>
     client
       .from("feedback_tickets")
       .select(MY_FEEDBACK_COLUMNS, { count: "exact" })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(from, to);
+      .range(start, end);
 
-  const from = (requestedPage - 1) * pageSize;
   const first = await queryRange(from, from + pageSize - 1);
   let rows = first.data ?? [];
   let total = first.count ?? rows.length;
@@ -287,7 +302,9 @@ export async function fetchMyFeedbackTicketsPaged(options: {
     if (probe.error && probe.error.code !== "PGRST103") throw new Error(probe.error.message);
     total = probe.count ?? 0;
     resolvedPage = Math.max(1, Math.ceil(total / pageSize));
-    if (total > 0) {
+    if (hasExplicitOffset) {
+      rows = [];
+    } else if (total > 0) {
       const retryFrom = (resolvedPage - 1) * pageSize;
       const retry = await queryRange(retryFrom, retryFrom + pageSize - 1);
       if (retry.error) throw new Error(retry.error.message);
@@ -300,11 +317,15 @@ export async function fetchMyFeedbackTicketsPaged(options: {
     throw new Error(first.error.message);
   } else if (total > 0 && from >= total) {
     resolvedPage = Math.max(1, Math.ceil(total / pageSize));
-    const retryFrom = (resolvedPage - 1) * pageSize;
-    const retry = await queryRange(retryFrom, retryFrom + pageSize - 1);
-    if (retry.error) throw new Error(retry.error.message);
-    rows = retry.data ?? [];
-    if (typeof retry.count === "number") total = retry.count;
+    if (hasExplicitOffset) {
+      rows = [];
+    } else {
+      const retryFrom = (resolvedPage - 1) * pageSize;
+      const retry = await queryRange(retryFrom, retryFrom + pageSize - 1);
+      if (retry.error) throw new Error(retry.error.message);
+      rows = retry.data ?? [];
+      if (typeof retry.count === "number") total = retry.count;
+    }
   } else if (total === 0) {
     resolvedPage = 1;
   }

@@ -23,7 +23,7 @@ import { fetchTools, setToolPublishedApi } from "@/modules/admin/client-api";
 import type { AdminToolSummaryRow } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import { ALLOWED_PAGE_SIZES, TOOL_CATEGORIES, toolCategory } from "@/modules/content/contracts";
-import { parseStrictPositiveInt, totalPages } from "@/modules/content/filters";
+import { parsePositiveId, totalPages } from "@/modules/content/filters";
 
 import {
   buildAdminListUrl,
@@ -43,7 +43,7 @@ export function ToolsView() {
   if (searchParams.get("new") === "1") {
     return <ToolEditView returnQuery={returnQuery} />;
   }
-  const editId = parseStrictPositiveInt(searchParams.get("id"));
+  const editId = parsePositiveId(searchParams.get("id"));
   if (editId !== undefined) {
     return <ToolEditView id={editId} returnQuery={returnQuery} />;
   }

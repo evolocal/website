@@ -82,6 +82,7 @@ export function QueueBulkBar({
           <Checkbox
             ref={headerCheckboxRef}
             checked={allOnPageSelected}
+            disabled={busy}
             aria-label={allOnPageSelected ? "取消选择本页条目" : "选择本页全部条目"}
             onChange={(e) => onTogglePageAll(e.target.checked)}
           />
@@ -95,7 +96,7 @@ export function QueueBulkBar({
             triggerVariant="outline"
             triggerSize="sm"
             align="start"
-            disabled={aiApproveCount === 0 && aiRejectCount === 0}
+            disabled={busy || (aiApproveCount === 0 && aiRejectCount === 0)}
             items={[
               {
                 id: "select-ai-approve",
