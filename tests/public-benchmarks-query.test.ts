@@ -66,10 +66,19 @@ describe("public-benchmarks server-side query filters and hardware_spec parity",
         { artifact_id: "m3", engine: "mlx", suite: "zh-vision", hardware_class: "rtx-4090-24gb" },
       ];
       const slice = allRows.slice(offset, offset + limit);
+      if (offset >= allRows.length && offset > 0) {
+        return new Response(
+          JSON.stringify({ code: "PGRST103", message: "Requested range not satisfiable" }),
+          {
+            status: 416,
+            headers: { "content-range": `*/${allRows.length}` },
+          },
+        );
+      }
       return new Response(JSON.stringify(slice), {
         status: 200,
         headers: {
-          "content-range": slice.length > 0 ? `${offset}-${offset + slice.length - 1}/${allRows.length}` : `*/${allRows.length}`,
+          "content-range": `${offset}-${offset + slice.length - 1}/${allRows.length}`,
         },
       });
     };

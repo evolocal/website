@@ -16,6 +16,7 @@ import {
   isRecord,
   matchesIfNoneMatch,
   parseContentRangeTotal,
+  parsePostgrestErrorBody,
 } from "./http.ts";
 
 import {
@@ -197,17 +198,12 @@ async function fetchPostgrestPage(params: {
 
   const rawText = await res.text();
   if (!res.ok) {
-    let code: unknown;
-    let message = rawText || `http_${res.status}`;
-    try {
-      const parsed: unknown = JSON.parse(rawText);
-      if (isRecord(parsed)) {
-        code = parsed.code;
-        if (typeof parsed.message === "string" && parsed.message) {
-          message = parsed.message;
-        }
+    const { code, message } = parsePostgrestErrorBody(rawText, res.status);
+    if (res.status === 416 && code === "PGRST103") {
+      const rangeTotal = parseContentRangeTotal(res.headers.get("content-range"));
+      if (rangeTotal !== null && params.from >= rangeTotal) {
+        return { rows: [], count: params.withCount ? rangeTotal : null };
       }
-    } catch {
     }
     throw new UpstreamQueryError(message, {
       isMissingColumn: isMissingColumnErrorPayload(code, message),

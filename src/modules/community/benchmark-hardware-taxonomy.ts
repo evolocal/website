@@ -105,9 +105,9 @@ function detectVendorAndAccelerator(lower: string): {
     return { vendor: "apple", accelerator: "unified" };
   }
   if (NVIDIA_GPU_RE.test(lower)) return { vendor: "nvidia", accelerator: "gpu" };
+  if (AMD_UNIFIED_RE.test(lower)) return { vendor: "amd", accelerator: "unified" };
   if (AMD_GPU_RE.test(lower)) return { vendor: "amd", accelerator: "gpu" };
   if (INTEL_GPU_RE.test(lower)) return { vendor: "intel", accelerator: "gpu" };
-  if (AMD_UNIFIED_RE.test(lower)) return { vendor: "amd", accelerator: "unified" };
   if (AMD_VENDOR_RE.test(lower)) return { vendor: "amd", accelerator: "cpu" };
   if (INTEL_VENDOR_RE.test(lower)) return { vendor: "intel", accelerator: "cpu" };
   return { vendor: "other", accelerator: "cpu" };

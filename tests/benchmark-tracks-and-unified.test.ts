@@ -89,6 +89,12 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
 
     const arc = classifyHardware("arc-a770-16gb-vram-32gb-ram", "Arc A770 16GB VRAM + 32GB RAM");
     expect(arc).toMatchObject({ vendor: "intel", accelerator: "gpu", vramGb: 16, ramGb: 32 });
+
+    const strixHalo = classifyHardware(
+      "amd-radeon-8060s-graphics-amd-ryzen-ai-max-395-128gb",
+      "AMD Radeon 8060S Graphics · AMD Ryzen AI Max+ 395 · 128GB",
+    );
+    expect(strixHalo).toMatchObject({ vendor: "amd", accelerator: "unified", ramGb: 128, vramGb: null });
   });
 
   it("merges official baselines and community medians, excludes zh-smoke, and ranks both capability and hardware modes", () => {

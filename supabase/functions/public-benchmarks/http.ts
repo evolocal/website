@@ -29,6 +29,25 @@ export function parseContentRangeTotal(header: string | null): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+export function parsePostgrestErrorBody(
+  rawText: string,
+  status: number,
+): { code: unknown; message: string } {
+  let code: unknown;
+  let message = rawText || `http_${status}`;
+  try {
+    const parsed: unknown = JSON.parse(rawText);
+    if (isRecord(parsed)) {
+      code = parsed.code;
+      if (typeof parsed.message === "string" && parsed.message) {
+        message = parsed.message;
+      }
+    }
+  } catch {
+  }
+  return { code, message };
+}
+
 export function canonicalizeJsonValue(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map(canonicalizeJsonValue);
