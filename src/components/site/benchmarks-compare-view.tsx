@@ -30,6 +30,7 @@ import {
 } from "@/modules/community/benchmark-tracks";
 import {
   buildUnifiedDataset,
+  lookupRowByKey,
   type UnifiedBenchmarkRow,
 } from "@/modules/community/benchmark-unified";
 import { formatLaunchCommand } from "@/modules/community/launch-config";
@@ -72,6 +73,7 @@ export function BenchmarksCompareView({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -92,11 +94,10 @@ export function BenchmarksCompareView({
 
   const activeKeys = urlKeys && urlKeys.length > 0 ? urlKeys : compare.keys;
   const rows: UnifiedBenchmarkRow[] = useMemo(() => {
-    const byKey = new Map(dataset.allUnified.map((r) => [r.key, r]));
     return activeKeys
-      .map((k) => byKey.get(k))
-      .filter((r): r is UnifiedBenchmarkRow => r !== undefined);
-  }, [dataset.allUnified, activeKeys]);
+      .map((k) => lookupRowByKey(dataset, k))
+      .filter((r): r is UnifiedBenchmarkRow => r !== null);
+  }, [dataset, activeKeys]);
 
   const sharedCategories = useMemo(() => {
     const keys = new Set<string>();
@@ -141,6 +142,7 @@ export function BenchmarksCompareView({
     <BenchmarksShell
       active="compare"
       locale={locale}
+      communityError={status === "error" ? (error ?? "") : null}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,

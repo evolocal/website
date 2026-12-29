@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
+import { resolveCommunityErrorMessage } from "@/components/site/use-benchmark-data";
 import { ButtonLink } from "@/components/ui/button";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
   getBenchmarksHubMessages,
   type BenchmarksSectionNav,
@@ -45,14 +47,23 @@ export function BenchmarksShell({
   active,
   locale = DEFAULT_LOCALE,
   counts,
+  communityError = null,
   children,
 }: {
   active: BenchmarksSectionNav;
   locale?: Locale;
   counts?: BenchmarksShellCounts;
+  communityError?: string | null;
   children: ReactNode;
 }) {
   const t = getBenchmarksHubMessages(locale);
+  const resolvedCommunityError =
+    communityError !== null
+      ? resolveCommunityErrorMessage(
+          communityError || null,
+          getBenchmarksMessages(locale).community.loadErrorFallback,
+        )
+      : null;
   const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
@@ -210,6 +221,16 @@ export function BenchmarksShell({
           })}
         </div>
       </nav>
+
+      {resolvedCommunityError && (
+        <div
+          role="alert"
+          data-community-load-error="true"
+          className="mb-4 border border-rule-strong bg-surface-subtle px-4 py-2 font-mono text-xs text-ink-2"
+        >
+          {resolvedCommunityError}
+        </div>
+      )}
 
       {children}
 

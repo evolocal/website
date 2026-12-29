@@ -84,31 +84,50 @@ function parseSizeGb(matchNum: string, unit: string): number | null {
   return Math.round(num * 10) / 10;
 }
 
-function detectVendor(lower: string): HardwareVendor {
-  if (/\b(?:apple|m[1-9](?:\s*(?:pro|max|ultra))?)\b/.test(lower)) return "apple";
-  if (/\b(?:nvidia|rtx|gtx|geforce|tesla|quadro|a100|a6000|h100|h200|l40s?|b200|dgx|jetson)\b/.test(lower)) {
-    return "nvidia";
+const NVIDIA_GPU_RE =
+  /\b(?:nvidia|rtx|gtx|geforce|tesla|quadro|a100|a6000|h100|h200|l40s?|b200|dgx|jetson)\b/;
+const AMD_GPU_RE = /\b(?:radeon|rx\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|mi\d{2,4}x?|instinct)\b/;
+const AMD_UNIFIED_RE = /\bryzen\s+ai\s+max\b|\bstrix\s+halo\b/;
+const AMD_VENDOR_RE =
+  /\b(?:amd|radeon|rx\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|instinct|mi\d{2,4}x?|ryzen|epyc|strix)\b/;
+const INTEL_GPU_RE = /\barc\s*[ab]\d{3}m?\b/;
+const INTEL_VENDOR_RE = /\b(?:intel|core\s*i\d|core\s*ultra|xeon|arc\s*[ab]\d{3}m?)\b/;
+const RAM_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*(?:ram|system\s*ram|memory|unified)\b/i;
+const VRAM_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*vram\b/i;
+const STANDALONE_MEM_RE = /^\s*(\d+(?:\.\d+)?)\s*(gb|gib|tb|tib)\s*$/i;
+const SIZE_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(gb|gib|tb|tib)\b/i;
+
+function detectVendorAndAccelerator(lower: string): {
+  vendor: HardwareVendor;
+  accelerator: HardwareAccelerator;
+} {
+  if (/\b(?:apple|m[1-9](?:[\s-]*(?:pro|max|ultra))?)\b/.test(lower)) {
+    return { vendor: "apple", accelerator: "unified" };
   }
-  if (/\b(?:amd|radeon|rx\s*\d|instinct|mi\d{3}|ryzen|epyc|strix)\b/.test(lower)) return "amd";
-  if (/\b(?:intel|core\s*i\d|core\s*ultra|xeon|arc\s*[ab]\d)\b/.test(lower)) return "intel";
-  return "other";
+  if (NVIDIA_GPU_RE.test(lower)) return { vendor: "nvidia", accelerator: "gpu" };
+  if (AMD_GPU_RE.test(lower)) return { vendor: "amd", accelerator: "gpu" };
+  if (INTEL_GPU_RE.test(lower)) return { vendor: "intel", accelerator: "gpu" };
+  if (AMD_UNIFIED_RE.test(lower)) return { vendor: "amd", accelerator: "unified" };
+  if (AMD_VENDOR_RE.test(lower)) return { vendor: "amd", accelerator: "cpu" };
+  if (INTEL_VENDOR_RE.test(lower)) return { vendor: "intel", accelerator: "cpu" };
+  return { vendor: "other", accelerator: "cpu" };
 }
 
 function detectChipFamily(lower: string, vendor: HardwareVendor): string {
-  const apple = /\b(m[1-9](?:\s+(?:pro|max|ultra))?)\b/i.exec(lower);
+  const apple = /\b(m[1-9](?:[\s-]+(?:pro|max|ultra))?)\b/i.exec(lower);
   if (vendor === "apple" && apple?.[1]) {
-    return `Apple ${apple[1].replace(/\b\w/g, (c) => c.toUpperCase())}`;
+    return `Apple ${apple[1].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
   }
   const nvidia = /\b((?:rtx|gtx)\s*\d{3,4}(?:\s*(?:ti|super|laptop|mobile))?|[ahbl]\d{2,3}s?)\b/i.exec(lower);
   if (vendor === "nvidia" && nvidia?.[1]) {
     return nvidia[1].toUpperCase().replace(/\s+/g, " ");
   }
-  const amd = /\b((?:rx|mi)\s*\d{3,4}(?:\s*(?:xt|xtx|x))?|ryzen\s+ai\s+max\+?\s*\d{3})\b/i.exec(lower);
+  const amd = /\b((?:rx|mi)\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|ryzen\s+ai\s+max\+?\s*\d{3})\b/i.exec(lower);
   if (vendor === "amd" && amd?.[1]) {
     return amd[1].toUpperCase().replace(/\s+/g, " ");
   }
   if (vendor === "intel") {
-    const arc = /\b(arc\s*[ab]\d{3})\b/i.exec(lower);
+    const arc = /\b(arc\s*[ab]\d{3}m?)\b/i.exec(lower);
     if (arc?.[1]) return `Intel ${arc[1].toUpperCase()}`;
     return "Intel CPU";
   }
@@ -122,55 +141,42 @@ function matchToGb(match: RegExpMatchArray | null): number | null {
   return parseSizeGb(num, unit);
 }
 
-function pickMemoryGb(primary: number | null, fallbackList: readonly number[]): number | null {
-  if (primary !== null) return primary;
-  const first = fallbackList[0];
-  return first === undefined ? null : first;
+function isDiscreteGpuSegment(segment: string): boolean {
+  return NVIDIA_GPU_RE.test(segment) || AMD_GPU_RE.test(segment) || INTEL_GPU_RE.test(segment);
 }
 
-function extractMemory(lower: string, vendor: HardwareVendor): {
-  accelerator: HardwareAccelerator;
+function extractMemory(
+  primary: string,
+  accelerator: HardwareAccelerator,
+): {
   ramGb: number | null;
   vramGb: number | null;
 } {
-  const ramGbParsed = matchToGb(
-    /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*(?:ram|system\s*ram|memory|unified)/i.exec(lower),
-  );
-  const vramGbParsed = matchToGb(
-    /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*vram/i.exec(lower),
-  );
-  const allSizes: number[] = [];
-  for (const match of lower.matchAll(/(\d+(?:\.\d+)?)\s*(gb|gib|tb|tib)\b/gi)) {
-    const parsed = matchToGb(match);
-    if (parsed !== null) allSizes.push(parsed);
+  let ramGb = matchToGb(RAM_TOKEN_RE.exec(primary));
+  let vramGb = matchToGb(VRAM_TOKEN_RE.exec(primary));
+
+  if (accelerator === "gpu") {
+    for (const rawSegment of primary.split(/[·+,]/)) {
+      const seg = rawSegment.trim();
+      if (!seg) continue;
+      const standalone = STANDALONE_MEM_RE.exec(seg);
+      if (standalone) {
+        if (ramGb === null) ramGb = matchToGb(standalone);
+        continue;
+      }
+      if (vramGb === null && isDiscreteGpuSegment(seg)) {
+        const stripped = seg.replace(new RegExp(RAM_TOKEN_RE.source, "gi"), "");
+        const matched = SIZE_TOKEN_RE.exec(stripped);
+        if (matched) vramGb = matchToGb(matched);
+      }
+    }
+    return { ramGb, vramGb };
   }
 
-  if (vendor === "apple") {
-    return { accelerator: "unified", ramGb: pickMemoryGb(ramGbParsed, allSizes), vramGb: null };
+  if (ramGb === null) {
+    ramGb = matchToGb(SIZE_TOKEN_RE.exec(primary));
   }
-
-  if (vendor === "amd" && /\bryzen\s+ai\s+max\b|\bstrix\s+halo\b/.test(lower)) {
-    return { accelerator: "unified", ramGb: pickMemoryGb(ramGbParsed, allSizes), vramGb: null };
-  }
-
-  const isDiscreteGpu =
-    vendor === "nvidia" ||
-    (vendor === "amd" && /\b(?:radeon|rx\s*\d|mi\d{3}|instinct)\b/.test(lower)) ||
-    (vendor === "intel" && /\barc\s*[ab]\d/.test(lower));
-
-  if (isDiscreteGpu) {
-    const distinctSizes = allSizes.filter(
-      (s) => ramGbParsed === null || Math.abs(s - ramGbParsed) > 0.1,
-    );
-    const fallbackVram = pickMemoryGb(null, distinctSizes.length > 0 ? distinctSizes : allSizes);
-    return {
-      accelerator: "gpu",
-      ramGb: ramGbParsed,
-      vramGb: vramGbParsed !== null ? vramGbParsed : fallbackVram,
-    };
-  }
-
-  return { accelerator: "cpu", ramGb: pickMemoryGb(ramGbParsed, allSizes), vramGb: null };
+  return { ramGb, vramGb: null };
 }
 
 export function classifyHardware(
@@ -192,6 +198,8 @@ export function classifyHardware(
       budgetGb: null,
     };
   }
+  const trimmedLabel = hardwareLabel.trim();
+  const primary = (trimmedLabel ? trimmedLabel : hardwareKey).toLowerCase();
   const lower = `${hardwareLabel} ${hardwareKey}`.toLowerCase();
   if (spec) {
     const ramGb = spec.ram_gb ?? null;
@@ -203,16 +211,16 @@ export function classifyHardware(
       unknown: false,
       vendor: spec.vendor,
       accelerator: spec.accelerator,
-      chipFamily: spec.chip_family || detectChipFamily(lower, spec.vendor),
+      chipFamily: spec.chip_family || detectChipFamily(primary, spec.vendor),
       ramGb,
       vramGb,
       budgetGb,
     };
   }
 
-  const vendor = detectVendor(lower);
-  const chipFamily = detectChipFamily(lower, vendor);
-  const { accelerator, ramGb, vramGb } = extractMemory(lower, vendor);
+  const { vendor, accelerator } = detectVendorAndAccelerator(lower);
+  const chipFamily = detectChipFamily(primary, vendor);
+  const { ramGb, vramGb } = extractMemory(primary, accelerator);
   const budgetGb = accelerator === "gpu" ? (vramGb ?? ramGb) : (ramGb ?? vramGb);
 
   return {

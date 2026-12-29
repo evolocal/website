@@ -33,7 +33,6 @@ export {
   matchesIfNoneMatch,
 };
 
-const SVG_SUITE = "zh-svg-pelican";
 const PUBLIC_PAGE_SIZE = 1000;
 const PUBLIC_BENCHMARK_ROW_CAP = 5000;
 const MAX_PAGINATION_ATTEMPTS = 2;
@@ -246,8 +245,9 @@ async function fetchViewPagesOnce(params: {
 }): Promise<{ rows: unknown[]; total: number }> {
   const rows: unknown[] = [];
   const seenKeys = new Set<string>();
+  const startOffset = params.query.offset;
   let total: number | null = null;
-  let from = 0;
+  let from = startOffset;
 
   while (rows.length < params.rowCap) {
     const remaining = params.rowCap - rows.length;
@@ -274,11 +274,14 @@ async function fetchViewPagesOnce(params: {
       }
     }
 
+    const expectedAfterOffset =
+      total !== null ? Math.min(Math.max(0, total - startOffset), params.rowCap) : null;
+
     if (page.rows.length === 0) {
-      if (total !== null && rows.length < Math.min(total, params.rowCap)) {
+      if (expectedAfterOffset !== null && rows.length < expectedAfterOffset) {
         throw new SnapshotInconsistentError(
           params.view,
-          `premature_eof:${rows.length}/${Math.min(total, params.rowCap)}`,
+          `premature_eof:${rows.length}/${expectedAfterOffset}`,
         );
       }
       break;
@@ -305,12 +308,12 @@ async function fetchViewPagesOnce(params: {
     }
 
     from += page.rows.length;
-    if (total !== null && rows.length >= Math.min(total, params.rowCap)) {
+    if (expectedAfterOffset !== null && rows.length >= expectedAfterOffset) {
       break;
     }
   }
 
-  return { rows, total: Math.max(total ?? rows.length, rows.length) };
+  return { rows, total: total !== null ? Math.max(total, rows.length) : rows.length };
 }
 
 async function fetchAllViewPages(params: {
@@ -343,7 +346,8 @@ async function fetchAllViewPages(params: {
     }
   }
 
-  if (result.rows.length >= params.rowCap && result.total > result.rows.length) {
+  const remainingAfterOffset = Math.max(0, result.total - params.query.offset);
+  if (result.rows.length >= params.rowCap && remainingAfterOffset > result.rows.length) {
     params.log.warn("public_benchmarks_row_cap_reached", {
       view: params.view,
       returned: result.rows.length,

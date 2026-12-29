@@ -26,7 +26,6 @@ import { SCORED_TRACK_SLUGS } from "@/modules/community/benchmark-tracks";
 import {
   buildUnifiedDataset,
   lookupRowByKey,
-  type UnifiedBenchmarkRow,
 } from "@/modules/community/benchmark-unified";
 import { formatBytes } from "@/modules/community/metric-format";
 
@@ -54,6 +53,7 @@ export function BenchmarksModelView({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -88,12 +88,6 @@ export function BenchmarksModelView({
     return [...seen.values()].sort((a, b) => b.count - a.count).slice(0, 18);
   }, [dataset.allUnified]);
 
-  const rowsByKey = useMemo(() => {
-    const map = new Map<string, UnifiedBenchmarkRow>();
-    for (const row of dataset.allUnified) map.set(row.key, row);
-    return map;
-  }, [dataset.allUnified]);
-
   const activeRow = useMemo(
     () => lookupRowByKey(dataset, activeRunKey),
     [dataset, activeRunKey],
@@ -103,6 +97,7 @@ export function BenchmarksModelView({
     <BenchmarksShell
       active="models"
       locale={locale}
+      communityError={status === "error" ? (error ?? "") : null}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
@@ -287,7 +282,7 @@ export function BenchmarksModelView({
         locale={locale}
       />
 
-      <BenchmarksCompareTray rowsByKey={rowsByKey} locale={locale} />
+      <BenchmarksCompareTray rowsByKey={dataset.rowsByKey} locale={locale} />
     </BenchmarksShell>
   );
 }

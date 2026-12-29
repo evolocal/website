@@ -65,6 +65,7 @@ export interface UnifiedBenchmarkDataset {
   communityByTrack: Record<ScoredTrackSlug, UnifiedBenchmarkRow[]>;
   unifiedByTrack: Record<ScoredTrackSlug, UnifiedBenchmarkRow[]>;
   allUnified: UnifiedBenchmarkRow[];
+  rowsByKey: ReadonlyMap<string, UnifiedBenchmarkRow>;
   submissions: BenchmarkRow[];
   smokeSubmissions: BenchmarkRow[];
   blocked: BlockedBenchmarkRecord[];
@@ -195,6 +196,7 @@ export function buildUnifiedDataset(params: {
   }
 
   const allUnified: UnifiedBenchmarkRow[] = [];
+  const rowsByKey = new Map<string, UnifiedBenchmarkRow>();
   let officialTotalCount = 0;
   let communityTotalCount = 0;
   for (const slug of SCORED_TRACK_SLUGS) {
@@ -204,6 +206,17 @@ export function buildUnifiedDataset(params: {
     unifiedByTrack[slug] = merged;
     allUnified.push(...merged);
   }
+  for (const row of allUnified) {
+    rowsByKey.set(row.key, row);
+  }
+  for (const slug of SCORED_TRACK_SLUGS) {
+    for (const row of officialByTrack[slug]) {
+      if (!rowsByKey.has(row.key)) rowsByKey.set(row.key, row);
+    }
+    for (const row of communityByTrack[slug]) {
+      if (!rowsByKey.has(row.key)) rowsByKey.set(row.key, row);
+    }
+  }
 
   return {
     hwIndex,
@@ -211,6 +224,7 @@ export function buildUnifiedDataset(params: {
     communityByTrack,
     unifiedByTrack,
     allUnified,
+    rowsByKey,
     submissions: publicSubmissions,
     smokeSubmissions,
     blocked,
@@ -313,7 +327,7 @@ export function lookupRowByKey(
   key: string | null,
 ): UnifiedBenchmarkRow | null {
   if (!key) return null;
-  return dataset.allUnified.find((row) => row.key === key) ?? null;
+  return dataset.rowsByKey.get(key) ?? null;
 }
 
 export type { HardwareMemoryBucket };

@@ -216,4 +216,55 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     expect(subHtml).toContain("@alice");
     expect(subHtml).not.toContain("smoke-only-model");
   });
+
+  it("surfaces community load errors on submissions and hub views while keeping official rows visible", () => {
+    mockUseBenchmarkData.mockReturnValue({
+      official: SAMPLE_OFFICIAL,
+      artifactMeta: {},
+      securityPolicy: null,
+      community: {
+        aggregates: [],
+        submissions: [],
+        aggregateTotal: 0,
+        submissionTotal: 0,
+      },
+      status: "error",
+      error: "network timeout",
+    });
+
+    const subErrorHtml = renderToStaticMarkup(
+      createElement(BenchmarksSubmissionsView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "zh" }),
+    );
+    expect(subErrorHtml).toContain('data-community-load-error="true"');
+    expect(subErrorHtml).toContain("network timeout");
+
+    const overviewErrorHtml = renderToStaticMarkup(
+      createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "zh" }),
+    );
+    expect(overviewErrorHtml).toContain('data-community-load-error="true"');
+    expect(overviewErrorHtml).toContain("Qwen3-32B");
+  });
+
+  it("excludes low-score runs from Pareto chart even when only one qualified run exists", () => {
+    const ds = buildUnifiedDataset({
+      official: [
+        official({ id: "p-hi", artifact_id: "m-hi", model_title: "GoodModel", pass_rate: 0.9, speed_tps: 40 }),
+        official({ id: "p-lo", artifact_id: "m-lo", model_title: "BadSmokeModel", pass_rate: 0.2, speed_tps: 180 }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const { entries } = selectTrackEntries(ds, "core", defaultTrackViewState("core"));
+    const html = renderToStaticMarkup(
+      createElement(BenchmarksParetoChart, {
+        track: "core",
+        entries,
+        onSelectEntry: () => {},
+        locale: "en",
+      }),
+    );
+    expect(html).toContain("GoodModel");
+    expect(html).not.toContain("BadSmokeModel");
+  });
 });

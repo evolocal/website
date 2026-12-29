@@ -46,16 +46,15 @@ export function BenchmarksParetoChart({
   const useWarmAxis = isAgent && agentAxis === "warm_ttft";
 
   const { pareto, hasLowScoreRows } = useMemo(() => {
-    const qualifiedCount = entries.filter(
-      (e) => e.row.passRate !== null && e.row.passRate >= MIN_FRONTIER_PASS_RATE,
-    ).length;
-    const applyFloor = qualityFloorOnly && qualifiedCount >= 2;
     const hasLow = entries.some(
       (e) => e.row.passRate !== null && e.row.passRate < MIN_FRONTIER_PASS_RATE,
     );
-    const activeEntries = applyFloor
+    const activeEntries = qualityFloorOnly
       ? entries.filter(
-          (e) => e.row.passRate !== null && e.row.passRate >= MIN_FRONTIER_PASS_RATE,
+          (e) =>
+            e.row.passRate !== null &&
+            Number.isFinite(e.row.passRate) &&
+            e.row.passRate >= MIN_FRONTIER_PASS_RATE,
         )
       : entries;
 
@@ -90,12 +89,6 @@ export function BenchmarksParetoChart({
       hasLowScoreRows: hasLow,
     };
   }, [entries, isAgent, useWarmAxis, qualityFloorOnly]);
-
-  if (pareto.points.length === 0) {
-    return (
-      <div className="border-y border-rule py-8 font-mono text-xs text-ink-3">{t.empty}</div>
-    );
-  }
 
   const minX = Math.max(0, pareto.minX * 0.9);
   const maxX = pareto.maxX === minX ? minX + 10 : pareto.maxX * 1.1;
@@ -186,13 +179,16 @@ export function BenchmarksParetoChart({
         </div>
       </div>
 
-      <div className="mt-3 overflow-x-auto">
-        <svg
-          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          role="img"
-          aria-label={t.kicker}
-          className="h-[320px] w-full min-w-[640px]"
-        >
+      {pareto.points.length === 0 ? (
+        <div className="mt-3 border-t border-rule py-8 font-mono text-xs text-ink-3">{t.empty}</div>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+            role="img"
+            aria-label={t.kicker}
+            className="h-[320px] w-full min-w-[640px]"
+          >
           {yTicks.map((tick) => {
             const cy = scaleY(tick);
             return (
@@ -324,8 +320,9 @@ export function BenchmarksParetoChart({
               </g>
             );
           })}
-        </svg>
-      </div>
+          </svg>
+        </div>
+      )}
 
       {hovered && (() => {
         const identity = resolveModelPublishingIdentity({

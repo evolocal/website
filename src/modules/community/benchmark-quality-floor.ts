@@ -13,16 +13,9 @@ export function filterQualityFloorRows(
   const qualified = rows.filter(
     (row) => row.passRate !== null && Number.isFinite(row.passRate) && row.passRate >= minPassRate,
   );
-  if (qualified.length >= 2) {
-    return {
-      rows: qualified,
-      hiddenCount: rows.length - qualified.length,
-      applied: true,
-    };
-  }
   return {
-    rows: [...rows],
-    hiddenCount: 0,
-    applied: false,
+    rows: qualified,
+    hiddenCount: rows.length - qualified.length,
+    applied: true,
   };
 }

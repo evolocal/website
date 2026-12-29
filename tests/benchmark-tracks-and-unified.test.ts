@@ -18,6 +18,7 @@ import {
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { resolveLegacyBenchmarksRedirect } from "@/modules/community/benchmark-legacy-redirect";
 import { computeParetoFrontier } from "@/modules/community/benchmark-pareto";
+import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
 import {
   defaultTrackViewState,
   parseTrackViewState,
@@ -31,6 +32,7 @@ import {
 } from "@/modules/community/benchmark-tracks";
 import {
   buildUnifiedDataset,
+  lookupRowByKey,
   selectTrackEntries,
 } from "@/modules/community/benchmark-unified";
 
@@ -75,6 +77,18 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
     const classifiedSpec = classifyHardware("custom-box", "Custom Box", spec);
     expect(classifiedSpec.budgetGb).toBe(32);
     expect(classifiedSpec.chipFamily).toBe("RTX 5090");
+
+    const rtxHostRam = classifyHardware(
+      "nvidia-geforce-rtx-4090-intel-core-i9-14900k-64gb",
+      "NVIDIA GeForce RTX 4090 · Intel Core i9-14900K · 64GB",
+    );
+    expect(rtxHostRam).toMatchObject({ vendor: "nvidia", accelerator: "gpu", ramGb: 64, vramGb: null });
+
+    const rx = classifyHardware("rx-7900-xtx-ryzen-7-64gb", "RX 7900 XTX · Ryzen 7 · 64GB");
+    expect(rx).toMatchObject({ vendor: "amd", accelerator: "gpu", ramGb: 64, vramGb: null });
+
+    const arc = classifyHardware("arc-a770-16gb-vram-32gb-ram", "Arc A770 16GB VRAM + 32GB RAM");
+    expect(arc).toMatchObject({ vendor: "intel", accelerator: "gpu", vramGb: 16, ramGb: 32 });
   });
 
   it("merges official baselines and community medians, excludes zh-smoke, and ranks both capability and hardware modes", () => {
@@ -147,6 +161,9 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
     const mergedLead = dataset.unifiedByTrack.core.find((r) => r.engine === "mlx-lm");
     expect(mergedLead?.provenance).toBe("official");
     expect(mergedLead?.companionCommunity?.sampleCount).toBe(5);
+    const shadowedCommKey = dataset.communityByTrack.core[0]?.key ?? null;
+    expect(shadowedCommKey).toBeTruthy();
+    expect(lookupRowByKey(dataset, shadowedCommKey)?.provenance).toBe("community");
     expect(dataset.unifiedByTrack.vision).toHaveLength(1);
     expect(dataset.submissions).toHaveLength(1);
     expect(dataset.smokeSubmissions).toHaveLength(1);
@@ -210,9 +227,28 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
     );
     expect(resolveLegacyBenchmarksRedirect("suite=zh-vision", "", "en")).toBe("/benchmarks/vision");
     expect(resolveLegacyBenchmarksRedirect("", "#submissions", "en")).toBe("/benchmarks/submissions");
+    expect(resolveLegacyBenchmarksRedirect("", "#tab=submissions", "en")).toBe(
+      "/benchmarks/submissions",
+    );
     expect(resolveLegacyBenchmarksRedirect("tab=official&hw=rtx-4090", "", "en")).toBe(
       "/benchmarks/core?hw=rtx-4090&source=official",
     );
+  });
+
+  it("enforces the quality floor strictly even when fewer than two qualified rows exist", () => {
+    const ds = buildUnifiedDataset({
+      official: [
+        official({ id: "high-1", artifact_id: "m-high", pass_rate: 0.9, speed_tps: 45 }),
+        official({ id: "low-1", artifact_id: "m-low", pass_rate: 0.2, speed_tps: 180 }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const floored = filterQualityFloorRows(ds.unifiedByTrack.core);
+    expect(floored.applied).toBe(true);
+    expect(floored.hiddenCount).toBe(1);
+    expect(floored.rows.map((r) => r.artifactId)).toEqual(["m-high"]);
   });
 
   it("round-trips per-track URL state and compare key codecs safely", () => {

@@ -13,14 +13,24 @@ export interface PublicBenchmarksEntityFilter {
   artifact?: string;
 }
 
+export interface PublicBenchmarksRuntimeFilter {
+  engine?: string;
+}
+
 export interface PublicBenchmarksFetchOptions {
   scope?: "all" | "aggregates" | "submissions";
   excludeSmoke?: boolean;
+}
+
+export interface PublicBenchmarksPaginationOptions {
   limit?: number;
+  offset?: number;
 }
 
 export type PublicBenchmarksFilterParams = PublicBenchmarksEntityFilter &
-  PublicBenchmarksFetchOptions;
+  PublicBenchmarksRuntimeFilter &
+  PublicBenchmarksFetchOptions &
+  PublicBenchmarksPaginationOptions;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -77,9 +87,11 @@ export async function fetchPublicBenchmarksFiltered(
   if (params.suite) query.set("suite", params.suite);
   if (params.hardware) query.set("hardware", params.hardware);
   if (params.artifact) query.set("artifact", params.artifact);
+  if (params.engine) query.set("engine", params.engine);
   if (params.scope && params.scope !== "all") query.set("scope", params.scope);
   if (params.excludeSmoke) query.set("exclude_smoke", "1");
   if (params.limit && params.limit > 0) query.set("limit", String(Math.floor(params.limit)));
+  if (params.offset && params.offset > 0) query.set("offset", String(Math.floor(params.offset)));
 
   const qs = query.toString();
   if (!qs) {

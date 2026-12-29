@@ -8,7 +8,10 @@ import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
 } from "@/components/site/benchmarks-shell";
-import { useBenchmarkData } from "@/components/site/use-benchmark-data";
+import {
+  resolveCommunityErrorMessage,
+  useBenchmarkData,
+} from "@/components/site/use-benchmark-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/forms";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -32,7 +35,8 @@ export function BenchmarksSubmissionsView({
 }: BenchmarksHubViewProps) {
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.submissionsPage;
-  const cellsT = getBenchmarksMessages(locale).cells;
+  const benchmarksT = getBenchmarksMessages(locale);
+  const cellsT = benchmarksT.cells;
   const [suiteFilter, setSuiteFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [includeSmoke, setIncludeSmoke] = useState(false);
@@ -56,6 +60,7 @@ export function BenchmarksSubmissionsView({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -175,6 +180,14 @@ export function BenchmarksSubmissionsView({
           <div className="border-y border-rule py-8 text-sm text-ink-2">{t.unconfigured}</div>
         ) : status === "loading" ? (
           <div className="border-y border-rule py-8 font-mono text-xs text-ink-3">{t.loading}</div>
+        ) : status === "error" ? (
+          <div
+            role="alert"
+            data-community-load-error="true"
+            className="border-y border-rule py-8 text-sm text-ink-2"
+          >
+            {resolveCommunityErrorMessage(error, benchmarksT.community.loadErrorFallback)}
+          </div>
         ) : shown.length === 0 ? (
           <div className="border-y border-rule py-8 text-sm text-ink-2">{t.empty}</div>
         ) : (

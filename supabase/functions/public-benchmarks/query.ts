@@ -6,15 +6,24 @@ interface PublicBenchmarksEntityFilters {
   artifactId: string | null;
 }
 
-export interface PublicBenchmarksQuery extends PublicBenchmarksEntityFilters {
+interface PublicBenchmarksRuntimeFilters {
+  engine: string | null;
+}
+
+export interface PublicBenchmarksQuery
+  extends PublicBenchmarksEntityFilters,
+    PublicBenchmarksRuntimeFilters {
   scope: PublicBenchmarksScope;
   excludeSmoke: boolean;
   rowCapOverride: number | null;
+  offset: number;
 }
 
 const SAFE_SUITE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SAFE_HARDWARE_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 const SAFE_ARTIFACT_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
+const SAFE_ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_QUERY_OFFSET = 100_000;
 const SVG_SUITE = "zh-svg-pelican";
 const SMOKE_SUITE = "zh-smoke";
 
@@ -27,9 +36,11 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
       suite: null,
       hardwareClass: null,
       artifactId: null,
+      engine: null,
       scope: "all",
       excludeSmoke: false,
       rowCapOverride: null,
+      offset: 0,
     };
   }
 
@@ -42,6 +53,9 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
 
   const rawArtifact = params.get("artifact")?.trim() ?? "";
   const artifactId = rawArtifact && SAFE_ARTIFACT_RE.test(rawArtifact) ? rawArtifact : null;
+
+  const rawEngine = params.get("engine")?.trim().toLowerCase() ?? "";
+  const engine = rawEngine && SAFE_ENGINE_RE.test(rawEngine) ? rawEngine : null;
 
   const rawScope = params.get("scope")?.trim().toLowerCase() ?? "";
   const scope: PublicBenchmarksScope =
@@ -58,13 +72,24 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
     }
   }
 
+  const rawOffset = params.get("offset")?.trim() ?? "";
+  let offset = 0;
+  if (/^\d+$/.test(rawOffset)) {
+    const parsed = Number(rawOffset);
+    if (Number.isSafeInteger(parsed) && parsed >= 0) {
+      offset = Math.min(parsed, MAX_QUERY_OFFSET);
+    }
+  }
+
   return {
     suite,
     hardwareClass,
     artifactId,
+    engine,
     scope,
     excludeSmoke,
     rowCapOverride,
+    offset,
   };
 }
 
@@ -81,5 +106,8 @@ export function applyPostgrestFilters(url: URL, query: PublicBenchmarksQuery): v
   }
   if (query.artifactId) {
     url.searchParams.set("artifact_id", `eq.${query.artifactId}`);
+  }
+  if (query.engine) {
+    url.searchParams.set("engine", `eq.${query.engine}`);
   }
 }

@@ -29,7 +29,6 @@ import {
 import {
   buildUnifiedDataset,
   lookupRowByKey,
-  type UnifiedBenchmarkRow,
 } from "@/modules/community/benchmark-unified";
 import { formatBytes } from "@/modules/community/metric-format";
 
@@ -63,6 +62,7 @@ export function BenchmarksHardwareView({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -103,12 +103,6 @@ export function BenchmarksHardwareView({
     return activeProfile.rows.filter((row) => row.track === trackFilter);
   }, [activeProfile, trackFilter]);
 
-  const rowsByKey = useMemo(() => {
-    const map = new Map<string, UnifiedBenchmarkRow>();
-    for (const row of dataset.allUnified) map.set(row.key, row);
-    return map;
-  }, [dataset.allUnified]);
-
   const activeRow = useMemo(
     () => lookupRowByKey(dataset, activeRunKey),
     [dataset, activeRunKey],
@@ -129,6 +123,7 @@ export function BenchmarksHardwareView({
     <BenchmarksShell
       active="hardware"
       locale={locale}
+      communityError={status === "error" ? (error ?? "") : null}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
@@ -469,7 +464,7 @@ export function BenchmarksHardwareView({
         locale={locale}
       />
 
-      <BenchmarksCompareTray rowsByKey={rowsByKey} locale={locale} />
+      <BenchmarksCompareTray rowsByKey={dataset.rowsByKey} locale={locale} />
     </BenchmarksShell>
   );
 }

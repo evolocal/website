@@ -106,6 +106,7 @@ export function BenchmarksOverviewView({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -125,14 +126,6 @@ export function BenchmarksOverviewView({
   );
 
   const overview = useMemo(() => buildBenchmarkOverview(dataset), [dataset]);
-
-  const rowsByKey = useMemo(() => {
-    const map = new Map<string, UnifiedBenchmarkRow>();
-    for (const row of dataset.allUnified) {
-      map.set(row.key, row);
-    }
-    return map;
-  }, [dataset.allUnified]);
 
   const trackCounts = useMemo(
     () => ({
@@ -161,6 +154,7 @@ export function BenchmarksOverviewView({
     <BenchmarksShell
       active="overview"
       locale={locale}
+      communityError={status === "error" ? (error ?? "") : null}
       counts={{
         official: overview.officialTotal,
         community: overview.communityTotal,
@@ -365,7 +359,7 @@ export function BenchmarksOverviewView({
         />
       </div>
 
-      <BenchmarksCompareTray rowsByKey={rowsByKey} locale={locale} />
+      <BenchmarksCompareTray rowsByKey={dataset.rowsByKey} locale={locale} />
     </BenchmarksShell>
   );
 }

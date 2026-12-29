@@ -38,7 +38,6 @@ import {
   rowsForScope,
   selectTrackEntries,
   type RankedTrackEntry,
-  type UnifiedBenchmarkRow,
 } from "@/modules/community/benchmark-unified";
 import { findBlockedQueryAdvisory } from "@/modules/community/model-security";
 
@@ -93,6 +92,7 @@ export function BenchmarksTrackWorkspace({
     securityPolicy,
     community,
     status,
+    error,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -142,12 +142,6 @@ export function BenchmarksTrackWorkspace({
     [deferredQuery, activePolicy, dataset.blocked],
   );
 
-  const rowsByKey = useMemo(() => {
-    const map = new Map<string, UnifiedBenchmarkRow>();
-    for (const row of dataset.allUnified) map.set(row.key, row);
-    return map;
-  }, [dataset.allUnified]);
-
   const activeRow = useMemo(
     () => lookupRowByKey(dataset, state.runKey),
     [dataset, state.runKey],
@@ -194,6 +188,7 @@ export function BenchmarksTrackWorkspace({
     <BenchmarksShell
       active={track}
       locale={locale}
+      communityError={status === "error" ? (error ?? "") : null}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
@@ -286,7 +281,7 @@ export function BenchmarksTrackWorkspace({
         locale={locale}
       />
 
-      <BenchmarksCompareTray rowsByKey={rowsByKey} locale={locale} />
+      <BenchmarksCompareTray rowsByKey={dataset.rowsByKey} locale={locale} />
     </BenchmarksShell>
   );
 }
