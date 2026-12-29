@@ -1,4 +1,4 @@
-import type { Nodes, Parents } from "mdast";
+import type { Nodes, Parents } from "@/components/ui/markdown-ast";
 
 function isParent(node: Nodes): node is Parents {
   return "children" in node && Array.isArray(node.children);

@@ -1,4 +1,4 @@
-import type { Heading, Link, List, ListItem, Paragraph, PhrasingContent, Root } from "mdast";
+import type { Heading, Link, List, ListItem, Paragraph, PhrasingContent, Root } from "@/components/ui/markdown-ast";
 
 import { visitMdast } from "@/components/ui/mdast-visit";
 

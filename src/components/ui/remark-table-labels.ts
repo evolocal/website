@@ -1,4 +1,4 @@
-import type { Nodes, Root, Table } from "mdast";
+import type { Nodes, Root, Table } from "@/components/ui/markdown-ast";
 
 import { visitMdast } from "@/components/ui/mdast-visit";
 
