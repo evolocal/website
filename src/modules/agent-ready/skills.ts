@@ -208,6 +208,7 @@ If not installed:
    - \`zh-smoke\` (24 lightweight sanity tasks)
    - \`agent-interaction\` (128K–256K long-context agent interaction for \`dima\`, \`codex\`, \`pi\`, \`dsh\`, and external agent extensions)
    - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
+   - \`zh-vision\` (30 Chinese multimodal vision & spatial reasoning tasks)
    - \`zh-svg-pelican\` (visual reasoning SVG gallery)
 2. Prepare the serving plan and candidate config directory so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
    \`\`\`sh

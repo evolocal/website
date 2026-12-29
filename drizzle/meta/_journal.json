@@ -127,6 +127,13 @@
       "when": 1798160426591,
       "tag": "0017_community_agent_interaction",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798515000000,
+      "tag": "0018_community_vision_categories",
+      "breakpoints": true
     }
   ]
 }

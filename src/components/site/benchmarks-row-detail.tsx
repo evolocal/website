@@ -32,6 +32,11 @@ const KNOWN_CATEGORY_ORDER = [
   "os_windows",
   "os_linux",
   "os_macos",
+  "vision_ocr",
+  "vision_chart",
+  "vision_struct",
+  "vision_spatial",
+  "vision_dev_multi",
 ] as const;
 
 const KNOWN_CATEGORY_RANK = new Map<string, number>(

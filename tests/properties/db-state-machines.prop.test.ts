@@ -17,6 +17,7 @@ const USERS = [USER_A, USER_B, USER_C] as const;
 const TRACKED_CATEGORIES = [
   "os_windows", "os_linux", "os_macos",
   "instruction", "extraction", "qa", "math", "classification", "structured",
+  "vision_ocr", "vision_chart", "vision_struct", "vision_spatial", "vision_dev_multi",
 ] as const;
 
 const REFERENCE_LIVE_AGG_SQL = `
