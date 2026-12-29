@@ -33,7 +33,7 @@ import {
 } from "@/modules/community/benchmark-track-url";
 
 const SEG_BTN =
-  "cursor-pointer border-e border-rule px-3 py-1 font-mono text-xs transition-colors last:border-e-0";
+  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-3 py-0 font-mono text-xs leading-4 transition-colors last:border-e-0";
 
 export function BenchmarksTrackControls({
   track,
@@ -167,14 +167,14 @@ export function BenchmarksTrackControls({
                     : "text-ink-2 hover:bg-surface-hover hover:text-ink",
                 )}
               >
-                {t.provenanceLabels[scope]}
+                <span className="optical-trim">{t.provenanceLabels[scope]}</span>
               </button>
             ))}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 sm:flex-none">
+          <div className="relative min-w-[200px] flex-1 sm:w-[312px] sm:flex-none">
             <Search
               aria-hidden="true"
               size={14}
@@ -188,7 +188,7 @@ export function BenchmarksTrackControls({
               value={state.query}
               onChange={(event) => onChange({ query: event.target.value })}
               placeholder={t.searchPlaceholder}
-              className="h-9 border-rule-strong ps-8 pe-3"
+              className="h-9 border-rule-strong ps-8 pe-3 font-mono text-xs leading-4"
             />
           </div>
 
@@ -211,7 +211,7 @@ export function BenchmarksTrackControls({
                     : "text-ink-2 hover:bg-surface-hover hover:text-ink",
                 )}
               >
-                {t.viewModeLabels[mode]}
+                <span className="optical-trim">{t.viewModeLabels[mode]}</span>
               </button>
             ))}
           </div>
@@ -221,14 +221,14 @@ export function BenchmarksTrackControls({
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((prev) => !prev)}
             className={cn(
-              "inline-flex h-9 cursor-pointer items-center gap-2 border px-3 font-mono text-xs transition-colors",
+              "inline-flex h-9 cursor-pointer items-center gap-2 border px-3 font-mono text-xs leading-4 transition-colors",
               moreOpen || extraFilterCount > 0
                 ? "border-seal bg-surface-selected text-seal"
                 : "border-rule-strong text-ink-2 hover:border-ink hover:text-ink",
             )}
           >
-            <SlidersHorizontal size={13} strokeWidth={1.5} aria-hidden="true" />
-            <span>
+            <SlidersHorizontal size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+            <span className="optical-trim">
               {t.moreFilters}
               {extraFilterCount > 0 ? ` (${extraFilterCount})` : ""}
             </span>
@@ -238,9 +238,9 @@ export function BenchmarksTrackControls({
             <button
               type="button"
               onClick={onReset}
-              className="h-9 cursor-pointer px-2 font-mono text-xs text-seal hover:underline"
+              className="inline-flex h-9 cursor-pointer items-center px-2 font-mono text-xs leading-4 text-seal hover:underline"
             >
-              {t.resetAll}
+              <span className="optical-trim">{t.resetAll}</span>
             </button>
           )}
         </div>
@@ -248,7 +248,7 @@ export function BenchmarksTrackControls({
 
       {isAgent && (
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <div className="inline-flex items-stretch border border-rule-strong">
+          <div className="inline-flex h-8 items-stretch border border-rule-strong">
             <button
               type="button"
               aria-pressed={state.agent === "all"}
@@ -258,7 +258,7 @@ export function BenchmarksTrackControls({
                 state.agent === "all" ? "bg-surface-selected text-seal" : "text-ink-2 hover:text-ink",
               )}
             >
-              {t.allAgents}
+              <span className="optical-trim">{t.allAgents}</span>
             </button>
             {KNOWN_AGENTS.map((ag) => (
               <button
@@ -273,12 +273,12 @@ export function BenchmarksTrackControls({
                     : "text-ink-2 hover:text-ink",
                 )}
               >
-                {formatAgentName(ag.id)}
+                <span className="optical-trim">{formatAgentName(ag.id)}</span>
               </button>
             ))}
           </div>
 
-          <div className="inline-flex items-stretch border border-rule-strong">
+          <div className="inline-flex h-8 items-stretch border border-rule-strong">
             <button
               type="button"
               aria-pressed={state.contextTier === "all"}
@@ -290,7 +290,7 @@ export function BenchmarksTrackControls({
                   : "text-ink-2 hover:text-ink",
               )}
             >
-              {t.allContexts}
+              <span className="optical-trim">{t.allContexts}</span>
             </button>
             {KNOWN_CONTEXT_TIERS.map((tier) => {
               const key = String(tier);
@@ -307,7 +307,7 @@ export function BenchmarksTrackControls({
                       : "text-ink-2 hover:text-ink",
                   )}
                 >
-                  {formatContextTier(tier) ?? key}
+                  <span className="optical-trim">{formatContextTier(tier) ?? key}</span>
                 </button>
               );
             })}
@@ -321,7 +321,7 @@ export function BenchmarksTrackControls({
             aria-label={legacyT.engineFilterAria}
             value={state.engine}
             onChange={(event) => onChange({ engine: event.target.value })}
-            className="h-8 border border-rule-strong bg-paper px-2 text-xs text-ink"
+            className="h-8 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
           >
             <option value="all">{legacyT.allEngines}</option>
             {engineOptions.map((opt) => (
@@ -335,7 +335,7 @@ export function BenchmarksTrackControls({
             aria-label={legacyT.quantFilterAria}
             value={state.quant}
             onChange={(event) => onChange({ quant: event.target.value })}
-            className="h-8 border border-rule-strong bg-paper px-2 text-xs text-ink"
+            className="h-8 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
           >
             <option value="all">{legacyT.allQuants}</option>
             {quantOptions.map((opt) => (
@@ -345,7 +345,7 @@ export function BenchmarksTrackControls({
             ))}
           </select>
 
-          <div className="inline-flex items-stretch border border-rule-strong">
+          <div className="inline-flex h-8 items-stretch border border-rule-strong">
             {reasoningOptions.map(([val, lbl]) => (
               <button
                 key={val}
@@ -357,12 +357,14 @@ export function BenchmarksTrackControls({
                   state.reasoning === val ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {val === "all" ? `${legacyT.reasoningLabel}: ${lbl}` : lbl}
+                <span className="optical-trim">
+                  {val === "all" ? `${legacyT.reasoningLabel}: ${lbl}` : lbl}
+                </span>
               </button>
             ))}
           </div>
 
-          <div className="inline-flex items-stretch border border-rule-strong">
+          <div className="inline-flex h-8 items-stretch border border-rule-strong">
             {tuningOptions.map(([val, lbl]) => (
               <button
                 key={val}
@@ -374,12 +376,14 @@ export function BenchmarksTrackControls({
                   state.tuning === val ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {val === "all" ? `${legacyT.tuningLabel}: ${lbl}` : lbl}
+                <span className="optical-trim">
+                  {val === "all" ? `${legacyT.tuningLabel}: ${lbl}` : lbl}
+                </span>
               </button>
             ))}
           </div>
 
-          <div className="inline-flex items-stretch border border-rule-strong">
+          <div className="inline-flex h-8 items-stretch border border-rule-strong">
             {platformOptions.map(([val, lbl]) => (
               <button
                 key={val}
@@ -391,7 +395,9 @@ export function BenchmarksTrackControls({
                   state.platform === val ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {val === "all" ? `${legacyT.platformLabel}: ${lbl}` : lbl}
+                <span className="optical-trim">
+                  {val === "all" ? `${legacyT.platformLabel}: ${lbl}` : lbl}
+                </span>
               </button>
             ))}
           </div>

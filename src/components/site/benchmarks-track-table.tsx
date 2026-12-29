@@ -85,16 +85,19 @@ function CleanModelCell({
     sources: row.meta?.sources ?? [],
   });
   return (
-    <div className="flex min-w-0 items-start gap-2">
+    <div className="flex min-w-0 items-center gap-3">
       <ModelOrgLogo org={identity.org} size="sm" />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="truncate text-sm text-ink" title={row.artifactId}>
+        <div className="flex min-h-5 flex-wrap items-center gap-2">
+          <span className="truncate text-sm leading-5 text-ink" title={row.artifactId}>
             {title}
           </span>
           {row.meta?.quantization && (
-            <span className="border border-rule bg-surface-subtle px-1 font-mono text-[11px] leading-4 text-ink-2">
-              {row.meta.quantization}
+            <span
+              data-quant-badge="true"
+              className="inline-flex h-5 shrink-0 items-center border border-rule bg-surface-subtle px-inset-micro-tight-x font-mono text-[11px] leading-4 text-ink-2"
+            >
+              <span className="optical-trim">{row.meta.quantization}</span>
             </span>
           )}
           {showAgentBadge && row.agentId && (
@@ -105,7 +108,7 @@ function CleanModelCell({
             />
           )}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
+        <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 font-mono text-[11px] leading-4 text-ink-3">
           {identity.org && <span>{identity.org}</span>}
           <span className={row.provenance === "official" ? "text-seal" : "text-ink-2"}>
             {row.provenance === "official"
@@ -129,12 +132,11 @@ function CleanSpeedCell({ row, locale }: { row: UnifiedBenchmarkRow; locale: Loc
   if (row.speed === null) return <span className="font-mono text-xs text-ink-3">—</span>;
   return (
     <div className="text-end font-mono tabular-nums">
-      <div className="flex items-baseline justify-end gap-1">
+      <div className="flex min-h-5 items-baseline justify-end gap-1 leading-5">
         <span className="text-sm text-ink">{row.speed.toFixed(1)}</span>
         <span className="text-[11px] text-ink-3">tok/s</span>
       </div>
-      <div className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap text-[11px] text-ink-3">
-        {tuning && hasGain && <TuningGainBadge tuning={tuning} locale={locale} />}
+      <div className="mt-1 flex min-h-5 items-center justify-end gap-2 whitespace-nowrap text-[11px] leading-4 text-ink-3">
         <span>
           {hasTuningPair && tuning?.base_tps !== undefined && tuning?.tuned_tps !== undefined
             ? `${tuning.base_tps.toFixed(1)} → ${tuning.tuned_tps.toFixed(1)}`
@@ -142,6 +144,7 @@ function CleanSpeedCell({ row, locale }: { row: UnifiedBenchmarkRow; locale: Loc
               ? "output"
               : "decode"}
         </span>
+        {tuning && hasGain && <TuningGainBadge tuning={tuning} locale={locale} />}
       </div>
     </div>
   );
@@ -159,8 +162,10 @@ function CleanMemoryCell({ row, locale }: { row: UnifiedBenchmarkRow; locale: Lo
         : t.ramMem;
   return (
     <div className="text-end font-mono tabular-nums">
-      <div className="text-sm text-ink">{formatBytes(primary)}</div>
-      <div className="mt-1 text-[11px] text-ink-3">{label}</div>
+      <div className="min-h-5 text-sm leading-5 text-ink">{formatBytes(primary)}</div>
+      <div className="mt-1 flex min-h-5 items-center justify-end text-[11px] leading-4 text-ink-3">
+        {label}
+      </div>
     </div>
   );
 }
@@ -177,10 +182,10 @@ function CleanEnvCell({
   const hwText = formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale);
   return (
     <div className="min-w-0">
-      <div className="truncate text-sm text-ink" title={hwText}>
+      <div className="min-h-5 truncate text-sm leading-5 text-ink" title={hwText}>
         {hwText}
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
+      <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 font-mono text-[11px] leading-4 text-ink-3">
         <span className="text-seal">{row.engine}</span>
         {row.reasoningMode === "on" && <span>R:ON</span>}
         {otherConfigs.length > 0 && (
@@ -229,7 +234,7 @@ export function BenchmarksTrackTable({
               <th className="min-w-[220px] py-inset-row-y pe-4 text-start font-normal">{t.model}</th>
               {track === "vision" && (
                 <>
-                  <SortHeader label={t.passRate} sortKey="pass_rate" sort={sort} onSort={onSort} align="end" className="w-24 pe-3" />
+                  <SortHeader label={t.passRate} sortKey="pass_rate" sort={sort} onSort={onSort} align="end" className="w-28 pe-3" />
                   {VISION_CATEGORY_KEYS.map((key) => (
                     <SortHeader
                       key={key}
@@ -314,8 +319,8 @@ export function BenchmarksTrackTable({
 
                   {track === "vision" && (
                     <>
-                      <td className="py-3 pe-3 text-end align-middle font-mono text-sm tabular-nums text-ink">
-                        {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
+                      <td className="py-3 pe-3 text-end align-middle">
+                        <MetricBar rate={row.passRate} passed={row.passed} total={row.total} align="end" size="sm" className="ms-auto w-24" />
                       </td>
                       {VISION_CATEGORY_KEYS.map((key) => (
                         <td key={key} className="py-3 pe-3 text-end align-middle">
@@ -399,13 +404,15 @@ export function BenchmarksTrackTable({
                       aria-pressed={isCompared}
                       onClick={() => onToggleCompare(row.key)}
                       className={cn(
-                        "h-7 cursor-pointer border px-2 font-mono text-[11px] whitespace-nowrap transition-colors",
+                        "inline-flex h-7 cursor-pointer items-center justify-center border px-2 font-mono text-[11px] leading-4 whitespace-nowrap transition-colors",
                         isCompared
                           ? "border-seal bg-surface-selected text-seal"
                           : "border-rule-strong text-ink-2 hover:border-ink hover:text-ink",
                       )}
                     >
-                      {isCompared ? t.addedCompare : t.addCompare}
+                      <span className="optical-trim">
+                        {isCompared ? t.addedCompare : t.addCompare}
+                      </span>
                     </button>
                   </td>
                 </tr>
@@ -453,11 +460,13 @@ export function BenchmarksTrackTable({
                       onToggleCompare(row.key);
                     }}
                     className={cn(
-                      "border px-2 py-1 text-[11px]",
+                      "inline-flex h-7 items-center justify-center border px-2 font-mono text-[11px] leading-4",
                       isCompared ? "border-seal text-seal" : "border-rule-strong text-ink-2",
                     )}
                   >
-                    {isCompared ? t.addedCompare : t.addCompare}
+                    <span className="optical-trim">
+                      {isCompared ? t.addedCompare : t.addCompare}
+                    </span>
                   </button>
                 </div>
               </div>

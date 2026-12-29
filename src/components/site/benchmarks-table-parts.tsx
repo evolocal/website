@@ -226,14 +226,14 @@ export function SortHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-rel-atomic ${
+        className={`inline-flex cursor-pointer items-center gap-rel-atomic leading-4 ${
           compact ? "tracking-[0.06em]" : "tracking-[0.12em]"
         } transition-colors duration-150 hover:text-ink ${
           isEnd ? "justify-end" : ""
         } ${active ? "text-ink" : ""}`}
       >
         {isEnd && iconEl}
-        <span>{label}</span>
+        <span className="optical-trim">{label}</span>
         {!isEnd && iconEl}
       </button>
     </th>

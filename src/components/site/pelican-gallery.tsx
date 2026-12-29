@@ -101,7 +101,7 @@ function GalleryCard({
         {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
         {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
       </p>
-      <p className="flex items-baseline justify-between gap-rel-tight self-end px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] text-ink-3">
+      <p className="flex items-center justify-between gap-rel-tight self-end px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] leading-4 text-ink-3">
         {row.submitter_login ? (
           <Link
             href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
@@ -116,8 +116,8 @@ function GalleryCard({
           className="inline-flex shrink-0 items-center gap-rel-atomic tabular-nums"
           title={t.verifiedDate(verifiedDate)}
         >
-          <Check aria-hidden="true" size={12} strokeWidth={1.5} className="text-seal" />
-          <time dateTime={verifiedDate}>{verifiedDate}</time>
+          <Check aria-hidden="true" size={12} strokeWidth={1.5} className="shrink-0 text-seal" />
+          <time className="optical-trim" dateTime={verifiedDate}>{verifiedDate}</time>
         </span>
       </p>
     </li>

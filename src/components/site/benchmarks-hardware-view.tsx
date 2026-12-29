@@ -146,13 +146,15 @@ export function BenchmarksHardwareView({
               aria-pressed={vendor === "all"}
               onClick={() => setVendor("all")}
               className={cn(
-                "cursor-pointer border px-3 py-1 transition-colors",
+                "inline-flex h-8 cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
                 vendor === "all"
                   ? "border-seal bg-surface-selected text-seal"
                   : "border-rule-strong bg-paper text-ink-2 hover:border-ink hover:text-ink",
               )}
             >
-              {t.vendorAll} ({allProfiles.length})
+              <span className="optical-trim">
+                {t.vendorAll} ({allProfiles.length})
+              </span>
             </button>
             {HARDWARE_VENDORS.map((v) => {
               const count = allProfiles.filter((p) => p.classified.vendor === v).length;
@@ -164,13 +166,15 @@ export function BenchmarksHardwareView({
                   aria-pressed={vendor === v}
                   onClick={() => setVendor(v)}
                   className={cn(
-                    "cursor-pointer border px-3 py-1 transition-colors",
+                    "inline-flex h-8 cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
                     vendor === v
                       ? "border-seal bg-surface-selected text-seal"
                       : "border-rule-strong bg-paper text-ink-2 hover:border-ink hover:text-ink",
                   )}
                 >
-                  {t.vendors[v]} ({count})
+                  <span className="optical-trim">
+                    {t.vendors[v]} ({count})
+                  </span>
                 </button>
               );
             })}
@@ -186,14 +190,16 @@ export function BenchmarksHardwareView({
                   aria-pressed={active}
                   onClick={() => selectHardware(profile.key)}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-2 border px-3 font-mono text-xs transition-colors",
+                    "inline-flex h-8 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
                     active
                       ? "border-seal bg-surface-selected text-seal"
                       : "border-rule bg-paper text-ink hover:border-ink",
                   )}
                 >
-                  <span>{formatHardwareDisplay(profile.key, profile.label, locale)}</span>
-                  <span className="text-ink-3">{profile.totalRows}</span>
+                  <span className="optical-trim">
+                    {formatHardwareDisplay(profile.key, profile.label, locale)}
+                  </span>
+                  <span className="optical-trim tabular-nums text-ink-3">{profile.totalRows}</span>
                 </button>
               );
             })}
@@ -205,14 +211,16 @@ export function BenchmarksHardwareView({
         ) : (
           <div className="space-y-5">
             <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule lg:grid-cols-4">
-              <div className="bg-paper px-4 py-3">
-                <dt className="font-mono text-[11px] tracking-[0.1em] text-ink-3">
+              <div className="min-w-0 bg-paper px-4 py-3">
+                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
                   {t.deviceSpecLabel}
                 </dt>
-                <dd className="mt-1 truncate text-lg text-ink">
-                  {formatHardwareDisplay(activeProfile.key, activeProfile.label, locale)}
+                <dd className="mt-1 flex min-h-8 items-center truncate text-lg leading-8 text-ink">
+                  <span className="truncate">
+                    {formatHardwareDisplay(activeProfile.key, activeProfile.label, locale)}
+                  </span>
                 </dd>
-                <p className="mt-1 font-mono text-xs text-ink-3">
+                <p className="mt-1 truncate font-mono text-xs text-ink-3">
                   {t.vendors[activeProfile.classified.vendor]} ·{" "}
                   {activeProfile.classified.budgetGb !== null
                     ? `${activeProfile.classified.budgetGb} GB`
@@ -220,11 +228,11 @@ export function BenchmarksHardwareView({
                   · {hub.overview.modelsCount(activeProfile.modelCount)}
                 </p>
               </div>
-              <div className="bg-paper px-4 py-3">
-                <dt className="font-mono text-[11px] tracking-[0.1em] text-ink-3">
+              <div className="min-w-0 bg-paper px-4 py-3">
+                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
                   {t.topQualityLabel}
                 </dt>
-                <dd className="mt-1 font-mono text-2xl tabular-nums text-seal">
+                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-seal">
                   {activeProfile.bestQuality?.passRate !== null &&
                   activeProfile.bestQuality?.passRate !== undefined
                     ? `${(activeProfile.bestQuality.passRate * 100).toFixed(1)}%`
@@ -236,15 +244,20 @@ export function BenchmarksHardwareView({
                     : "—"}
                 </p>
               </div>
-              <div className="bg-paper px-4 py-3">
-                <dt className="font-mono text-[11px] tracking-[0.1em] text-ink-3">
+              <div className="min-w-0 bg-paper px-4 py-3">
+                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
                   {t.topSpeedLabel}
                 </dt>
-                <dd className="mt-1 font-mono text-2xl tabular-nums text-ink">
+                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-ink">
                   {activeProfile.bestSpeed?.speed !== null &&
-                  activeProfile.bestSpeed?.speed !== undefined
-                    ? `${activeProfile.bestSpeed.speed.toFixed(1)} tok/s`
-                    : "—"}
+                  activeProfile.bestSpeed?.speed !== undefined ? (
+                    <>
+                      {activeProfile.bestSpeed.speed.toFixed(1)}
+                      <span className="ms-1 text-xs text-ink-3">tok/s</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </dd>
                 <p className="mt-1 truncate text-xs text-ink-2">
                   {activeProfile.bestSpeed
@@ -252,11 +265,11 @@ export function BenchmarksHardwareView({
                     : "—"}
                 </p>
               </div>
-              <div className="bg-paper px-4 py-3">
-                <dt className="font-mono text-[11px] tracking-[0.1em] text-ink-3">
+              <div className="min-w-0 bg-paper px-4 py-3">
+                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
                   {t.topTuningLabel}
                 </dt>
-                <dd className="mt-1 font-mono text-2xl tabular-nums text-ink">
+                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-ink">
                   {activeProfile.bestTuning?.launchConfig?.tuning?.gain_pct !== undefined
                     ? `+${activeProfile.bestTuning.launchConfig.tuning.gain_pct.toFixed(1)}%`
                     : "—"}
@@ -317,13 +330,15 @@ export function BenchmarksHardwareView({
                 aria-pressed={trackFilter === "all"}
                 onClick={() => setTrackFilter("all")}
                 className={cn(
-                  "cursor-pointer border px-3 py-1",
+                  "inline-flex h-7 cursor-pointer items-center border px-3 py-0 leading-4",
                   trackFilter === "all"
                     ? "border-seal bg-surface-selected text-seal"
                     : "border-rule-strong text-ink-2 hover:border-ink",
                 )}
               >
-                {t.trackFilterAll} ({activeProfile.rows.length})
+                <span className="optical-trim">
+                  {t.trackFilterAll} ({activeProfile.rows.length})
+                </span>
               </button>
               {SCORED_TRACK_SLUGS.map((slug) => {
                 const count = activeProfile.rows.filter((r) => r.track === slug).length;
@@ -335,13 +350,15 @@ export function BenchmarksHardwareView({
                     aria-pressed={trackFilter === slug}
                     onClick={() => setTrackFilter(slug)}
                     className={cn(
-                      "cursor-pointer border px-3 py-1",
+                      "inline-flex h-7 cursor-pointer items-center border px-3 py-0 leading-4",
                       trackFilter === slug
                         ? "border-seal bg-surface-selected text-seal"
                         : "border-rule-strong text-ink-2 hover:border-ink",
                     )}
                   >
-                    {hub.scoredTrackNames[slug]} ({count})
+                    <span className="optical-trim">
+                      {hub.scoredTrackNames[slug]} ({count})
+                    </span>
                   </button>
                 );
               })}
@@ -379,46 +396,48 @@ export function BenchmarksHardwareView({
                       >
                         <td
                           className={cn(
-                            "py-3 ps-1 pe-2 text-end font-mono text-xs tabular-nums",
+                            "py-3 ps-1 pe-2 text-end align-middle font-mono text-xs tabular-nums",
                             idx < 3 ? "text-seal" : "text-ink-3",
                           )}
                         >
                           {String(idx + 1).padStart(2, "0")}
                         </td>
-                        <td className="py-3 pe-4">
-                          <div className="text-sm text-ink">{modelLabel(row)}</div>
-                          <div className="font-mono text-[11px] text-ink-3">
+                        <td className="py-3 pe-4 align-middle">
+                          <div className="text-sm leading-5 text-ink">{modelLabel(row)}</div>
+                          <div className="font-mono text-[11px] leading-4 text-ink-3">
                             {row.meta?.quantization || row.artifactId}
                           </div>
                         </td>
-                        <td className="py-3 pe-4 font-mono text-xs text-ink-2">
+                        <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
                           {hub.scoredTrackNames[row.track]}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-sm tabular-nums text-ink">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
                           {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-sm tabular-nums text-ink">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
                           {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-xs tabular-nums text-ink-2">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-xs tabular-nums text-ink-2">
                           {mem !== null ? formatBytes(mem) : "—"}
                         </td>
-                        <td className="py-3 pe-4 font-mono text-xs text-seal">{row.engine}</td>
+                        <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">{row.engine}</td>
                         <td
-                          className="py-3 pe-1 text-end"
+                          className="py-3 pe-1 text-end align-middle"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <button
                             type="button"
                             onClick={() => compare.toggle(row.key)}
                             className={cn(
-                              "h-7 cursor-pointer border px-2 font-mono text-[11px]",
+                              "inline-flex h-7 cursor-pointer items-center justify-center border px-2 font-mono text-[11px] leading-4 whitespace-nowrap",
                               isCompared
                                 ? "border-seal bg-surface-selected text-seal"
                                 : "border-rule-strong text-ink-2 hover:border-ink",
                             )}
                           >
-                            {isCompared ? hub.table.addedCompare : hub.table.addCompare}
+                            <span className="optical-trim">
+                              {isCompared ? hub.table.addedCompare : hub.table.addCompare}
+                            </span>
                           </button>
                         </td>
                       </tr>

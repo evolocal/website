@@ -94,12 +94,12 @@ export function TuningGainBadge({
       data-tuning-gain={tuning.answer_class ?? "default"}
       title={tooltip}
       className={cn(
-        "inline-flex items-center border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none tabular-nums whitespace-nowrap",
+        "inline-flex h-5 min-w-[56px] shrink-0 items-center justify-center border px-inset-micro-tight-x py-0 font-mono text-[11px] leading-4 tabular-nums whitespace-nowrap",
         tuningGainToneClass(tuning.answer_class),
         className,
       )}
     >
-      {gain}
+      <span className="optical-trim">{gain}</span>
     </span>
   );
 }
@@ -127,7 +127,7 @@ export function TuningBadge({
       data-tuning-class={tuning.answer_class ?? "default"}
       title={tooltip}
       className={cn(
-        "inline-flex items-center gap-rel-atomic border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center gap-rel-atomic border px-inset-micro-x py-0 font-mono text-[11px] leading-4 whitespace-nowrap",
         tuningToneClass(tuning.answer_class),
         className,
       )}
@@ -136,7 +136,7 @@ export function TuningBadge({
         aria-hidden="true"
         className={cn("h-[7px] w-[7px] shrink-0 rounded-full", tuningDotClass(tuning.answer_class))}
       />
-      <span>{label}</span>
+      <span className="optical-trim">{label}</span>
     </span>
   );
 }
@@ -164,7 +164,7 @@ export function TuningSummaryChip({
       data-tuning-class={tuning.answer_class ?? "default"}
       title={tooltip}
       className={cn(
-        "inline-flex items-center gap-rel-atomic border px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none whitespace-nowrap",
+        "inline-flex h-5 shrink-0 items-center gap-rel-atomic border px-inset-micro-x py-0 font-mono text-[11px] leading-4 whitespace-nowrap",
         tuningToneClass(tuning.answer_class),
         className,
       )}
@@ -173,7 +173,7 @@ export function TuningSummaryChip({
         aria-hidden="true"
         className={cn("h-[7px] w-[7px] shrink-0 rounded-full", tuningDotClass(tuning.answer_class))}
       />
-      <span>{label}</span>
+      <span className="optical-trim">{label}</span>
     </span>
   );
 }

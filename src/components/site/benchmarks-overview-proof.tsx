@@ -54,8 +54,8 @@ export function BenchmarksOverviewProof({
                     </h3>
                   </div>
                   {showdownRatio && (
-                    <span className="shrink-0 border border-seal bg-surface-selected px-2 py-1 font-mono text-xs tabular-nums text-seal">
-                      {t.overview.showdownRatio(showdownRatio)}
+                    <span className="inline-flex h-6 shrink-0 items-center border border-seal bg-surface-selected px-2 py-0 font-mono text-xs leading-4 tabular-nums text-seal">
+                      <span className="optical-trim">{t.overview.showdownRatio(showdownRatio)}</span>
                     </span>
                   )}
                 </div>
@@ -193,15 +193,18 @@ export function BenchmarksOverviewProof({
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link
               href={asRoute(localizePath("/benchmarks/pelican", locale))}
-              className="inline-flex h-9 items-center gap-2 bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
+              className="inline-flex h-9 items-center gap-2 bg-ink px-4 font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
             >
-              <span>{t.overview.enterPelican}</span>
-              <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+              <span className="optical-trim">{t.overview.enterPelican}</span>
+              <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
             </Link>
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
               {t.overview.pelicanTags.map((tag) => (
-                <span key={tag} className="border border-rule px-2 py-1">
-                  {tag}
+                <span
+                  key={tag}
+                  className="inline-flex h-7 items-center border border-rule px-2 py-0 leading-4"
+                >
+                  <span className="optical-trim">{tag}</span>
                 </span>
               ))}
             </div>
@@ -236,8 +239,8 @@ export function BenchmarksOverviewProof({
               >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-ink-3 tabular-nums">{row.date.slice(0, 10)}</span>
-                  <span className="border border-rule bg-surface-subtle px-2 py-0 text-[11px] text-ink-2">
-                    {row.suite}
+                  <span className="inline-flex h-5 items-center border border-rule bg-surface-subtle px-2 py-0 text-[11px] leading-4 text-ink-2">
+                    <span className="optical-trim">{row.suite}</span>
                   </span>
                   <span className="truncate font-sans text-sm text-ink">{modelLabel(row)}</span>
                   <span className="truncate text-ink-3">

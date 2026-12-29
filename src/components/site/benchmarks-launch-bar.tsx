@@ -24,20 +24,20 @@ import { useInferYardLaunch } from "@/modules/community/use-inferyard-launch";
 function ParamChip({ text, changed = false }: { text: string; changed?: boolean }) {
   if (!changed) {
     return (
-      <span className="border border-rule bg-surface-subtle px-2 py-1 font-mono text-[11px] leading-none text-ink-2">
-        {text}
+      <span className="inline-flex h-6 items-center border border-rule bg-surface-subtle px-2 py-0 font-mono text-[11px] leading-4 text-ink-2">
+        <span className="optical-trim">{text}</span>
       </span>
     );
   }
   return (
     <span
       data-tuning-changed="true"
-      className="inline-flex items-center gap-rel-atomic border border-seal bg-seal-tint px-2 py-1 font-mono text-[11px] leading-none text-ink"
+      className="inline-flex h-6 items-center gap-rel-atomic border border-seal bg-seal-tint px-2 py-0 font-mono text-[11px] leading-4 text-ink"
     >
-      <span aria-hidden="true" className="font-semibold text-seal">
+      <span aria-hidden="true" className="optical-trim font-semibold text-seal">
         Δ
       </span>
-      <span>{text}</span>
+      <span className="optical-trim">{text}</span>
     </span>
   );
 }
@@ -271,14 +271,14 @@ export function BenchmarkLaunchBar({
     kind === "aggregates" && cfg ? t.recommendedLaunchHeading : t.launchConfigHeading;
 
   const launchRecipe = (
-    <div className="min-w-0 space-y-rel-tight">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="min-w-0 space-y-rel-group">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="token-label text-ink-3">{heading}</p>
           {hasHighlightedDiff && (
             <span
               data-tuning-diff-legend="true"
-              className="font-mono text-[11px] leading-none text-seal"
+              className="optical-trim font-mono text-[11px] leading-4 text-seal"
             >
               {t.tuningDiffLegend}
             </span>
@@ -292,14 +292,14 @@ export function BenchmarkLaunchBar({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule bg-surface px-3 font-mono text-xs text-ink transition-colors hover:border-ink"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule bg-surface px-3 font-mono text-xs leading-4 text-ink transition-colors hover:border-ink"
             >
               {copied ? (
-                <Check className="size-3.5" aria-hidden />
+                <Check className="size-3.5 shrink-0" aria-hidden />
               ) : (
-                <Copy className="size-3.5" aria-hidden />
+                <Copy className="size-3.5 shrink-0" aria-hidden />
               )}
-              <span>{copied ? t.copiedCommand : t.copyCommand}</span>
+              <span className="optical-trim">{copied ? t.copiedCommand : t.copyCommand}</span>
             </button>
           )}
           {blockedAdvisory ? (
@@ -308,10 +308,10 @@ export function BenchmarkLaunchBar({
               disabled
               aria-disabled="true"
               title={securityText.launchDisabledLabel}
-              className="inline-flex h-8 cursor-not-allowed items-center gap-2 border border-red bg-red-tint px-3 font-mono text-xs text-red opacity-75"
+              className="inline-flex h-8 cursor-not-allowed items-center gap-2 border border-red bg-red-tint px-3 font-mono text-xs leading-4 text-red opacity-75"
             >
-              <ShieldAlert className="size-3.5" aria-hidden />
-              <span>{t.launchInInferYard}</span>
+              <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
+              <span className="optical-trim">{t.launchInInferYard}</span>
             </button>
           ) : (
             deepLink && (
@@ -321,11 +321,11 @@ export function BenchmarkLaunchBar({
                   event.preventDefault();
                   triggerLaunch(deepLink);
                 }}
-                className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+                className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
                 title={t.launchInInferYardHint}
               >
-                <Play className="size-3.5" aria-hidden />
-                <span>{t.launchInInferYard}</span>
+                <Play className="size-3.5 shrink-0" aria-hidden />
+                <span className="optical-trim">{t.launchInInferYard}</span>
               </a>
             )
           )}
@@ -388,9 +388,9 @@ export function BenchmarkLaunchBar({
                   onClick={() => setArgsExpanded(true)}
                   title={argChips.hiddenSummary}
                   aria-expanded={false}
-                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-2 transition-colors hover:border-ink hover:text-ink"
+                  className="inline-flex h-6 cursor-pointer items-center border border-rule bg-surface px-2 py-0 font-mono text-[11px] leading-4 text-ink-2 transition-colors hover:border-ink hover:text-ink"
                 >
-                  +{argChips.hiddenCount}
+                  <span className="optical-trim">+{argChips.hiddenCount}</span>
                 </button>
               )}
               {argsExpanded && collapsedArgChips.hiddenCount > 0 && (
@@ -398,9 +398,9 @@ export function BenchmarkLaunchBar({
                   type="button"
                   onClick={() => setArgsExpanded(false)}
                   aria-expanded={true}
-                  className="cursor-pointer border border-rule bg-surface px-2 py-1 font-mono text-[11px] leading-none text-ink-3 transition-colors hover:border-ink hover:text-ink"
+                  className="inline-flex h-6 cursor-pointer items-center border border-rule bg-surface px-2 py-0 font-mono text-[11px] leading-4 text-ink-3 transition-colors hover:border-ink hover:text-ink"
                 >
-                  −{collapsedArgChips.hiddenCount}
+                  <span className="optical-trim">−{collapsedArgChips.hiddenCount}</span>
                 </button>
               )}
             </div>
@@ -428,7 +428,7 @@ export function BenchmarkLaunchBar({
 
       {!blockedAdvisory && cmdText && (
         <div className="space-y-1">
-          <pre className="overflow-x-auto border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
+          <pre className="whitespace-pre-wrap break-words border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
             <code>{cmdText}</code>
           </pre>
           {cmdText.includes("<model>") && (

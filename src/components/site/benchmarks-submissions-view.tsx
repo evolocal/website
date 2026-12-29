@@ -148,17 +148,17 @@ export function BenchmarksSubmissionsView({
               ))}
             </select>
 
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 border border-rule-strong px-3 font-mono text-xs text-ink-2">
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 border border-rule-strong px-3 font-mono text-xs leading-4 text-ink-2">
               <input
                 type="checkbox"
                 checked={includeSmoke}
                 onChange={(event) => setIncludeSmoke(event.target.checked)}
               />
-              <span>{t.includeSmokeLabel}</span>
+              <span className="optical-trim">{t.includeSmokeLabel}</span>
             </label>
           </div>
 
-          <div className="relative min-w-[220px] flex-1 sm:flex-none">
+          <div className="relative min-w-[220px] flex-1 sm:w-[312px] sm:flex-none">
             <Search
               aria-hidden="true"
               size={14}
@@ -171,7 +171,7 @@ export function BenchmarksSubmissionsView({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={hub.controls.searchPlaceholder}
-              className="h-9 border-rule-strong ps-8 pe-3"
+              className="h-9 border-rule-strong ps-8 pe-3 font-mono text-xs leading-4"
             />
           </div>
         </div>
@@ -210,15 +210,15 @@ export function BenchmarksSubmissionsView({
                       key={row.key}
                       className="border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
                     >
-                      <td className="py-3 ps-1 pe-3 font-mono text-xs whitespace-nowrap tabular-nums text-ink-3">
+                      <td className="py-3 ps-1 pe-3 align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink-3">
                         {row.date.slice(0, 10)}
                       </td>
-                      <td className="py-3 pe-3 font-mono text-xs">
-                        <span className="border border-rule bg-surface-subtle px-2 py-0 text-ink-2">
-                          {row.suite}
+                      <td className="py-3 pe-3 align-middle font-mono text-xs">
+                        <span className="inline-flex h-5 items-center border border-rule bg-surface-subtle px-2 py-0 leading-4 text-ink-2">
+                          <span className="optical-trim">{row.suite}</span>
                         </span>
                       </td>
-                      <td className="py-3 pe-4">
+                      <td className="py-3 pe-4 align-middle">
                         <Link
                           href={asRoute(
                             `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`,
@@ -233,16 +233,16 @@ export function BenchmarksSubmissionsView({
                           </span>
                         )}
                       </td>
-                      <td className="py-3 pe-4 font-mono text-xs text-ink-2">
+                      <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
                         {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
                         <span className="text-seal">{row.engine}</span>
                       </td>
-                      <td className="py-3 pe-4 text-end font-mono text-xs whitespace-nowrap tabular-nums text-ink">
+                      <td className="py-3 pe-4 text-end align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink">
                         <span>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</span>
                         <span className="mx-1 text-ink-3">·</span>
                         <span>{row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}</span>
                       </td>
-                      <td className="py-3 pe-1 text-end font-mono text-xs">
+                      <td className="py-3 pe-1 text-end align-middle font-mono text-xs">
                         {row.submitter ? (
                           <Link
                             href={asRoute(

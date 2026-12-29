@@ -57,15 +57,15 @@ export function FrontierCrosshair({
       <div className="frontier-crosshair-h" style={{ top: `${topPct}%` }} />
       <span
         style={{ left: `${leftPct}%` }}
-        className="frontier-axis-pill bottom-0 -translate-x-1/2 whitespace-nowrap bg-seal px-1 py-0 font-mono text-[10px] leading-4 tabular-nums text-paper"
+        className="frontier-axis-pill bottom-0 inline-flex h-4 -translate-x-1/2 items-center whitespace-nowrap bg-seal px-1 py-0 font-mono text-[10px] leading-4 tabular-nums text-paper"
       >
-        {speedTps.toFixed(0)} tok/s
+        <span className="optical-trim">{speedTps.toFixed(0)} tok/s</span>
       </span>
       <span
         style={{ top: `${topPct}%` }}
-        className="frontier-axis-pill end-full me-1 -translate-y-1/2 whitespace-nowrap bg-seal px-1 py-0 font-mono text-[10px] leading-4 tabular-nums text-paper"
+        className="frontier-axis-pill end-full me-1 inline-flex h-4 -translate-y-1/2 items-center whitespace-nowrap bg-seal px-1 py-0 font-mono text-[10px] leading-4 tabular-nums text-paper"
       >
-        {passPct.toFixed(1)}%
+        <span className="optical-trim">{passPct.toFixed(1)}%</span>
       </span>
     </div>
   );
@@ -140,11 +140,11 @@ function FrontierHoverCard({
         alignRight ? "end-0 border-e-2 border-e-seal" : "start-0 border-s-2 border-s-seal",
       )}
     >
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="truncate text-xs text-ink">{item.label}</span>
         {item.row.meta?.quantization && (
-          <span className="shrink-0 border border-rule bg-surface-subtle px-1 text-[10px] leading-4 text-ink-2">
-            {item.row.meta.quantization}
+          <span className="inline-flex h-4 shrink-0 items-center border border-rule bg-surface-subtle px-1 text-[10px] leading-4 text-ink-2">
+            <span className="optical-trim">{item.row.meta.quantization}</span>
           </span>
         )}
       </div>

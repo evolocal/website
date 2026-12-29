@@ -2,9 +2,10 @@
 
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
 
+import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
@@ -44,15 +45,6 @@ export function BenchmarksDossierDrawer({
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.dossier;
 
-  useEffect(() => {
-    if (!row) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [row, onClose]);
-
   if (!row) return null;
 
   const title = modelLabel(row);
@@ -61,28 +53,23 @@ export function BenchmarksDossierDrawer({
   const hardwareHref = `${localizePath("/benchmarks/hardware", locale)}?hw=${encodeURIComponent(row.hardwareKey)}`;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-run-dossier-drawer="true"
-      className="fixed inset-0 z-[400] flex justify-end bg-scrim"
-      onClick={onClose}
+    <BenchmarksModalPlate
+      open
+      ariaLabel={title}
+      dataAttr="dossier"
+      panelClassName="max-w-[min(94vw,68rem)]"
+      onClose={onClose}
     >
-      <div
-        className="flex h-full w-full max-w-2xl flex-col border-s border-ink bg-paper"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-rule-strong px-inset-surface py-inset-nested">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-rule-strong px-inset-surface py-inset-nested">
           <div className="min-w-0">
             <p className="token-label text-seal">
               {row.provenance === "official" ? t.kickerOfficial : t.kickerCommunity}
             </p>
-            <h2 className="mt-1 truncate text-xl font-normal tracking-[-0.02em] text-ink">
-              {title}
+            <h2 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-normal tracking-[-0.02em] text-ink">
+              <span className="truncate">{title}</span>
               {row.meta?.quantization && (
-                <span className="ms-2 border border-rule bg-surface-subtle px-2 py-0 font-mono text-xs text-ink-2">
-                  {row.meta.quantization}
+                <span className="inline-flex h-5 shrink-0 items-center border border-rule bg-surface-subtle px-inset-micro-x py-0 font-mono text-xs leading-4 text-ink-2">
+                  <span className="optical-trim">{row.meta.quantization}</span>
                 </span>
               )}
             </h2>
@@ -96,27 +83,35 @@ export function BenchmarksDossierDrawer({
               type="button"
               onClick={() => onToggleCompare(row.key)}
               className={cn(
-                "h-8 cursor-pointer border px-3 font-mono text-xs transition-colors",
+                "inline-flex h-8 cursor-pointer items-center justify-center border px-3 font-mono text-xs leading-4 transition-colors",
                 isCompared
                   ? "border-seal bg-surface-selected text-seal"
                   : "border-rule-strong text-ink hover:border-ink",
               )}
             >
-              {isCompared ? t.comparedButton : t.compareButton}
+              <span className="optical-trim">
+                {isCompared ? t.comparedButton : t.compareButton}
+              </span>
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label={hub.shell.closeDrawer}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs text-ink-2 hover:border-ink hover:text-ink"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs leading-4 text-ink-2 hover:border-ink hover:text-ink"
             >
-              <X size={14} strokeWidth={1.5} aria-hidden="true" />
-              <span>{hub.shell.closeDrawer}</span>
+              <X size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+              <span className="optical-trim">{hub.shell.closeDrawer}</span>
             </button>
           </div>
         </div>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-inset-surface py-inset-surface">
+        <ScrollArea
+          axis="y"
+          overscrollContain
+          fill
+          className="min-h-0 flex-1"
+          viewportClassName="space-y-6 px-inset-surface py-inset-surface"
+        >
           {row.companionCommunity && (
             <div className="border border-rule-strong bg-surface-subtle px-4 py-3">
               <p className="token-label text-ink-3">{t.companionHeading}</p>
@@ -146,13 +141,13 @@ export function BenchmarksDossierDrawer({
           {otherConfigs.length > 0 && (
             <div className="border-t border-rule pt-4">
               <p className="token-label text-ink-3">{t.otherConfigsHeading}</p>
-              <ul className="mt-2 divide-y divide-rule border-y border-rule">
+              <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {otherConfigs.map((alt) => (
                   <li key={alt.key}>
                     <button
                       type="button"
                       onClick={() => onSelectOther?.(alt)}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 text-start font-mono text-xs transition-colors hover:bg-surface-hover"
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 border border-rule px-3 py-2 text-start font-mono text-xs transition-colors hover:border-ink hover:bg-surface-hover"
                     >
                       <span className="truncate text-ink">
                         {formatHardwareDisplay(alt.hardwareKey, alt.hardwareLabel, locale)} ·{" "}
@@ -168,26 +163,25 @@ export function BenchmarksDossierDrawer({
               </ul>
             </div>
           )}
+        </ScrollArea>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4 font-mono text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-rule-strong bg-surface-subtle px-inset-surface py-3 font-mono text-xs">
+          <Link
+            href={asRoute(modelHref)}
+            className="inline-flex items-center gap-1 leading-4 text-seal no-underline hover:underline"
+          >
+            <span className="optical-trim">{t.openModelProfile}</span>
+            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+          </Link>
+          {!row.hardwareProfile.unknown && (
             <Link
-              href={asRoute(modelHref)}
-              className="inline-flex items-center gap-1 text-seal no-underline hover:underline"
+              href={asRoute(hardwareHref)}
+              className="inline-flex items-center gap-1 leading-4 text-ink-2 no-underline hover:text-seal hover:underline"
             >
-              <span>{t.openModelProfile}</span>
-              <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+              <span className="optical-trim">{t.openHardwarePage}</span>
             </Link>
-            {!row.hardwareProfile.unknown && (
-              <Link
-                href={asRoute(hardwareHref)}
-                className="inline-flex items-center gap-1 text-ink-2 no-underline hover:text-seal hover:underline"
-              >
-                <span>{t.openHardwarePage}</span>
-              </Link>
-            )}
-          </div>
+          )}
         </div>
-      </div>
-    </div>
+    </BenchmarksModalPlate>
   );
 }

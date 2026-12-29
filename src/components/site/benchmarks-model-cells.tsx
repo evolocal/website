@@ -274,14 +274,14 @@ export function ModelIdentity({
       <ModelOrgLogo org={identity.org} size={compact ? "sm" : "md"} />
       <div className="min-w-0 flex-1">
         <div
-          className={`flex flex-wrap items-baseline ${compact ? "gap-rel-atomic" : "gap-rel-tight"}`}
+          className={`flex flex-wrap items-center ${compact ? "gap-rel-atomic" : "gap-rel-tight"}`}
         >
           <span className={titleClass} title={artifactId}>
             {displayTitle}
           </span>
           {quantization ? (
-            <span className="bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink-2">
-              {quantization}
+            <span className="inline-flex h-5 shrink-0 items-center bg-surface-subtle px-inset-micro-x py-0 font-mono text-[11px] leading-4 text-ink-2">
+              <span className="optical-trim">{quantization}</span>
             </span>
           ) : null}
         </div>

@@ -145,7 +145,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
       official: "仅展示官方实验室基线实测",
       community: "仅展示社区同硬件聚合中位数",
     },
-    interactionHint: "点击行打开右侧「实测档案」 · 勾选最多 4 项并排对比",
+    interactionHint: "点击行打开「实测档案」 · 勾选最多 4 项并排对比",
     resetAll: "重置",
   },
   kpi: {
@@ -291,7 +291,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     metaDescription: "查看单个本地大模型在中文综合、视觉多模态、系统运维与 Agent 交互全赛道及各硬件引擎上的实测表现。",
     headingFallback: "模型跨赛道档案",
     missingTitle: "选择一款模型查看其跨赛道完整成绩单",
-    missingHint: "可在任意榜单行右侧「实测档案」中点击进入，或直接从下方热门实测模型中选择。",
+    missingHint: "可在任意榜单行的「实测档案」中点击进入，或直接从下方热门实测模型中选择。",
     tracksCovered: (count) => `已测 ${count} 个赛道`,
     devicesCovered: (count) => `覆盖 ${count} 种硬件`,
     runsCovered: (count) => `共 ${count} 条配置`,

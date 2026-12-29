@@ -45,7 +45,7 @@ export function BenchmarksCompareTray({
             return (
               <span
                 key={key}
-                className="inline-flex max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink"
+                className="inline-flex h-8 max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-0 font-mono text-xs leading-4 text-ink"
               >
                 <span className="truncate">{label}</span>
                 <button
@@ -65,16 +65,16 @@ export function BenchmarksCompareTray({
           <button
             type="button"
             onClick={clear}
-            className="h-8 cursor-pointer px-inset-micro-x font-mono text-xs text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex h-8 cursor-pointer items-center px-inset-micro-x font-mono text-xs leading-4 text-ink-2 transition-colors hover:text-ink"
           >
-            {t.trayClear}
+            <span className="optical-trim">{t.trayClear}</span>
           </button>
           <Link
             href={asRoute(compareHref)}
-            className="inline-flex h-8 items-center gap-rel-atomic bg-ink px-inset-control-compact-x font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+            className="inline-flex h-8 items-center gap-rel-atomic bg-ink px-inset-control-compact-x font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
           >
-            <span>{t.trayOpen}</span>
-            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+            <span className="optical-trim">{t.trayOpen}</span>
+            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
           </Link>
         </div>
       </div>
