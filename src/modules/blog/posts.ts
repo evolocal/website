@@ -49,3 +49,14 @@ export async function searchBlogPosts(
   const posts = await loadCachedBlogPosts(locale);
   return matchBlogPosts(posts.map(toBlogSummary), query, limit);
 }
+
+export async function searchBlogPostsWithTotal(
+  query: string,
+  limit = 8,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<{ posts: BlogPostSummary[]; total: number }> {
+  const posts = await loadCachedBlogPosts(locale);
+  const summaries = posts.map(toBlogSummary);
+  const allMatches = matchBlogPosts(summaries, query, summaries.length || 1);
+  return { posts: allMatches.slice(0, limit), total: allMatches.length };
+}

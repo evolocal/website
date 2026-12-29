@@ -10,9 +10,21 @@ interface PublicBenchmarksRuntimeFilters {
   engine: string | null;
 }
 
+interface PublicBenchmarksSnapshotFilters {
+  before: string | null;
+  q: string | null;
+}
+
+interface PublicBenchmarksPageFilters {
+  page: number | null;
+  pageSize: number | null;
+}
+
 export interface PublicBenchmarksQuery
   extends PublicBenchmarksEntityFilters,
-    PublicBenchmarksRuntimeFilters {
+    PublicBenchmarksRuntimeFilters,
+    PublicBenchmarksSnapshotFilters,
+    PublicBenchmarksPageFilters {
   scope: PublicBenchmarksScope;
   excludeSmoke: boolean;
   rowCapOverride: number | null;
@@ -23,9 +35,20 @@ const SAFE_SUITE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SAFE_HARDWARE_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 const SAFE_ARTIFACT_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
 const SAFE_ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const SAFE_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const MAX_QUERY_OFFSET = 100_000;
+const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_NUMBER = 10_000;
 const SVG_SUITE = "zh-svg-pelican";
 const SMOKE_SUITE = "zh-smoke";
+
+function escapeIlike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+function quotePostgrestFilter(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
 
 export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): PublicBenchmarksQuery {
   let params: URLSearchParams;
@@ -37,6 +60,10 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
       hardwareClass: null,
       artifactId: null,
       engine: null,
+      before: null,
+      q: null,
+      page: null,
+      pageSize: null,
       scope: "all",
       excludeSmoke: false,
       rowCapOverride: null,
@@ -57,11 +84,38 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
   const rawEngine = params.get("engine")?.trim().toLowerCase() ?? "";
   const engine = rawEngine && SAFE_ENGINE_RE.test(rawEngine) ? rawEngine : null;
 
+  const rawBefore = params.get("before")?.trim() ?? "";
+  const before =
+    rawBefore && SAFE_ISO_RE.test(rawBefore) && !Number.isNaN(Date.parse(rawBefore))
+      ? rawBefore
+      : null;
+
+  const rawQ = params.get("q")?.trim().slice(0, 120) ?? "";
+  const q = rawQ.length > 0 ? rawQ : null;
+
   const rawScope = params.get("scope")?.trim().toLowerCase() ?? "";
   const scope: PublicBenchmarksScope =
     rawScope === "aggregates" || rawScope === "submissions" ? rawScope : "all";
 
   const excludeSmoke = params.get("exclude_smoke") === "1";
+
+  const rawPage = params.get("page")?.trim() ?? "";
+  let page: number | null = null;
+  if (/^[1-9]\d*$/.test(rawPage)) {
+    const parsed = Number(rawPage);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      page = Math.min(parsed, MAX_PAGE_NUMBER);
+    }
+  }
+
+  const rawPageSize = params.get("page_size")?.trim() ?? "";
+  let pageSize: number | null = null;
+  if (/^[1-9]\d*$/.test(rawPageSize)) {
+    const parsed = Number(rawPageSize);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      pageSize = Math.min(parsed, MAX_PAGE_SIZE);
+    }
+  }
 
   const rawLimit = params.get("limit")?.trim() ?? "";
   let rowCapOverride: number | null = null;
@@ -86,6 +140,10 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
     hardwareClass,
     artifactId,
     engine,
+    before,
+    q,
+    page,
+    pageSize,
     scope,
     excludeSmoke,
     rowCapOverride,
@@ -93,7 +151,11 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
   };
 }
 
-export function applyPostgrestFilters(url: URL, query: PublicBenchmarksQuery): void {
+export function applyPostgrestFilters(
+  url: URL,
+  query: PublicBenchmarksQuery,
+  view: "public_community_aggregates" | "public_benchmark_submissions" = "public_community_aggregates",
+): void {
   if (query.suite) {
     url.searchParams.set("suite", `eq.${query.suite}`);
   } else if (query.excludeSmoke) {
@@ -109,5 +171,21 @@ export function applyPostgrestFilters(url: URL, query: PublicBenchmarksQuery): v
   }
   if (query.engine) {
     url.searchParams.set("engine", `eq.${query.engine}`);
+  }
+  if (view === "public_benchmark_submissions") {
+    if (query.before) {
+      url.searchParams.set("verified_at", `lte.${query.before}`);
+    }
+    if (query.q) {
+      const pattern = quotePostgrestFilter(`%${escapeIlike(query.q)}%`);
+      const clauses = [
+        `model_title.ilike.${pattern}`,
+        `artifact_id.ilike.${pattern}`,
+        `hardware_label.ilike.${pattern}`,
+        `engine.ilike.${pattern}`,
+        `submitter_login.ilike.${pattern}`,
+      ];
+      url.searchParams.set("or", `(${clauses.join(",")})`);
+    }
   }
 }

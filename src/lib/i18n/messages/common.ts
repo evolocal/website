@@ -63,6 +63,27 @@ export interface CommonMessages {
     navAria: string;
     prev: string;
     next: string;
+    rangeOf: (start: number, end: number, total: number) => string;
+    pageOf: (page: number, totalPages: number) => string;
+    pageNumberAria: (page: number) => string;
+    pageSizeLabel: string;
+    loadingStatus: string;
+  };
+  listContinuation: {
+    showMore: string;
+    showNMore: (count: number) => string;
+    showLess: string;
+    loadingMore: string;
+    loadedNMore: (count: number) => string;
+    endOfList: string;
+    endOfListCount: (total: number) => string;
+    tryAgain: string;
+    offlineNotice: string;
+    emptyDefault: string;
+    noMatchDefault: string;
+    resetFilters: string;
+    newItemsAvailable: (count: number) => string;
+    scrollRegionAria: string;
   };
   searchForm: {
     label: string;
@@ -174,6 +195,27 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       navAria: "Pagination",
       prev: "Previous page",
       next: "Next page",
+      rangeOf: (start, end, total) => `${start}–${end} of ${total}`,
+      pageOf: (page, totalPages) => `Page ${page} of ${totalPages}`,
+      pageNumberAria: (page) => `Page ${page}`,
+      pageSizeLabel: "Rows per page",
+      loadingStatus: "Loading page...",
+    },
+    listContinuation: {
+      showMore: "Show more",
+      showNMore: (count) => `Show ${count} more`,
+      showLess: "Show less",
+      loadingMore: "Loading...",
+      loadedNMore: (count) => `${count} more loaded`,
+      endOfList: "End of list",
+      endOfListCount: (total) => `Showing all ${total}`,
+      tryAgain: "Try again",
+      offlineNotice: "You appear to be offline. Showing already loaded items.",
+      emptyDefault: "Nothing here yet.",
+      noMatchDefault: "No items match the current filters.",
+      resetFilters: "Reset filters",
+      newItemsAvailable: (count) => (count === 1 ? "1 new item" : `${count} new items`),
+      scrollRegionAria: "Scrollable region",
     },
     searchForm: {
       label: "Search",
@@ -285,6 +327,27 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       navAria: "分页",
       prev: "上一页",
       next: "下一页",
+      rangeOf: (start, end, total) => `第 ${start}–${end} 条，共 ${total} 条`,
+      pageOf: (page, totalPages) => `第 ${page} / ${totalPages} 页`,
+      pageNumberAria: (page) => `第 ${page} 页`,
+      pageSizeLabel: "每页条数",
+      loadingStatus: "正在加载分页...",
+    },
+    listContinuation: {
+      showMore: "显示更多",
+      showNMore: (count) => `再显示 ${count} 条`,
+      showLess: "收起",
+      loadingMore: "加载中...",
+      loadedNMore: (count) => `已加载 ${count} 条`,
+      endOfList: "已到列表末尾",
+      endOfListCount: (total) => `已显示全部 ${total} 条`,
+      tryAgain: "重试",
+      offlineNotice: "当前处于离线状态，保留已加载内容。",
+      emptyDefault: "暂时还没有内容。",
+      noMatchDefault: "当前筛选条件下没有匹配项。",
+      resetFilters: "重置筛选",
+      newItemsAvailable: (count) => `有 ${count} 条新内容`,
+      scrollRegionAria: "可滚动区域",
     },
     searchForm: {
       label: "搜索",

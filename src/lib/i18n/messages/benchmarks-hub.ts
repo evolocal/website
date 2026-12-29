@@ -175,6 +175,14 @@ const EN_HUB_MESSAGES = {
     }),
     interactionHint: "Click any row for Run Dossier · Select up to 4 to compare",
     resetAll: "Reset",
+    sortSelectAria: "Sort leaderboard",
+    sortDirToggleAria: (dir: "asc" | "desc"): string =>
+      dir === "asc"
+        ? "Sorted ascending, click to sort descending"
+        : "Sorted descending, click to sort ascending",
+    sortAscShort: "ASC",
+    sortDescShort: "DESC",
+    emptyTrack: "No verified runs recorded in this track yet.",
   },
   kpi: {
     trackRuns: "Track Runs",
@@ -261,6 +269,7 @@ const EN_HUB_MESSAGES = {
     openHardwarePage: "Inspect hardware matrix →",
     compareButton: "+ Add to compare",
     comparedButton: "In compare list",
+    otherConfigsLoaded: (count: number) => `${count} more configurations shown`,
   },
   compare: {
     metaTitle: "Side-by-Side Compare",
@@ -275,6 +284,9 @@ const EN_HUB_MESSAGES = {
     emptyTitle: "Select 2 to 4 benchmark rows to compare",
     emptyHint: "Use the \"+ Compare\" button on any track leaderboard to build a side-by-side comparison.",
     browseCore: "Browse Chinese Core →",
+    loadingRows: "Loading selected benchmark configurations...",
+    unresolvedWarning: (count: number) =>
+      `${count} selected configuration${count === 1 ? "" : "s"} could not be found.`,
     dimensionCol: "Dimension",
     removeCol: "Remove",
     rows: {
@@ -313,6 +325,10 @@ const EN_HUB_MESSAGES = {
     showdownSubtitle: (model: string, hw: string) => `Verified throughput comparing inference engines on ${hw} for ${model}.`,
     trackFilterAll: "All tracks",
     noHardware: "No identified hardware profiles match the selected family.",
+    showAllDevices: (count: number) => `Show all ${count} devices`,
+    collapseDevices: "Show fewer devices",
+    colDate: "Measured",
+    emptyTrackRuns: "No verified runs in this track on the selected hardware.",
   },
   modelPage: {
     metaTitle: "Model Cross-Track Profile",
@@ -327,6 +343,12 @@ const EN_HUB_MESSAGES = {
     scorecardHeading: "Cross-Track Scorecard",
     notTestedYet: "Not yet tested on this track",
     openTrack: "Open track →",
+    searchModelsPlaceholder: "Search all verified models...",
+    searchModelsAria: "Search verified models",
+    modelCountSummary: (shown: number, total: number) => `${shown} of ${total} models`,
+    noModelsMatch: "No verified models match your search.",
+    noModelsYet: "No verified models available yet.",
+    emptyTrackRuns: "No verified runs in this track for this model.",
   },
   submissionsPage: {
     metaTitle: "Verified Submissions Ledger",
@@ -342,6 +364,7 @@ const EN_HUB_MESSAGES = {
     colMetrics: "Pass · Speed",
     colSubmitter: "Contributor",
     empty: "No verified community submissions match the current filters.",
+    emptyNoRuns: "No verified community submissions yet.",
     unconfigured: "Supabase is not configured in this environment; community submissions load when configured.",
     loading: "Loading verified community submissions...",
   },

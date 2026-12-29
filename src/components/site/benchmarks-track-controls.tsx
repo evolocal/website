@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/forms";
@@ -16,11 +16,12 @@ import {
 } from "@/modules/community/agent-interaction";
 import type { FacetOption } from "@/modules/community/benchmark-dimensions";
 import { MEMORY_BUCKETS } from "@/modules/community/benchmark-hardware-taxonomy";
-import type {
-  HardwareOption,
-  PlatformFilter,
-  ReasoningFilter,
-  TuningFilter,
+import {
+  ASCENDING_FIRST,
+  type HardwareOption,
+  type PlatformFilter,
+  type ReasoningFilter,
+  type TuningFilter,
 } from "@/modules/community/benchmark-rows";
 import {
   BENCHMARK_TRACK_SPECS,
@@ -33,7 +34,7 @@ import {
 } from "@/modules/community/benchmark-track-url";
 
 const SEG_BTN =
-  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-3 py-0 font-mono text-xs leading-4 transition-colors last:border-e-0";
+  "inline-flex max-sm:min-h-11 cursor-pointer items-center justify-center border-e border-rule px-3 py-0 font-mono text-xs leading-4 transition-colors last:border-e-0";
 
 export function BenchmarksTrackControls({
   track,
@@ -85,6 +86,15 @@ export function BenchmarksTrackControls({
     }
   };
 
+  const handleSortSelectChange = (raw: string) => {
+    const matched = spec.sortKeys.find((k) => k === raw);
+    if (!matched) return;
+    onChange({
+      sort: matched,
+      dir: ASCENDING_FIRST.has(matched) ? "asc" : "desc",
+    });
+  };
+
   const reasoningOptions: readonly (readonly [ReasoningFilter, string])[] = [
     ["all", legacyT.reasoningAll],
     ["on", legacyT.reasoningOn],
@@ -119,7 +129,7 @@ export function BenchmarksTrackControls({
   ].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 border-b border-rule-strong pb-3">
+    <div className="@container space-y-3 border-b border-rule-strong pb-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -127,7 +137,7 @@ export function BenchmarksTrackControls({
             data-hardware-lens="true"
             value={selectedHwValue}
             onChange={(event) => handleHardwareLensChange(event.target.value)}
-            className="h-9 max-w-[280px] cursor-pointer border border-ink bg-paper px-3 font-mono text-xs text-ink"
+            className="h-9 max-sm:min-h-11 max-w-[280px] cursor-pointer border border-ink bg-paper px-3 font-mono text-xs text-ink"
           >
             <option value="all">{t.allHardwareOption}</option>
             {hardwareOptions.length > 0 && (
@@ -152,7 +162,7 @@ export function BenchmarksTrackControls({
             role="group"
             aria-label={t.provenanceAria}
             data-provenance-toggle="true"
-            className="inline-flex h-9 items-stretch border border-rule-strong"
+            className="inline-flex min-h-9 max-sm:min-h-11 items-stretch border border-rule-strong"
           >
             {PROVENANCE_SCOPES.map((scope) => (
               <button
@@ -188,7 +198,7 @@ export function BenchmarksTrackControls({
               value={state.query}
               onChange={(event) => onChange({ query: event.target.value })}
               placeholder={t.searchPlaceholder}
-              className="h-9 border-rule-strong ps-8 pe-3 font-mono text-xs leading-4"
+              className="h-9 max-sm:min-h-11 border-rule-strong ps-8 pe-3 font-mono text-xs leading-4"
             />
           </div>
 
@@ -196,7 +206,7 @@ export function BenchmarksTrackControls({
             role="group"
             aria-label={t.viewModeAria}
             data-view-mode-toggle="true"
-            className="inline-flex h-9 items-stretch border border-rule-strong"
+            className="inline-flex min-h-9 max-sm:min-h-11 items-stretch border border-rule-strong"
           >
             {spec.supportedViews.map((mode) => (
               <button
@@ -221,7 +231,7 @@ export function BenchmarksTrackControls({
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((prev) => !prev)}
             className={cn(
-              "inline-flex h-9 cursor-pointer items-center gap-2 border px-3 font-mono text-xs leading-4 transition-colors",
+              "inline-flex h-9 max-sm:min-h-11 cursor-pointer items-center gap-2 border px-3 font-mono text-xs leading-4 transition-colors",
               moreOpen || extraFilterCount > 0
                 ? "border-seal bg-surface-selected text-seal"
                 : "border-rule-strong text-ink-2 hover:border-ink hover:text-ink",
@@ -238,7 +248,7 @@ export function BenchmarksTrackControls({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex h-9 cursor-pointer items-center px-2 font-mono text-xs leading-4 text-seal hover:underline"
+              className="inline-flex h-9 max-sm:min-h-11 cursor-pointer items-center px-2 font-mono text-xs leading-4 text-seal hover:underline"
             >
               <span className="optical-trim">{t.resetAll}</span>
             </button>
@@ -246,9 +256,43 @@ export function BenchmarksTrackControls({
         </div>
       </div>
 
+      {state.view === "table" && spec.sortKeys.length > 1 && (
+        <div
+          data-mobile-sort-bar="true"
+          className="flex flex-wrap items-center gap-2 @min-[60rem]:hidden"
+        >
+          <span className="font-mono text-xs text-ink-3">{legacyT.sortLabel}</span>
+          <select
+            aria-label={t.sortSelectAria}
+            value={state.sort}
+            onChange={(event) => handleSortSelectChange(event.target.value)}
+            className="min-h-11 flex-1 cursor-pointer border border-rule-strong bg-paper px-3 font-mono text-xs text-ink"
+          >
+            {spec.sortKeys.map((key) => (
+              <option key={key} value={key}>
+                {legacyT.sortLabels[key]}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            aria-label={t.sortDirToggleAria(state.dir)}
+            onClick={() => onChange({ dir: state.dir === "desc" ? "asc" : "desc" })}
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 border border-rule-strong bg-paper px-3 font-mono text-xs text-ink hover:border-ink"
+          >
+            {state.dir === "asc" ? (
+              <ArrowUp size={13} strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <ArrowDown size={13} strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span>{state.dir === "asc" ? t.sortAscShort : t.sortDescShort}</span>
+          </button>
+        </div>
+      )}
+
       {isAgent && (
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <div className="inline-flex h-8 items-stretch border border-rule-strong">
+          <div className="inline-flex min-h-8 max-sm:min-h-11 items-stretch border border-rule-strong">
             <button
               type="button"
               aria-pressed={state.agent === "all"}
@@ -278,7 +322,7 @@ export function BenchmarksTrackControls({
             ))}
           </div>
 
-          <div className="inline-flex h-8 items-stretch border border-rule-strong">
+          <div className="inline-flex min-h-8 max-sm:min-h-11 items-stretch border border-rule-strong">
             <button
               type="button"
               aria-pressed={state.contextTier === "all"}
@@ -321,7 +365,7 @@ export function BenchmarksTrackControls({
             aria-label={legacyT.engineFilterAria}
             value={state.engine}
             onChange={(event) => onChange({ engine: event.target.value })}
-            className="h-8 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
+            className="h-8 max-sm:min-h-11 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
           >
             <option value="all">{legacyT.allEngines}</option>
             {engineOptions.map((opt) => (
@@ -335,7 +379,7 @@ export function BenchmarksTrackControls({
             aria-label={legacyT.quantFilterAria}
             value={state.quant}
             onChange={(event) => onChange({ quant: event.target.value })}
-            className="h-8 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
+            className="h-8 max-sm:min-h-11 cursor-pointer border border-rule-strong bg-paper px-2 text-xs text-ink"
           >
             <option value="all">{legacyT.allQuants}</option>
             {quantOptions.map((opt) => (
@@ -345,7 +389,7 @@ export function BenchmarksTrackControls({
             ))}
           </select>
 
-          <div className="inline-flex h-8 items-stretch border border-rule-strong">
+          <div className="inline-flex min-h-8 max-sm:min-h-11 items-stretch border border-rule-strong">
             {reasoningOptions.map(([val, lbl]) => (
               <button
                 key={val}
@@ -364,7 +408,7 @@ export function BenchmarksTrackControls({
             ))}
           </div>
 
-          <div className="inline-flex h-8 items-stretch border border-rule-strong">
+          <div className="inline-flex min-h-8 max-sm:min-h-11 items-stretch border border-rule-strong">
             {tuningOptions.map(([val, lbl]) => (
               <button
                 key={val}
@@ -383,7 +427,7 @@ export function BenchmarksTrackControls({
             ))}
           </div>
 
-          <div className="inline-flex h-8 items-stretch border border-rule-strong">
+          <div className="inline-flex min-h-8 max-sm:min-h-11 items-stretch border border-rule-strong">
             {platformOptions.map(([val, lbl]) => (
               <button
                 key={val}

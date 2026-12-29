@@ -498,7 +498,7 @@ describe("directory search UX & parity", () => {
 
     for (const unparseable of ["x", "!!!", "的"]) {
       const res = queryStaticTools(tools, { q: unparseable, sort: "popular", page: 1 }, 10);
-      expect(res).toEqual({ items: [], total: 0 });
+      expect(res).toMatchObject({ items: [], total: 0, page: 1 });
     }
     expect(queryStaticTools(tools, { q: "   ", sort: "popular", page: 1 }, 10).total).toBe(4);
 

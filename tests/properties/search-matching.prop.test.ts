@@ -127,27 +127,24 @@ describe("WEB-2-01: static_query_pagination_and_search_cap_parity", () => {
         (tools, filters, pageSize) => {
           const full = queryStaticTools(tools, { ...filters, page: 1 }, Math.max(1, tools.length));
           const paged = queryStaticTools(tools, filters, pageSize);
-          const offset = (filters.page - 1) * pageSize;
+          const clampedPage = Math.min(Math.max(1, filters.page), Math.max(1, Math.ceil(full.total / pageSize)));
+          const offset = (clampedPage - 1) * pageSize;
 
           expect(paged.items.length).toBeLessThanOrEqual(pageSize);
           expect(paged.total).toBe(full.total);
+          expect(paged.page).toBe(clampedPage);
           expect(paged.items).toEqual(full.items.slice(offset, offset + pageSize));
-          if (offset >= full.total) expect(paged.items).toEqual([]);
 
           if (queryTokenGroups(filters.q).length === 0) {
             const expectedCount = tools.filter(
-              (t) =>
-                (!filters.category || t.category === filters.category) &&
-                (!filters.platform || t.platforms.includes(filters.platform)) &&
-                (!filters.pricing || t.pricing === filters.pricing) &&
-                (!filters.hardware || t.hardware === filters.hardware) &&
-                (!filters.open || t.isOpenSource === (filters.open === "true")),
+              (t) => (!filters.category || t.category === filters.category) && (!filters.platform || t.platforms.includes(filters.platform)) && (!filters.pricing || t.pricing === filters.pricing) && (!filters.hardware || t.hardware === filters.hardware) && (!filters.open || t.isOpenSource === (filters.open === "true")),
             ).length;
             expect(paged.total).toBe(expectedCount);
           }
 
           const defPaged = queryStaticTools(tools, filters);
-          const defOffset = (filters.page - 1) * PAGE_SIZE.tools;
+          const defPage = Math.min(Math.max(1, filters.page), Math.max(1, Math.ceil(full.total / PAGE_SIZE.tools)));
+          const defOffset = (defPage - 1) * PAGE_SIZE.tools;
           expect(defPaged.items.length).toBeLessThanOrEqual(PAGE_SIZE.tools);
           expect(defPaged.items).toEqual(full.items.slice(defOffset, defOffset + PAGE_SIZE.tools));
         },
@@ -162,7 +159,8 @@ describe("WEB-2-01: static_query_pagination_and_search_cap_parity", () => {
         (feed, filters, pageSize) => {
           const full = queryStaticFeed(feed, { ...filters, page: 1 }, Math.max(1, feed.length));
           const paged = queryStaticFeed(feed, filters, pageSize);
-          const offset = (filters.page - 1) * pageSize;
+          const clampedPage = Math.min(Math.max(1, filters.page), Math.max(1, Math.ceil(full.total / pageSize)));
+          const offset = (clampedPage - 1) * pageSize;
           const expectedCount = feed.filter(
             (item) =>
               (!filters.source || item.sourceId === filters.source) &&
@@ -171,11 +169,12 @@ describe("WEB-2-01: static_query_pagination_and_search_cap_parity", () => {
 
           expect(paged.items.length).toBeLessThanOrEqual(pageSize);
           expect(paged.total).toBe(expectedCount);
+          expect(paged.page).toBe(clampedPage);
           expect(paged.items).toEqual(full.items.slice(offset, offset + pageSize));
-          if (offset >= full.total) expect(paged.items).toEqual([]);
 
           const defPaged = queryStaticFeed(feed, filters);
-          const defOffset = (filters.page - 1) * PAGE_SIZE.feed;
+          const defPage = Math.min(Math.max(1, filters.page), Math.max(1, Math.ceil(full.total / PAGE_SIZE.feed)));
+          const defOffset = (defPage - 1) * PAGE_SIZE.feed;
           expect(defPaged.items.length).toBeLessThanOrEqual(PAGE_SIZE.feed);
           expect(defPaged.items).toEqual(full.items.slice(defOffset, defOffset + PAGE_SIZE.feed));
         },
@@ -204,22 +203,21 @@ describe("WEB-2-01: static_query_pagination_and_search_cap_parity", () => {
           expect(result.items.length).toBeLessThanOrEqual(STATIC_PAGE_SIZE.searchItems);
 
           if (groups.length === 0) {
-            expect(result).toEqual({ query: q, tools: [], posts: [], items: [], itemTotal: 0 });
+            expect(result).toMatchObject({ query: q, tools: [], posts: [], items: [], itemTotal: 0, page: 1 });
             return;
           }
 
           const matchedPosts = dataset.posts.filter((p) => scoreSearchRecord(p, groups) > 0);
           const matchedFeed = dataset.feed.filter((f) => scoreSearchRecord(f, groups) > 0);
-          const fullTools = queryStaticTools(
-            dataset.tools,
-            { q, sort: "recommended", page: 1 },
-            Math.max(1, dataset.tools.length),
-          );
+          const fullTools = queryStaticTools(dataset.tools, { q, sort: "recommended", page: 1 }, Math.max(1, dataset.tools.length));
           const fullSite = searchStaticSite(dataset, { q, page: 1 }, Math.max(1, dataset.feed.length));
-          const offset = (page - 1) * STATIC_PAGE_SIZE.searchItems;
+          const clampedPage = Math.min(Math.max(1, page), Math.max(1, Math.ceil(matchedFeed.length / STATIC_PAGE_SIZE.searchItems)));
+          const offset = (clampedPage - 1) * STATIC_PAGE_SIZE.searchItems;
 
           expect(result.tools).toEqual(fullTools.items.slice(0, SEARCH_LIMITS.tools));
+          expect(result.toolTotal).toBe(fullTools.total);
           expect(result.posts.length).toBe(Math.min(matchedPosts.length, SEARCH_LIMITS.posts));
+          expect(result.postTotal).toBe(matchedPosts.length);
           expect(result.itemTotal).toBe(matchedFeed.length);
           expect(result.items).toEqual(fullSite.items.slice(offset, offset + STATIC_PAGE_SIZE.searchItems));
         },

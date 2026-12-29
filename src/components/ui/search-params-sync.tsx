@@ -1,13 +1,15 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect } from "react";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function SearchParamsWatcher({ onChange }: { onChange: (queryString: string) => void }) {
   const searchParams = useSearchParams();
   const serialized = searchParams.toString();
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     onChange(serialized);
   }, [serialized, onChange]);
 

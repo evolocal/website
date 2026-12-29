@@ -32,6 +32,9 @@ export interface CommunityMessages {
     profileSaved: string;
     profileSaveFailed: string;
     loadFeedbackFailed: string;
+    loadSubmissionsFailed: string;
+    submissionsLoadMoreFailed: string;
+    feedbackLoadMoreFailed: string;
     loadAccountFailed: string;
     submissionsHeading: (count: number) => string;
     browseBenchmarks: string;
@@ -84,6 +87,7 @@ export interface CommunityMessages {
     loadingUser: (login: string) => string;
     loadingSpace: string;
     loadFailed: string;
+    loadSubmissionsFailed: string;
     userNotFoundBefore: string;
     userNotFoundAfter: string;
     joinedAt: (date: string) => string;
@@ -155,6 +159,9 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       profileSaved: "Profile updated.",
       profileSaveFailed: "Failed to update profile.",
       loadFeedbackFailed: "Failed to load feedback.",
+      loadSubmissionsFailed: "Failed to load submissions.",
+      submissionsLoadMoreFailed: "Failed to load more submissions.",
+      feedbackLoadMoreFailed: "Failed to load more feedback tickets.",
       loadAccountFailed: "Failed to load account data.",
       submissionsHeading: (count) => `My Benchmark Submissions (${count})`,
       browseBenchmarks: "Browse Benchmarks →",
@@ -210,6 +217,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       loadingUser: (login) => `Loading public benchmark records for @${login}...`,
       loadingSpace: "Loading user space...",
       loadFailed: "Failed to load user space.",
+      loadSubmissionsFailed: "Failed to load public submissions.",
       userNotFoundBefore: "No public space found for ",
       userNotFoundAfter: ".",
       joinedAt: (date) => `Joined ${date}`,
@@ -278,6 +286,9 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       profileSaved: "个人资料已更新。",
       profileSaveFailed: "资料更新失败",
       loadFeedbackFailed: "加载反馈失败",
+      loadSubmissionsFailed: "加载测评提交失败",
+      submissionsLoadMoreFailed: "加载更多提交失败",
+      feedbackLoadMoreFailed: "加载更多反馈失败",
       loadAccountFailed: "加载个人数据失败",
       submissionsHeading: (count) => `我的测评提交 (${count})`,
       browseBenchmarks: "浏览公开实测榜单 →",
@@ -331,6 +342,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       loadingUser: (login) => `正在加载 @${login} 的公开实测记录...`,
       loadingSpace: "正在加载用户空间...",
       loadFailed: "加载用户空间失败",
+      loadSubmissionsFailed: "加载公开实测记录失败",
       userNotFoundBefore: "未找到用户 ",
       userNotFoundAfter: " 的公开空间。",
       joinedAt: (date) => `加入于 ${date}`,

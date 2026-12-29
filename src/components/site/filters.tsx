@@ -48,7 +48,7 @@ function FilterGroup({ title, options, active }: FilterGroupData) {
                 aria-current={isActive ? "true" : undefined}
                 title={option.hint}
                 className={cn(
-                  "flex items-baseline gap-rel-tight py-inset-row-compact-y text-sm leading-6 transition-colors hover:text-seal",
+                  "flex min-h-11 items-center gap-rel-tight py-inset-row-compact-y text-sm leading-6 transition-colors hover:text-seal lg:min-h-8",
                   isActive ? "font-medium text-ink" : "text-ink-2",
                 )}
               >
@@ -99,7 +99,7 @@ export function ActiveFilters({
         <a
           key={chip.key}
           href={chip.href}
-          className="inline-flex max-w-full min-w-0 items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint"
+          className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-rel-atomic bg-seal-tint/70 px-inset-micro-x py-inset-micro-y text-[13px] leading-5 text-ink hover:bg-seal-tint sm:min-h-7"
         >
           <span className="min-w-0 truncate">{chip.label}</span>
           <X className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
@@ -127,7 +127,7 @@ export function SortLinks({
           <span
             key={option.value}
             aria-current="true"
-            className="inline-flex h-8 items-center bg-ink px-inset-control-compact-x font-mono text-[13px] leading-5 text-paper"
+            className="inline-flex min-h-11 items-center bg-ink px-inset-control-compact-x font-mono text-[13px] leading-5 text-paper sm:min-h-8"
           >
             {option.label}
           </span>
@@ -135,7 +135,7 @@ export function SortLinks({
           <Link
             key={option.value}
             href={asRoute(option.href)}
-            className="inline-flex h-8 items-center px-inset-control-compact-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex min-h-11 items-center px-inset-control-compact-x font-mono text-[13px] leading-5 text-ink-2 transition-colors hover:text-ink sm:min-h-8"
           >
             {option.label}
           </Link>

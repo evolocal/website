@@ -37,6 +37,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     anonymous: "匿名",
     verifiedDate: (date) => `核实 ${date}`,
     loadErrorFallback: "加载作品失败",
+    loadMoreErrorFallback: "加载更多作品失败",
     unconfigured: "当前环境未配置 Supabase 客户端变量，社区作品将在配置完成后自动加载。",
     loadingSr: "正在加载社区作品",
     empty:

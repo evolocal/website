@@ -180,7 +180,7 @@ describe("public-benchmarks Edge Function handler", () => {
 
     const aggReq = seenRequests.find((r) => r.url.pathname.endsWith("public_community_aggregates"));
     expect(aggReq?.url.searchParams.get("order")).toBe(
-      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,scorer_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc",
+      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc",
     );
     const subReq = seenRequests.find((r) => r.url.pathname.endsWith("public_benchmark_submissions"));
     expect(subReq?.url.searchParams.get("order")).toBe("verified_at.desc,id.desc");
@@ -446,11 +446,11 @@ describe("public-benchmarks Edge Function handler", () => {
     expect(data.submissionTotal).toBe(1);
 
     const aggSelects = selectsByView.get("public_community_aggregates") ?? [];
-    expect(aggSelects).toHaveLength(4);
-    expect(aggSelects[0]).toContain("median_agent_metrics");
-    expect(aggSelects[1]).toContain("recommended_launch_config");
-    expect(aggSelects[2]).toContain("median_category_pass_rates");
-    expect(aggSelects[3]).not.toContain("median_category_pass_rates");
+    expect(aggSelects).toHaveLength(5);
+    expect(aggSelects[0]).toContain("context_tier"); expect(aggSelects[1]).toContain("median_agent_metrics");
+    expect(aggSelects[2]).toContain("recommended_launch_config");
+    expect(aggSelects[3]).toContain("median_category_pass_rates");
+    expect(aggSelects[4]).not.toContain("median_category_pass_rates");
 
     const subSelects = selectsByView.get("public_benchmark_submissions") ?? [];
     expect(subSelects).toHaveLength(6);
@@ -992,7 +992,7 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
         throw new TypeError("Failed to fetch");
       }
       if (url.pathname.endsWith("/public_community_aggregates")) {
-        expect(url.searchParams.get("order")).toBe("sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,scorer_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc");
+        expect(url.searchParams.get("order")).toBe("sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc");
         return Response.json([SAMPLE_AGGREGATE], { headers: { "Content-Range": "0-0/1" } });
       }
       if (url.pathname.endsWith("/public_benchmark_submissions")) {

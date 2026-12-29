@@ -171,7 +171,7 @@ describe("queries.ts listTools 与 getToolFacets 边界防护", () => {
 
       for (const unparseable of ["R", "!!!", "的"]) {
         const res = await listTools({ q: unparseable, sort: "recommended", page: 1 });
-        expect(res).toEqual({ items: [], total: 0 });
+        expect(res).toMatchObject({ items: [], total: 0, page: 1 });
       }
       expect(dbSelectCalls).toBe(0);
 

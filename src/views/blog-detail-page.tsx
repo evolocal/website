@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Rss } from "lucide-react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import "@/components/docs/docs-layout.css";
 import "@/components/blog/blog-layout.css";
 import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
+import { BlogOutlineMobile } from "@/components/blog/blog-outline-mobile";
 import { DocsOutline } from "@/components/docs/docs-outline";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
 import { ArticleMarkdown } from "@/components/ui/markdown";
 import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
+import { ArticleSkeleton } from "@/components/ui/skeleton";
 import { TagList } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
@@ -79,12 +82,12 @@ function renderTitle(title: string, locale: Locale) {
   );
 }
 
-export async function BlogPostPageView({
+async function BlogPostBody({
   params,
-  locale = DEFAULT_LOCALE,
+  locale,
 }: {
   params: Promise<{ slug: string }>;
-  locale?: Locale;
+  locale: Locale;
 }) {
   const { slug } = await params;
   const post = await getBlogPost(slug, locale);
@@ -195,22 +198,11 @@ export async function BlogPostPageView({
           </div>
         </header>
 
-        {headings.length > 0 && (
-          <details className="blog-outline-mobile">
-            <summary className="blog-outline-mobile__summary">{common.outlineHeading}</summary>
-            <nav aria-label={common.outlineNavAria}>
-              <ol className="blog-outline-mobile__list">
-                {headings.map((heading) => (
-                  <li key={heading.id} data-level={heading.level}>
-                    <a href={`#${heading.id}`} className="blog-outline-mobile__link">
-                      {heading.text}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          </details>
-        )}
+        <BlogOutlineMobile
+          headings={headings}
+          headingLabel={common.outlineHeading}
+          navAriaLabel={common.outlineNavAria}
+        />
 
         <div className="blog-grid mt-8">
           <article className="blog-article-main">
@@ -269,5 +261,25 @@ export async function BlogPostPageView({
         </div>
       </div>
     </>
+  );
+}
+
+export function BlogPostPageView({
+  params,
+  locale = DEFAULT_LOCALE,
+}: {
+  params: Promise<{ slug: string }>;
+  locale?: Locale;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="blog-route blog-shell">
+          <ArticleSkeleton />
+        </div>
+      }
+    >
+      <BlogPostBody params={params} locale={locale} />
+    </Suspense>
   );
 }

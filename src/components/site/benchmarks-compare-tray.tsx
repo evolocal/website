@@ -45,14 +45,14 @@ export function BenchmarksCompareTray({
             return (
               <span
                 key={key}
-                className="inline-flex h-8 max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-0 font-mono text-xs leading-4 text-ink"
+                className="inline-flex h-8 max-sm:h-auto max-sm:min-h-11 max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle ps-inset-micro-x pe-1 py-0 font-mono text-xs leading-4 text-ink"
               >
                 <span className="truncate">{label}</span>
                 <button
                   type="button"
                   aria-label={`${t.removeCol}: ${label}`}
                   onClick={() => remove(key)}
-                  className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink"
+                  className="inline-flex size-5 max-sm:min-h-11 max-sm:min-w-11 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink"
                 >
                   <X size={12} strokeWidth={1.5} aria-hidden="true" />
                 </button>
@@ -65,13 +65,13 @@ export function BenchmarksCompareTray({
           <button
             type="button"
             onClick={clear}
-            className="inline-flex h-8 cursor-pointer items-center px-inset-micro-x font-mono text-xs leading-4 text-ink-2 transition-colors hover:text-ink"
+            className="inline-flex h-8 max-sm:min-h-11 cursor-pointer items-center px-inset-micro-x font-mono text-xs leading-4 text-ink-2 transition-colors hover:text-ink"
           >
             <span className="optical-trim">{t.trayClear}</span>
           </button>
           <Link
             href={asRoute(compareHref)}
-            className="inline-flex h-8 items-center gap-rel-atomic bg-ink px-inset-control-compact-x font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+            className="inline-flex h-8 max-sm:min-h-11 items-center gap-rel-atomic bg-ink px-inset-control-compact-x font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
           >
             <span className="optical-trim">{t.trayOpen}</span>
             <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />

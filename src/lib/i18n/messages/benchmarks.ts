@@ -77,6 +77,7 @@ const EN_MESSAGES = {
     anonymous: "Anonymous",
     verifiedDate: (date: string) => `Verified ${date}`,
     loadErrorFallback: "Failed to load artworks",
+    loadMoreErrorFallback: "Could not load more artworks",
     unconfigured:
       "Supabase client variables are not configured in this environment. Community artworks will load automatically once configured.",
     loadingSr: "Loading community artworks",

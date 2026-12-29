@@ -19,6 +19,18 @@ import type {
 import { fetchAllPages } from "@/modules/community/paged-fetch";
 import { SVG_SUITE } from "@/modules/community/suites";
 
+import {
+  AGGREGATE_PROJECTIONS,
+  MY_SUBMISSION_PROJECTIONS,
+  PUBLIC_SUBMISSION_PROJECTIONS,
+  SVG_GALLERY_PROJECTIONS,
+  isPlainObject,
+  isRowArray,
+  withColumnFallbacks,
+} from "./client-api-projections";
+
+export { AGGREGATE_PROJECTIONS, PUBLIC_SUBMISSION_PROJECTIONS };
+
 const logger = createLogger("community:client-api");
 
 function requireClient(locale: Locale = DEFAULT_LOCALE) {
@@ -58,14 +70,6 @@ export async function getBrowserSession(): Promise<Session | null> {
   if (!client) return null;
   const { data } = await client.auth.getSession();
   return data.session;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function isRowArray<T>(value: unknown): value is T[] {
-  return Array.isArray(value) && value.every(isPlainObject);
 }
 
 function isMissingRpcError(err: unknown, status?: number): boolean {
@@ -117,66 +121,6 @@ export async function updateMyProfile(
     .single();
   if (error) throw new Error(error.message);
   return data;
-}
-
-const REPORT_METRIC_COLUMNS =
-  "peak_gpu_mem_bytes, decode_tps, output_tps, latency_p50_ms, latency_p95_ms, context_size";
-const LEGACY_AGGREGATE_COLUMNS =
-  "artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, median_tps, p25_tps, p75_tps, median_pass_rate, sample_count, contributor_count, updated_at";
-const AGGREGATE_COLUMNS = `${LEGACY_AGGREGATE_COLUMNS}, median_peak_mem_bytes, median_peak_gpu_mem_bytes, median_latency_p50_ms`;
-export const AGGREGATE_PROJECTIONS = [
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics`,
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config`,
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates`,
-  AGGREGATE_COLUMNS,
-  LEGACY_AGGREGATE_COLUMNS,
-] as const;
-const LEGACY_SUBMISSION_COLUMNS =
-  "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, visibility, submitter_login, submitter_avatar_url, verified_at, created_at";
-const SUBMISSION_COLUMNS = `${LEGACY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
-export const PUBLIC_SUBMISSION_PROJECTIONS = [
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics, hardware_spec`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher`,
-  SUBMISSION_COLUMNS,
-  LEGACY_SUBMISSION_COLUMNS,
-] as const;
-
-const LEGACY_MY_SUBMISSION_COLUMNS =
-  "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, binding_confidence, visibility, note, note_updated_at, status, reject_reason, reviewed_at, created_at";
-const MY_SUBMISSION_COLUMNS = `${LEGACY_MY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
-const MY_SUBMISSION_PROJECTIONS = [
-  `${MY_SUBMISSION_COLUMNS}, category_scores, launch_config, agent_id, agent_metrics`,
-  `${MY_SUBMISSION_COLUMNS}, category_scores, launch_config`,
-  `${MY_SUBMISSION_COLUMNS}, category_scores`,
-  MY_SUBMISSION_COLUMNS,
-  LEGACY_MY_SUBMISSION_COLUMNS,
-] as const;
-
-function isMissingColumnError(err: unknown): boolean {
-  return err instanceof Error && /column .* does not exist|42703/i.test(err.message);
-}
-
-async function withColumnFallbacks<T>(
-  source: string,
-  projections: readonly string[],
-  run: (columns: string) => Promise<T>,
-): Promise<T> {
-  for (let i = 0; ; i++) {
-    try {
-      return await run(projections[i]);
-    } catch (err) {
-      if (i >= projections.length - 1 || !isMissingColumnError(err)) throw err;
-      logger.warn("community_column_fallback", {
-        source,
-        from_index: i,
-        to_index: i + 1,
-        error: serializeError(err),
-      });
-    }
-  }
 }
 
 export async function fetchMySubmissions(
@@ -260,6 +204,7 @@ export async function fetchPublicUserSubmissions(login: string): Promise<PublicB
       .eq("visibility", "public")
       .eq("submitter_login", login.trim())
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
     return isRowArray<PublicBenchmarkSubmission>(data) ? data : [];
@@ -458,15 +403,16 @@ export async function fetchPublicBenchmarks(options?: {
   const [aggregates, submissions] = await Promise.all([
     withColumnFallbacks("public_community_aggregates", AGGREGATE_PROJECTIONS, (columns) =>
       fetchAllPages<PublicCommunityAggregate>(async (from, to, withCount) => {
-        const base = client
+        let base = client
           .from("public_community_aggregates")
           .select(columns, withCount ? { count: "exact" } : undefined)
           .neq("suite", SVG_SUITE)
           .order("sample_count", { ascending: false })
           .order("artifact_id").order("hardware_class").order("engine").order("backend")
-          .order("suite").order("bundle_version").order("scorer_version")
-          .order("reasoning_mode").order("speed_metric");
-        const res = await (columns.includes("agent_id") ? base.order("agent_id") : base).range(from, to);
+          .order("suite").order("bundle_version").order("reasoning_mode").order("speed_metric");
+        if (columns.includes("agent_id")) base = base.order("agent_id");
+        if (columns.includes("context_tier")) base = base.order("context_tier");
+        const res = await base.order("scorer_version").range(from, to);
         return { data: isRowArray<PublicCommunityAggregate>(res.data) ? res.data : null, error: res.error, count: res.count };
       }),
     ),
@@ -490,13 +436,6 @@ export async function fetchPublicBenchmarks(options?: {
     submissionTotal: submissions.total,
   };
 }
-
-const LEGACY_SVG_GALLERY_COLUMNS =
-  "submission_id, case_id, svg, artifact_id, engine, backend, bundle_version, reasoning_mode, speed_metric, speed_tps, hardware_label, hardware_class, submitter_login, submitter_avatar_url, verified_at";
-const SVG_GALLERY_PROJECTIONS = [
-  `${LEGACY_SVG_GALLERY_COLUMNS}, model_title, model_quantization, model_publisher`,
-  LEGACY_SVG_GALLERY_COLUMNS,
-] as const;
 
 export async function fetchPublicBenchmarkSvgs(
   from: number,

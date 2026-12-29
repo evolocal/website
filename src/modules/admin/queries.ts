@@ -1,9 +1,9 @@
-import { and, count, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
 
 import { feedItems, getDatabase, ingestRuns, sources, tools } from "@/db";
 import type { FeedItemStatus, FeedItemType } from "@/modules/content/contracts";
 
-export const ADMIN_PAGE_SIZE = 20;
+export const ADMIN_PAGE_SIZE = 25;
 
 export type AdminQueueItem = typeof feedItems.$inferSelect & { sourceName: string };
 
@@ -82,9 +82,9 @@ export async function listAdminTools(params: { page: number; category?: string; 
       })
       .from(tools)
       .where(where)
-      .orderBy(desc(tools.featured), sql`${tools.stars} desc nulls last`, tools.name)
-      .limit(ADMIN_PAGE_SIZE * 2)
-      .offset((params.page - 1) * ADMIN_PAGE_SIZE * 2),
+      .orderBy(desc(tools.featured), sql`${tools.stars} desc nulls last`, asc(tools.name), asc(tools.id))
+      .limit(ADMIN_PAGE_SIZE)
+      .offset((params.page - 1) * ADMIN_PAGE_SIZE),
     getDatabase().select({ total: count() }).from(tools).where(where),
   ]);
   return { items, total: totals[0]?.total ?? 0 };

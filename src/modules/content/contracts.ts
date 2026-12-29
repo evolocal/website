@@ -259,5 +259,7 @@ export const FEED_SORTS = ["latest", "score"] as const;
 
 export const TOOL_SORTS = ["recommended", "popular", "newest"] as const;
 
-export const PAGE_SIZE = { tools: 24, feed: 24, searchItems: 12 } as const;
+export const PAGE_SIZE = { tools: 25, feed: 25, searchItems: 12 } as const;
+export const ALLOWED_PAGE_SIZES = [25, 50, 100] as const;
+export const DEFAULT_LIST_PAGE_SIZE = 25;
 export const SEARCH_LIMITS = { tools: 8, posts: 6 } as const;

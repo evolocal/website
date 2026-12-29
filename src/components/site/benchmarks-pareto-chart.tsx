@@ -123,13 +123,13 @@ export function BenchmarksParetoChart({
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
           {hasLowScoreRows && (
-            <div className="inline-flex h-7 items-stretch border border-rule-strong">
+            <div className="inline-flex min-h-7 max-sm:min-h-11 items-stretch border border-rule-strong">
               <button
                 type="button"
                 aria-pressed={qualityFloorOnly}
                 onClick={() => setQualityFloorOnly(true)}
                 className={cn(
-                  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
+                  "inline-flex max-sm:min-h-11 cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
                   qualityFloorOnly ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
@@ -140,7 +140,7 @@ export function BenchmarksParetoChart({
                 aria-pressed={!qualityFloorOnly}
                 onClick={() => setQualityFloorOnly(false)}
                 className={cn(
-                  "inline-flex cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
+                  "inline-flex max-sm:min-h-11 cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
                   !qualityFloorOnly ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
@@ -149,13 +149,13 @@ export function BenchmarksParetoChart({
             </div>
           )}
           {isAgent && (
-            <div className="inline-flex h-7 items-stretch border border-rule-strong">
+            <div className="inline-flex min-h-7 max-sm:min-h-11 items-stretch border border-rule-strong">
               <button
                 type="button"
                 aria-pressed={agentAxis === "decode"}
                 onClick={() => setAgentAxis("decode")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
+                  "inline-flex max-sm:min-h-11 cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
                   agentAxis === "decode" ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
@@ -166,7 +166,7 @@ export function BenchmarksParetoChart({
                 aria-pressed={agentAxis === "warm_ttft"}
                 onClick={() => setAgentAxis("warm_ttft")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
+                  "inline-flex max-sm:min-h-11 cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
                   agentAxis === "warm_ttft" ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
@@ -199,139 +199,165 @@ export function BenchmarksParetoChart({
             aria-label={t.kicker}
             className="h-[320px] w-full min-w-[640px]"
           >
-          {yTicks.map((tick) => {
-            const cy = scaleY(tick);
-            return (
-              <g key={`y-${tick}`}>
-                <line
-                  x1={PAD_L}
-                  y1={cy}
-                  x2={SVG_W - PAD_R}
-                  y2={cy}
-                  stroke="var(--rule)"
-                  strokeDasharray="3,3"
-                />
+            {yTicks.map((tick) => {
+              const cy = scaleY(tick);
+              return (
+                <g key={`y-${tick}`}>
+                  <line
+                    x1={PAD_L}
+                    y1={cy}
+                    x2={SVG_W - PAD_R}
+                    y2={cy}
+                    stroke="var(--rule)"
+                    strokeDasharray="3,3"
+                  />
+                  <text
+                    x={PAD_L - 8}
+                    y={cy}
+                    dominantBaseline="central"
+                    textAnchor="end"
+                    fill="var(--ink-3)"
+                    fontSize="11"
+                    className="font-mono"
+                  >
+                    {tick}%
+                  </text>
+                </g>
+              );
+            })}
+
+            {xTicks.map((tick, idx) => {
+              const cx = scaleX(tick);
+              return (
                 <text
-                  x={PAD_L - 8}
-                  y={cy}
-                  dominantBaseline="central"
-                  textAnchor="end"
+                  key={`x-${idx}`}
+                  x={cx}
+                  y={SVG_H - PAD_B + 18}
+                  textAnchor={idx === 0 ? "start" : idx === xTicks.length - 1 ? "end" : "middle"}
                   fill="var(--ink-3)"
                   fontSize="11"
                   className="font-mono"
                 >
-                  {tick}%
+                  {useWarmAxis ? `${Math.round(tick)}ms` : `${tick.toFixed(0)}`}
                 </text>
-              </g>
-            );
-          })}
+              );
+            })}
 
-          {xTicks.map((tick, idx) => {
-            const cx = scaleX(tick);
-            return (
-              <text
-                key={`x-${idx}`}
-                x={cx}
-                y={SVG_H - PAD_B + 18}
-                textAnchor={idx === 0 ? "start" : idx === xTicks.length - 1 ? "end" : "middle"}
-                fill="var(--ink-3)"
-                fontSize="11"
-                className="font-mono"
-              >
-                {useWarmAxis ? `${Math.round(tick)}ms` : `${tick.toFixed(0)}`}
-              </text>
-            );
-          })}
-
-          <line
-            x1={PAD_L}
-            y1={SVG_H - PAD_B}
-            x2={SVG_W - PAD_R}
-            y2={SVG_H - PAD_B}
-            stroke="var(--ink)"
-          />
-          <line
-            x1={PAD_L}
-            y1={PAD_T}
-            x2={PAD_L}
-            y2={SVG_H - PAD_B}
-            stroke="var(--ink)"
-          />
-          <text
-            x={SVG_W - PAD_R}
-            y={SVG_H - 8}
-            textAnchor="end"
-            fill="var(--ink-3)"
-            fontSize="11"
-            className="font-mono"
-          >
-            {useWarmAxis ? t.xAxisWarmTtft : isAgent ? t.xAxisAgentDecode : t.xAxisSpeed}
-          </text>
-
-          {pareto.frontier.length >= 2 && (
-            <polyline
-              points={polyPoints}
-              fill="none"
-              stroke="var(--seal)"
-              strokeWidth="1.5"
+            <line
+              x1={PAD_L}
+              y1={SVG_H - PAD_B}
+              x2={SVG_W - PAD_R}
+              y2={SVG_H - PAD_B}
+              stroke="var(--ink)"
             />
-          )}
+            <line
+              x1={PAD_L}
+              y1={PAD_T}
+              x2={PAD_L}
+              y2={SVG_H - PAD_B}
+              stroke="var(--ink)"
+            />
+            <text
+              x={SVG_W - PAD_R}
+              y={SVG_H - 8}
+              textAnchor="end"
+              fill="var(--ink-3)"
+              fontSize="11"
+              className="font-mono"
+            >
+              {useWarmAxis ? t.xAxisWarmTtft : isAgent ? t.xAxisAgentDecode : t.xAxisSpeed}
+            </text>
 
-          {pareto.points.map((pt) => {
-            const cx = scaleX(pt.x);
-            const cy = scaleY(pt.y);
-            const isHovered = hoveredKey === pt.id;
-            const showLabel = pt.isFrontier || isHovered;
-            const fIdx = frontierIndexById.get(pt.id) ?? 0;
-            const flipLeft = cx > SVG_W - PAD_R - 180;
-            const nearTop = cy < PAD_T + 26;
-            const labelDy = nearTop ? (fIdx % 2 === 0 ? -12 : 18) : -12;
-            const labelX = flipLeft ? cx - 10 : cx + 10;
-            const labelY = cy + labelDy;
-            const approxW = Math.min(200, pt.label.length * 6.8 + 10);
-            const rectX = flipLeft ? labelX - approxW + 4 : labelX - 4;
-            return (
-              <g
-                key={pt.id}
-                onMouseEnter={() => setHoveredKey(pt.id)}
-                onMouseLeave={() => setHoveredKey((cur) => (cur === pt.id ? null : cur))}
-                onClick={() => onSelectEntry(pt.payload)}
-                className="cursor-pointer"
-              >
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={isHovered ? 8 : pt.isFrontier ? 6 : 4.5}
-                  fill={pt.isFrontier ? "var(--seal)" : "var(--paper)"}
-                  stroke={pt.isFrontier || isHovered ? "var(--seal)" : "var(--ink)"}
-                  strokeWidth={isHovered ? 2 : 1.5}
-                />
-                {showLabel && (
-                  <g className="pointer-events-none">
-                    <rect
-                      x={rectX}
-                      y={labelY - 8}
-                      width={approxW}
-                      height={16}
-                      fill="var(--paper)"
-                      fillOpacity="0.92"
+            {pareto.frontier.length >= 2 && (
+              <polyline
+                points={polyPoints}
+                fill="none"
+                stroke="var(--seal)"
+                strokeWidth="1.5"
+              />
+            )}
+
+            {pareto.points.map((pt) => {
+              const cx = scaleX(pt.x);
+              const cy = scaleY(pt.y);
+              const isHovered = hoveredKey === pt.id;
+              const showLabel = pt.isFrontier || isHovered;
+              const fIdx = frontierIndexById.get(pt.id) ?? 0;
+              const flipLeft = cx > SVG_W - PAD_R - 180;
+              const nearTop = cy < PAD_T + 26;
+              const labelDy = nearTop ? (fIdx % 2 === 0 ? -12 : 18) : -12;
+              const labelX = flipLeft ? cx - 10 : cx + 10;
+              const labelY = cy + labelDy;
+              const approxW = Math.min(200, pt.label.length * 6.8 + 10);
+              const rectX = flipLeft ? labelX - approxW + 4 : labelX - 4;
+              const metricText = useWarmAxis
+                ? `${Math.round(pt.x)} ms`
+                : `${pt.x.toFixed(1)} tok/s`;
+              const ariaLabel = `${pt.label} · ${pt.payload.row.engine} · ${pt.y.toFixed(1)}% · ${metricText}`;
+              return (
+                <g
+                  key={pt.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={ariaLabel}
+                  onMouseEnter={() => setHoveredKey(pt.id)}
+                  onMouseLeave={() => setHoveredKey((cur) => (cur === pt.id ? null : cur))}
+                  onFocus={() => setHoveredKey(pt.id)}
+                  onBlur={() => setHoveredKey((cur) => (cur === pt.id ? null : cur))}
+                  onClick={() => onSelectEntry(pt.payload)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectEntry(pt.payload);
+                    }
+                  }}
+                  className="cursor-pointer focus:outline-none"
+                >
+                  {isHovered && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={12}
+                      fill="none"
+                      stroke="var(--ink)"
+                      strokeWidth="1.5"
+                      strokeDasharray="2,2"
                     />
-                    <text
-                      x={labelX}
-                      y={labelY}
-                      dominantBaseline="central"
-                      textAnchor={flipLeft ? "end" : "start"}
-                      fill={isHovered ? "var(--seal)" : "var(--ink)"}
-                      fontSize="11"
-                      className="font-mono"
-                    >
-                      {pt.label}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
+                  )}
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={isHovered ? 8 : pt.isFrontier ? 6 : 4.5}
+                    fill={pt.isFrontier ? "var(--seal)" : "var(--paper)"}
+                    stroke={pt.isFrontier || isHovered ? "var(--seal)" : "var(--ink)"}
+                    strokeWidth={isHovered ? 2 : 1.5}
+                  />
+                  {showLabel && (
+                    <g className="pointer-events-none">
+                      <rect
+                        x={rectX}
+                        y={labelY - 8}
+                        width={approxW}
+                        height={16}
+                        fill="var(--paper)"
+                        fillOpacity="0.92"
+                      />
+                      <text
+                        x={labelX}
+                        y={labelY}
+                        dominantBaseline="central"
+                        textAnchor={flipLeft ? "end" : "start"}
+                        fill={isHovered ? "var(--seal)" : "var(--ink)"}
+                        fontSize="11"
+                        className="font-mono"
+                      >
+                        {pt.label}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
           </svg>
         </div>
       )}

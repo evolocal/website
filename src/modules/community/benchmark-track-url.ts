@@ -17,6 +17,8 @@ import type {
   SortKey,
   TuningFilter,
 } from "@/modules/community/benchmark-types";
+import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
+import { parseStrictPositiveInt } from "@/modules/content/filters";
 
 export interface TrackViewState {
   source: ProvenanceScope;
@@ -33,6 +35,8 @@ export interface TrackViewState {
   contextTier: string;
   sort: SortKey;
   dir: SortDir;
+  page: number;
+  pageSize: number;
   runKey: string | null;
 }
 
@@ -41,9 +45,33 @@ const REASONINGS: readonly ReasoningFilter[] = ["all", "off", "on"];
 const TUNINGS: readonly TuningFilter[] = ["all", "tuned", "exact"];
 const DIRS: readonly SortDir[] = ["desc", "asc"];
 
+const RESET_PAGE_KEYS: readonly (keyof TrackViewState)[] = [
+  "source",
+  "hardware",
+  "memoryBucket",
+  "view",
+  "query",
+  "engine",
+  "quant",
+  "platform",
+  "reasoning",
+  "tuning",
+  "agent",
+  "contextTier",
+  "sort",
+  "dir",
+  "pageSize",
+];
+
 function pick<T extends string>(raw: string | null, allowed: readonly T[], fallback: T): T {
   if (!raw) return fallback;
   return allowed.find((item) => item === raw) ?? fallback;
+}
+
+function pickPageSize(raw: string | null, fallback: number): number {
+  const parsed = parseStrictPositiveInt(raw, 100);
+  if (parsed === undefined) return fallback;
+  return ALLOWED_PAGE_SIZES.some((size) => size === parsed) ? parsed : fallback;
 }
 
 export function defaultTrackViewState(track: ScoredTrackSlug): TrackViewState {
@@ -63,6 +91,8 @@ export function defaultTrackViewState(track: ScoredTrackSlug): TrackViewState {
     contextTier: "all",
     sort: spec.defaultSort,
     dir: "desc",
+    page: 1,
+    pageSize: DEFAULT_LIST_PAGE_SIZE,
     runKey: null,
   };
 }
@@ -78,6 +108,8 @@ export function parseTrackViewState(track: ScoredTrackSlug, queryString: string)
   const rawCtx = params.get("ctx")?.trim() ?? "";
   const contextTier = /^[1-9]\d*$/.test(rawCtx) ? rawCtx : d.contextTier;
   const rawRun = params.get("run")?.trim() ?? "";
+  const page = parseStrictPositiveInt(params.get("page")) ?? d.page;
+  const pageSize = pickPageSize(params.get("pageSize"), d.pageSize);
   return {
     source: pick(params.get("source"), PROVENANCE_SCOPES, d.source),
     hardware: params.get("hw")?.trim().toLowerCase() || d.hardware,
@@ -93,8 +125,26 @@ export function parseTrackViewState(track: ScoredTrackSlug, queryString: string)
     contextTier,
     sort,
     dir: pick(params.get("dir"), DIRS, d.dir),
+    page,
+    pageSize,
     runKey: rawRun || null,
   };
+}
+
+export function applyTrackViewPatch(
+  prev: TrackViewState,
+  patch: Partial<TrackViewState>,
+): TrackViewState {
+  const next: TrackViewState = { ...prev, ...patch };
+  if (patch.page === undefined) {
+    const shouldReset = RESET_PAGE_KEYS.some(
+      (key) => patch[key] !== undefined && patch[key] !== prev[key],
+    );
+    if (shouldReset) {
+      next.page = 1;
+    }
+  }
+  return next;
 }
 
 export function serializeTrackViewState(track: ScoredTrackSlug, state: TrackViewState): string {
@@ -114,6 +164,10 @@ export function serializeTrackViewState(track: ScoredTrackSlug, state: TrackView
   if (state.contextTier !== d.contextTier) params.set("ctx", state.contextTier);
   if (state.sort !== d.sort) params.set("sort", state.sort);
   if (state.dir !== d.dir) params.set("dir", state.dir);
+  if (state.pageSize !== d.pageSize && ALLOWED_PAGE_SIZES.some((s) => s === state.pageSize)) {
+    params.set("pageSize", String(state.pageSize));
+  }
+  if (state.page > 1) params.set("page", String(state.page));
   if (state.runKey) params.set("run", state.runKey);
   return params.toString();
 }

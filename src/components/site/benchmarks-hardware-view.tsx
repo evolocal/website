@@ -1,27 +1,36 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
+import {
+  BenchmarksHardwareRuns,
+  defaultDirForHardwareSort,
+  HARDWARE_SORT_KEYS,
+  HardwareProfileKpiGrid,
+  HardwareShowdownCard,
+  type HardwareSortKey,
+} from "@/components/site/benchmarks-hardware-runs";
 import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
 } from "@/components/site/benchmarks-shell";
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { useBenchmarkData } from "@/components/site/use-benchmark-data";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { FoldableSection } from "@/components/ui/foldable-section";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
-import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
+import { scrollToListTop } from "@/lib/list-return-state";
 import { cn } from "@/lib/utils";
 import { buildHardwareProfiles } from "@/modules/community/benchmark-entities";
 import {
   HARDWARE_VENDORS,
   type HardwareVendor,
 } from "@/modules/community/benchmark-hardware-taxonomy";
-import { modelLabel } from "@/modules/community/benchmark-rows";
+import { sortRows, type SortDir } from "@/modules/community/benchmark-rows";
 import {
   SCORED_TRACK_SLUGS,
   type ScoredTrackSlug,
@@ -30,9 +39,79 @@ import {
   buildUnifiedDataset,
   lookupRowByKey,
 } from "@/modules/community/benchmark-unified";
-import { formatBytes } from "@/modules/community/metric-format";
+import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
+import { parseStrictPositiveInt } from "@/modules/content/filters";
 
-const HARDWARE_PAGE_SIZE = 25;
+interface HardwareViewState {
+  vendor: HardwareVendor | "all";
+  hw: string | null;
+  track: ScoredTrackSlug | "all";
+  sort: HardwareSortKey;
+  dir: SortDir;
+  page: number;
+  pageSize: number;
+  runKey: string | null;
+}
+
+type HistoryMode = "skip" | "replace" | "push";
+
+const DEFAULT_HW_STATE: HardwareViewState = {
+  vendor: "all",
+  hw: null,
+  track: "all",
+  sort: "pass_rate",
+  dir: "desc",
+  page: 1,
+  pageSize: DEFAULT_LIST_PAGE_SIZE,
+  runKey: null,
+};
+
+function parseHardwareViewState(queryString: string): HardwareViewState {
+  const params = new URLSearchParams(queryString);
+  const rawVendor = params.get("vendor")?.trim().toLowerCase() ?? "";
+  const vendor: HardwareVendor | "all" =
+    HARDWARE_VENDORS.find((v) => v === rawVendor) ?? "all";
+  const rawHw = params.get("hw")?.trim().toLowerCase() ?? "";
+  const rawTrack = params.get("track")?.trim().toLowerCase() ?? "";
+  const track: ScoredTrackSlug | "all" =
+    SCORED_TRACK_SLUGS.find((s) => s === rawTrack) ?? "all";
+  const rawSort = params.get("sort")?.trim().toLowerCase() ?? "";
+  const sort: HardwareSortKey =
+    HARDWARE_SORT_KEYS.find((k) => k === rawSort) ?? "pass_rate";
+  const rawDir = params.get("dir")?.trim().toLowerCase();
+  const dir: SortDir = rawDir === "asc" || rawDir === "desc" ? rawDir : "desc";
+  const page = parseStrictPositiveInt(params.get("page")) ?? 1;
+  const rawPageSize = parseStrictPositiveInt(params.get("pageSize"), 100);
+  const pageSize =
+    rawPageSize !== undefined && ALLOWED_PAGE_SIZES.some((s) => s === rawPageSize)
+      ? rawPageSize
+      : DEFAULT_LIST_PAGE_SIZE;
+  const rawRun = params.get("run")?.trim() ?? "";
+
+  return {
+    vendor,
+    hw: rawHw || null,
+    track,
+    sort,
+    dir,
+    page,
+    pageSize,
+    runKey: rawRun || null,
+  };
+}
+
+function serializeHardwareViewState(state: HardwareViewState): string {
+  const params = new URLSearchParams();
+  if (state.vendor !== "all") params.set("vendor", state.vendor);
+  if (state.hw) params.set("hw", state.hw);
+  if (state.track !== "all") params.set("track", state.track);
+  if (state.sort !== "pass_rate") params.set("sort", state.sort);
+  if (state.dir !== "desc") params.set("dir", state.dir);
+  if (state.pageSize !== DEFAULT_LIST_PAGE_SIZE) params.set("pageSize", String(state.pageSize));
+  if (state.page > 1) params.set("page", String(state.page));
+  if (state.runKey) params.set("run", state.runKey);
+  return params.toString();
+}
 
 export function BenchmarksHardwareView({
   officialBenchmarks = [],
@@ -42,19 +121,64 @@ export function BenchmarksHardwareView({
   locale = DEFAULT_LOCALE,
 }: BenchmarksHubViewProps) {
   const hub = getBenchmarksHubMessages(locale);
-  const tableMessages = getBenchmarksMessages(locale).table;
   const t = hub.hardwarePage;
-  const [vendor, setVendor] = useState<HardwareVendor | "all">("all");
-  const [selectedHw, setSelectedHw] = useState<string | null>(null);
-  const [trackFilter, setTrackFilter] = useState<ScoredTrackSlug | "all">("all");
-  const [visibleCount, setVisibleCount] = useState(HARDWARE_PAGE_SIZE);
-  const [activeRunKey, setActiveRunKey] = useState<string | null>(null);
+  const [state, setState] = useState<HardwareViewState>(DEFAULT_HW_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const historyModeRef = useRef<HistoryMode>("skip");
+  const lastSerializedRef = useRef<string | null>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
   const compare = useBenchmarkCompare();
 
-  const handleQueryString = useCallback((qs: string) => {
-    const hw = new URLSearchParams(qs).get("hw")?.trim().toLowerCase() ?? "";
-    if (hw) setSelectedHw(hw);
+  const handleQueryString = useCallback(
+    (qs: string) => {
+      const normalized = qs.replace(/^\?/, "");
+      if (lastSerializedRef.current === normalized && hydrated) return;
+      const parsed = parseHardwareViewState(normalized);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeHardwareViewState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    },
+    [hydrated],
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const qs = window.location.search.replace(/^\?/, "");
+      const parsed = parseHardwareViewState(qs);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeHardwareViewState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const mode = historyModeRef.current;
+    const qs = serializeHardwareViewState(state);
+    lastSerializedRef.current = qs;
+    if (mode === "skip") return;
+    historyModeRef.current = "skip";
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl === currentUrl) return;
+    if (mode === "push") {
+      window.history.pushState(null, "", nextUrl);
+    } else {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [hydrated, state]);
+
+  const updateState = useCallback(
+    (patch: Partial<HardwareViewState>, mode: "push" | "replace") => {
+      historyModeRef.current = mode;
+      setState((prev) => ({ ...prev, ...patch }));
+    },
+    [],
+  );
 
   const {
     official,
@@ -63,6 +187,7 @@ export function BenchmarksHardwareView({
     community,
     status,
     error,
+    retry,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -84,38 +209,41 @@ export function BenchmarksHardwareView({
 
   const allProfiles = useMemo(() => buildHardwareProfiles(dataset, "unified"), [dataset]);
   const visibleProfiles = useMemo(
-    () => (vendor === "all" ? allProfiles : allProfiles.filter((p) => p.classified.vendor === vendor)),
-    [allProfiles, vendor],
+    () =>
+      state.vendor === "all"
+        ? allProfiles
+        : allProfiles.filter((p) => p.classified.vendor === state.vendor),
+    [allProfiles, state.vendor],
   );
 
   const activeProfile = useMemo(() => {
     if (visibleProfiles.length === 0) return null;
-    if (selectedHw) {
-      const matched = visibleProfiles.find((p) => p.key === selectedHw);
+    if (state.hw) {
+      const matched = visibleProfiles.find((p) => p.key === state.hw);
       if (matched) return matched;
     }
     return visibleProfiles[0] ?? null;
-  }, [visibleProfiles, selectedHw]);
+  }, [visibleProfiles, state.hw]);
 
-  const filteredRows = useMemo(() => {
+  const sortedRows = useMemo(() => {
     if (!activeProfile) return [];
-    if (trackFilter === "all") return activeProfile.rows;
-    return activeProfile.rows.filter((row) => row.track === trackFilter);
-  }, [activeProfile, trackFilter]);
+    const base =
+      state.track === "all"
+        ? activeProfile.rows
+        : activeProfile.rows.filter((row) => row.track === state.track);
+    return sortRows(base, { key: state.sort, dir: state.dir });
+  }, [activeProfile, state.track, state.sort, state.dir]);
 
   const activeRow = useMemo(
-    () => lookupRowByKey(dataset, activeRunKey),
-    [dataset, activeRunKey],
+    () => lookupRowByKey(dataset, state.runKey),
+    [dataset, state.runKey],
   );
 
-  const selectHardware = (key: string) => {
-    setSelectedHw(key);
-    if (typeof window !== "undefined") {
-      window.history.replaceState(
-        null,
-        "",
-        `${window.location.pathname}?hw=${encodeURIComponent(key)}`,
-      );
+  const handleSort = (key: HardwareSortKey) => {
+    if (key === state.sort) {
+      updateState({ dir: state.dir === "desc" ? "asc" : "desc", page: 1 }, "replace");
+    } else {
+      updateState({ sort: key, dir: defaultDirForHardwareSort(key), page: 1 }, "replace");
     }
   };
 
@@ -124,6 +252,7 @@ export function BenchmarksHardwareView({
       active="hardware"
       locale={locale}
       communityError={status === "error" ? (error ?? "") : null}
+      onRetry={retry}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
@@ -139,15 +268,15 @@ export function BenchmarksHardwareView({
           <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{t.subtitle}</p>
         </div>
 
-        <div className="space-y-3 border border-rule-strong bg-surface-subtle p-4">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+        <div className="space-y-3 border border-rule-strong bg-surface-subtle p-3 sm:p-4">
+          <div className="flex flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden font-mono text-xs sm:flex-wrap sm:overflow-visible">
             <button
               type="button"
-              aria-pressed={vendor === "all"}
-              onClick={() => setVendor("all")}
+              aria-pressed={state.vendor === "all"}
+              onClick={() => updateState({ vendor: "all", hw: null, page: 1 }, "replace")}
               className={cn(
-                "inline-flex h-8 cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
-                vendor === "all"
+                "inline-flex h-8 max-sm:min-h-11 shrink-0 whitespace-nowrap cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
+                state.vendor === "all"
                   ? "border-seal bg-surface-selected text-seal"
                   : "border-rule-strong bg-paper text-ink-2 hover:border-ink hover:text-ink",
               )}
@@ -163,11 +292,11 @@ export function BenchmarksHardwareView({
                 <button
                   key={v}
                   type="button"
-                  aria-pressed={vendor === v}
-                  onClick={() => setVendor(v)}
+                  aria-pressed={state.vendor === v}
+                  onClick={() => updateState({ vendor: v, hw: null, page: 1 }, "replace")}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
-                    vendor === v
+                    "inline-flex h-8 max-sm:min-h-11 shrink-0 whitespace-nowrap cursor-pointer items-center border px-3 py-0 leading-4 transition-colors",
+                    state.vendor === v
                       ? "border-seal bg-surface-selected text-seal"
                       : "border-rule-strong bg-paper text-ink-2 hover:border-ink hover:text-ink",
                   )}
@@ -180,158 +309,61 @@ export function BenchmarksHardwareView({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {visibleProfiles.map((profile) => {
-              const active = activeProfile?.key === profile.key;
-              return (
-                <button
-                  key={profile.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => selectHardware(profile.key)}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
-                    active
-                      ? "border-seal bg-surface-selected text-seal"
-                      : "border-rule bg-paper text-ink hover:border-ink",
-                  )}
-                >
-                  <span className="optical-trim">
-                    {formatHardwareDisplay(profile.key, profile.label, locale)}
-                  </span>
-                  <span className="optical-trim tabular-nums text-ink-3">{profile.totalRows}</span>
-                </button>
-              );
-            })}
-          </div>
+          <FoldableSection
+            collapsedHeight={96}
+            fadeHeight={40}
+            minHiddenHeight={56}
+            openLabel={t.showAllDevices(visibleProfiles.length)}
+            closeLabel={t.collapseDevices}
+            locale={locale}
+          >
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {visibleProfiles.map((profile) => {
+                const active = activeProfile?.key === profile.key;
+                return (
+                  <button
+                    key={profile.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateState({ hw: profile.key, page: 1 }, "push")}
+                    className={cn(
+                      "inline-flex h-9 max-sm:min-h-11 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
+                      active
+                        ? "border-seal bg-surface-selected text-seal"
+                        : "border-rule bg-paper text-ink hover:border-ink",
+                    )}
+                  >
+                    <span className="optical-trim">
+                      {formatHardwareDisplay(profile.key, profile.label, locale)}
+                    </span>
+                    <span className="optical-trim tabular-nums text-ink-3">{profile.totalRows}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </FoldableSection>
         </div>
 
         {!activeProfile ? (
           <div className="border-y border-rule py-8 text-sm text-ink-2">{t.noHardware}</div>
         ) : (
           <div className="space-y-5">
-            <dl className="grid grid-cols-2 gap-px border-y border-rule-strong bg-rule lg:grid-cols-4">
-              <div className="min-w-0 bg-paper px-4 py-3">
-                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
-                  {t.deviceSpecLabel}
-                </dt>
-                <dd className="mt-1 flex min-h-8 items-center truncate text-lg leading-8 text-ink">
-                  <span className="truncate">
-                    {formatHardwareDisplay(activeProfile.key, activeProfile.label, locale)}
-                  </span>
-                </dd>
-                <p className="mt-1 truncate font-mono text-xs text-ink-3">
-                  {t.vendors[activeProfile.classified.vendor]} ·{" "}
-                  {activeProfile.classified.budgetGb !== null
-                    ? `${activeProfile.classified.budgetGb} GB`
-                    : activeProfile.classified.accelerator.toUpperCase()}{" "}
-                  · {hub.overview.modelsCount(activeProfile.modelCount)}
-                </p>
-              </div>
-              <div className="min-w-0 bg-paper px-4 py-3">
-                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
-                  {t.topQualityLabel}
-                </dt>
-                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-seal">
-                  {activeProfile.bestQuality?.passRate !== null &&
-                  activeProfile.bestQuality?.passRate !== undefined
-                    ? `${(activeProfile.bestQuality.passRate * 100).toFixed(1)}%`
-                    : "—"}
-                </dd>
-                <p className="mt-1 truncate text-xs text-ink-2">
-                  {activeProfile.bestQuality
-                    ? `${modelLabel(activeProfile.bestQuality)} · ${activeProfile.bestQuality.engine}`
-                    : "—"}
-                </p>
-              </div>
-              <div className="min-w-0 bg-paper px-4 py-3">
-                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
-                  {t.topSpeedLabel}
-                </dt>
-                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-ink">
-                  {activeProfile.bestSpeed?.speed !== null &&
-                  activeProfile.bestSpeed?.speed !== undefined ? (
-                    <>
-                      {activeProfile.bestSpeed.speed.toFixed(1)}
-                      <span className="ms-1 text-xs text-ink-3">tok/s</span>
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                </dd>
-                <p className="mt-1 truncate text-xs text-ink-2">
-                  {activeProfile.bestSpeed
-                    ? `${modelLabel(activeProfile.bestSpeed)} · ${activeProfile.bestSpeed.engine}`
-                    : "—"}
-                </p>
-              </div>
-              <div className="min-w-0 bg-paper px-4 py-3">
-                <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
-                  {t.topTuningLabel}
-                </dt>
-                <dd className="mt-1 flex min-h-8 items-baseline font-mono text-2xl leading-8 tabular-nums text-ink">
-                  {activeProfile.bestTuning?.launchConfig?.tuning?.gain_pct !== undefined
-                    ? `+${activeProfile.bestTuning.launchConfig.tuning.gain_pct.toFixed(1)}%`
-                    : "—"}
-                </dd>
-                <p className="mt-1 truncate text-xs text-ink-2">
-                  {activeProfile.bestTuning
-                    ? `${modelLabel(activeProfile.bestTuning)} · ${activeProfile.bestTuning.engine}`
-                    : "—"}
-                </p>
-              </div>
-            </dl>
+            <HardwareProfileKpiGrid profile={activeProfile} locale={locale} />
 
-            {activeProfile.engineShowdown.length >= 2 && activeProfile.engineShowdownModel && (
-              <section
-                data-engine-showdown="true"
-                className="border border-rule-strong bg-paper p-4"
-              >
-                <p className="token-label text-ink-3">{t.showdownHeading}</p>
-                <p className="mt-1 text-xs text-ink-2">
-                  {t.showdownSubtitle(
-                    activeProfile.engineShowdownModel,
-                    formatHardwareDisplay(activeProfile.key, activeProfile.label, locale),
-                  )}
-                </p>
-                <div className="mt-3 space-y-2">
-                  {activeProfile.engineShowdown.map((item) => {
-                    const maxSpeed = activeProfile.engineShowdown[0]?.speed ?? 1;
-                    const widthPct = Math.max(8, Math.round((item.speed / Math.max(1e-6, maxSpeed)) * 100));
-                    return (
-                      <button
-                        key={`${item.engine}-${item.backend}`}
-                        type="button"
-                        onClick={() => setActiveRunKey(item.row.key)}
-                        className="grid w-full cursor-pointer grid-cols-[120px_minmax(0,1fr)_120px] items-center gap-3 py-1 text-start font-mono text-xs hover:bg-surface-hover"
-                      >
-                        <span className={cn("truncate", item.isFastest ? "text-seal" : "text-ink")}>
-                          {item.engine}
-                        </span>
-                        <span className="block h-3 border border-rule-strong bg-surface-subtle">
-                          <span
-                            className={cn("block h-full", item.isFastest ? "bg-seal" : "bg-ink-3/50")}
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </span>
-                        <span className="text-end tabular-nums text-ink">
-                          {item.speed.toFixed(1)} tok/s
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+            <HardwareShowdownCard
+              profile={activeProfile}
+              onSelectRun={(key) => updateState({ runKey: key }, "push")}
+              locale={locale}
+            />
 
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
               <button
                 type="button"
-                aria-pressed={trackFilter === "all"}
-                onClick={() => setTrackFilter("all")}
+                aria-pressed={state.track === "all"}
+                onClick={() => updateState({ track: "all", page: 1 }, "replace")}
                 className={cn(
-                  "inline-flex h-7 cursor-pointer items-center border px-3 py-0 leading-4",
-                  trackFilter === "all"
+                  "inline-flex h-7 max-sm:min-h-11 cursor-pointer items-center border px-3 py-0 leading-4",
+                  state.track === "all"
                     ? "border-seal bg-surface-selected text-seal"
                     : "border-rule-strong text-ink-2 hover:border-ink",
                 )}
@@ -347,11 +379,11 @@ export function BenchmarksHardwareView({
                   <button
                     key={slug}
                     type="button"
-                    aria-pressed={trackFilter === slug}
-                    onClick={() => setTrackFilter(slug)}
+                    aria-pressed={state.track === slug}
+                    onClick={() => updateState({ track: slug, page: 1 }, "replace")}
                     className={cn(
-                      "inline-flex h-7 cursor-pointer items-center border px-3 py-0 leading-4",
-                      trackFilter === slug
+                      "inline-flex h-7 max-sm:min-h-11 cursor-pointer items-center border px-3 py-0 leading-4",
+                      state.track === slug
                         ? "border-seal bg-surface-selected text-seal"
                         : "border-rule-strong text-ink-2 hover:border-ink",
                     )}
@@ -364,119 +396,45 @@ export function BenchmarksHardwareView({
               })}
             </div>
 
-            <ScrollArea axis="x" stickyHorizontal>
-              <table className="w-full border-collapse border-y border-ink text-start text-sm">
-                <thead>
-                  <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.08em] text-ink-3">
-                    <th className="w-10 py-inset-row-y ps-1 pe-2 text-end font-normal">#</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">{hub.table.model}</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {hub.compare.rows.track}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">{hub.table.passRate}</th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">{hub.table.speed}</th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">{hub.table.memory}</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {hub.compare.rows.engine}
-                    </th>
-                    <th className="w-24 py-inset-row-y pe-1 text-end font-normal">
-                      {hub.table.actions}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRows.slice(0, visibleCount).map((row, idx) => {
-                    const isCompared = compare.has(row.key);
-                    const mem = row.peakGpuMemBytes ?? row.peakMemBytes;
-                    return (
-                      <tr
-                        key={row.key}
-                        onClick={() => setActiveRunKey(row.key)}
-                        className="cursor-pointer border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
-                      >
-                        <td
-                          className={cn(
-                            "py-3 ps-1 pe-2 text-end align-middle font-mono text-xs tabular-nums",
-                            idx < 3 ? "text-seal" : "text-ink-3",
-                          )}
-                        >
-                          {String(idx + 1).padStart(2, "0")}
-                        </td>
-                        <td className="py-3 pe-4 align-middle">
-                          <div className="text-sm leading-5 text-ink">{modelLabel(row)}</div>
-                          <div className="font-mono text-[11px] leading-4 text-ink-3">
-                            {row.meta?.quantization || row.artifactId}
-                          </div>
-                        </td>
-                        <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
-                          {hub.scoredTrackNames[row.track]}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
-                          {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
-                          {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-xs tabular-nums text-ink-2">
-                          {mem !== null ? formatBytes(mem) : "—"}
-                        </td>
-                        <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">{row.engine}</td>
-                        <td
-                          className="py-3 pe-1 text-end align-middle"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => compare.toggle(row.key)}
-                            className={cn(
-                              "inline-flex h-7 cursor-pointer items-center justify-center border px-2 font-mono text-[11px] leading-4 whitespace-nowrap",
-                              isCompared
-                                ? "border-seal bg-surface-selected text-seal"
-                                : "border-rule-strong text-ink-2 hover:border-ink",
-                            )}
-                          >
-                            <span className="optical-trim">
-                              {isCompared ? hub.table.addedCompare : hub.table.addCompare}
-                            </span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ScrollArea>
+            <div ref={listTopRef} />
 
-            {filteredRows.length > visibleCount && (
-              <div className="flex items-center justify-between gap-2 pt-1 font-mono text-xs text-ink-3">
-                <span className="tabular-nums">
-                  {Math.min(visibleCount, filteredRows.length)} / {filteredRows.length}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount((c) => c + HARDWARE_PAGE_SIZE)}
-                    className="h-8 cursor-pointer border border-ink px-3 text-ink hover:bg-ink hover:text-paper"
-                  >
-                    +{Math.min(HARDWARE_PAGE_SIZE, filteredRows.length - visibleCount)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVisibleCount(filteredRows.length)}
-                    className="h-8 cursor-pointer px-2 text-ink-2 hover:text-ink"
-                  >
-                    {tableMessages.showAll}
-                  </button>
-                </div>
-              </div>
-            )}
+            <BenchmarksHardwareRuns
+              rows={sortedRows}
+              sortKey={state.sort}
+              sortDir={state.dir}
+              onSort={handleSort}
+              onToggleDir={() =>
+                updateState({ dir: state.dir === "desc" ? "asc" : "desc", page: 1 }, "replace")
+              }
+              page={state.page}
+              pageSize={state.pageSize}
+              onPageChange={(nextPage) => {
+                updateState({ page: nextPage }, "push");
+                scrollToListTop(listTopRef.current);
+              }}
+              onPageSizeChange={(nextSize) => {
+                updateState({ pageSize: nextSize, page: 1 }, "replace");
+                scrollToListTop(listTopRef.current);
+              }}
+              activeRunKey={state.runKey}
+              onSelectRun={(key) => updateState({ runKey: key }, "push")}
+              comparedKeys={compare.keys}
+              onToggleCompare={compare.toggle}
+              syncing={status === "loading"}
+              onResetTrack={
+                state.track !== "all"
+                  ? () => updateState({ track: "all", page: 1 }, "replace")
+                  : undefined
+              }
+              locale={locale}
+            />
           </div>
         )}
       </div>
 
       <BenchmarksDossierDrawer
         row={activeRow}
-        onClose={() => setActiveRunKey(null)}
+        onClose={() => updateState({ runKey: null }, "replace")}
         isCompared={activeRow ? compare.has(activeRow.key) : false}
         onToggleCompare={compare.toggle}
         securityPolicy={activePolicy}

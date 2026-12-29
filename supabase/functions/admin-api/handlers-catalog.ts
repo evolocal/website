@@ -37,6 +37,17 @@ function parsePosInt(value: unknown): number | null {
   return null;
 }
 
+function isRangeOutOfBounds(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String(err.code ?? "") : "";
+  const message = "message" in err ? String(err.message ?? "") : "";
+  return code === "PGRST103" || /range not satisfiable/i.test(message);
+}
+
+function quoteFilter(v: string): string {
+  return `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
 export async function handleCatalogAction(
   db: SupabaseClient,
   action: string,
@@ -44,34 +55,68 @@ export async function handleCatalogAction(
 ): Promise<HandlerResponse | null> {
   switch (action) {
     case "tools.list": {
-      const page = Math.max(1, parsePosInt(payload.page) ?? 1);
-      const pageSize = 40;
+      const requestedPage = Math.max(1, parsePosInt(payload.page) ?? 1);
+      const pageSize = Math.min(Math.max(parsePosInt(payload.pageSize) ?? 25, 1), 100);
       const category = typeof payload.category === "string" ? payload.category.trim() : "";
       const q = typeof payload.q === "string" ? payload.q.trim() : "";
 
-      let query = db
-        .from("tools")
-        .select("id, slug, name, tagline, category, published, featured, stars, verified_at, updated_at", {
-          count: "exact",
-        });
+      const buildQuery = () => {
+        let query = db
+          .from("tools")
+          .select("id, slug, name, tagline, category, published, featured, stars, verified_at, updated_at", {
+            count: "exact",
+          });
+        if (category && Object.prototype.hasOwnProperty.call(TOOL_CATEGORY_META, category)) {
+          query = query.eq("category", category);
+        }
+        if (q) {
+          const escaped = q.replace(/[\\%_]/g, "\\$&");
+          const pattern = quoteFilter(`%${escaped}%`);
+          query = query.or(`name.ilike.${pattern},slug.ilike.${pattern}`);
+        }
+        return query
+          .order("featured", { ascending: false })
+          .order("stars", { ascending: false, nullsFirst: false })
+          .order("name", { ascending: true })
+          .order("id", { ascending: true });
+      };
 
-      if (category && Object.prototype.hasOwnProperty.call(TOOL_CATEGORY_META, category)) {
-        query = query.eq("category", category);
+      const from = (requestedPage - 1) * pageSize;
+      const first = await buildQuery().range(from, from + pageSize - 1);
+      let data = first.data ?? [];
+      let total = first.count ?? data.length;
+      let resolvedPage = requestedPage;
+
+      if (first.error && isRangeOutOfBounds(first.error)) {
+        const probe = await buildQuery().range(0, 0);
+        if (probe.error && !isRangeOutOfBounds(probe.error)) {
+          return fail(probe.error.message, 500);
+        }
+        total = probe.count ?? 0;
+        resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+        if (total > 0) {
+          const retryFrom = (resolvedPage - 1) * pageSize;
+          const retry = await buildQuery().range(retryFrom, retryFrom + pageSize - 1);
+          if (retry.error) return fail(retry.error.message, 500);
+          data = retry.data ?? [];
+          if (typeof retry.count === "number") total = retry.count;
+        } else {
+          data = [];
+        }
+      } else if (first.error) {
+        return fail(first.error.message, 500);
+      } else if (total > 0 && from >= total) {
+        resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+        const retryFrom = (resolvedPage - 1) * pageSize;
+        const retry = await buildQuery().range(retryFrom, retryFrom + pageSize - 1);
+        if (retry.error) return fail(retry.error.message, 500);
+        data = retry.data ?? [];
+        if (typeof retry.count === "number") total = retry.count;
+      } else if (total === 0) {
+        resolvedPage = 1;
       }
-      if (q) {
-        const escaped = q.replace(/[\\%_]/g, "\\$&");
-        query = query.ilike("name", `%${escaped}%`);
-      }
 
-      const from = (page - 1) * pageSize;
-      const { data, count, error } = await query
-        .order("featured", { ascending: false })
-        .order("stars", { ascending: false, nullsFirst: false })
-        .order("name", { ascending: true })
-        .range(from, from + pageSize - 1);
-
-      if (error) return fail(error.message, 500);
-      return ok({ items: data ?? [], total: count ?? 0, page, pageSize });
+      return ok({ items: data, total, page: resolvedPage, pageSize });
     }
 
     case "tools.get": {

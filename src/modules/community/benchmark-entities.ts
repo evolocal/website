@@ -133,16 +133,26 @@ export function buildHardwareProfiles(
     }
 
     let showdownModel: string | null = null;
+    let showdownModelId = "";
     let showdownRows: UnifiedBenchmarkRow[] = [];
-    for (const engMap of byModelEngines.values()) {
+    for (const [artifactId, engMap] of byModelEngines.entries()) {
       const list = [...engMap.values()];
       const firstRow = list[0];
-      if (firstRow && list.length > showdownRows.length) {
+      if (
+        firstRow &&
+        (list.length > showdownRows.length ||
+          (list.length === showdownRows.length &&
+            list.length > 0 &&
+            artifactId.localeCompare(showdownModelId) < 0))
+      ) {
         showdownRows = list;
         showdownModel = modelLabel(firstRow);
+        showdownModelId = artifactId;
       }
     }
-    showdownRows.sort((a, b) => (b.speed ?? 0) - (a.speed ?? 0));
+    showdownRows.sort(
+      (a, b) => (b.speed ?? 0) - (a.speed ?? 0) || a.key.localeCompare(b.key),
+    );
     const maxShowdownSpeed = showdownRows[0]?.speed ?? 0;
     const engineShowdown: EngineShowdownItem[] =
       showdownRows.length >= 2
@@ -193,14 +203,17 @@ export function buildModelProfile(
       });
     }
   }
-  const hardwareKeys = [...new Set(matched.map((row) => row.hardwareKey))];
-  const bestTuning = bestBy(matched, (row) => row.launchConfig?.tuning?.gain_pct ?? null);
+  const sortedAll = sortRows(matched, { key: "pass_rate", dir: "desc" });
+  const hardwareKeys = [...new Set(sortedAll.map((row) => row.hardwareKey))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const bestTuning = bestBy(sortedAll, (row) => row.launchConfig?.tuning?.gain_pct ?? null);
   return {
     artifactId,
     title: meta?.title || modelLabel(first),
     meta: meta ?? first.meta,
     tracks,
-    allRows: matched,
+    allRows: sortedAll,
     hardwareKeys,
     bestTuning,
   };
@@ -235,7 +248,11 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
         typeof row.launchConfig?.tuning?.gain_pct === "number" &&
         row.launchConfig.tuning.gain_pct > 0,
     )
-    .sort((a, b) => (b.launchConfig?.tuning?.gain_pct ?? 0) - (a.launchConfig?.tuning?.gain_pct ?? 0));
+    .sort(
+      (a, b) =>
+        (b.launchConfig?.tuning?.gain_pct ?? 0) - (a.launchConfig?.tuning?.gain_pct ?? 0) ||
+        a.key.localeCompare(b.key),
+    );
 
   const seenTuned = new Set<string>();
   const tuningHighlights: UnifiedBenchmarkRow[] = [];
@@ -249,7 +266,7 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
 
   const topHardware = buildHardwareProfiles(dataset, "unified").slice(0, 6);
   const recentSubmissions = [...dataset.submissions]
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.key.localeCompare(a.key))
     .slice(0, 6);
   const modelSet = new Set(dataset.allUnified.map((row) => row.artifactId));
 

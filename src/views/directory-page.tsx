@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
@@ -10,19 +9,20 @@ import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/
 import { FilterLayout } from "@/components/site/filter-layout";
 import { StaticDirectoryView } from "@/components/site/static-directory-view";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
-import { ButtonLink } from "@/components/ui/button";
 import { JsonLd } from "@/components/ui/json-ld";
-import { Pagination } from "@/components/ui/pagination";
+import { ListEmptyState } from "@/components/ui/list-state-feedback";
 import { LiveSearchForm } from "@/components/ui/live-search-form";
+import { Pagination } from "@/components/ui/pagination";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { asRoute } from "@/lib/routes";
 import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
 import {
+  ALLOWED_PAGE_SIZES,
+  DEFAULT_LIST_PAGE_SIZE,
   getHardwareLabel,
   getPricingLabel,
   PLATFORM_LABELS,
@@ -36,7 +36,7 @@ import {
   totalPages,
   type Params,
 } from "@/modules/content/filters";
-import { PAGE_SIZE, getTool, getToolFacets, listTools } from "@/modules/content/queries";
+import { getTool, getToolFacets, listTools } from "@/modules/content/queries";
 import type { StaticToolRecord } from "@/modules/static/types";
 
 export function buildDirectoryMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -71,14 +71,24 @@ async function DirectoryBody({
   const t = getContentMessages(locale);
   const directoryPath = localizePath("/directory", locale);
   const filters = parseToolFilters(await searchParams);
-  const [{ items, total }, facets, spotlightTool] = await Promise.all([
+  const [{ items, total, page, pageSize }, facets, spotlightTool] = await Promise.all([
     listTools(filters),
     getToolFacets(),
     getTool(COMMUNITY_SPOTLIGHT_SLUG),
   ]);
 
-  const base = toolFiltersToParams(filters);
-  const paramsFor = (page: number): Params => ({ ...base, page: page > 1 ? page : undefined });
+  const resolvedFilters = { ...filters, page, pageSize };
+  const base = toolFiltersToParams(resolvedFilters);
+  const paramsFor = (nextPage: number): Params => ({
+    ...base,
+    page: nextPage > 1 ? nextPage : undefined,
+  });
+  const pageSizeHrefFor = (nextSize: number) =>
+    buildHref(directoryPath, {
+      ...base,
+      pageSize: nextSize !== DEFAULT_LIST_PAGE_SIZE ? nextSize : undefined,
+      page: undefined,
+    });
   const hrefFor = (key: string, value: string) => buildHref(directoryPath, toggleParam(base, key, value));
   const clearHrefFor = (key: string) => {
     const next: Params = { ...base, page: undefined };
@@ -131,8 +141,10 @@ async function DirectoryBody({
     });
   }
 
-  const pages = totalPages(total, PAGE_SIZE.tools);
-  const hasAnyFilter = filters.q !== "" || chips.length > 0;
+  const pages = totalPages(total, pageSize);
+  const hasActiveFilters = filters.q !== "" || chips.length > 0;
+  const isEmptyCatalog = facets.total === 0;
+  const sentenceJoin = locale === "zh" ? "。" : ". ";
   const hiddenParams = Object.fromEntries(
     Object.entries(base).flatMap(([key, value]) =>
       key === "q" || key === "page" || value === undefined || value === "" ? [] : [[key, String(value)]],
@@ -206,23 +218,17 @@ async function DirectoryBody({
         results={
           <>
             {items.length === 0 ? (
-              <div className="border-b border-rule py-10">
-                <p className="font-display text-xl leading-snug tracking-[-0.01em]">{t.directory.emptyTitle}</p>
-                <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">
-                  {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
-                </p>
-                {hasAnyFilter && (
-                  <ButtonLink
-                    href={asRoute(directoryPath)}
-                    variant="outline"
-                    size="sm"
-                    className="mt-rel-cluster no-underline"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-                    {t.common.clearFilters}
-                  </ButtonLink>
-                )}
-              </div>
+              <ListEmptyState
+                kind={isEmptyCatalog && !hasActiveFilters ? "empty" : "no-match"}
+                message={
+                  isEmptyCatalog && !hasActiveFilters
+                    ? t.directory.catalogEmptyTitle
+                    : `${t.directory.emptyTitle}${sentenceJoin}${filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}`
+                }
+                resetHref={hasActiveFilters ? directoryPath : undefined}
+                resetLabel={t.common.clearFilters}
+                locale={locale}
+              />
             ) : (
               <ul className="border-t border-rule">
                 {items.map((tool) => (
@@ -241,9 +247,13 @@ async function DirectoryBody({
             )}
 
             <Pagination
-              page={filters.page}
+              page={page}
               totalPages={pages}
-              hrefFor={(page) => buildHref(directoryPath, paramsFor(page))}
+              total={total}
+              pageSize={pageSize}
+              pageSizeOptions={ALLOWED_PAGE_SIZES}
+              pageSizeHrefFor={pageSizeHrefFor}
+              hrefFor={(nextPage) => buildHref(directoryPath, paramsFor(nextPage))}
               locale={locale}
             />
           </>
@@ -307,7 +317,7 @@ export function DirectoryPageView({
     <div className="page-container py-10 lg:py-14">
       <JsonLd data={collectionLd} />
       <SectionHeading as="h1" title={t.headingTitle} note={t.headingNote} />
-      <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
+      <Suspense fallback={<ListSkeleton rows={12} className="mt-8" />}>
         {IS_STATIC_EXPORT ? (
           <StaticDirectoryBody locale={locale} />
         ) : (

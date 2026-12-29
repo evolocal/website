@@ -1,30 +1,87 @@
 "use client";
 
-import { Search } from "lucide-react";
-import Link from "next/link";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
 } from "@/components/site/benchmarks-shell";
 import {
+  BenchmarksSubmissionsControls,
+  BenchmarksSubmissionsList,
+  buildFallbackSubmissionRows,
+  CANONICAL_SUBMISSION_SUITES,
+  DEFAULT_SUBMISSIONS_STATE,
+  parseSubmissionsState,
+  serializeSubmissionsState,
+  type SubmissionsQueryState,
+} from "@/components/site/benchmarks-submissions-list";
+import {
   resolveCommunityErrorMessage,
   useBenchmarkData,
 } from "@/components/site/use-benchmark-data";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/forms";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  ListEmptyState,
+  ListErrorStrip,
+  OfflineNotice,
+} from "@/components/ui/list-state-feedback";
+import { Pagination } from "@/components/ui/pagination";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
-import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
-import { localizePath } from "@/lib/i18n/routing";
-import { asRoute } from "@/lib/routes";
-import { modelLabel, type BenchmarkRow } from "@/modules/community/benchmark-rows";
-import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
+import {
+  clearListReturnSnapshot,
+  readListReturnSnapshot,
+  restoreScrollInstant,
+  saveListReturnSnapshot,
+  scrollToListTop,
+} from "@/lib/list-return-state";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import {
+  buildHardwareIndex,
+  submissionToRow,
+  type BenchmarkRow,
+} from "@/modules/community/benchmark-rows";
+import { SMOKE_SUITE } from "@/modules/community/benchmark-tracks";
+import { fetchPublicSubmissionsPaged } from "@/modules/community/client-paging-api";
+import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
+import { matchBlockedRowAdvisory } from "@/modules/community/model-security";
+import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
+import { clampPage, totalPages } from "@/modules/content/filters";
 
-const PAGE_SIZE = 30;
+const RETURN_KEY = "benchmarks-submissions";
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+interface PagedFetchState {
+  items: PublicBenchmarkSubmission[];
+  total: number;
+  page: number;
+  pageSize: number;
+  loading: boolean;
+  hasFetched: boolean;
+  error: string | null;
+}
+
+type HistoryMode = "skip" | "replace" | "push";
+
+const INITIAL_PAGED_STATE: PagedFetchState = {
+  items: [],
+  total: 0,
+  page: 1,
+  pageSize: DEFAULT_LIST_PAGE_SIZE,
+  loading: false,
+  hasFetched: false,
+  error: null,
+};
 
 export function BenchmarksSubmissionsView({
   officialBenchmarks = [],
@@ -36,91 +93,295 @@ export function BenchmarksSubmissionsView({
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.submissionsPage;
   const benchmarksT = getBenchmarksMessages(locale);
-  const cellsT = benchmarksT.cells;
-  const [suiteFilter, setSuiteFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [includeSmoke, setIncludeSmoke] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const deferredQuery = useDeferredValue(query);
+  const configured = isSupabaseBrowserConfigured();
 
-  const handleQueryString = useCallback((qs: string) => {
-    const params = new URLSearchParams(qs);
-    const s = params.get("suite")?.trim().toLowerCase() ?? "";
-    if (s) {
-      setSuiteFilter(s);
-      if (s === "zh-smoke") setIncludeSmoke(true);
-    }
-    const q = params.get("q") ?? "";
-    if (q) setQuery(q);
-  }, []);
+  const [state, setState] = useState<SubmissionsQueryState>(DEFAULT_SUBMISSIONS_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const [paged, setPaged] = useState<PagedFetchState>(INITIAL_PAGED_STATE);
+  const [retryTick, setRetryTick] = useState(0);
 
-  const {
-    official,
-    artifactMeta: meta,
-    securityPolicy,
-    community,
-    status,
-    error,
-  } = useBenchmarkData(officialBenchmarks, artifactMeta, {
-    initialCatalogSha256: officialCatalogSha256,
-    initialSecurityPolicy,
-    loadCommunity: true,
-  });
+  const historyModeRef = useRef<HistoryMode>("skip");
+  const lastSerializedRef = useRef<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const skipFetchKeyRef = useRef<string | null>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const restoredScrollRef = useRef(false);
 
-  const dataset = useMemo(
-    () =>
-      buildUnifiedDataset({
-        official,
-        aggregates: community.aggregates,
-        submissions: community.submissions,
-        artifactMeta: meta,
-        securityPolicy: securityPolicy ?? initialSecurityPolicy,
-      }),
-    [official, community, meta, securityPolicy, initialSecurityPolicy],
+  const deferredQuery = useDeferredValue(state.query);
+
+  const handleQueryString = useCallback(
+    (qs: string) => {
+      const normalized = qs.replace(/^\?/, "");
+      if (lastSerializedRef.current === normalized && hydrated) return;
+      const parsed = parseSubmissionsState(normalized);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeSubmissionsState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    },
+    [hydrated],
   );
 
-  const sourceList: BenchmarkRow[] = useMemo(() => {
-    const merged = includeSmoke
-      ? [...dataset.submissions, ...dataset.smokeSubmissions]
-      : dataset.submissions;
-    return [...merged].sort((a, b) => b.date.localeCompare(a.date));
-  }, [dataset.submissions, dataset.smokeSubmissions, includeSmoke]);
+  useEffect(() => {
+    const onPopState = () => {
+      const qs = window.location.search.replace(/^\?/, "");
+      const parsed = parseSubmissionsState(qs);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeSubmissionsState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
-  const suites = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of sourceList) {
-      counts.set(row.suite, (counts.get(row.suite) ?? 0) + 1);
+  useEffect(() => {
+    if (!hydrated) return;
+    const mode = historyModeRef.current;
+    const qs = serializeSubmissionsState(state);
+    lastSerializedRef.current = qs;
+    if (mode === "skip") return;
+    historyModeRef.current = "skip";
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl === currentUrl) return;
+    if (mode === "push") {
+      window.history.pushState(null, "", nextUrl);
+    } else {
+      window.history.replaceState(null, "", nextUrl);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [sourceList]);
+  }, [hydrated, state]);
 
-  const filtered = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
-    return sourceList.filter((row) => {
-      if (suiteFilter !== "all" && row.suite.toLowerCase() !== suiteFilter) return false;
-      if (!q) return true;
-      return [
-        modelLabel(row),
-        row.artifactId,
-        row.hardwareLabel,
-        row.engine,
-        row.suite,
-        row.submitter ?? "",
-      ].some((field) => field.toLowerCase().includes(q));
+  const updateState = useCallback(
+    (patch: Partial<SubmissionsQueryState>, mode: "push" | "replace") => {
+      skipFetchKeyRef.current = null;
+      historyModeRef.current = mode;
+      setState((prev) => ({ ...prev, ...patch }));
+    },
+    [],
+  );
+
+  const resetFilters = useCallback(() => {
+    skipFetchKeyRef.current = null;
+    historyModeRef.current = "replace";
+    setState((prev) => ({ ...DEFAULT_SUBMISSIONS_STATE, pageSize: prev.pageSize }));
+  }, []);
+
+  const catalogData = useBenchmarkData(officialBenchmarks, artifactMeta, {
+    initialCatalogSha256: officialCatalogSha256,
+    initialSecurityPolicy,
+    loadCommunity: false,
+  });
+
+  const activePolicy = catalogData.securityPolicy ?? initialSecurityPolicy ?? null;
+  const meta = catalogData.artifactMeta;
+
+  useEffect(() => {
+    if (!configured || !hydrated) return;
+    const fetchSig = JSON.stringify([
+      state.suite,
+      deferredQuery.trim(),
+      state.includeSmoke,
+      state.page,
+      state.pageSize,
+      state.before,
+      retryTick,
+    ]);
+    if (skipFetchKeyRef.current === fetchSig) {
+      skipFetchKeyRef.current = null;
+      return;
+    }
+
+    const controller = new AbortController();
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
+    setPaged((prev) => ({ ...prev, loading: true, error: null }));
+
+    void fetchPublicSubmissionsPaged({
+      page: state.page,
+      pageSize: state.pageSize,
+      suite: state.suite === "all" ? undefined : state.suite,
+      excludeSmoke: !state.includeSmoke,
+      q: deferredQuery.trim() || undefined,
+      before: state.before,
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+        setPaged({
+          items: res.items,
+          total: res.total,
+          page: res.page,
+          pageSize: res.pageSize,
+          loading: false,
+          hasFetched: true,
+          error: null,
+        });
+        const nextBefore = state.before ?? res.snapshotBefore;
+        const needsSync =
+          res.page !== state.page || (nextBefore !== state.before && nextBefore !== null);
+        if (needsSync) {
+          skipFetchKeyRef.current = JSON.stringify([
+            state.suite,
+            deferredQuery.trim(),
+            state.includeSmoke,
+            res.page,
+            state.pageSize,
+            nextBefore,
+            retryTick,
+          ]);
+          historyModeRef.current = "replace";
+          setState((prev) => ({
+            ...prev,
+            page: res.page,
+            before: prev.before ?? res.snapshotBefore,
+          }));
+        }
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+        const msg = err instanceof Error && err.message.trim() ? err.message.trim() : "";
+        setPaged((prev) => ({
+          ...prev,
+          loading: false,
+          hasFetched: true,
+          error: msg || benchmarksT.community.loadErrorFallback,
+        }));
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    configured,
+    hydrated,
+    state.suite,
+    deferredQuery,
+    state.includeSmoke,
+    state.page,
+    state.pageSize,
+    state.before,
+    retryTick,
+    benchmarksT.community.loadErrorFallback,
+  ]);
+
+  const useMockFallback =
+    !paged.hasFetched &&
+    !paged.loading &&
+    (catalogData.status === "error" ||
+      (catalogData.status === "ready" && catalogData.community.submissions.length > 0));
+
+  const fallbackRowsData = useMemo<{ rows: BenchmarkRow[]; total: number }>(() => {
+    if (!useMockFallback || catalogData.status !== "ready") {
+      return { rows: [], total: 0 };
+    }
+    return buildFallbackSubmissionRows({
+      official: catalogData.official,
+      submissions: catalogData.community.submissions,
+      meta,
+      activePolicy,
+      state,
+      deferredQuery,
     });
-  }, [sourceList, suiteFilter, deferredQuery]);
+  }, [
+    useMockFallback,
+    catalogData.status,
+    catalogData.official,
+    catalogData.community.submissions,
+    meta,
+    activePolicy,
+    state,
+    deferredQuery,
+  ]);
 
-  const shown = filtered.slice(0, visibleCount);
-  const remaining = filtered.length - shown.length;
+  const serverRows = useMemo(() => {
+    if (paged.items.length === 0) return [];
+    const hwIndex = buildHardwareIndex(catalogData.official, paged.items, []);
+    const out: BenchmarkRow[] = [];
+    for (const entry of paged.items) {
+      const row = submissionToRow(entry, meta[entry.artifact_id], hwIndex);
+      if (matchBlockedRowAdvisory(row, activePolicy)) continue;
+      out.push(row);
+    }
+    return out;
+  }, [catalogData.official, paged.items, meta, activePolicy]);
+
+  const rows = useMockFallback ? fallbackRowsData.rows : serverRows;
+  const total = useMockFallback ? fallbackRowsData.total : paged.total;
+  const resolvedPage = useMockFallback ? clampPage(state.page, total, state.pageSize) : paged.page;
+  const ready = useMockFallback ? catalogData.status === "ready" : paged.hasFetched;
+  const busy = !useMockFallback && paged.loading;
+  const activeError = useMockFallback
+    ? catalogData.status === "error"
+      ? resolveCommunityErrorMessage(catalogData.error, benchmarksT.community.loadErrorFallback)
+      : null
+    : paged.error;
+
+  const suiteOptions = useMemo(() => {
+    const set = new Set<string>(CANONICAL_SUBMISSION_SUITES);
+    if (state.includeSmoke) set.add(SMOKE_SUITE);
+    if (state.suite !== "all") set.add(state.suite);
+    for (const row of rows) {
+      if (row.suite) set.add(row.suite);
+    }
+    return [...set];
+  }, [state.includeSmoke, state.suite, rows]);
+
+  const hasFilters = state.suite !== "all" || state.query.trim() !== "" || state.includeSmoke;
+
+  const saveScrollSnapshot = useCallback((openedItemKey?: string) => {
+    if (typeof window === "undefined") return;
+    saveListReturnSnapshot(RETURN_KEY, { scrollY: window.scrollY, openedItemKey });
+  }, []);
+
+  useEffect(() => {
+    const onPageHide = () => saveScrollSnapshot();
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [saveScrollSnapshot]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!ready || restoredScrollRef.current || rows.length === 0) return;
+    const snap = readListReturnSnapshot(RETURN_KEY);
+    if (!snap) return;
+    restoredScrollRef.current = true;
+    const selector = snap.openedItemKey
+      ? `[data-submission-row="${CSS.escape(snap.openedItemKey)}"]`
+      : undefined;
+    restoreScrollInstant({ scrollY: snap.scrollY, itemSelector: selector });
+    clearListReturnSnapshot(RETURN_KEY);
+  }, [ready, rows.length]);
+
+  const handleRetry = useCallback(() => {
+    if (useMockFallback) {
+      catalogData.retry?.();
+      return;
+    }
+    skipFetchKeyRef.current = null;
+    setRetryTick((n) => n + 1);
+  }, [useMockFallback, catalogData]);
+
+  const handlePageChange = (nextPage: number) => {
+    updateState({ page: nextPage }, "push");
+    scrollToListTop(listTopRef.current);
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    updateState({ pageSize: nextSize, page: 1, before: null }, "replace");
+    scrollToListTop(listTopRef.current);
+  };
+
+  const pageCount = totalPages(total, state.pageSize);
+  const isUnconfigured = !configured && !useMockFallback;
 
   return (
     <BenchmarksShell
       active="submissions"
       locale={locale}
       counts={{
-        official: dataset.officialTotalCount,
-        community: dataset.communityTotalCount,
-        syncing: status === "loading",
+        official: catalogData.official.length,
+        community: total,
+        syncing: busy,
       }}
     >
       <SearchParamsSync onChange={handleQueryString} />
@@ -132,146 +393,60 @@ export function BenchmarksSubmissionsView({
           <p className="mt-1 text-sm text-ink-2">{t.subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-rule-strong py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label={t.colSuite}
-              value={suiteFilter}
-              onChange={(event) => setSuiteFilter(event.target.value)}
-              className="h-9 border border-rule-strong bg-paper px-3 font-mono text-xs text-ink"
-            >
-              <option value="all">{t.allSuites}</option>
-              {suites.map(([suite, count]) => (
-                <option key={suite} value={suite}>
-                  {suite} ({count})
-                </option>
-              ))}
-            </select>
+        <OfflineNotice locale={locale} />
 
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 border border-rule-strong px-3 font-mono text-xs leading-4 text-ink-2">
-              <input
-                type="checkbox"
-                checked={includeSmoke}
-                onChange={(event) => setIncludeSmoke(event.target.checked)}
-              />
-              <span className="optical-trim">{t.includeSmokeLabel}</span>
-            </label>
-          </div>
+        <BenchmarksSubmissionsControls
+          state={state}
+          suiteOptions={suiteOptions}
+          onUpdate={(patch) => updateState(patch, "replace")}
+          locale={locale}
+        />
 
-          <div className="relative min-w-[220px] flex-1 sm:w-[312px] sm:flex-none">
-            <Search
-              aria-hidden="true"
-              size={14}
-              strokeWidth={1.5}
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-3"
-            />
-            <Input
-              controlSize="sm"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={hub.controls.searchPlaceholder}
-              className="h-9 border-rule-strong ps-8 pe-3 font-mono text-xs leading-4"
-            />
-          </div>
-        </div>
+        <div ref={listTopRef} />
 
-        {status === "unconfigured" ? (
+        {isUnconfigured ? (
           <div className="border-y border-rule py-8 text-sm text-ink-2">{t.unconfigured}</div>
-        ) : status === "loading" ? (
-          <div className="border-y border-rule py-8 font-mono text-xs text-ink-3">{t.loading}</div>
-        ) : status === "error" ? (
-          <div
-            role="alert"
-            data-community-load-error="true"
-            className="border-y border-rule py-8 text-sm text-ink-2"
-          >
-            {resolveCommunityErrorMessage(error, benchmarksT.community.loadErrorFallback)}
+        ) : activeError && rows.length === 0 ? (
+          <div data-community-load-error="true">
+            <ListErrorStrip message={activeError} onRetry={handleRetry} locale={locale} />
           </div>
-        ) : shown.length === 0 ? (
-          <div className="border-y border-rule py-8 text-sm text-ink-2">{t.empty}</div>
+        ) : !ready && rows.length === 0 ? (
+          <div className="border-y border-rule py-8 font-mono text-xs text-ink-3">{t.loading}</div>
+        ) : rows.length === 0 ? (
+          <ListEmptyState
+            kind={hasFilters ? "no-match" : "empty"}
+            message={hasFilters ? t.empty : t.emptyNoRuns}
+            onReset={hasFilters ? resetFilters : undefined}
+            resetLabel={hub.controls.resetAll}
+            locale={locale}
+          />
         ) : (
           <>
-            <ScrollArea axis="x" stickyHorizontal>
-              <table className="w-full border-collapse border-y border-ink text-start text-sm">
-                <thead>
-                  <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.08em] text-ink-3">
-                    <th className="w-28 py-inset-row-y ps-1 pe-3 text-start font-normal">{t.colDate}</th>
-                    <th className="w-36 py-inset-row-y pe-3 text-start font-normal">{t.colSuite}</th>
-                    <th className="min-w-[200px] py-inset-row-y pe-4 text-start font-normal">{t.colModel}</th>
-                    <th className="min-w-[180px] py-inset-row-y pe-4 text-start font-normal">{t.colEnv}</th>
-                    <th className="w-36 py-inset-row-y pe-4 text-end font-normal">{t.colMetrics}</th>
-                    <th className="w-36 py-inset-row-y pe-1 text-end font-normal">{t.colSubmitter}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((row) => (
-                    <tr
-                      key={row.key}
-                      className="border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
-                    >
-                      <td className="py-3 ps-1 pe-3 align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink-3">
-                        {row.date.slice(0, 10)}
-                      </td>
-                      <td className="py-3 pe-3 align-middle font-mono text-xs">
-                        <span className="inline-flex h-5 items-center border border-rule bg-surface-subtle px-2 py-0 leading-4 text-ink-2">
-                          <span className="optical-trim">{row.suite}</span>
-                        </span>
-                      </td>
-                      <td className="py-3 pe-4 align-middle">
-                        <Link
-                          href={asRoute(
-                            `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`,
-                          )}
-                          className="text-sm text-ink no-underline hover:text-seal"
-                        >
-                          {modelLabel(row)}
-                        </Link>
-                        {row.meta?.quantization && (
-                          <span className="ms-2 font-mono text-[11px] text-ink-3">
-                            {row.meta.quantization}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
-                        {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                        <span className="text-seal">{row.engine}</span>
-                      </td>
-                      <td className="py-3 pe-4 text-end align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink">
-                        <span>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</span>
-                        <span className="mx-1 text-ink-3">·</span>
-                        <span>{row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}</span>
-                      </td>
-                      <td className="py-3 pe-1 text-end align-middle font-mono text-xs">
-                        {row.submitter ? (
-                          <Link
-                            href={asRoute(
-                              localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale),
-                            )}
-                            className="text-seal no-underline hover:underline"
-                          >
-                            @{row.submitter}
-                          </Link>
-                        ) : (
-                          <span className="text-ink-3">{cellsT.anonymousContributor}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollArea>
-
-            {remaining > 0 && (
-              <div className="flex items-center justify-between gap-2 pt-2">
-                <span className="font-mono text-xs text-ink-3">
-                  {shown.length} / {filtered.length}
-                </span>
-                <Button size="sm" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
-                  +{Math.min(PAGE_SIZE, remaining)}
-                </Button>
+            {activeError && (
+              <div data-community-load-error="true">
+                <ListErrorStrip message={activeError} onRetry={handleRetry} locale={locale} />
               </div>
             )}
+
+            <BenchmarksSubmissionsList
+              rows={rows}
+              dimmed={busy}
+              onBeforeNavigate={saveScrollSnapshot}
+              locale={locale}
+            />
+
+            <Pagination
+              page={resolvedPage}
+              totalPages={pageCount}
+              total={total}
+              pageSize={state.pageSize}
+              pageSizeOptions={ALLOWED_PAGE_SIZES}
+              ready={ready}
+              busy={busy}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+              locale={locale}
+            />
           </>
         )}
       </div>

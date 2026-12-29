@@ -239,6 +239,11 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
           data_type: "jsonb",
           ordinal_position: preCols.rows.length + 3,
         },
+        {
+          column_name: "context_tier",
+          data_type: "integer",
+          ordinal_position: preCols.rows.length + 4,
+        },
       ]);
 
       const backfilled = await runAs("anon", null, (c) =>
@@ -677,7 +682,8 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
             LIMIT 1
           ) AS recommended_launch_config,
           s.agent_id,
-          NULL::jsonb AS median_agent_metrics
+          NULL::jsonb AS median_agent_metrics,
+          0::integer AS context_tier
         FROM (
           SELECT sub.*, COALESCE(sub.agent_id, '') AS norm_agent_id
           FROM public.benchmark_submissions sub

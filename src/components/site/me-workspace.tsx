@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { MyFeedbackSection } from "@/components/site/my-feedback-section";
 import { SubmissionCard } from "@/components/site/my-submission-card";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/forms";
+import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { ShowMoreFooter } from "@/components/ui/show-more-footer";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
@@ -17,124 +20,191 @@ import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { checkAmIAdmin } from "@/modules/admin/client-api";
 import {
   ensureAndFetchMyProfile,
-  fetchMySubmissions,
   getBrowserSession,
   signInWithGitHub,
   signOutAccount,
   updateMyProfile,
 } from "@/modules/community/client-api";
+import { fetchMySubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { MyBenchmarkSubmission, UserProfileRecord } from "@/modules/community/contracts";
-import { fetchMyFeedbackTickets } from "@/modules/community/feedback-client-api";
-import {
-  resolveMeSignInNextPath,
-  type MyFeedbackTicket,
-} from "@/modules/community/feedback-contracts";
+import { resolveMeSignInNextPath } from "@/modules/community/feedback-contracts";
+
+const SUBMISSIONS_PAGE_SIZE = 10;
+
+function mergeUniqueSubmissions(
+  existing: readonly MyBenchmarkSubmission[],
+  incoming: readonly MyBenchmarkSubmission[],
+): { merged: MyBenchmarkSubmission[]; added: MyBenchmarkSubmission[] } {
+  const seen = new Set(existing.map((row) => row.id));
+  const added = incoming.filter((row) => !seen.has(row.id));
+  return { merged: [...existing, ...added], added };
+}
 
 export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getCommunityMessages(locale).me;
+  const commonList = getCommonMessages(locale).listContinuation;
 
   const configured = isSupabaseBrowserConfigured();
-  const [loading, setLoading] = useState(configured);
+  const [authLoading, setAuthLoading] = useState(configured);
   const [signedIn, setSignedIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [submissions, setSubmissions] = useState<MyBenchmarkSubmission[]>([]);
-  const [feedbackTickets, setFeedbackTickets] = useState<MyFeedbackTicket[]>([]);
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  const loadFeedbackSafe = useCallback(async (): Promise<{
-    tickets: MyFeedbackTicket[];
-    err: string | null;
-  }> => {
-    try {
-      const tickets = await fetchMyFeedbackTickets(locale);
-      return { tickets, err: null };
-    } catch (err) {
-      return { tickets: [], err: err instanceof Error ? err.message : t.loadFeedbackFailed };
+  const [submissions, setSubmissions] = useState<MyBenchmarkSubmission[]>([]);
+  const [submissionsTotal, setSubmissionsTotal] = useState(0);
+  const [submissionsPage, setSubmissionsPage] = useState(0);
+  const [submissionsLoading, setSubmissionsLoading] = useState(false);
+  const [submissionsLoadingMore, setSubmissionsLoadingMore] = useState(false);
+  const [submissionsExhausted, setSubmissionsExhausted] = useState(false);
+  const [submissionsError, setSubmissionsError] = useState<string | null>(null);
+  const [submissionsMoreError, setSubmissionsMoreError] = useState<string | null>(null);
+  const [submissionsAnnouncement, setSubmissionsAnnouncement] = useState("");
+  const [focusSubmissionId, setFocusSubmissionId] = useState<number | null>(null);
+
+  const submissionNodesRef = useRef<Map<number, HTMLDivElement>>(new Map());
+  const profileSeqRef = useRef(0);
+  const submissionsSeqRef = useRef(0);
+
+  const loadProfileSection = useCallback(async () => {
+    const seq = ++profileSeqRef.current;
+    setProfileError(null);
+    const [profileRes, adminRes] = await Promise.allSettled([
+      ensureAndFetchMyProfile(locale),
+      checkAmIAdmin(),
+    ]);
+    if (seq !== profileSeqRef.current) return;
+    if (profileRes.status === "fulfilled") {
+      setProfile(profileRes.value);
+      setDisplayName(profileRes.value?.display_name ?? "");
+      setBio(profileRes.value?.bio ?? "");
+    } else {
+      setProfileError(
+        profileRes.reason instanceof Error ? profileRes.reason.message : t.loadAccountFailed,
+      );
     }
-  }, [locale, t.loadFeedbackFailed]);
+    setIsAdmin(adminRes.status === "fulfilled" ? adminRes.value : false);
+  }, [locale, t.loadAccountFailed]);
 
-  const loadAll = useCallback(async () => {
-    setError(null);
-    setFeedbackError(null);
+  const loadSubmissionsInitial = useCallback(async () => {
+    const seq = ++submissionsSeqRef.current;
+    setSubmissionsLoading(true);
+    setSubmissionsError(null);
+    setSubmissionsMoreError(null);
+    setSubmissionsAnnouncement("");
+    try {
+      const res = await fetchMySubmissionsPaged({
+        page: 1,
+        pageSize: SUBMISSIONS_PAGE_SIZE,
+        locale,
+      });
+      if (seq !== submissionsSeqRef.current) return;
+      setSubmissions(res.items);
+      setSubmissionsTotal(res.total);
+      setSubmissionsPage(res.page);
+      setSubmissionsExhausted(
+        res.items.length < SUBMISSIONS_PAGE_SIZE || res.items.length >= res.total,
+      );
+    } catch (err) {
+      if (seq !== submissionsSeqRef.current) return;
+      setSubmissionsError(err instanceof Error ? err.message : t.loadSubmissionsFailed);
+    } finally {
+      if (seq === submissionsSeqRef.current) setSubmissionsLoading(false);
+    }
+  }, [locale, t.loadSubmissionsFailed]);
+
+  const bootstrapSession = useCallback(async () => {
+    setAuthError(null);
     try {
       const session = await getBrowserSession();
       if (!session) {
+        profileSeqRef.current += 1;
+        submissionsSeqRef.current += 1;
         setSignedIn(false);
         setProfile(null);
         setIsAdmin(false);
         setSubmissions([]);
-        setFeedbackTickets([]);
+        setSubmissionsTotal(0);
+        setSubmissionsPage(0);
         return;
       }
       setSignedIn(true);
-      const [prof, subs, adminFlag, fb] = await Promise.all([
-        ensureAndFetchMyProfile(locale),
-        fetchMySubmissions(locale),
-        checkAmIAdmin(),
-        loadFeedbackSafe(),
-      ]);
-      setProfile(prof);
-      setIsAdmin(adminFlag);
-      setDisplayName(prof?.display_name ?? "");
-      setBio(prof?.bio ?? "");
-      setSubmissions(subs);
-      setFeedbackTickets(fb.tickets);
-      setFeedbackError(fb.err);
+      void loadProfileSection();
+      void loadSubmissionsInitial();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.loadAccountFailed);
+      setAuthError(err instanceof Error ? err.message : t.loadAccountFailed);
     } finally {
-      setLoading(false);
+      setAuthLoading(false);
     }
-  }, [loadFeedbackSafe, locale, t.loadAccountFailed]);
+  }, [loadProfileSection, loadSubmissionsInitial, t.loadAccountFailed]);
 
   useEffect(() => {
     if (!configured) return;
     let cancelled = false;
-    void getBrowserSession()
-      .then(async (session) => {
-        if (cancelled) return;
-        if (!session) {
-          setSignedIn(false);
-          setProfile(null);
-          setIsAdmin(false);
-          setSubmissions([]);
-          setFeedbackTickets([]);
-          return;
-        }
-        setSignedIn(true);
-        const [prof, subs, adminFlag, fb] = await Promise.all([
-          ensureAndFetchMyProfile(locale),
-          fetchMySubmissions(locale),
-          checkAmIAdmin(),
-          loadFeedbackSafe(),
-        ]);
-        if (cancelled) return;
-        setProfile(prof);
-        setIsAdmin(adminFlag);
-        setDisplayName(prof?.display_name ?? "");
-        setBio(prof?.bio ?? "");
-        setSubmissions(subs);
-        setFeedbackTickets(fb.tickets);
-        setFeedbackError(fb.err);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : t.loadAccountFailed);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    void Promise.resolve().then(() => {
+      if (!cancelled) void bootstrapSession();
+    });
     return () => {
       cancelled = true;
     };
-  }, [configured, loadFeedbackSafe, locale, t.loadAccountFailed]);
+  }, [configured, bootstrapSession]);
+
+  useEffect(() => {
+    if (focusSubmissionId === null) return;
+    const node = submissionNodesRef.current.get(focusSubmissionId);
+    if (node) {
+      node.focus();
+      setFocusSubmissionId(null);
+    }
+  }, [focusSubmissionId, submissions]);
+
+  const handleLoadMoreSubmissions = useCallback(async () => {
+    if (submissionsLoadingMore) return;
+    const seq = submissionsSeqRef.current;
+    const nextPage = submissionsPage + 1;
+    setSubmissionsLoadingMore(true);
+    setSubmissionsMoreError(null);
+    try {
+      const res = await fetchMySubmissionsPaged({
+        page: nextPage,
+        pageSize: SUBMISSIONS_PAGE_SIZE,
+        locale,
+      });
+      if (seq !== submissionsSeqRef.current) return;
+      const { merged, added } = mergeUniqueSubmissions(submissions, res.items);
+      setSubmissions(merged);
+      setSubmissionsTotal(res.total);
+      setSubmissionsPage(res.page);
+      setSubmissionsExhausted(
+        added.length === 0 || res.items.length < SUBMISSIONS_PAGE_SIZE || merged.length >= res.total,
+      );
+      if (added.length > 0) {
+        const firstNew = added[0];
+        if (firstNew) setFocusSubmissionId(firstNew.id);
+        setSubmissionsAnnouncement(commonList.loadedNMore(added.length));
+      }
+    } catch (err) {
+      if (seq !== submissionsSeqRef.current) return;
+      setSubmissionsMoreError(err instanceof Error ? err.message : t.submissionsLoadMoreFailed);
+    } finally {
+      if (seq === submissionsSeqRef.current) setSubmissionsLoadingMore(false);
+    }
+  }, [
+    submissionsLoadingMore,
+    submissionsPage,
+    submissions,
+    locale,
+    commonList,
+    t.submissionsLoadMoreFailed,
+  ]);
 
   if (!configured) {
     return (
@@ -147,12 +217,25 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
     );
   }
 
-  if (loading) {
+  if (authLoading) {
     return (
       <div className="border-y border-rule py-rel-block">
         <p className="font-mono text-xs tracking-[0.08em] text-ink-3 uppercase">{t.loadingBadge}</p>
         <p className="mt-rel-tight text-sm text-ink-2">{t.loadingDesc}</p>
       </div>
+    );
+  }
+
+  if (authError && !signedIn) {
+    return (
+      <ListErrorStrip
+        message={authError}
+        onRetry={() => {
+          setAuthLoading(true);
+          void bootstrapSession();
+        }}
+        locale={locale}
+      />
     );
   }
 
@@ -180,7 +263,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
     );
   }
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
     setProfileMsg(null);
@@ -195,12 +278,21 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
     }
   };
 
+  const remainingSubmissions = Math.max(0, submissionsTotal - submissions.length);
+  const submissionsDone = submissionsExhausted || remainingSubmissions === 0;
+
   return (
     <div className="space-y-rel-split">
-      {error && (
-        <div role="alert" className="border-s-2 border-red bg-red-tint px-inset-nested py-inset-nested-sm text-sm text-red">
-          {error}
-        </div>
+      <OfflineNotice locale={locale} />
+
+      {profileError && (
+        <ListErrorStrip
+          message={profileError}
+          onRetry={() => {
+            void loadProfileSection();
+          }}
+          locale={locale}
+        />
       )}
 
       {profile && (
@@ -248,7 +340,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => void signOutAccount().then(() => loadAll())}
+                onClick={() => void signOutAccount().then(() => bootstrapSession())}
                 className="text-ink-2 hover:bg-surface-hover hover:text-ink"
               >
                 {t.signOut}
@@ -256,7 +348,12 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
             </div>
           </div>
 
-          <form onSubmit={async (e) => { await handleSaveProfile(e); }} className="mt-rel-block grid gap-rel-cluster sm:grid-cols-2">
+          <form
+            onSubmit={async (e) => {
+              await handleSaveProfile(e);
+            }}
+            className="mt-rel-block grid gap-rel-cluster sm:grid-cols-2"
+          >
             <Field htmlFor="me-display-name" label={t.displayNameLabel}>
               <Input
                 id="me-display-name"
@@ -292,7 +389,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
 
       <section>
         <SectionHeading
-          title={<span aria-live="polite">{t.submissionsHeading(submissions.length)}</span>}
+          title={<span aria-live="polite">{t.submissionsHeading(submissionsTotal)}</span>}
           actions={
             <Link
               href={asRoute(localizePath("/benchmarks", locale))}
@@ -303,34 +400,70 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
           }
         />
 
-        {submissions.length === 0 ? (
+        {submissionsError ? (
+          <ListErrorStrip
+            message={submissionsError}
+            onRetry={() => {
+              void loadSubmissionsInitial();
+            }}
+            locale={locale}
+            className="mt-rel-cluster"
+          />
+        ) : submissionsLoading ? (
+          <p className="border-b border-rule py-rel-split font-mono text-xs text-ink-3">
+            {t.loadingDesc}
+          </p>
+        ) : submissions.length === 0 ? (
           <div className="border-b border-rule py-rel-split text-sm text-ink-2">{t.noSubmissions}</div>
         ) : (
-          <div className="border-b border-rule">
-            {submissions.map((item) => (
-              <SubmissionCard
-                key={item.id}
-                item={item}
-                locale={locale}
-                onUpdated={(next) =>
-                  setSubmissions((prev) => prev.map((row) => (row.id === next.id ? next : row)))
-                }
-                onDeleted={() => setSubmissions((prev) => prev.filter((row) => row.id !== item.id))}
-              />
-            ))}
-          </div>
+          <>
+            <div className="border-b border-rule">
+              {submissions.map((item) => (
+                <div
+                  key={item.id}
+                  tabIndex={-1}
+                  ref={(el) => {
+                    if (el) submissionNodesRef.current.set(item.id, el);
+                    else submissionNodesRef.current.delete(item.id);
+                  }}
+                  className="border-t border-rule outline-none first:border-t-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  <SubmissionCard
+                    item={item}
+                    locale={locale}
+                    onUpdated={(next) =>
+                      setSubmissions((prev) => prev.map((row) => (row.id === next.id ? next : row)))
+                    }
+                    onDeleted={() => {
+                      setSubmissions((prev) => prev.filter((row) => row.id !== item.id));
+                      setSubmissionsTotal((prev) => Math.max(0, prev - 1));
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <ShowMoreFooter
+              shownCount={submissions.length}
+              totalCount={submissionsTotal}
+              nextBatchCount={Math.min(SUBMISSIONS_PAGE_SIZE, remainingSubmissions)}
+              done={submissionsDone}
+              loading={submissionsLoadingMore}
+              error={submissionsMoreError}
+              onLoadMore={() => {
+                void handleLoadMoreSubmissions();
+              }}
+              onRetry={() => {
+                void handleLoadMoreSubmissions();
+              }}
+              announcement={submissionsAnnouncement}
+              locale={locale}
+            />
+          </>
         )}
       </section>
 
-      <MyFeedbackSection
-        tickets={feedbackTickets}
-        loadError={feedbackError}
-        locale={locale}
-        onUpdated={(next) =>
-          setFeedbackTickets((prev) => prev.map((row) => (row.id === next.id ? next : row)))
-        }
-        onDeleted={(id) => setFeedbackTickets((prev) => prev.filter((row) => row.id !== id))}
-      />
+      <MyFeedbackSection locale={locale} />
     </div>
   );
 }

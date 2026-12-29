@@ -40,17 +40,18 @@ async function SearchBody({
   const t = getContentMessages(locale).search;
   const searchPath = localizePath("/search", locale);
   const directoryPath = localizePath("/directory", locale);
+  const blogPath = localizePath("/blog", locale);
   const { q, page } = parseSearchFilters(await searchParams);
   const result = q ? await searchAll({ q, page }, locale) : null;
-  const nothingFound =
-    result !== null &&
-    result.tools.length === 0 &&
-    result.posts.length === 0 &&
-    result.items.length === 0;
-  const pages = totalPages(result?.itemTotal ?? 0, PAGE_SIZE.searchItems);
+  const toolTotal = result ? (result.toolTotal ?? result.tools.length) : 0;
+  const postTotal = result ? (result.postTotal ?? result.posts.length) : 0;
+  const itemTotal = result?.itemTotal ?? 0;
+  const resolvedPage = result?.page ?? page;
+  const nothingFound = result !== null && toolTotal === 0 && postTotal === 0 && itemTotal === 0;
+  const pages = totalPages(itemTotal, PAGE_SIZE.searchItems);
   const hitCounts =
     result && !nothingFound
-      ? { tools: result.tools.length, posts: result.posts.length, items: result.itemTotal }
+      ? { tools: toolTotal, posts: postTotal, items: itemTotal }
       : null;
 
   return (
@@ -75,7 +76,7 @@ async function SearchBody({
             <section id="search-tools" className="scroll-mt-24">
               <SectionHeading
                 title={t.toolsSection}
-                note={t.toolsCount(result.tools.length)}
+                note={t.toolsCount(toolTotal)}
                 actions={
                   <Link href={asRoute(buildHref(directoryPath, { q }))} className="text-seal hover:underline">
                     {t.filterInDirectory}
@@ -92,7 +93,17 @@ async function SearchBody({
 
           {result.posts.length > 0 && (
             <section id="search-blog" className="scroll-mt-24">
-              <SectionHeading title={t.blogSection} note={t.blogCount(result.posts.length)} />
+              <SectionHeading
+                title={t.blogSection}
+                note={t.blogCount(postTotal)}
+                actions={
+                  postTotal > result.posts.length ? (
+                    <Link href={asRoute(blogPath)} className="text-seal hover:underline">
+                      {t.viewAllInBlog}
+                    </Link>
+                  ) : undefined
+                }
+              />
               <ul>
                 {result.posts.map((post) => (
                   <ListRow
@@ -114,18 +125,22 @@ async function SearchBody({
             </section>
           )}
 
-          {result.items.length > 0 && (
+          {itemTotal > 0 && (
             <section id="search-feed" className="scroll-mt-24">
-              <SectionHeading title={t.feedSection} note={t.feedCountNote(result.itemTotal)} />
+              <SectionHeading title={t.feedSection} note={t.feedCountNote(itemTotal)} />
               <ul>
                 {result.items.map((item) => (
                   <FeedRow key={item.id} item={item} showSummary locale={locale} />
                 ))}
               </ul>
               <Pagination
-                page={page}
+                page={resolvedPage}
                 totalPages={pages}
-                hrefFor={(next) => buildHref(searchPath, { q, page: next > 1 ? next : undefined })}
+                total={itemTotal}
+                pageSize={PAGE_SIZE.searchItems}
+                hrefFor={(next) =>
+                  `${buildHref(searchPath, { q, page: next > 1 ? next : undefined })}#search-feed`
+                }
                 locale={locale}
               />
             </section>

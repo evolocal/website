@@ -9,6 +9,7 @@ import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { resolveCommunityErrorMessage } from "@/components/site/use-benchmark-data";
 import { ButtonLink } from "@/components/ui/button";
+import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -46,19 +47,29 @@ export interface BenchmarksShellCounts {
   syncing?: boolean;
 }
 
+interface BenchmarksShellDisplayProps {
+  locale?: Locale;
+  counts?: BenchmarksShellCounts;
+}
+
+interface BenchmarksShellErrorProps {
+  communityError?: string | null;
+  onRetry?: () => void;
+}
+
+interface BenchmarksShellProps extends BenchmarksShellDisplayProps, BenchmarksShellErrorProps {
+  active: BenchmarksSectionNav;
+  children: ReactNode;
+}
+
 export function BenchmarksShell({
   active,
   locale = DEFAULT_LOCALE,
   counts,
   communityError = null,
+  onRetry,
   children,
-}: {
-  active: BenchmarksSectionNav;
-  locale?: Locale;
-  counts?: BenchmarksShellCounts;
-  communityError?: string | null;
-  children: ReactNode;
-}) {
+}: BenchmarksShellProps) {
   const t = getBenchmarksHubMessages(locale);
   const resolvedCommunityError =
     communityError !== null
@@ -105,6 +116,8 @@ export function BenchmarksShell({
     },
   ];
 
+  const renderShellOffline = active !== "pelican" && active !== "submissions";
+
   return (
     <section className="page-container pt-4 pb-16 sm:pt-6 lg:pt-8">
       <header className="flex flex-wrap items-end justify-between gap-rel-group pb-4">
@@ -131,7 +144,7 @@ export function BenchmarksShell({
             type="button"
             data-open-inferyard-guide="true"
             onClick={() => setGuideOpen(true)}
-            className="inline-flex h-8 cursor-pointer items-center gap-rel-tight bg-ink px-inset-control-compact-x font-mono text-xs leading-4 text-paper transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+            className="inline-flex h-8 max-sm:min-h-11 cursor-pointer items-center gap-rel-tight bg-ink px-inset-control-compact-x font-mono text-xs leading-4 text-paper transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
           >
             <Terminal size={13} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
             <span className="optical-trim">{t.shell.participateButton}</span>
@@ -140,7 +153,7 @@ export function BenchmarksShell({
             href={asRoute(localizePath("/me", locale))}
             variant="outline"
             size="sm"
-            className="h-8 gap-rel-atomic border-rule-strong text-xs leading-4 tracking-normal text-ink normal-case hover:border-ink"
+            className="h-8 max-sm:min-h-11 gap-rel-atomic border-rule-strong text-xs leading-4 tracking-normal text-ink normal-case hover:border-ink"
           >
             <span className="optical-trim">{t.shell.manageSubmissions}</span>
             <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
@@ -223,13 +236,15 @@ export function BenchmarksShell({
         </nav>
       </ScrollArea>
 
+      {renderShellOffline && <OfflineNotice locale={locale} className="mb-4" />}
+
       {resolvedCommunityError && (
-        <div
-          role="alert"
-          data-community-load-error="true"
-          className="mb-4 border border-rule-strong bg-surface-subtle px-4 py-2 font-mono text-xs text-ink-2"
-        >
-          {resolvedCommunityError}
+        <div data-community-load-error="true" className="mb-4">
+          <ListErrorStrip
+            message={resolvedCommunityError}
+            onRetry={onRetry}
+            locale={locale}
+          />
         </div>
       )}
 
@@ -258,7 +273,7 @@ export function BenchmarksShell({
               type="button"
               onClick={() => setGuideOpen(false)}
               aria-label={t.shell.closeDrawer}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs leading-4 text-ink-2 hover:border-ink hover:text-ink"
+              className="inline-flex h-8 max-sm:min-h-11 shrink-0 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs leading-4 text-ink-2 hover:border-ink hover:text-ink"
             >
               <X size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
               <span className="optical-trim">{t.shell.closeDrawer}</span>

@@ -16,17 +16,26 @@ interface AdminFeedbackListFilterParams {
   category?: FeedbackCategory | "";
 }
 
-interface AdminFeedbackListPageParams {
+interface AdminFeedbackListSearchParams {
   errorCode?: string;
   q?: string;
+}
+
+interface AdminFeedbackListPageParams {
+  page?: number;
+  pageSize?: number;
   limit?: number;
 }
 
 export type AdminFeedbackListParams = AdminFeedbackListFilterParams &
+  AdminFeedbackListSearchParams &
   AdminFeedbackListPageParams;
 
 export interface AdminFeedbackListResponse {
   items: AdminFeedbackTicket[];
+  total: number;
+  page: number;
+  pageSize: number;
   counts: FeedbackStatusCounts;
   githubIssuesConfigured: boolean;
 }
@@ -56,8 +65,14 @@ export function fetchAdminFeedback(params: AdminFeedbackListParams = {}) {
   if (params.category) payload.category = params.category;
   if (params.errorCode?.trim()) payload.errorCode = params.errorCode.trim();
   if (params.q?.trim()) payload.q = params.q.trim();
+  if (params.page) payload.page = params.page;
+  if (params.pageSize) payload.pageSize = params.pageSize;
   if (params.limit) payload.limit = params.limit;
   return callAdminApi<AdminFeedbackListResponse>("feedback.list", payload);
+}
+
+export function fetchAdminFeedbackById(id: number) {
+  return callAdminApi<{ ticket: AdminFeedbackTicket }>("feedback.get", { id });
 }
 
 function definedFields(source: Record<string, unknown>): Record<string, unknown> {

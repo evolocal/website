@@ -1,6 +1,6 @@
 import type { BlogPostSummary } from "@/modules/blog/parse";
 import { PAGE_SIZE, SEARCH_LIMITS } from "@/modules/content/contracts";
-import type { FeedFilters, SearchFilters, ToolFilters } from "@/modules/content/filters";
+import { clampPage, type FeedFilters, type SearchFilters, type ToolFilters } from "@/modules/content/filters";
 import type { FeedItemListItem, SearchResults, ToolListItem } from "@/modules/content/queries";
 import { normalizeQueryText, queryTokenGroups, scoreSearchRecord, tokenize } from "@/modules/search/tokenize";
 
@@ -103,8 +103,8 @@ function matchStaticTools(
 export function queryStaticTools(
   allTools: readonly StaticToolRecord[],
   filters: ToolFilters,
-  pageSize: number = STATIC_PAGE_SIZE.tools,
-): { items: ToolListItem[]; total: number } {
+  pageSize: number = filters.pageSize ?? STATIC_PAGE_SIZE.tools,
+): { items: ToolListItem[]; total: number; page: number; pageSize: number } {
   const scopedTools = allTools.filter((tool) => {
     if (filters.category && tool.category !== filters.category) return false;
     if (filters.platform && !tool.platforms.includes(filters.platform)) return false;
@@ -117,7 +117,7 @@ export function queryStaticTools(
   const trimmedQuery = filters.q?.trim() ?? "";
   const groups = queryTokenGroups(trimmedQuery);
   if (trimmedQuery.length > 0 && groups.length === 0) {
-    return { items: [], total: 0 };
+    return { items: [], total: 0, page: 1, pageSize };
   }
   const raw = normalizeQueryText(trimmedQuery);
 
@@ -144,19 +144,21 @@ export function queryStaticTools(
           }
         });
 
-  const offset = (normalizePage(filters.page) - 1) * pageSize;
+  const resolvedPage = clampPage(normalizePage(filters.page), ordered.length, pageSize);
+  const offset = (resolvedPage - 1) * pageSize;
   const pageItems = ordered.slice(offset, offset + pageSize).map(toToolListItem);
-  return { items: pageItems, total: ordered.length };
+  return { items: pageItems, total: ordered.length, page: resolvedPage, pageSize };
 }
 
 export function queryStaticFeed(
   allItems: readonly StaticFeedRecord[],
   filters: FeedFilters,
-  pageSize: number = STATIC_PAGE_SIZE.feed,
-): { items: FeedItemListItem[]; total: number } {
+  pageSize: number = filters.pageSize ?? STATIC_PAGE_SIZE.feed,
+): { items: FeedItemListItem[]; total: number; page: number; pageSize: number; snapshotBefore?: number } {
   const matched = allItems.filter((item) => {
     if (filters.source && item.sourceId !== filters.source) return false;
     if (filters.type && item.itemType !== filters.type) return false;
+    if (filters.before && item.id > filters.before) return false;
     return true;
   });
 
@@ -165,10 +167,20 @@ export function queryStaticFeed(
     return compareIsoDateDesc(a.publishedAt, b.publishedAt) || b.id - a.id;
   });
 
-  const offset = (normalizePage(filters.page) - 1) * pageSize;
+  let maxId: number | undefined;
+  for (const item of matched) {
+    if (maxId === undefined || item.id > maxId) maxId = item.id;
+  }
+  const resolvedPage = clampPage(normalizePage(filters.page), matched.length, pageSize);
+  const offset = (resolvedPage - 1) * pageSize;
+  const pageItems = matched.slice(offset, offset + pageSize).map(toFeedListItem);
+  const snapshotBefore = filters.before ?? (filters.sort === "latest" ? maxId : undefined);
   return {
-    items: matched.slice(offset, offset + pageSize).map(toFeedListItem),
+    items: pageItems,
     total: matched.length,
+    page: resolvedPage,
+    pageSize,
+    snapshotBefore,
   };
 }
 
@@ -183,14 +195,24 @@ export function searchStaticSite(
 ): SearchResults {
   const groups = queryTokenGroups(filters.q);
   if (groups.length === 0) {
-    return { query: filters.q, tools: [], posts: [], items: [], itemTotal: 0 };
+    return {
+      query: filters.q,
+      tools: [],
+      toolTotal: 0,
+      posts: [],
+      postTotal: 0,
+      items: [],
+      itemTotal: 0,
+      page: 1,
+    };
   }
   const raw = normalizeQueryText(filters.q);
-  const matchedTools = matchStaticTools(data.tools, raw, groups)
+  const allMatchedTools = matchStaticTools(data.tools, raw, groups);
+  const matchedTools = allMatchedTools
     .slice(0, SEARCH_LIMITS.tools)
     .map(toToolListItem);
 
-  const matchedPosts: BlogPostSummary[] = (data.posts ?? [])
+  const allMatchedPosts = (data.posts ?? [])
     .map((record) => ({ record, score: scoreStaticRecord(record, groups) }))
     .filter((entry) => entry.score > 0)
     .sort(
@@ -198,7 +220,8 @@ export function searchStaticSite(
         b.score - a.score ||
         compareIsoDateDesc(a.record.publishedAt, b.record.publishedAt) ||
         a.record.slug.localeCompare(b.record.slug),
-    )
+    );
+  const matchedPosts: BlogPostSummary[] = allMatchedPosts
     .slice(0, SEARCH_LIMITS.posts)
     .map(({ record }) => toBlogPostSummary(record));
 
@@ -212,14 +235,18 @@ export function searchStaticSite(
         b.record.id - a.record.id,
     );
 
-  const offset = (normalizePage(filters.page) - 1) * pageSize;
+  const resolvedPage = clampPage(normalizePage(filters.page), matchedFeed.length, pageSize);
+  const offset = (resolvedPage - 1) * pageSize;
   const pageFeed = matchedFeed.slice(offset, offset + pageSize).map(({ record }) => toFeedListItem(record));
 
   return {
     query: filters.q,
     tools: matchedTools,
+    toolTotal: allMatchedTools.length,
     posts: matchedPosts,
+    postTotal: allMatchedPosts.length,
     items: pageFeed,
     itemTotal: matchedFeed.length,
+    page: resolvedPage,
   };
 }
