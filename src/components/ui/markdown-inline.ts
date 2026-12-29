@@ -20,7 +20,7 @@ const ANGLE_EMAIL_RE =
 const INLINE_HTML_RE =
   /^(?:<!--[\s\S]*?-->|<\/[A-Za-z][A-Za-z0-9-]*\s*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>)/;
 const BARE_URL_RE = /^(?:https?:\/\/[^\s<]+|www\.[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+[^\s<]*)/;
-const BARE_EMAIL_RE = /^[a-zA-Z0-9._+-]+@[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+/;
+const BARE_EMAIL_RE = /^[a-zA-Z0-9._+-]+@[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.[a-zA-Z0-9-]+/;
 const EMAIL_LOCAL_CHAR_RE = /^[a-zA-Z0-9._+-]$/;
 const FOOTNOTE_REF_RE = /^\[\^([^\]\s[\]]+)\]/;
 const EMPTY_FOOTNOTE_IDS: ReadonlySet<string> = new Set();
@@ -136,6 +136,18 @@ function resolveDelimiters(list: TokenList): PhrasingContent[] {
     cur = cur.next;
   }
   return mergeAdjacentText(out);
+}
+
+function canStartBareEmail(src: string, pos: number): boolean {
+  if (pos === 0) return true;
+  const prev = src.charAt(pos - 1);
+  if (prev === "_") {
+    if (pos === 1) return true;
+    const before = src.charAt(pos - 2);
+    return !EMAIL_LOCAL_CHAR_RE.test(before) && (isWhitespaceChar(before) || isPunctuationChar(before));
+  }
+  if (EMAIL_LOCAL_CHAR_RE.test(prev) || prev === "@" || prev === "/") return false;
+  return isWhitespaceChar(prev) || isPunctuationChar(prev);
 }
 
 function canStartBareAutolink(src: string, pos: number): boolean {
@@ -410,13 +422,15 @@ export function parseInline(
       }
     }
 
-    if (hasAt && EMAIL_LOCAL_CHAR_RE.test(ch) && canStartBareAutolink(source, i)) {
+    if (hasAt && EMAIL_LOCAL_CHAR_RE.test(ch) && canStartBareEmail(source, i)) {
       const emailMatch = BARE_EMAIL_RE.exec(source.slice(i));
       if (emailMatch) {
         let email = emailMatch[0];
         while (email.endsWith(".")) email = email.slice(0, -1);
+        const afterEmail = source.slice(i + email.length);
+        const invalidTldTail = /^_[a-zA-Z0-9]/.test(afterEmail);
         const domain = email.slice(email.indexOf("@") + 1);
-        if (domain.includes(".") && !email.endsWith("-") && !email.endsWith("_")) {
+        if (!invalidTldTail && domain.includes(".") && !email.endsWith("-") && !email.endsWith("_")) {
           push({ type: "link", url: `mailto:${email}`, children: [{ type: "text", value: email }] });
           i += email.length;
           continue;
@@ -439,7 +453,7 @@ export function parseInline(
         c === "~" ||
         c === "&" ||
         (!inLink && (c === "h" || c === "w") && canStartBareAutolink(source, next)) ||
-        (hasAt && EMAIL_LOCAL_CHAR_RE.test(c) && canStartBareAutolink(source, next))
+        (hasAt && EMAIL_LOCAL_CHAR_RE.test(c) && canStartBareEmail(source, next))
       ) {
         break;
       }

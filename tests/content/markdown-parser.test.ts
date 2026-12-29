@@ -163,6 +163,8 @@ describe("zero-dependency Markdown parser and ArticleMarkdown renderer", () => {
     const markdown = [
       "Offline mode[^1] uses ~old~ and ~~legacy~~ syntax, reach docs@example.org.",
       "",
+      "技术支持（team_docs@example.org）与 _italic_mail@example.org_ 以及 中文team_docs@example.org。",
+      "",
       "Approx ~40.5 GiB or 5 ~ 8 bit stays literal.",
       "",
       "0. Zero",
@@ -184,6 +186,10 @@ describe("zero-dependency Markdown parser and ArticleMarkdown renderer", () => {
     expect(html).toContain("<del>legacy</del>");
     expect(html).toContain("Approx ~40.5 GiB or 5 ~ 8 bit stays literal.");
     expect(html).toContain('href="mailto:docs@example.org"');
+    expect(html).toContain('href="mailto:team_docs@example.org"');
+    expect(html).toContain('<em><a href="mailto:italic_mail@example.org"');
+    expect(html).not.toContain("中文team_docs</a>");
+    expect(html).toContain("中文team_docs@example.org");
     expect(html).toContain('<ol start="0">');
   });
 
