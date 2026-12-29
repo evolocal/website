@@ -1,27 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ButtonAnchor } from "@/components/ui/button";
 import { FactGrid } from "@/components/ui/fact-grid";
+import { ListEmptyState, ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
 import { MetricBar } from "@/components/ui/metric-bar";
+import { Pagination } from "@/components/ui/pagination";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { localizePath } from "@/lib/i18n/routing";
+import {
+  clearListReturnSnapshot,
+  readListReturnSnapshot,
+  restoreScrollInstant,
+  saveListReturnSnapshot,
+  scrollToListTop,
+} from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
-import { fetchPublicUserProfile, fetchPublicUserSubmissions } from "@/modules/community/client-api";
+import { cn } from "@/lib/utils";
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
+import { fetchPublicUserProfile } from "@/modules/community/client-api";
+import { fetchPublicUserSubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
-import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
+import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
+import { buildHref, parseStrictPositiveInt, totalPages } from "@/modules/content/filters";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
   const parsed = new Date(iso);
@@ -42,41 +55,129 @@ function formatLocalizedResources(
   return parts.join(" · ") || "—";
 }
 
+function resolvePageSize(raw: string | null): number {
+  const parsed = parseStrictPositiveInt(raw, 100);
+  if (parsed === undefined) return DEFAULT_LIST_PAGE_SIZE;
+  return ALLOWED_PAGE_SIZES.some((size) => size === parsed) ? parsed : DEFAULT_LIST_PAGE_SIZE;
+}
+
 function UserSpaceInner({ locale }: { locale: Locale }) {
   const t = getCommunityMessages(locale).userSpace;
+  const router = useRouter();
   const searchParams = useSearchParams();
   const login = (searchParams.get("login") ?? "").trim();
+  const page = parseStrictPositiveInt(searchParams.get("page"), 10_000) ?? 1;
+  const pageSize = resolvePageSize(searchParams.get("pageSize"));
   const configured = isSupabaseBrowserConfigured();
+  const userSpacePath = localizePath("/u", locale);
+
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const profileSeqRef = useRef(0);
+  const subsSeqRef = useRef(0);
+  const restoredKeyRef = useRef<string | null>(null);
+
   const [loadedLogin, setLoadedLogin] = useState<string | null>(null);
   const [profile, setProfile] = useState<PublicUserProfile | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileRetryTick, setProfileRetryTick] = useState(0);
+
   const [submissions, setSubmissions] = useState<PublicBenchmarkSubmission[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  const [resolvedPage, setResolvedPage] = useState(page);
+  const [settledSubsKey, setSettledSubsKey] = useState<string | null>(null);
+  const [hasLoadedSubs, setHasLoadedSubs] = useState(false);
+  const [subsError, setSubsError] = useState<string | null>(null);
+  const [subsRetryTick, setSubsRetryTick] = useState(0);
+  const currentSubsKey = configured && login ? `${login}:${page}:${pageSize}:${subsRetryTick}` : null;
+  const subsLoading = Boolean(currentSubsKey && settledSubsKey !== currentSubsKey);
+
+  const buildSpaceHref = useCallback(
+    (nextPage: number, nextSize: number) =>
+      buildHref(userSpacePath, {
+        login,
+        page: nextPage > 1 ? nextPage : undefined,
+        pageSize: nextSize !== DEFAULT_LIST_PAGE_SIZE ? nextSize : undefined,
+      }),
+    [userSpacePath, login],
+  );
 
   useEffect(() => {
-    if (!configured || !login) {
-      return;
-    }
-    let active = true;
-    void Promise.all([fetchPublicUserProfile(login), fetchPublicUserSubmissions(login)])
-      .then(([prof, subs]) => {
-        if (!active) return;
+    if (!configured || !login) return;
+    const seq = ++profileSeqRef.current;
+    void fetchPublicUserProfile(login)
+      .then((prof) => {
+        if (seq !== profileSeqRef.current) return;
         setProfile(prof);
-        setSubmissions(subs);
-        setError(null);
+        setProfileError(null);
       })
       .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : t.loadFailed);
+        if (seq !== profileSeqRef.current) return;
+        setProfileError(err instanceof Error ? err.message : t.loadFailed);
       })
       .finally(() => {
-        if (active) setLoadedLogin(login);
+        if (seq === profileSeqRef.current) setLoadedLogin(login);
       });
-    return () => {
-      active = false;
-    };
-  }, [configured, login, t.loadFailed]);
+  }, [configured, login, profileRetryTick, t.loadFailed]);
 
-  const loading = configured && Boolean(login) && loadedLogin !== login;
+  useEffect(() => {
+    if (!configured || !login || !currentSubsKey) return;
+    const seq = ++subsSeqRef.current;
+    void fetchPublicUserSubmissionsPaged({ login, page, pageSize })
+      .then((res) => {
+        if (seq !== subsSeqRef.current) return;
+        setSubmissions(res.items);
+        setTotal(res.total);
+        setResolvedPage(res.page);
+        setSubsError(null);
+        setHasLoadedSubs(true);
+        if (res.page !== page) {
+          router.replace(asRoute(buildSpaceHref(res.page, pageSize)), { scroll: false });
+        }
+      })
+      .catch((err) => {
+        if (seq !== subsSeqRef.current) return;
+        setSubsError(err instanceof Error ? err.message : t.loadSubmissionsFailed);
+        setHasLoadedSubs(true);
+      })
+      .finally(() => {
+        if (seq === subsSeqRef.current) setSettledSubsKey(currentSubsKey);
+      });
+  }, [configured, login, page, pageSize, currentSubsKey, router, buildSpaceHref, t.loadSubmissionsFailed]);
+
+  const returnKey = `user-space:${login}:${page}:${pageSize}`;
+
+  useEffect(() => {
+    if (!login || typeof window === "undefined") return;
+    const persistScroll = () => {
+      saveListReturnSnapshot(returnKey, { scrollY: window.scrollY });
+    };
+    window.addEventListener("pagehide", persistScroll);
+    return () => {
+      persistScroll();
+      window.removeEventListener("pagehide", persistScroll);
+    };
+  }, [login, returnKey]);
+
+  useEffect(() => {
+    if (!hasLoadedSubs || subsLoading || restoredKeyRef.current === returnKey) return;
+    const snap = readListReturnSnapshot(returnKey);
+    if (!snap) return;
+    restoredKeyRef.current = returnKey;
+    restoreScrollInstant({ scrollY: snap.scrollY });
+    clearListReturnSnapshot(returnKey);
+  }, [hasLoadedSubs, subsLoading, returnKey]);
+
+  const handlePageChange = (nextPage: number) => {
+    router.push(asRoute(buildSpaceHref(nextPage, pageSize)), { scroll: false });
+    scrollToListTop(listTopRef.current);
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    router.push(asRoute(buildSpaceHref(1, nextSize)), { scroll: false });
+    scrollToListTop(listTopRef.current);
+  };
+
+  const loadingProfile = configured && Boolean(login) && loadedLogin !== login;
   const benchmarksHref = localizePath("/benchmarks", locale);
   const exampleUserHref = localizePath("/u?login=evolocal", locale);
 
@@ -102,7 +203,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
     );
   }
 
-  if (loading) {
+  if (loadingProfile) {
     return (
       <div className="border border-rule p-6 font-mono text-xs text-ink-3">
         {t.loadingUser(login)}
@@ -110,8 +211,17 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
     );
   }
 
-  if (error) {
-    return <div className="border border-red bg-red-tint p-6 text-sm text-red">{error}</div>;
+  if (profileError) {
+    return (
+      <ListErrorStrip
+        message={profileError}
+        onRetry={() => {
+          setLoadedLogin(null);
+          setProfileRetryTick((tick) => tick + 1);
+        }}
+        locale={locale}
+      />
+    );
   }
 
   if (!profile) {
@@ -124,8 +234,12 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
     );
   }
 
+  const pages = totalPages(total, pageSize);
+
   return (
     <div className="space-y-8">
+      <OfflineNotice locale={locale} />
+
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-rule-strong pb-6">
         <div className="flex items-center gap-4">
           {profile.avatar_url && (
@@ -159,10 +273,10 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
         </ButtonAnchor>
       </header>
 
-      <section>
+      <section ref={listTopRef}>
         <div className="flex items-baseline justify-between border-b border-rule pb-3">
           <h2 className="text-lg font-semibold text-ink">
-            {t.publicSubmissionsHeading(submissions.length)}
+            {t.publicSubmissionsHeading(total)}
           </h2>
           <Link
             href={asRoute(benchmarksHref)}
@@ -172,41 +286,39 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
           </Link>
         </div>
 
-        {submissions.length === 0 ? (
-          <p className="py-8 text-sm text-ink-2">{t.noPublicSubmissions}</p>
-        ) : (
-          <>
+        {subsError && (
+          <ListErrorStrip
+            message={subsError}
+            onRetry={() => setSubsRetryTick((tick) => tick + 1)}
+            locale={locale}
+            className="my-rel-cluster"
+          />
+        )}
+
+        {!hasLoadedSubs && subsLoading ? (
+          <div className="border-b border-rule py-8 font-mono text-xs text-ink-3">
+            {t.loadingUser(login)}
+          </div>
+        ) : submissions.length === 0 && !subsError ? (
+          <ListEmptyState kind="empty" message={t.noPublicSubmissions} locale={locale} />
+        ) : submissions.length > 0 ? (
+          <div
+            aria-busy={subsLoading || undefined}
+            className={cn("transition-opacity", subsLoading && "pointer-events-none opacity-60")}
+          >
             <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
               <table className="w-full border-collapse text-start text-sm">
                 <thead>
                   <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {t.columns.artifact}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {t.columns.hardware}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {t.columns.engineBackend}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {t.columns.suiteReasoning}
-                    </th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
-                      {t.columns.speed}
-                    </th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
-                      {t.columns.passRate}
-                    </th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
-                      {t.columns.resources}
-                    </th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">
-                      {t.columns.latencyP50}
-                    </th>
-                    <th className="whitespace-nowrap py-inset-row-y text-end font-normal">
-                      {t.columns.verifiedDate}
-                    </th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.artifact}</th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.hardware}</th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.engineBackend}</th>
+                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.suiteReasoning}</th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.speed}</th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.passRate}</th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.resources}</th>
+                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.latencyP50}</th>
+                    <th className="whitespace-nowrap py-inset-row-y text-end font-normal">{t.columns.verifiedDate}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -215,19 +327,13 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                       key={row.id}
                       className="border-b border-rule transition-colors duration-150 hover:bg-surface-hover"
                     >
-                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink">
-                        {row.artifact_id}
-                      </td>
-                      <td className="py-inset-row-y pe-4 align-top text-ink-2">
-                        {row.hardware_label}
-                      </td>
+                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink">{row.artifact_id}</td>
+                      <td className="py-inset-row-y pe-4 align-top text-ink-2">{row.hardware_label}</td>
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-2">
                         {row.engine} / {row.backend}
                       </td>
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-3">
-                        <div>
-                          {row.suite}@{row.bundle_version} ({row.reasoning_mode})
-                        </div>
+                        <div>{row.suite}@{row.bundle_version} ({row.reasoning_mode})</div>
                         {(row.suite === AGENT_INTERACTION_SUITE || Boolean(row.agent_metrics)) && (
                           <AgentInlineSummary
                             agentId={row.agent_id}
@@ -241,13 +347,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                         {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
                       </td>
                       <td className="py-inset-row-y pe-4 text-end align-top">
-                        <MetricBar
-                          rate={row.pass_rate}
-                          passed={row.passed}
-                          total={row.total}
-                          align="end"
-                          size="sm"
-                        />
+                        <MetricBar rate={row.pass_rate} passed={row.passed} total={row.total} align="end" size="sm" />
                         <OsInlineBreakdown
                           scores={row.category_scores}
                           layout="stacked"
@@ -344,8 +444,21 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                 </li>
               ))}
             </ul>
-          </>
-        )}
+          </div>
+        ) : null}
+
+        <Pagination
+          page={resolvedPage}
+          totalPages={pages}
+          total={total}
+          pageSize={pageSize}
+          pageSizeOptions={ALLOWED_PAGE_SIZES}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          busy={subsLoading}
+          ready={hasLoadedSubs}
+          locale={locale}
+        />
       </section>
     </div>
   );

@@ -45,6 +45,7 @@ export interface ContentMessages {
     searchMatchScope: string;
     matchedInDetails: string;
     queryChipTitle: string;
+    catalogEmptyTitle: string;
     emptyTitle: string;
     emptyWithQuery: string;
     emptyWithoutQuery: string;
@@ -89,6 +90,7 @@ export interface ContentMessages {
     factVerifiedAt: string;
     relatedTools: string;
     relatedFeed: string;
+    viewAll: string;
     latestFirst: string;
     noRelatedFeed: string;
   };
@@ -105,6 +107,7 @@ export interface ContentMessages {
     filteringItems: string;
     loadFailedFallback: string;
     totalItems: (total: number) => string;
+    feedEmptyTitle: string;
     emptyTitle: string;
     emptyHint: string;
     chipType: (name: string) => string;
@@ -128,6 +131,8 @@ export interface ContentMessages {
     filterInDirectory: string;
     blogSection: string;
     blogCount: (n: number) => string;
+    viewAllInBlog: string;
+    sectionLoadFailed: (section: string) => string;
     feedSection: string;
     feedCountNote: (n: number) => string;
     readingTime: (mins: number) => string;
@@ -193,6 +198,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       searchMatchScope: "Matching names, summaries, and details",
       matchedInDetails: "Matched in details",
       queryChipTitle: "Query",
+      catalogEmptyTitle: "No tools published yet.",
       emptyTitle: "No tools match these filters",
       emptyWithQuery: "Try a shorter keyword, tool name, or technical term.",
       emptyWithoutQuery: "Relax one or two filters, or browse all tools by category.",
@@ -237,6 +243,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       factVerifiedAt: "Verified",
       relatedTools: "Similar Tools",
       relatedFeed: "Related Updates",
+      viewAll: "View all",
       latestFirst: "Latest first",
       noRelatedFeed: "No published feed items mention this tool yet.",
     },
@@ -254,6 +261,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       filteringItems: "Filtering feed items...",
       loadFailedFallback: "Failed to load feed index",
       totalItems: (total) => `${total} ${total === 1 ? "item" : "items"}`,
+      feedEmptyTitle: "No feed items published yet.",
       emptyTitle: "No feed items match these filters",
       emptyHint: "Try another type or source, or return to the full chronological feed.",
       chipType: (name) => `Type: ${name}`,
@@ -277,6 +285,8 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       filterInDirectory: "Filter in directory",
       blogSection: "Blog",
       blogCount: (n) => `${n}`,
+      viewAllInBlog: "View all in Blog",
+      sectionLoadFailed: (section) => `Failed to load ${section} index.`,
       feedSection: "Feed",
       feedCountNote: (n) => `${n} total · sorted by relevance`,
       readingTime: (mins) => `${mins} min read`,
@@ -350,6 +360,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       searchMatchScope: "按名称、简介与详情说明匹配",
       matchedInDetails: "详情说明匹配",
       queryChipTitle: "关键词",
+      catalogEmptyTitle: "目录里暂时还没有已发布的工具。",
       emptyTitle: "没有符合这些条件的工具",
       emptyWithQuery: "换个更短的关键词试试，比如工具名或者一个英文术语。",
       emptyWithoutQuery: "把一两个条件放宽，或者回到全部工具里按分类浏览。",
@@ -394,6 +405,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       factVerifiedAt: "信息核实于",
       relatedTools: "同类工具",
       relatedFeed: "相关动态",
+      viewAll: "查看全部",
       latestFirst: "最新在前",
       noRelatedFeed: "暂时没有提到这个工具的已发布动态。",
     },
@@ -411,6 +423,7 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       filteringItems: "正在筛选动态条目…",
       loadFailedFallback: "加载动态索引失败",
       totalItems: (total) => `共 ${total} 条动态`,
+      feedEmptyTitle: "暂时还没有已发布的动态。",
       emptyTitle: "没有符合这些条件的动态",
       emptyHint: "换一个类型或来源，或者回到全部动态按时间浏览。",
       chipType: (name) => `类型：${name}`,
@@ -434,6 +447,8 @@ const CONTENT_MESSAGES: Record<Locale, ContentMessages> = {
       filterInDirectory: "在目录里筛选",
       blogSection: "博客",
       blogCount: (n) => `${n} 篇`,
+      viewAllInBlog: "查看全部博客",
+      sectionLoadFailed: (section) => `加载${section}索引失败。`,
       feedSection: "动态",
       feedCountNote: (n) => `共 ${n} 条 · 按相关度排序`,
       readingTime: (mins) => `约 ${mins} 分钟`,

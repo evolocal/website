@@ -94,8 +94,11 @@ async function ToolBody({
   const t = getContentMessages(locale);
   const d = t.toolDetail;
   const directoryPath = localizePath("/directory", locale);
+  const searchPath = localizePath("/search", locale);
+  const feedPath = localizePath("/feed", locale);
   const canonical = localizePath(`/tools/${slug}`, locale);
   const benchmarksPath = localizePath("/benchmarks", locale);
+  const feedQuery = rawTool.name.split(/[（(]/)[0]?.trim() || tool.name;
   const platformJoiner = locale === "zh" ? "、" : ", ";
   const resourcesTitle = locale === "zh" ? "相关入口" : "Resources";
 
@@ -334,7 +337,18 @@ async function ToolBody({
 
       {related.length > 0 && (
         <section className="mt-16">
-          <SectionHeading title={d.relatedTools} note={category.label} />
+          <SectionHeading
+            title={d.relatedTools}
+            note={category.label}
+            actions={
+              <Link
+                href={asRoute(buildHref(directoryPath, { category: tool.category }))}
+                className="text-seal hover:underline"
+              >
+                {d.viewAll}
+              </Link>
+            }
+          />
           <ul className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
             {related.map((item) => (
               <ToolRow key={item.slug} tool={item} compact locale={locale} />
@@ -344,7 +358,18 @@ async function ToolBody({
       )}
 
       <section className="mt-16">
-        <SectionHeading title={d.relatedFeed} note={d.latestFirst} />
+        <SectionHeading
+          title={d.relatedFeed}
+          note={d.latestFirst}
+          actions={
+            <Link
+              href={asRoute(feed.length > 0 ? buildHref(searchPath, { q: feedQuery }) : feedPath)}
+              className="text-seal hover:underline"
+            >
+              {d.viewAll}
+            </Link>
+          }
+        />
         {feed.length === 0 ? (
           <p className="mt-4 text-sm leading-relaxed text-ink-3">{d.noRelatedFeed}</p>
         ) : (

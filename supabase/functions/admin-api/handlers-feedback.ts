@@ -45,6 +45,7 @@ import {
   type FeedbackHandlerEnv,
   type ValidFeedbackUpdate,
 } from "./feedback-github.ts";
+import { handleFeedbackGet, handleFeedbackList } from "./handlers-feedback-list.ts";
 
 export {
   ALLOWED_GITHUB_REPOS,
@@ -81,9 +82,6 @@ const SIGNED_URL_EXPIRES_IN = 3600;
 const logger = createLogger("edge:admin-api:feedback");
 const inFlightIssueCreations = new Map<number, Promise<void>>();
 
-const escapeIlike = (v: string): string => v.replace(/[\\%_]/g, "\\$&");
-const quoteFilter = (v: string): string => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
-
 async function withTicketIssueLock<T>(ticketId: number, fn: () => Promise<T>): Promise<T> {
   const prev = inFlightIssueCreations.get(ticketId) ?? Promise.resolve();
   let release: () => void = () => {};
@@ -98,58 +96,6 @@ async function withTicketIssueLock<T>(ticketId: number, fn: () => Promise<T>): P
     release();
     if (inFlightIssueCreations.get(ticketId) === tail) inFlightIssueCreations.delete(ticketId);
   }
-}
-
-async function handleFeedbackList(
-  db: FeedbackDbClient,
-  payload: Record<string, unknown>,
-  githubIssuesConfigured: boolean,
-): Promise<FeedbackHandlerResponse> {
-  const rawStatus = trimmedStr(payload.status);
-  const status = FEEDBACK_STATUSES.has(rawStatus) ? rawStatus : null;
-  const rawSource = trimmedStr(payload.source);
-  const source = FEEDBACK_SOURCES.has(rawSource) ? rawSource : null;
-  const rawCategory = trimmedStr(payload.category);
-  const category = FEEDBACK_CATEGORIES.has(rawCategory) ? rawCategory : null;
-  const errorCode = trimmedStr(payload.errorCode);
-  const q = trimmedStr(payload.q);
-  const limit = Math.min(Math.max(parsePosInt(payload.limit) ?? 100, 1), 200);
-
-  let query = callQueryMethod(db.from("feedback_tickets"), "select", "*");
-  if (status) query = callQueryMethod(query, "eq", "status", status);
-  if (source) query = callQueryMethod(query, "eq", "source", source);
-  if (category) query = callQueryMethod(query, "eq", "category", category);
-  if (errorCode) query = callQueryMethod(query, "ilike", "error_code", `%${escapeIlike(errorCode)}%`);
-  if (q) {
-    const pattern = quoteFilter(`%${escapeIlike(q)}%`);
-    const clauses = [`title.ilike.${pattern}`, `description.ilike.${pattern}`, `error_code.ilike.${pattern}`];
-    const parsedId = /^#?(\d+)$/.test(q) ? parsePosInt(q.replace(/^#/, "")) : null;
-    if (parsedId) clauses.unshift(`id.eq.${parsedId}`);
-    query = callQueryMethod(query, "or", clauses.join(","));
-  }
-
-  const ordered = callQueryMethod(
-    callQueryMethod(query, "order", "created_at", { ascending: false }),
-    "order",
-    "id",
-    { ascending: false },
-  );
-  const [itemsRes, countsRes] = await Promise.all([
-    awaitQueryResult(callQueryMethod(ordered, "limit", limit)),
-    db.rpc("admin_feedback_counts"),
-  ]);
-  if (itemsRes.error) return fail(itemsRes.error.message, 500);
-  if (countsRes.error) return fail(countsRes.error.message, 500);
-
-  const rawRows = Array.isArray(itemsRes.data) ? itemsRes.data : [];
-  const rows: FeedbackTicketRow[] = [];
-  for (const item of rawRows) {
-    const parsedRow = parseFeedbackTicketRow(item);
-    if (parsedRow) rows.push(parsedRow);
-  }
-  const items = await hydrateSubmitters(db, rows);
-  const counts = countsRes.data ?? { open: 0, investigating: 0, resolved: 0, closed: 0 };
-  return ok({ items, counts, githubIssuesConfigured });
 }
 
 async function handleFeedbackUpdate(
@@ -475,6 +421,8 @@ export async function handleFeedbackAction(
   switch (action) {
     case "feedback.list":
       return handleFeedbackList(db, payload, githubIssuesConfigured);
+    case "feedback.get":
+      return handleFeedbackGet(db, payload);
     case "feedback.update":
       return handleFeedbackUpdate(db, admin, payload);
     case "feedback.attachment_urls":

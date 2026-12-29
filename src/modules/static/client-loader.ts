@@ -7,8 +7,11 @@ import type { StaticBlogPayload, StaticFeedPayload, StaticToolsPayload } from ".
 const STATIC_FETCH_TIMEOUT_MS = 15_000;
 
 let toolsPromise: Promise<StaticToolsPayload> | null = null;
+let toolsResolved: StaticToolsPayload | null = null;
 const blogPromises = new Map<Locale, Promise<StaticBlogPayload>>();
+const blogResolved = new Map<Locale, StaticBlogPayload>();
 let feedPromise: Promise<StaticFeedPayload> | null = null;
+let feedResolved: StaticFeedPayload | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -54,16 +57,37 @@ async function fetchJson<T>(
 
 export function resetStaticLoaderCacheForTests(): void {
   toolsPromise = null;
+  toolsResolved = null;
   blogPromises.clear();
+  blogResolved.clear();
   feedPromise = null;
+  feedResolved = null;
+}
+
+export function peekStaticTools(): StaticToolsPayload | null {
+  return toolsResolved;
+}
+
+export function peekStaticBlog(locale: Locale = DEFAULT_LOCALE): StaticBlogPayload | null {
+  const normalizedLocale: Locale = locale === "zh" ? "zh" : "en";
+  return blogResolved.get(normalizedLocale) ?? null;
+}
+
+export function peekStaticFeed(): StaticFeedPayload | null {
+  return feedResolved;
 }
 
 export function loadStaticTools(): Promise<StaticToolsPayload> {
   if (!toolsPromise) {
-    const pending = fetchJson("/data/tools.json", isStaticToolsPayload).catch((error) => {
-      if (toolsPromise === pending) toolsPromise = null;
-      throw error;
-    });
+    const pending = fetchJson("/data/tools.json", isStaticToolsPayload)
+      .then((data) => {
+        toolsResolved = data;
+        return data;
+      })
+      .catch((error) => {
+        if (toolsPromise === pending) toolsPromise = null;
+        throw error;
+      });
     toolsPromise = pending;
   }
   return toolsPromise;
@@ -74,22 +98,32 @@ export function loadStaticBlog(locale: Locale = DEFAULT_LOCALE): Promise<StaticB
   const cached = blogPromises.get(normalizedLocale);
   if (cached) return cached;
   const url = normalizedLocale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
-  const pending = fetchJson(url, isStaticBlogPayload).catch((error) => {
-    if (blogPromises.get(normalizedLocale) === pending) {
-      blogPromises.delete(normalizedLocale);
-    }
-    throw error;
-  });
+  const pending = fetchJson(url, isStaticBlogPayload)
+    .then((data) => {
+      blogResolved.set(normalizedLocale, data);
+      return data;
+    })
+    .catch((error) => {
+      if (blogPromises.get(normalizedLocale) === pending) {
+        blogPromises.delete(normalizedLocale);
+      }
+      throw error;
+    });
   blogPromises.set(normalizedLocale, pending);
   return pending;
 }
 
 export function loadStaticFeed(): Promise<StaticFeedPayload> {
   if (!feedPromise) {
-    const pending = fetchJson("/data/feed.json", isStaticFeedPayload).catch((error) => {
-      if (feedPromise === pending) feedPromise = null;
-      throw error;
-    });
+    const pending = fetchJson("/data/feed.json", isStaticFeedPayload)
+      .then((data) => {
+        feedResolved = data;
+        return data;
+      })
+      .catch((error) => {
+        if (feedPromise === pending) feedPromise = null;
+        throw error;
+      });
     feedPromise = pending;
   }
   return feedPromise;
@@ -106,7 +140,7 @@ export function searchParamsToRecord(params: URLSearchParams): Record<string, st
 export function interceptSamePathClick(
   event: MouseEvent<HTMLElement>,
   pathname: string,
-  navigate: (href: string) => void,
+  navigate: (href: string, anchor: HTMLAnchorElement) => void,
 ): void {
   if (
     event.defaultPrevented ||
@@ -126,5 +160,5 @@ export function interceptSamePathClick(
   const url = new URL(rawHref, window.location.origin);
   if (url.origin !== window.location.origin || url.pathname !== pathname) return;
   event.preventDefault();
-  navigate(`${url.pathname}${url.search}`);
+  navigate(`${url.pathname}${url.search}${url.hash}`, anchor);
 }

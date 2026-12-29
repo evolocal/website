@@ -33,6 +33,8 @@ export interface LandingMessages {
     backendsLabel: string;
     guideTitle: string;
     guideLink: string;
+    showAllHardware: string;
+    showLessHardware: string;
   };
 }
 
@@ -74,6 +76,8 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
       backendsLabel: "Common stack",
       guideTitle: "Three questions before choosing",
       guideLink: "Calculate VRAM & bandwidth from Hugging Face",
+      showAllHardware: "Show all hardware comparisons",
+      showLessHardware: "Show less",
     },
   },
   zh: {
@@ -111,6 +115,8 @@ const LANDING_MESSAGES: Record<Locale, LandingMessages> = {
       backendsLabel: "常用技术",
       guideTitle: "选型前的三个问题",
       guideLink: "从 Hugging Face 算清显存与带宽",
+      showAllHardware: "展开全部硬件对比",
+      showLessHardware: "收起",
     },
   },
 };

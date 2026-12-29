@@ -1,40 +1,55 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PageTitle } from "@/components/admin/form-layout";
 import { FormStatus } from "@/components/admin/form-status";
-import { ActionMenu } from "@/components/ui/action-menu";
-import { Button } from "@/components/ui/button";
-import { Checkbox, Input, Select } from "@/components/ui/forms";
+import {
+  ListEmptyState,
+  ListErrorStrip,
+  OfflineNotice,
+} from "@/components/ui/list-state-feedback";
+import { Pagination } from "@/components/ui/pagination";
 import { TabBar, type TabBarButtonItem, type TabDotTone } from "@/components/ui/tab-bar";
-import { Tag } from "@/components/ui/tag";
+import { scrollToListTop } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import {
   approveAndDeployQueue,
+  approveAndDeployQueueAllMatching,
   fetchQueue,
   setQueueStatus,
+  setQueueStatusAllMatching,
+  type QueueSelectAllFilter,
 } from "@/modules/admin/client-api";
 import type { AdminQueueItemRow, SourceRef } from "@/modules/admin/client-types";
 import type { ActionState } from "@/modules/admin/schemas";
 import {
+  ALLOWED_PAGE_SIZES,
   FEED_ITEM_STATUSES,
   FEED_ITEM_STATUS_LABELS,
   FEED_ITEM_TYPES,
-  FEED_ITEM_TYPE_LABELS,
   type FeedItemStatus,
 } from "@/modules/content/contracts";
+import { parsePositiveId, totalPages } from "@/modules/content/filters";
 
 import {
+  buildAdminListUrl,
+  buildAdminQueryString,
+  errorMessageOf,
   errorToActionState,
   extractTriage,
-  formatShortDate,
   okActionState,
+  parseAdminPage,
+  parseAdminPageSize,
+  saveAdminReturnQuery,
 } from "./admin-view-helpers";
+import { QueueBulkBar } from "./queue-bulk-bar";
 import { QueueEditView } from "./queue-edit-view";
+import { QueueFilterBar } from "./queue-filter-bar";
+import { QueueRow } from "./queue-row";
+import { useQueueSelection } from "./use-queue-selection";
 
 const QUEUE_STATUS_DOT_TONE: Record<FeedItemStatus, TabDotTone> = {
   pending: "amber",
@@ -45,13 +60,10 @@ const QUEUE_STATUS_DOT_TONE: Record<FeedItemStatus, TabDotTone> = {
 
 export function QueueView() {
   const searchParams = useSearchParams();
-
-  const editIdRaw = searchParams.get("id");
-  const editId = editIdRaw ? Number(editIdRaw) : NaN;
-  if (Number.isSafeInteger(editId) && editId > 0) {
-    return <QueueEditView id={editId} />;
+  const editId = parsePositiveId(searchParams.get("id"));
+  if (editId !== undefined) {
+    return <QueueEditView id={editId} returnQuery={searchParams.get("return")} />;
   }
-
   return <QueueListView />;
 }
 
@@ -62,13 +74,18 @@ function QueueListView() {
   const rawStatus = searchParams.get("status");
   const status: FeedItemStatus =
     FEED_ITEM_STATUSES.find((item) => item === rawStatus) ?? "pending";
-  const page = Math.max(1, Number(searchParams.get("page")) || 1);
-  const sourceId = Number(searchParams.get("source")) || undefined;
-  const itemType = searchParams.get("type") ?? "";
+  const page = parseAdminPage(searchParams.get("page"));
+  const pageSize = parseAdminPageSize(searchParams.get("pageSize"));
+  const sourceId = parsePositiveId(searchParams.get("source"));
+  const rawType = searchParams.get("type");
+  const itemType = FEED_ITEM_TYPES.find((t) => t === rawType) ?? "";
   const qParam = searchParams.get("q") ?? "";
+
+  const filterKey = `${status}|${sourceId ?? ""}|${itemType}|${qParam}`;
 
   const [items, setItems] = useState<AdminQueueItemRow[]>([]);
   const [total, setTotal] = useState(0);
+  const [resolvedPage, setResolvedPage] = useState(page);
   const [counts, setCounts] = useState<Record<FeedItemStatus, number>>({
     pending: 0,
     approved: 0,
@@ -76,78 +93,157 @@ function QueueListView() {
     archived: 0,
   });
   const [sources, setSources] = useState<SourceRef[]>([]);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [fetchedKey, setFetchedKey] = useState<string | null>(null);
+  const [lastSuccessViewKey, setLastSuccessViewKey] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionState, setActionState] = useState<ActionState | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const navigate = (next: Record<string, string | number | undefined>) => {
-    const params = new URLSearchParams();
-    const merged: Record<string, string | number | undefined> = {
+  const requestSeqRef = useRef(0);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
+
+  const selection = useQueueSelection({ filterKey, items, total });
+
+  const currentViewKey = JSON.stringify({
+    status,
+    page,
+    pageSize,
+    sourceId: sourceId ?? null,
+    itemType,
+    qParam,
+  });
+
+  const queryKey = JSON.stringify({
+    status,
+    page,
+    pageSize,
+    sourceId: sourceId ?? null,
+    itemType,
+    qParam,
+    reloadTick,
+  });
+
+  const isPending = fetchedKey !== queryKey;
+  const initialLoading = !hasLoadedOnce && isPending;
+  const refreshing = hasLoadedOnce && isPending;
+  const activeLoadError = loadError && loadError.key === queryKey ? loadError.message : null;
+  const viewMatchesQuery =
+    hasLoadedOnce && !refreshing && !activeLoadError && lastSuccessViewKey === currentViewKey;
+  const interactionsLocked = busy || !viewMatchesQuery;
+
+  const navigate = (overrides: Record<string, string | number | undefined>) => {
+    const url = buildAdminListUrl("/admin/queue", {
       status,
       page: 1,
+      pageSize,
       source: sourceId,
       type: itemType || undefined,
       q: qParam || undefined,
-      ...next,
-    };
-    for (const [k, v] of Object.entries(merged)) {
-      if (v !== undefined && v !== "" && !(k === "page" && Number(v) <= 1)) {
-        params.set(k, String(v));
-      }
-    }
-    const qs = params.toString();
-    router.push(asRoute(qs ? `/admin/queue?${qs}` : "/admin/queue"));
+      ...overrides,
+    });
+    router.push(asRoute(url));
   };
 
   useEffect(() => {
-    let cancelled = false;
+    const seq = ++requestSeqRef.current;
     void fetchQueue({
       status,
       page,
+      pageSize,
       sourceId,
       itemType: itemType || undefined,
       q: qParam || undefined,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (requestSeqRef.current !== seq) return;
         setItems(res.items);
         setTotal(res.total);
+        setResolvedPage(res.page);
         setCounts(res.counts);
         setSources(res.sources);
-        setSelected(new Set());
+        setHasLoadedOnce(true);
+        setLoadError(null);
+        setFetchedKey(queryKey);
+        setLastSuccessViewKey(
+          JSON.stringify({
+            status,
+            page: res.page,
+            pageSize,
+            sourceId: sourceId ?? null,
+            itemType,
+            qParam,
+          }),
+        );
+        if (res.page !== page) {
+          const syncedUrl = buildAdminListUrl("/admin/queue", {
+            status,
+            page: res.page,
+            pageSize,
+            source: sourceId,
+            type: itemType || undefined,
+            q: qParam || undefined,
+          });
+          router.replace(asRoute(syncedUrl), { scroll: false });
+        }
       })
       .catch((err) => {
-        if (!cancelled) setActionState(errorToActionState(err, "加载待审池失败"));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (requestSeqRef.current !== seq) return;
+        setLoadError({ key: queryKey, message: errorMessageOf(err, "加载待审池失败") });
+        setFetchedKey(queryKey);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [status, page, sourceId, itemType, qParam, reloadTick]);
+  }, [status, page, pageSize, sourceId, itemType, qParam, reloadTick, queryKey, router]);
+
+  const reload = () => {
+    setReloadTick((n) => n + 1);
+  };
+
+  const buildSelectAllFilter = (): QueueSelectAllFilter => ({
+    status,
+    sourceId,
+    itemType: itemType || undefined,
+    q: qParam || undefined,
+    excludeIds: selection.excludedIds.size > 0 ? [...selection.excludedIds] : undefined,
+  });
 
   const runMutation = async (fn: () => Promise<{ message: string }>, reloadOnError = false) => {
+    if (interactionsLocked) return;
     setBusy(true);
     setActionState(null);
     try {
       const res = await fn();
       setActionState(okActionState(res.message));
-      setReloadTick((n) => n + 1);
+      selection.resetSelection();
+      reload();
     } catch (err) {
       setActionState(errorToActionState(err));
-      if (reloadOnError) setReloadTick((n) => n + 1);
+      if (reloadOnError) {
+        selection.resetSelection();
+        reload();
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const aiApproveIds = items.filter((i) => extractTriage(i.raw)?.verdict === "approve").map((i) => i.id);
-  const aiRejectIds = items.filter((i) => extractTriage(i.raw)?.verdict === "reject").map((i) => i.id);
-  const allSelected = items.length > 0 && items.every((i) => selected.has(i.id));
-  const totalPages = Math.max(1, Math.ceil(total / 20));
+  const aiApproveIds = items
+    .filter((i) => extractTriage(i.raw)?.verdict === "approve")
+    .map((i) => i.id);
+  const aiRejectIds = items
+    .filter((i) => extractTriage(i.raw)?.verdict === "reject")
+    .map((i) => i.id);
+  const hasFilters = Boolean(sourceId || itemType || qParam);
+  const clearFilters = () => navigate({ source: undefined, type: undefined, q: undefined, page: 1 });
+
+  const currentListQuery = buildAdminQueryString({
+    status,
+    page: resolvedPage,
+    pageSize,
+    source: sourceId,
+    type: itemType || undefined,
+    q: qParam || undefined,
+  });
 
   const tabs: TabBarButtonItem<FeedItemStatus>[] = FEED_ITEM_STATUSES.map((tab) => ({
     id: tab,
@@ -157,8 +253,10 @@ function QueueListView() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div ref={listTopRef} className="space-y-6">
       <PageTitle title="待审池" note="审核抓取动态、查看 AI 初审建议并一键通过发布" />
+
+      <OfflineNotice locale="zh" />
 
       <TabBar
         active={status}
@@ -167,273 +265,141 @@ function QueueListView() {
         ariaLabel="按状态筛选待审池"
       />
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const qVal = String(new FormData(e.currentTarget).get("q") ?? "").trim();
-          navigate({ q: qVal || undefined, page: 1 });
-        }}
-        className="flex flex-wrap items-center gap-rel-group"
-      >
-        <Select
-          controlSize="sm"
-          value={sourceId ?? ""}
-          onChange={(e) => navigate({ source: e.target.value || undefined, page: 1 })}
-          className="w-48 text-xs"
-          aria-label="按来源筛选"
-        >
-          <option value="">全部来源</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+      <QueueFilterBar
+        sourceId={sourceId}
+        itemType={itemType}
+        qParam={qParam}
+        sources={sources}
+        hasFilters={hasFilters}
+        onSourceChange={(source) => navigate({ source, page: 1 })}
+        onTypeChange={(type) => navigate({ type, page: 1 })}
+        onSearchSubmit={(q) => navigate({ q, page: 1 })}
+        onReset={clearFilters}
+      />
 
-        <Select
-          controlSize="sm"
-          value={itemType}
-          onChange={(e) => navigate({ type: e.target.value || undefined, page: 1 })}
-          className="w-36 text-xs"
-          aria-label="按类型筛选"
-        >
-          <option value="">全部类型</option>
-          {FEED_ITEM_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {FEED_ITEM_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          key={qParam}
-          controlSize="sm"
-          name="q"
-          defaultValue={qParam}
-          placeholder="搜索标题关键词..."
-          className="w-52 text-xs"
-        />
-        <Button type="submit" variant="outline" size="sm" className="h-9">
-          筛选
-        </Button>
-      </form>
+      {activeLoadError && (
+        <ListErrorStrip message={activeLoadError} onRetry={reload} locale="zh" />
+      )}
 
       <FormStatus state={actionState} />
 
       {status === "pending" && items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-rel-group border-b border-rule bg-surface-subtle px-inset-nested py-inset-row-compact-y">
-          <label className="flex cursor-pointer items-center gap-rel-tight font-mono text-xs text-ink tabular-nums">
-            <Checkbox
-              checked={allSelected}
-              onChange={(e) =>
-                setSelected(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())
-              }
-            />
-            全选（{selected.size}/{items.length}）
-          </label>
-
-          <div className="inline-flex items-center gap-rel-tight">
-            <ActionMenu
-              label="AI 选择"
-              triggerIcon={<Sparkles size={14} strokeWidth={1.5} aria-hidden="true" />}
-              triggerVariant="outline"
-              triggerSize="sm"
-              align="start"
-              disabled={aiApproveIds.length === 0 && aiRejectIds.length === 0}
-              items={[
-                {
-                  id: "select-ai-approve",
-                  label: `勾选 AI 推荐 (${aiApproveIds.length})`,
-                  disabled: aiApproveIds.length === 0,
-                  onClick: () => setSelected(new Set(aiApproveIds)),
-                },
-                {
-                  id: "select-ai-reject",
-                  label: `勾选 AI 建议拒绝 (${aiRejectIds.length})`,
-                  disabled: aiRejectIds.length === 0,
-                  onClick: () => setSelected(new Set(aiRejectIds)),
-                },
-              ]}
-            />
-            <span className="font-mono text-xs text-ink-3">AI 选择</span>
-          </div>
-
-          <div className="ms-auto flex items-center gap-rel-tight">
-            <Button
-              variant="solid"
-              size="sm"
-              disabled={busy || selected.size === 0}
-              onClick={async () => { await runMutation(() => approveAndDeployQueue([...selected]), true); }}
-            >
-              通过并发布到线上
-            </Button>
-            <ActionMenu
-              label="更多批量操作"
-              triggerVariant="outline"
-              triggerSize="sm"
-              align="end"
-              disabled={busy || selected.size === 0}
-              items={[
-                {
-                  id: "bulk-approve",
-                  label: "仅批量通过",
-                  onClick: async () => { await runMutation(() => setQueueStatus([...selected], "approved")); },
-                },
-                {
-                  id: "bulk-reject",
-                  label: "批量拒绝",
-                  tone: "danger",
-                  dividerBefore: true,
-                  onClick: async () => { await runMutation(() => setQueueStatus([...selected], "rejected")); },
-                },
-              ]}
-            />
-          </div>
-        </div>
+        <QueueBulkBar
+          pageItemCount={items.length}
+          pageSelectedCount={selection.pageSelectedCount}
+          effectiveSelectedCount={selection.effectiveSelectedCount}
+          totalMatching={total}
+          excludedCount={selection.excludedIds.size}
+          aiApproveCount={aiApproveIds.length}
+          aiRejectCount={aiRejectIds.length}
+          selectAllMatching={selection.mode === "all-matching"}
+          busy={interactionsLocked}
+          onTogglePageAll={(checked) => {
+            if (!interactionsLocked) selection.togglePageAll(checked);
+          }}
+          onSelectAllMatching={() => {
+            if (!interactionsLocked) selection.selectAllMatching();
+          }}
+          onClearSelection={selection.resetSelection}
+          onSelectAiApprove={() => {
+            if (!interactionsLocked) selection.selectSpecificIds(aiApproveIds);
+          }}
+          onSelectAiReject={() => {
+            if (!interactionsLocked) selection.selectSpecificIds(aiRejectIds);
+          }}
+          onApproveAndDeploy={async () => {
+            await runMutation(
+              () =>
+                selection.mode === "all-matching"
+                  ? approveAndDeployQueueAllMatching(buildSelectAllFilter())
+                  : approveAndDeployQueue([...selection.selectedIds]),
+              true,
+            );
+          }}
+          onBulkApprove={async () => {
+            await runMutation(() =>
+              selection.mode === "all-matching"
+                ? setQueueStatusAllMatching(buildSelectAllFilter(), "approved")
+                : setQueueStatus([...selection.selectedIds], "approved"),
+            );
+          }}
+          onBulkReject={async () => {
+            await runMutation(() =>
+              selection.mode === "all-matching"
+                ? setQueueStatusAllMatching(buildSelectAllFilter(), "rejected")
+                : setQueueStatus([...selection.selectedIds], "rejected"),
+            );
+          }}
+        />
       )}
 
-      {loading ? (
+      {initialLoading ? (
         <div className="border border-rule p-6 font-mono text-xs text-ink-3">正在加载队列...</div>
       ) : items.length === 0 ? (
-        <p className="border border-rule p-6 text-sm text-ink-3">当前筛选条件下暂无条目。</p>
+        !activeLoadError && (
+          <ListEmptyState
+            kind={hasFilters ? "no-match" : "empty"}
+            message={
+              hasFilters
+                ? "当前筛选条件下暂无条目。"
+                : `当前「${FEED_ITEM_STATUS_LABELS[status]}」状态下暂无条目。`
+            }
+            onReset={hasFilters ? clearFilters : undefined}
+            locale="zh"
+          />
+        )
       ) : (
-        <div className="divide-y divide-rule border-t border-b border-ink">
+        <div
+          aria-busy={refreshing || undefined}
+          className={cn(
+            "divide-y divide-rule border-t border-b border-ink transition-opacity",
+            !viewMatchesQuery && "pointer-events-none opacity-60",
+          )}
+        >
           {items.map((item) => {
-            const triage = extractTriage(item.raw);
+            const editHref = currentListQuery
+              ? `/admin/queue?id=${item.id}&return=${encodeURIComponent(currentListQuery)}`
+              : `/admin/queue?id=${item.id}`;
             return (
-              <div key={item.id} className="flex flex-wrap items-start gap-rel-group py-inset-nested">
-                {status === "pending" && (
-                  <Checkbox
-                    className="mt-1"
-                    checked={selected.has(item.id)}
-                    onChange={(e) => {
-                      setSelected((prev) => {
-                        const next = new Set(prev);
-                        if (e.target.checked) next.add(item.id);
-                        else next.delete(item.id);
-                        return next;
-                      });
-                    }}
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-rel-tight">
-                    <Link
-                      href={asRoute(`/admin/queue?id=${item.id}`)}
-                      className="text-sm font-medium text-ink no-underline hover:text-seal hover:underline"
-                    >
-                      {item.title_zh || item.title}
-                    </Link>
-                    {triage?.verdict && (
-                      <Tag
-                        tone={
-                          triage.verdict === "approve"
-                            ? "seal"
-                            : triage.verdict === "reject"
-                              ? "red"
-                              : "amber"
-                        }
-                        className="bg-surface-subtle px-inset-micro-x uppercase"
-                      >
-                        {triage.verdict}
-                      </Tag>
-                    )}
-                  </div>
-                  {item.title_zh && item.title_zh !== item.title && (
-                    <p className="mt-rel-atomic text-xs text-ink-3">{item.title}</p>
-                  )}
-                  {item.summary_zh && (
-                    <p className="mt-rel-atomic line-clamp-2 text-xs leading-relaxed text-ink-2">{item.summary_zh}</p>
-                  )}
-                  <p className="mt-rel-tight font-mono text-xs text-ink-3 tabular-nums">
-                    {item.source_name} · {FEED_ITEM_TYPE_LABELS[item.item_type]} · 分数 {item.score} ·{" "}
-                    {formatShortDate(item.published_at)}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap gap-rel-tight">
-                  {status === "pending" && (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "approved")); }}
-                      >
-                        通过
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "rejected")); }}
-                      >
-                        拒绝
-                      </Button>
-                    </>
-                  )}
-                  {status === "approved" && (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "archived")); }}
-                      >
-                        归档
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => { await runMutation(() => setQueueStatus([item.id], "rejected")); }}
-                      >
-                        拒绝
-                      </Button>
-                    </>
-                  )}
-                  {(status === "rejected" || status === "archived") && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={async () => { await runMutation(() => setQueueStatus([item.id], "pending")); }}
-                    >
-                      恢复待审
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <QueueRow
+                key={item.id}
+                item={item}
+                status={status}
+                checked={selection.isRowSelected(item.id)}
+                busy={interactionsLocked}
+                editHref={editHref}
+                onOpenEdit={() => saveAdminReturnQuery("queue", currentListQuery)}
+                onToggleSelect={(checked) => {
+                  if (!interactionsLocked) selection.toggleRow(item.id, checked);
+                }}
+                onSetStatus={async (nextStatus) => {
+                  await runMutation(() => setQueueStatus([item.id], nextStatus));
+                }}
+              />
             );
           })}
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 font-mono text-xs text-ink-2 tabular-nums">
-          <span>
-            第 {page} / {totalPages} 页（共 {total} 条）
-          </span>
-          <div className="flex gap-rel-tight">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => navigate({ page: page - 1 })}
-            >
-              上一页
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => navigate({ page: page + 1 })}
-            >
-              下一页
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        locale="zh"
+        label="待审池分页"
+        total={total}
+        page={resolvedPage}
+        pageSize={pageSize}
+        totalPages={totalPages(total, pageSize)}
+        pageSizeOptions={ALLOWED_PAGE_SIZES}
+        onPageChange={(nextPage) => {
+          scrollToListTop(listTopRef.current);
+          navigate({ page: nextPage });
+        }}
+        onPageSizeChange={(nextSize) => {
+          scrollToListTop(listTopRef.current);
+          navigate({ pageSize: nextSize, page: 1 });
+        }}
+        ready={!initialLoading}
+        busy={refreshing}
+      />
     </div>
   );
 }

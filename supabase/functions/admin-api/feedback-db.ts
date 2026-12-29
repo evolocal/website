@@ -13,7 +13,8 @@ export interface FeedbackHandlerResponse {
 
 export interface QueryResult<T = unknown> {
   data: T | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
+  count?: number | null;
 }
 
 interface SignedUrlEntryLinks {
@@ -77,16 +78,20 @@ export function callQueryMethod(target: unknown, method: string, ...args: unknow
 export async function awaitQueryResult(target: unknown): Promise<QueryResult<unknown>> {
   const resolved: unknown = await Promise.resolve(target);
   if (!isRecord(resolved)) {
-    return { data: null, error: null };
+    return { data: null, error: null, count: null };
   }
   const rawErr = resolved.error;
   const error =
     rawErr === null || rawErr === undefined
       ? null
       : isRecord(rawErr) && typeof rawErr.message === "string"
-        ? { message: rawErr.message }
+        ? {
+            message: rawErr.message,
+            code: typeof rawErr.code === "string" ? rawErr.code : undefined,
+          }
         : { message: String(rawErr) };
-  return { data: "data" in resolved ? resolved.data : null, error };
+  const count = typeof resolved.count === "number" ? resolved.count : null;
+  return { data: "data" in resolved ? resolved.data : null, error, count };
 }
 
 function isFeedbackAttachmentContentType(value: unknown): value is FeedbackAttachmentContentType {

@@ -2,16 +2,11 @@ import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 import { handleCatalogAction, type HandlerResponse } from "./handlers-catalog.ts";
 import { handleFeedbackAction } from "./handlers-feedback.ts";
+import { handleQueueAction } from "./handlers-queue.ts";
 import {
-  FEED_ITEM_STATUSES,
-  FEED_ITEM_TYPES,
   SUBMISSION_STATUSES,
   USER_TRUST_LEVELS,
-  canonicalizeUrl,
   executeMutationReturningCount,
-  sha1Hex,
-  toSearchField,
-  validateFeedItemEdit,
 } from "./helpers.ts";
 import { isWorkflowDispatchConfigured, triggerGitHubWorkflow } from "./workflows.ts";
 
@@ -23,7 +18,8 @@ export interface VerifiedAdmin {
   avatarUrl: string;
 }
 
-const MAX_BULK_IDS = 200;
+const DEFAULT_ADMIN_PAGE_SIZE = 25;
+const MAX_ADMIN_PAGE_SIZE = 100;
 
 const ok = (body: Record<string, unknown>, status = 200): HandlerResponse => ({ status, body });
 const fail = (error: string, status = 400, extra?: Record<string, unknown>): HandlerResponse => ({
@@ -44,26 +40,15 @@ function parsePosInt(value: unknown): number | null {
   return null;
 }
 
-function parseIdList(
-  value: unknown,
-  emptyError = "请先选择要操作的条目。",
-): { ok: true; ids: number[] } | { ok: false; error: string } {
-  if (!Array.isArray(value)) return { ok: false, error: "条目 ID 列表不合法。" };
-  const unique = new Set<number>();
-  for (const item of value) {
-    const id = parsePosInt(item);
-    if (id === null) return { ok: false, error: "包含无效的条目 ID。" };
-    unique.add(id);
-    if (unique.size > MAX_BULK_IDS) {
-      return { ok: false, error: `单次最多操作 ${MAX_BULK_IDS} 条。` };
-    }
-  }
-  if (unique.size === 0) return { ok: false, error: emptyError };
-  return { ok: true, ids: [...unique] };
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isRangeOutOfBounds(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String(err.code ?? "") : "";
+  const message = "message" in err ? String(err.message ?? "") : "";
+  return code === "PGRST103" || /range not satisfiable/i.test(message);
 }
 
 function readEnv(key: string): string | undefined {
@@ -81,27 +66,6 @@ function readWorkflowEnv() {
   };
 }
 
-async function applyFeedStatus(
-  db: SupabaseClient,
-  ids: number[],
-  status: string,
-): Promise<{ updatedCount: number; error: string | null }> {
-  const now = new Date().toISOString();
-  const { count, error } = await executeMutationReturningCount(
-    db
-      .from("feed_items")
-      .update({
-        status,
-        decided_at: status === "pending" ? null : now,
-        approved_at: status === "approved" ? now : null,
-        updated_at: now,
-      })
-      .in("id", ids),
-    "id",
-  );
-  return { updatedCount: count, error: error ? error.message : null };
-}
-
 export async function dispatchAdminAction(
   db: SupabaseClient,
   admin: VerifiedAdmin,
@@ -114,6 +78,12 @@ export async function dispatchAdminAction(
   if (action === "me") {
     return ok({ admin, workflowConfigured });
   }
+
+  const queueResult = await handleQueueAction(db, action, payload, {
+    workflowConfigured,
+    workflowEnv,
+  });
+  if (queueResult !== null) return queueResult;
 
   const catalogResult = await handleCatalogAction(db, action, payload);
   if (catalogResult !== null) return catalogResult;
@@ -151,151 +121,43 @@ export async function dispatchAdminAction(
       });
     }
 
-    case "queue.list": {
-      const rawStatus = typeof payload.status === "string" ? payload.status : "pending";
-      const status = FEED_ITEM_STATUSES.has(rawStatus) ? rawStatus : "pending";
-      const page = Math.max(1, parsePosInt(payload.page) ?? 1);
-      const sourceId = parsePosInt(payload.sourceId);
-      const rawType = typeof payload.itemType === "string" ? payload.itemType : "";
-      const itemType = FEED_ITEM_TYPES.has(rawType) ? rawType : null;
-      const q = typeof payload.q === "string" && payload.q.trim() ? payload.q.trim() : null;
-
-      const [listRes, countsRes, sourcesRes] = await Promise.all([
-        db.rpc("admin_list_queue_items", {
-          p_status: status,
-          p_page: page,
-          p_page_size: 20,
-          p_source_id: sourceId,
-          p_item_type: itemType,
-          p_q: q,
-        }),
-        db.rpc("admin_queue_counts"),
-        db.from("sources").select("id, name").order("id", { ascending: true }),
-      ]);
-      if (listRes.error) return fail(listRes.error.message, 500);
-      if (countsRes.error) return fail(countsRes.error.message, 500);
-      if (sourcesRes.error) return fail(sourcesRes.error.message, 500);
-
-      const listRecord = isRecord(listRes.data) ? listRes.data : {};
-      return ok({
-        items: Array.isArray(listRecord.items) ? listRecord.items : [],
-        total: Number(listRecord.total ?? 0),
-        page,
-        pageSize: 20,
-        counts: countsRes.data ?? { pending: 0, approved: 0, rejected: 0, archived: 0 },
-        sources: sourcesRes.data ?? [],
-        workflowConfigured,
-      });
-    }
-
-    case "queue.get": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的条目 ID", 400);
-      const itemRes = await db.rpc("admin_get_queue_item", { p_id: id });
-      if (itemRes.error) return fail(itemRes.error.message, 500);
-      if (!itemRes.data) return fail("条目不存在", 404);
-      return ok({ item: itemRes.data });
-    }
-
-    case "queue.setStatus": {
-      const parsedIds = parseIdList(payload.ids, "请先选择要操作的条目。");
-      if (!parsedIds.ok) return fail(parsedIds.error, 400);
-      const status = typeof payload.status === "string" ? payload.status : "";
-      if (!FEED_ITEM_STATUSES.has(status)) return fail("状态不合法。", 400);
-
-      const { updatedCount, error: err } = await applyFeedStatus(db, parsedIds.ids, status);
-      if (err) return fail(err, 500);
-      if (updatedCount === 0) return fail("未找到可更新的条目。", 404);
-      const verb = status === "approved" ? "通过" : status === "rejected" ? "拒绝" : status === "archived" ? "归档" : "更新";
-      return ok({ message: `已${verb} ${updatedCount} 条。`, updatedCount });
-    }
-
-    case "queue.approveAndDeploy": {
-      const parsedIds = parseIdList(payload.ids, "请先勾选要通过并发布的条目。");
-      if (!parsedIds.ok) return fail(parsedIds.error, 400);
-      const { updatedCount, error: err } = await applyFeedStatus(db, parsedIds.ids, "approved");
-      if (err) return fail(err, 500);
-      if (updatedCount === 0) return fail("未找到可发布的条目，未触发线上发布。", 404);
-
-      const deploy = await triggerGitHubWorkflow("deploy", workflowEnv);
-      if (!deploy.ok) {
-        return fail(`已通过 ${updatedCount} 条，但触发线上发布失败：${deploy.message}`, 502);
-      }
-      return ok({ message: `已通过 ${updatedCount} 条。${deploy.message}`, updatedCount });
-    }
-
-    case "queue.update": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的条目 ID", 400);
-      const parsed = validateFeedItemEdit(payload.data);
-      if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
-      const input = parsed.data;
-
-      const { data: current, error: readErr } = await db
-        .from("feed_items")
-        .select("title, excerpt")
-        .eq("id", id)
-        .maybeSingle();
-      if (readErr) return fail(readErr.message, 500);
-      if (!current) return fail("这条内容不存在。", 404);
-
-      const canonicalUrl = canonicalizeUrl(input.url);
-      const dedupeKey = await sha1Hex(canonicalUrl);
-      const { count, error } = await executeMutationReturningCount(
-        db
-          .from("feed_items")
-          .update({
-            title_zh: input.titleZh,
-            summary_zh: input.summaryZh,
-            url: input.url,
-            canonical_url: canonicalUrl,
-            dedupe_key: dedupeKey,
-            item_type: input.itemType,
-            is_featured: input.isFeatured,
-            search_title: toSearchField(current.title, input.titleZh),
-            search_body: toSearchField(current.excerpt, input.summaryZh),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", id),
-        "id",
-      );
-
-      if (error) {
-        if (error.code === "23505") {
-          return fail("已经有另一条内容指向这个地址。", 409, {
-            fieldErrors: { url: ["换一个地址，或者删掉那条重复的内容"] },
-          });
-        }
-        return fail(error.message, 500);
-      }
-      if (count === 0) return fail("这条内容不存在。", 404);
-      return ok({ message: "已保存。" });
-    }
-
-    case "queue.delete": {
-      const id = parsePosInt(payload.id);
-      if (!id) return fail("无效的条目 ID", 400);
-      const { count, error } = await executeMutationReturningCount(
-        db.from("feed_items").delete().eq("id", id),
-        "id",
-      );
-      if (error) return fail(error.message, 500);
-      if (count === 0) return fail("条目不存在", 404);
-      return ok({ deleted: true });
-    }
-
     case "benchmarks.list": {
       const rawStatus = typeof payload.status === "string" ? payload.status : "pending";
       const status = SUBMISSION_STATUSES.has(rawStatus) ? rawStatus : "pending";
-      const [countsRes, itemsRes] = await Promise.all([
+      const requestedPage = Math.max(1, parsePosInt(payload.page) ?? 1);
+      const pageSize = Math.min(
+        Math.max(parsePosInt(payload.pageSize) ?? DEFAULT_ADMIN_PAGE_SIZE, 1),
+        MAX_ADMIN_PAGE_SIZE,
+      );
+      const rawSuite = typeof payload.suite === "string" ? payload.suite.trim().toLowerCase() : "";
+      const suite = rawSuite && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(rawSuite) ? rawSuite : null;
+      const q = typeof payload.q === "string" && payload.q.trim() ? payload.q.trim().slice(0, 120) : null;
+
+      const [countsRes, pagedRes] = await Promise.all([
         db.rpc("admin_benchmark_counts"),
-        db.rpc("admin_list_benchmark_submissions", { p_status: status, p_limit: 100 }),
+        db.rpc("admin_list_benchmark_submissions_paged", {
+          p_status: status,
+          p_page: requestedPage,
+          p_page_size: pageSize,
+          p_suite: suite,
+          p_q: q,
+        }),
       ]);
       if (countsRes.error) return fail(countsRes.error.message, 500);
-      if (itemsRes.error) return fail(itemsRes.error.message, 500);
+      if (pagedRes.error) return fail(pagedRes.error.message, 500);
+
+      const rec = isRecord(pagedRes.data) ? pagedRes.data : {};
+      const items = Array.isArray(rec.items) ? rec.items : [];
+      const total = Number(rec.total ?? items.length);
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const rpcPage = parsePosInt(rec.page);
+      const resolvedPage = rpcPage ? Math.min(rpcPage, totalPages) : Math.min(requestedPage, totalPages);
       return ok({
         counts: countsRes.data ?? { pending: 0, approved: 0, rejected: 0, withdrawn: 0 },
-        items: Array.isArray(itemsRes.data) ? itemsRes.data : [],
+        items,
+        total,
+        page: resolvedPage,
+        pageSize,
       });
     }
 
@@ -357,14 +219,64 @@ export async function dispatchAdminAction(
     }
 
     case "runs.list": {
-      const limit = Math.min(Math.max(parsePosInt(payload.limit) ?? 40, 1), 100);
-      const { data, error } = await db
+      const requestedPage = Math.max(1, parsePosInt(payload.page) ?? 1);
+      const pageSize = Math.min(
+        Math.max(parsePosInt(payload.pageSize) ?? parsePosInt(payload.limit) ?? DEFAULT_ADMIN_PAGE_SIZE, 1),
+        MAX_ADMIN_PAGE_SIZE,
+      );
+      const from = (requestedPage - 1) * pageSize;
+      const first = await db
         .from("ingest_runs")
-        .select("*")
+        .select("*", { count: "exact" })
         .order("id", { ascending: false })
-        .limit(limit);
-      if (error) return fail(error.message, 500);
-      return ok({ items: data ?? [], workflowConfigured });
+        .range(from, from + pageSize - 1);
+
+      let data = first.data ?? [];
+      let total = first.count ?? data.length;
+      let resolvedPage = requestedPage;
+
+      if (first.error && isRangeOutOfBounds(first.error)) {
+        const probe = await db
+          .from("ingest_runs")
+          .select("id", { count: "exact" })
+          .order("id", { ascending: false })
+          .range(0, 0);
+        if (probe.error && !isRangeOutOfBounds(probe.error)) {
+          return fail(probe.error.message, 500);
+        }
+        total = probe.count ?? 0;
+        resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+        if (total > 0) {
+          const retryFrom = (resolvedPage - 1) * pageSize;
+          const retry = await db
+            .from("ingest_runs")
+            .select("*", { count: "exact" })
+            .order("id", { ascending: false })
+            .range(retryFrom, retryFrom + pageSize - 1);
+          if (retry.error) return fail(retry.error.message, 500);
+          data = retry.data ?? [];
+          if (typeof retry.count === "number") total = retry.count;
+        } else {
+          data = [];
+        }
+      } else if (first.error) {
+        return fail(first.error.message, 500);
+      } else if (total > 0 && from >= total) {
+        resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+        const retryFrom = (resolvedPage - 1) * pageSize;
+        const retry = await db
+          .from("ingest_runs")
+          .select("*", { count: "exact" })
+          .order("id", { ascending: false })
+          .range(retryFrom, retryFrom + pageSize - 1);
+        if (retry.error) return fail(retry.error.message, 500);
+        data = retry.data ?? [];
+        if (typeof retry.count === "number") total = retry.count;
+      } else if (total === 0) {
+        resolvedPage = 1;
+      }
+
+      return ok({ items: data, total, page: resolvedPage, pageSize, workflowConfigured });
     }
 
     case "workflows.triggerDeploy": {

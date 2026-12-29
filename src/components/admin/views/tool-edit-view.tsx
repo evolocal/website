@@ -35,9 +35,21 @@ import {
   type ToolCategoryId,
 } from "@/modules/content/contracts";
 
-import { errorToActionState, formatDateTime, okActionState } from "./admin-view-helpers";
+import {
+  errorToActionState,
+  formatDateTime,
+  okActionState,
+  resolveAdminReturnHref,
+  sanitizeAdminReturnQuery,
+} from "./admin-view-helpers";
 
-export function ToolEditView({ id }: { id?: number }) {
+export function ToolEditView({
+  id,
+  returnQuery,
+}: {
+  id?: number;
+  returnQuery?: string | null;
+}) {
   const router = useRouter();
   const isNew = id === undefined;
 
@@ -67,6 +79,9 @@ export function ToolEditView({ id }: { id?: number }) {
   const [published, setPublished] = useState(true);
 
   const [reloadTick, setReloadTick] = useState(0);
+
+  const cleanReturnParam = sanitizeAdminReturnQuery("tools", returnQuery);
+  const backHref = resolveAdminReturnHref("tools", "/admin/tools", returnQuery);
 
   useEffect(() => {
     if (isNew) return;
@@ -139,7 +154,10 @@ export function ToolEditView({ id }: { id?: number }) {
     try {
       if (isNew) {
         const res = await createToolApi(payload);
-        router.replace(asRoute(`/admin/tools?id=${res.id}`));
+        const nextUrl = cleanReturnParam
+          ? `/admin/tools?id=${res.id}&return=${encodeURIComponent(cleanReturnParam)}`
+          : `/admin/tools?id=${res.id}`;
+        router.replace(asRoute(nextUrl));
       } else {
         const res = await updateToolApi(id, payload);
         setStatus(okActionState(res.message));
@@ -168,7 +186,7 @@ export function ToolEditView({ id }: { id?: number }) {
   const handleDelete = async () => {
     if (!tool) return;
     await deleteToolApi(tool.id);
-    router.push(asRoute("/admin/tools"));
+    router.push(asRoute(backHref));
   };
 
   if (loading) {
@@ -178,7 +196,7 @@ export function ToolEditView({ id }: { id?: number }) {
     return (
       <div className="space-y-4 border border-red/40 bg-red-tint p-6 text-sm text-red">
         <p>{loadError}</p>
-        <Link href="/admin/tools" className="font-mono text-xs text-ink underline">
+        <Link href={asRoute(backHref)} className="font-mono text-xs text-ink underline">
           返回工具列表
         </Link>
       </div>
@@ -191,7 +209,7 @@ export function ToolEditView({ id }: { id?: number }) {
         breadcrumb={
           <div className="flex flex-wrap items-center gap-rel-tight">
             <Link
-              href="/admin/tools"
+              href={asRoute(backHref)}
               className="inline-flex items-center gap-rel-atomic text-ink-2 no-underline hover:text-seal hover:underline"
             >
               <ArrowLeft size={13} strokeWidth={1.5} aria-hidden="true" />

@@ -161,6 +161,28 @@ export async function searchTools(db: Database, query: ParsedQuery, limit: numbe
     .limit(limit);
 }
 
+export async function countSearchTools(db: Database, query: ParsedQuery): Promise<number> {
+  const rows = await db
+    .select({ total: count() })
+    .from(tools)
+    .where(toolWhere(EMPTY_TOOL_FILTERS, query));
+  return rows[0]?.total ?? 0;
+}
+
+export async function listToolFeedLatest(
+  db: Database,
+  query: ParsedQuery,
+  limit: number,
+): Promise<FeedItemListItem[]> {
+  return db
+    .select(feedListColumns)
+    .from(feedItems)
+    .innerJoin(sources, eq(sources.id, feedItems.sourceId))
+    .where(and(approvedItem, matchesQuery(feedItems.searchVector, query.tsquery)))
+    .orderBy(...newestFirst)
+    .limit(limit);
+}
+
 export async function searchFeedItems(
   db: Database,
   query: ParsedQuery,

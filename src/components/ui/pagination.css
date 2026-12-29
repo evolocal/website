@@ -1,0 +1,65 @@
+.pg-bar {
+  min-height: 44px;
+}
+
+.pg-content {
+  opacity: 1;
+  transition: opacity 360ms ease;
+}
+
+.pg-content[data-ready="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pg-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 0;
+}
+
+.pg-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 0;
+}
+
+.pg-cell--touch,
+.pg-arrow--touch {
+  min-width: 44px;
+  height: 44px;
+}
+
+@media (pointer: coarse) {
+  .pg-cell,
+  .pg-arrow {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+.pg-gap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  user-select: none;
+}
+
+.pg-gap--touch {
+  width: 20px;
+  height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-content {
+    transition: none;
+  }
+}

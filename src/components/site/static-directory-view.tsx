@@ -1,13 +1,12 @@
 "use client";
 
-import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ListEmptyState, ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchForm } from "@/components/ui/search-form";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
@@ -15,8 +14,18 @@ import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { localizePath } from "@/lib/i18n/routing";
-import { asRoute } from "@/lib/routes";
 import {
+  clearListReturnSnapshot,
+  readListReturnSnapshot,
+  restoreScrollInstant,
+  saveListReturnSnapshot,
+  scrollToListTop,
+} from "@/lib/list-return-state";
+import { asRoute } from "@/lib/routes";
+import { cn } from "@/lib/utils";
+import {
+  ALLOWED_PAGE_SIZES,
+  DEFAULT_LIST_PAGE_SIZE,
   getHardwareLabel,
   getPricingLabel,
   PLATFORM_LABELS,
@@ -34,6 +43,7 @@ import type { ToolFacets, ToolListItem } from "@/modules/content/queries";
 import {
   interceptSamePathClick,
   loadStaticTools,
+  peekStaticTools,
   searchParamsToRecord,
 } from "@/modules/static/client-loader";
 import { STATIC_PAGE_SIZE, queryStaticTools } from "@/modules/static/client-query";
@@ -46,6 +56,13 @@ interface StaticDirectoryViewProps {
   locale?: Locale;
 }
 
+interface DirectorySlice {
+  items: ToolListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export function StaticDirectoryView({
   initialItems,
   initialTotal,
@@ -56,14 +73,19 @@ export function StaticDirectoryView({
   const locale = explicitLocale ?? contextLocale;
   const t = getContentMessages(locale);
   const directoryPath = localizePath("/directory", locale);
+  const toolPrefix = localizePath("/tools/", locale);
   const router = useRouter();
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const restoredKeyRef = useRef<string | null>(null);
   const [queryString, setQueryString] = useState("");
-  const [payload, setPayload] = useState<StaticToolsPayload | null>(null);
+  const [querySynced, setQuerySynced] = useState(false);
+  const [payload, setPayload] = useState<StaticToolsPayload | null>(() => peekStaticTools());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
   const handleQueryChange = useCallback((next: string) => {
     setQueryString(next);
+    setQuerySynced(true);
   }, []);
 
   const filters = useMemo(
@@ -71,6 +93,7 @@ export function StaticDirectoryView({
     [queryString],
   );
 
+  const requestedPageSize = filters.pageSize ?? STATIC_PAGE_SIZE.tools;
   const isDefaultView =
     filters.q === "" &&
     !filters.category &&
@@ -79,12 +102,13 @@ export function StaticDirectoryView({
     !filters.hardware &&
     !filters.open &&
     filters.sort === "recommended" &&
-    filters.page === 1;
+    filters.page === 1 &&
+    requestedPageSize === DEFAULT_LIST_PAGE_SIZE;
 
   useEffect(() => {
     if (payload) return;
     let active = true;
-    loadStaticTools()
+    void loadStaticTools()
       .then((data) => {
         if (active) {
           setPayload(data);
@@ -103,18 +127,54 @@ export function StaticDirectoryView({
 
   const facets = payload?.facets ?? initialFacets;
 
-  const { items, total }: { items: ToolListItem[]; total: number } = useMemo(() => {
+  const initialSlice: DirectorySlice = useMemo(
+    () => ({
+      items: initialItems.map(toToolListItem),
+      total: initialTotal,
+      page: 1,
+      pageSize: DEFAULT_LIST_PAGE_SIZE,
+    }),
+    [initialItems, initialTotal],
+  );
+
+  const computed: DirectorySlice | null = useMemo(() => {
     if (isDefaultView) {
-      return { items: initialItems.map(toToolListItem), total: initialTotal };
+      return initialSlice;
     }
     if (payload) {
-      return queryStaticTools(payload.tools, filters, STATIC_PAGE_SIZE.tools);
+      return queryStaticTools(payload.tools, filters, requestedPageSize);
     }
-    return { items: [], total: 0 };
-  }, [payload, filters, isDefaultView, initialItems, initialTotal]);
+    return null;
+  }, [payload, filters, requestedPageSize, isDefaultView, initialSlice]);
 
-  const base = toolFiltersToParams(filters);
-  const paramsFor = (page: number): Params => ({ ...base, page: page > 1 ? page : undefined });
+  const returnKey = `directory:${directoryPath}?${queryString}`;
+
+  useEffect(() => {
+    if (!querySynced || !computed || restoredKeyRef.current === returnKey) return;
+    const snap = readListReturnSnapshot(returnKey);
+    if (!snap) return;
+    restoredKeyRef.current = returnKey;
+    const safeSelector =
+      snap.openedItemKey && typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? `a[href="${CSS.escape(snap.openedItemKey)}"]`
+        : undefined;
+    restoreScrollInstant({ scrollY: snap.scrollY, itemSelector: safeSelector });
+    clearListReturnSnapshot(returnKey);
+  }, [querySynced, computed, returnKey]);
+
+  const display = computed ?? initialSlice;
+  const resolvedFilters = { ...filters, page: display.page, pageSize: display.pageSize };
+  const base = toolFiltersToParams(resolvedFilters);
+  const paramsFor = (nextPage: number): Params => ({
+    ...base,
+    page: nextPage > 1 ? nextPage : undefined,
+  });
+  const pageSizeHrefFor = (nextSize: number) =>
+    buildHref(directoryPath, {
+      ...base,
+      pageSize: nextSize !== DEFAULT_LIST_PAGE_SIZE ? nextSize : undefined,
+      page: undefined,
+    });
   const hrefFor = (key: string, value: string) => buildHref(directoryPath, toggleParam(base, key, value));
   const clearHrefFor = (key: string) => {
     const next: Params = { ...base, page: undefined };
@@ -167,27 +227,51 @@ export function StaticDirectoryView({
     });
   }
 
-  const pages = totalPages(total, STATIC_PAGE_SIZE.tools);
-  const hasAnyFilter = filters.q !== "" || chips.length > 0;
+  const pages = totalPages(display.total, display.pageSize);
+  const hasActiveFilters = filters.q !== "" || chips.length > 0;
+  const isEmptyCatalog = facets.total === 0;
   const activeLoadError = !isDefaultView && !payload ? loadError : null;
   const isLoadingFiltered = !payload && !isDefaultView && !activeLoadError;
+  const sentenceJoin = locale === "zh" ? "。" : ". ";
 
   const retryLoad = () => {
     setLoadError(null);
     setRetryTick((tick) => tick + 1);
   };
 
-  const navigate = (href: string) => {
+  const navigate = (href: string, anchor?: HTMLAnchorElement) => {
     router.push(asRoute(href), { scroll: false });
+    if (anchor?.dataset.pageNav === "true") {
+      scrollToListTop(listTopRef.current);
+    }
   };
 
   const replaceNavigate = (href: string) => {
     router.replace(asRoute(href), { scroll: false });
   };
 
+  const handleRootClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const anchor = target?.closest("a");
+    if (anchor) {
+      const rawHref = anchor.getAttribute("href");
+      if (rawHref) {
+        const url = new URL(rawHref, window.location.origin);
+        if (url.origin === window.location.origin && url.pathname.startsWith(toolPrefix)) {
+          saveListReturnSnapshot(returnKey, {
+            scrollY: window.scrollY,
+            openedItemKey: `${url.pathname}${url.search}`,
+          });
+        }
+      }
+    }
+    interceptSamePathClick(event, directoryPath, navigate);
+  };
+
   return (
-    <div onClick={(event) => interceptSamePathClick(event, directoryPath, navigate)}>
+    <div onClick={handleRootClick}>
       <SearchParamsSync onChange={handleQueryChange} />
+      <OfflineNotice locale={locale} className="mt-rel-cluster" />
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
         <SearchForm
           action={directoryPath}
@@ -226,93 +310,101 @@ export function StaticDirectoryView({
         />
       </div>
 
-      <FilterLayout
-        locale={locale}
-        summary={
-          <>
-            <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
-              <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
-                {isLoadingFiltered
-                  ? t.directory.loadingIndex
-                  : t.directory.totalTools(total, filters.q || undefined)}
-              </p>
-              {!isLoadingFiltered && filters.q && total > 0 && (
-                <span className="font-mono text-xs leading-6 text-ink-3">
-                  · {t.directory.searchMatchScope}
-                </span>
-              )}
-            </div>
-            <ActiveFilters chips={chips} locale={locale} />
-          </>
-        }
-        panel={
-          <FilterPanel
-            groups={directoryFilterGroups({
-              facets,
-              filters,
-              hrefFor,
-              clearHrefFor,
-              locale,
-            })}
-          />
-        }
-        results={
-          activeLoadError ? (
-            <div className="border-b border-rule py-8">
-              <p className="text-sm text-red">{activeLoadError}</p>
-              <Button size="sm" onClick={retryLoad} className="mt-3">
-                {t.common.retryLoadIndex}
-              </Button>
-            </div>
-          ) : isLoadingFiltered ? (
-            <p className="border-b border-rule py-8 text-sm text-ink-3">{t.directory.filteringItems}</p>
-          ) : (
+      <div ref={listTopRef}>
+        <FilterLayout
+          locale={locale}
+          summary={
             <>
-              {items.length === 0 ? (
-                <div className="border-b border-rule py-10">
-                  <p className="font-display text-xl leading-snug tracking-[-0.01em]">{t.directory.emptyTitle}</p>
-                  <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">
-                    {filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}
-                  </p>
-                  {hasAnyFilter && (
-                    <ButtonLink
-                      href={asRoute(directoryPath)}
-                      variant="outline"
-                      size="sm"
-                      className="mt-rel-cluster no-underline"
-                    >
-                      <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-                      {t.common.clearFilters}
-                    </ButtonLink>
-                  )}
-                </div>
-              ) : (
-                <ul className="border-t border-rule">
-                  {items.map((tool) => (
-                    <ToolRow
-                      key={tool.slug}
-                      tool={tool}
-                      locale={locale}
-                      matchHint={
-                        filters.q && !hasVisibleToolMatch(tool, filters.q, locale)
-                          ? t.directory.matchedInDetails
-                          : undefined
-                      }
-                    />
-                  ))}
-                </ul>
+              <div className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-rel-tight">
+                <p className="min-w-0 break-words font-mono text-[13px] leading-6 text-ink-2">
+                  {isLoadingFiltered
+                    ? t.directory.loadingIndex
+                    : t.directory.totalTools(display.total, filters.q || undefined)}
+                </p>
+                {!isLoadingFiltered && filters.q && display.total > 0 && (
+                  <span className="font-mono text-xs leading-6 text-ink-3">
+                    · {t.directory.searchMatchScope}
+                  </span>
+                )}
+              </div>
+              <ActiveFilters chips={chips} locale={locale} />
+            </>
+          }
+          panel={
+            <FilterPanel
+              groups={directoryFilterGroups({
+                facets,
+                filters,
+                hrefFor,
+                clearHrefFor,
+                locale,
+              })}
+            />
+          }
+          results={
+            <>
+              {activeLoadError && (
+                <ListErrorStrip
+                  message={activeLoadError}
+                  onRetry={retryLoad}
+                  locale={locale}
+                  className="my-rel-cluster"
+                />
               )}
 
+              {display.items.length === 0 && !activeLoadError ? (
+                <ListEmptyState
+                  kind={isEmptyCatalog && !hasActiveFilters ? "empty" : "no-match"}
+                  message={
+                    isEmptyCatalog && !hasActiveFilters
+                      ? t.directory.catalogEmptyTitle
+                      : `${t.directory.emptyTitle}${sentenceJoin}${filters.q ? t.directory.emptyWithQuery : t.directory.emptyWithoutQuery}`
+                  }
+                  resetHref={hasActiveFilters ? directoryPath : undefined}
+                  resetLabel={t.common.clearFilters}
+                  locale={locale}
+                />
+              ) : display.items.length > 0 ? (
+                <div
+                  aria-busy={isLoadingFiltered || undefined}
+                  className={cn(
+                    "transition-opacity",
+                    isLoadingFiltered && "pointer-events-none opacity-60",
+                  )}
+                >
+                  <ul className="border-t border-rule">
+                    {display.items.map((tool) => (
+                      <ToolRow
+                        key={tool.slug}
+                        tool={tool}
+                        locale={locale}
+                        matchHint={
+                          filters.q && !hasVisibleToolMatch(tool, filters.q, locale)
+                            ? t.directory.matchedInDetails
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               <Pagination
-                page={filters.page}
+                page={display.page}
                 totalPages={pages}
-                hrefFor={(page) => buildHref(directoryPath, paramsFor(page))}
+                total={display.total}
+                pageSize={display.pageSize}
+                pageSizeOptions={ALLOWED_PAGE_SIZES}
+                pageSizeHrefFor={pageSizeHrefFor}
+                hrefFor={(nextPage) => buildHref(directoryPath, paramsFor(nextPage))}
+                busy={isLoadingFiltered}
+                ready={!isLoadingFiltered}
                 locale={locale}
               />
             </>
-          )
-        }
-      />
+          }
+        />
+      </div>
     </div>
   );
 }

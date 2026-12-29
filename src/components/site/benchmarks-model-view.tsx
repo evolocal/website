@@ -1,33 +1,104 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
+import {
+  BenchmarksModelPicker,
+  BenchmarksModelRuns,
+  defaultDirForModelSort,
+  MODEL_SORT_KEYS,
+  type ModelPickerEntry,
+  type ModelSortKey,
+} from "@/components/site/benchmarks-model-runs";
 import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
 } from "@/components/site/benchmarks-shell";
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { useBenchmarkData } from "@/components/site/use-benchmark-data";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
+import { scrollToListTop } from "@/lib/list-return-state";
 import { cn } from "@/lib/utils";
 import { buildModelProfile } from "@/modules/community/benchmark-entities";
-import { modelLabel } from "@/modules/community/benchmark-rows";
-import { SCORED_TRACK_SLUGS } from "@/modules/community/benchmark-tracks";
+import { modelLabel, sortRows, type SortDir } from "@/modules/community/benchmark-rows";
+import {
+  SCORED_TRACK_SLUGS,
+  type ScoredTrackSlug,
+} from "@/modules/community/benchmark-tracks";
 import {
   buildUnifiedDataset,
   lookupRowByKey,
 } from "@/modules/community/benchmark-unified";
-import { formatBytes } from "@/modules/community/metric-format";
+import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
+import { parseStrictPositiveInt } from "@/modules/content/filters";
+
+interface ModelViewState {
+  artifactId: string;
+  query: string;
+  track: ScoredTrackSlug | "all";
+  sort: ModelSortKey;
+  dir: SortDir;
+  page: number;
+  pageSize: number;
+  runKey: string | null;
+}
+
+type HistoryMode = "skip" | "replace" | "push";
+
+const DEFAULT_MODEL_STATE: ModelViewState = {
+  artifactId: "",
+  query: "",
+  track: "all",
+  sort: "pass_rate",
+  dir: "desc",
+  page: 1,
+  pageSize: DEFAULT_LIST_PAGE_SIZE,
+  runKey: null,
+};
+
+function parseModelViewState(qs: string): ModelViewState {
+  const params = new URLSearchParams(qs);
+  const artifactId = params.get("id")?.trim() ?? "";
+  const query = params.get("q") ?? "";
+  const rawTrack = params.get("track")?.trim().toLowerCase() ?? "";
+  const track: ScoredTrackSlug | "all" =
+    SCORED_TRACK_SLUGS.find((s) => s === rawTrack) ?? "all";
+  const rawSort = params.get("sort")?.trim().toLowerCase() ?? "";
+  const sort: ModelSortKey = MODEL_SORT_KEYS.find((k) => k === rawSort) ?? "pass_rate";
+  const rawDir = params.get("dir")?.trim().toLowerCase();
+  const dir: SortDir = rawDir === "asc" || rawDir === "desc" ? rawDir : "desc";
+  const page = parseStrictPositiveInt(params.get("page")) ?? 1;
+  const rawPageSize = parseStrictPositiveInt(params.get("pageSize"), 100);
+  const pageSize =
+    rawPageSize !== undefined && ALLOWED_PAGE_SIZES.some((s) => s === rawPageSize)
+      ? rawPageSize
+      : DEFAULT_LIST_PAGE_SIZE;
+  const runKey = params.get("run")?.trim() || null;
+
+  return { artifactId, query, track, sort, dir, page, pageSize, runKey };
+}
+
+function serializeModelViewState(state: ModelViewState): string {
+  const params = new URLSearchParams();
+  if (state.artifactId) params.set("id", state.artifactId);
+  if (!state.artifactId && state.query.trim()) params.set("q", state.query);
+  if (state.artifactId && state.track !== "all") params.set("track", state.track);
+  if (state.artifactId && state.sort !== "pass_rate") params.set("sort", state.sort);
+  if (state.artifactId && state.dir !== "desc") params.set("dir", state.dir);
+  if (state.pageSize !== DEFAULT_LIST_PAGE_SIZE) params.set("pageSize", String(state.pageSize));
+  if (state.page > 1) params.set("page", String(state.page));
+  if (state.artifactId && state.runKey) params.set("run", state.runKey);
+  return params.toString();
+}
 
 export function BenchmarksModelView({
   officialBenchmarks = [],
@@ -38,14 +109,63 @@ export function BenchmarksModelView({
 }: BenchmarksHubViewProps) {
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.modelPage;
-  const [artifactId, setArtifactId] = useState<string>("");
-  const [activeRunKey, setActiveRunKey] = useState<string | null>(null);
+  const [state, setState] = useState<ModelViewState>(DEFAULT_MODEL_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const historyModeRef = useRef<HistoryMode>("skip");
+  const lastSerializedRef = useRef<string | null>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
   const compare = useBenchmarkCompare();
 
-  const handleQueryString = useCallback((qs: string) => {
-    const id = new URLSearchParams(qs).get("id")?.trim() ?? "";
-    setArtifactId(id);
+  const handleQueryString = useCallback(
+    (qs: string) => {
+      const normalized = qs.replace(/^\?/, "");
+      if (lastSerializedRef.current === normalized && hydrated) return;
+      const parsed = parseModelViewState(normalized);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeModelViewState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    },
+    [hydrated],
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const qs = window.location.search.replace(/^\?/, "");
+      const parsed = parseModelViewState(qs);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeModelViewState(parsed);
+      setState(parsed);
+      setHydrated(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const mode = historyModeRef.current;
+    const qs = serializeModelViewState(state);
+    lastSerializedRef.current = qs;
+    if (mode === "skip") return;
+    historyModeRef.current = "skip";
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl === currentUrl) return;
+    if (mode === "push") {
+      window.history.pushState(null, "", nextUrl);
+    } else {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [hydrated, state]);
+
+  const updateState = useCallback(
+    (patch: Partial<ModelViewState>, mode: "push" | "replace") => {
+      historyModeRef.current = mode;
+      setState((prev) => ({ ...prev, ...patch }));
+    },
+    [],
+  );
 
   const {
     official,
@@ -54,6 +174,7 @@ export function BenchmarksModelView({
     community,
     status,
     error,
+    retry,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -74,30 +195,71 @@ export function BenchmarksModelView({
   );
 
   const profile = useMemo(
-    () => (artifactId ? buildModelProfile(dataset, artifactId, meta[artifactId]) : null),
-    [dataset, artifactId, meta],
+    () => (state.artifactId ? buildModelProfile(dataset, state.artifactId, meta[state.artifactId]) : null),
+    [dataset, state.artifactId, meta],
   );
 
-  const featuredModels = useMemo(() => {
-    const seen = new Map<string, { id: string; title: string; count: number }>();
+  const allModels = useMemo(() => {
+    const seen = new Map<string, ModelPickerEntry>();
     for (const row of dataset.allUnified) {
       const existing = seen.get(row.artifactId);
-      if (existing) existing.count += 1;
-      else seen.set(row.artifactId, { id: row.artifactId, title: modelLabel(row), count: 1 });
+      if (existing) {
+        existing.count += 1;
+      } else {
+        seen.set(row.artifactId, {
+          id: row.artifactId,
+          title: modelLabel(row),
+          quantization: row.meta?.quantization ?? "",
+          publisher: row.meta?.model_publisher || row.meta?.artifact_publisher || "",
+          count: 1,
+        });
+      }
     }
-    return [...seen.values()].sort((a, b) => b.count - a.count).slice(0, 18);
+    return [...seen.values()].sort(
+      (a, b) =>
+        b.count - a.count || a.title.localeCompare(b.title) || a.id.localeCompare(b.id),
+    );
   }, [dataset.allUnified]);
 
+  const deferredQuery = useDeferredValue(state.query);
+  const filteredModels = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase();
+    if (!q) return allModels;
+    return allModels.filter((item) =>
+      [item.title, item.id, item.quantization, item.publisher].some((field) =>
+        field.toLowerCase().includes(q),
+      ),
+    );
+  }, [allModels, deferredQuery]);
+
+  const detailRows = useMemo(() => {
+    if (!profile) return [];
+    const base =
+      state.track === "all"
+        ? profile.allRows
+        : profile.allRows.filter((row) => row.track === state.track);
+    return sortRows(base, { key: state.sort, dir: state.dir });
+  }, [profile, state.track, state.sort, state.dir]);
+
   const activeRow = useMemo(
-    () => lookupRowByKey(dataset, activeRunKey),
-    [dataset, activeRunKey],
+    () => lookupRowByKey(dataset, state.runKey),
+    [dataset, state.runKey],
   );
+
+  const handleSort = (key: ModelSortKey) => {
+    if (key === state.sort) {
+      updateState({ dir: state.dir === "desc" ? "asc" : "desc", page: 1 }, "replace");
+    } else {
+      updateState({ sort: key, dir: defaultDirForModelSort(key), page: 1 }, "replace");
+    }
+  };
 
   return (
     <BenchmarksShell
       active="models"
       locale={locale}
       communityError={status === "error" ? (error ?? "") : null}
+      onRetry={retry}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
@@ -115,22 +277,26 @@ export function BenchmarksModelView({
             </h2>
             <p className="mt-1 text-sm text-ink-2">{t.missingHint}</p>
           </div>
-          <div className="grid grid-cols-1 gap-px border border-rule-strong bg-rule sm:grid-cols-2 lg:grid-cols-3">
-            {featuredModels.map((item) => (
-              <Link
-                key={item.id}
-                href={asRoute(
-                  `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(item.id)}`,
-                )}
-                className="flex items-center justify-between gap-2 bg-paper p-4 no-underline transition-colors hover:bg-surface-hover"
-              >
-                <span className="truncate text-sm text-ink">{item.title}</span>
-                <span className="shrink-0 font-mono text-xs text-seal">
-                  {t.runsCovered(item.count)}
-                </span>
-              </Link>
-            ))}
-          </div>
+          <div ref={listTopRef} />
+          <BenchmarksModelPicker
+            allCount={allModels.length}
+            filtered={filteredModels}
+            query={state.query}
+            onQueryChange={(q) => updateState({ query: q, page: 1 }, "replace")}
+            onResetQuery={() => updateState({ query: "", page: 1 }, "replace")}
+            page={state.page}
+            pageSize={state.pageSize}
+            onPageChange={(nextPage) => {
+              updateState({ page: nextPage }, "push");
+              scrollToListTop(listTopRef.current);
+            }}
+            onPageSizeChange={(nextSize) => {
+              updateState({ pageSize: nextSize, page: 1 }, "replace");
+              scrollToListTop(listTopRef.current);
+            }}
+            syncing={status === "loading"}
+            locale={locale}
+          />
         </div>
       ) : (
         <div className="space-y-6">
@@ -195,89 +361,87 @@ export function BenchmarksModelView({
             </div>
           </section>
 
-          <section>
+          <section className="space-y-3">
             <p className="token-label text-ink-3">{t.allRunsHeading}</p>
-            <ScrollArea axis="x" stickyHorizontal className="mt-3">
-              <table className="w-full border-collapse border-y border-ink text-start text-sm">
-                <thead>
-                  <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.08em] text-ink-3">
-                    <th className="py-inset-row-y ps-1 pe-4 text-start font-normal">
-                      {hub.compare.rows.track}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {hub.compare.rows.hardware}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">
-                      {hub.compare.rows.engine}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">
-                      {hub.table.passRate}
-                    </th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">{hub.table.speed}</th>
-                    <th className="py-inset-row-y pe-4 text-end font-normal">{hub.table.memory}</th>
-                    <th className="py-inset-row-y pe-1 text-end font-normal">{hub.table.actions}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {profile.allRows.map((row) => {
-                    const isCompared = compare.has(row.key);
-                    const mem = row.peakGpuMemBytes ?? row.peakMemBytes;
-                    return (
-                      <tr
-                        key={row.key}
-                        onClick={() => setActiveRunKey(row.key)}
-                        className="cursor-pointer border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
-                      >
-                        <td className="py-3 ps-1 pe-4 align-middle font-mono text-xs text-ink-2">
-                          {hub.scoredTrackNames[row.track]}
-                        </td>
-                        <td className="py-3 pe-4 align-middle text-sm text-ink">
-                          {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
-                        </td>
-                        <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">
-                          {row.engine} / {row.backend}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
-                          {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
-                          {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-middle font-mono text-xs tabular-nums text-ink-2">
-                          {mem !== null ? formatBytes(mem) : "—"}
-                        </td>
-                        <td
-                          className="py-3 pe-1 text-end align-middle"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => compare.toggle(row.key)}
-                            className={cn(
-                              "inline-flex h-7 cursor-pointer items-center justify-center border px-2 font-mono text-[11px] leading-4 whitespace-nowrap",
-                              isCompared
-                                ? "border-seal bg-surface-selected text-seal"
-                                : "border-rule-strong text-ink-2 hover:border-ink",
-                            )}
-                          >
-                            <span className="optical-trim">
-                              {isCompared ? hub.table.addedCompare : hub.table.addCompare}
-                            </span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ScrollArea>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <button
+                type="button"
+                aria-pressed={state.track === "all"}
+                onClick={() => updateState({ track: "all", page: 1 }, "replace")}
+                className={cn(
+                  "inline-flex h-7 max-sm:min-h-11 cursor-pointer items-center border px-3 py-0 leading-4",
+                  state.track === "all"
+                    ? "border-seal bg-surface-selected text-seal"
+                    : "border-rule-strong text-ink-2 hover:border-ink",
+                )}
+              >
+                <span className="optical-trim">
+                  {hub.hardwarePage.trackFilterAll} ({profile.allRows.length})
+                </span>
+              </button>
+              {SCORED_TRACK_SLUGS.map((slug) => {
+                const count = profile.tracks[slug]?.length ?? 0;
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={slug}
+                    type="button"
+                    aria-pressed={state.track === slug}
+                    onClick={() => updateState({ track: slug, page: 1 }, "replace")}
+                    className={cn(
+                      "inline-flex h-7 max-sm:min-h-11 cursor-pointer items-center border px-3 py-0 leading-4",
+                      state.track === slug
+                        ? "border-seal bg-surface-selected text-seal"
+                        : "border-rule-strong text-ink-2 hover:border-ink",
+                    )}
+                  >
+                    <span className="optical-trim">
+                      {hub.scoredTrackNames[slug]} ({count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div ref={listTopRef} />
+
+            <BenchmarksModelRuns
+              rows={detailRows}
+              sortKey={state.sort}
+              sortDir={state.dir}
+              onSort={handleSort}
+              onToggleDir={() =>
+                updateState({ dir: state.dir === "desc" ? "asc" : "desc", page: 1 }, "replace")
+              }
+              page={state.page}
+              pageSize={state.pageSize}
+              onPageChange={(nextPage) => {
+                updateState({ page: nextPage }, "push");
+                scrollToListTop(listTopRef.current);
+              }}
+              onPageSizeChange={(nextSize) => {
+                updateState({ pageSize: nextSize, page: 1 }, "replace");
+                scrollToListTop(listTopRef.current);
+              }}
+              activeRunKey={state.runKey}
+              onSelectRun={(key) => updateState({ runKey: key }, "push")}
+              comparedKeys={compare.keys}
+              onToggleCompare={compare.toggle}
+              syncing={status === "loading"}
+              onResetTrack={
+                state.track !== "all"
+                  ? () => updateState({ track: "all", page: 1 }, "replace")
+                  : undefined
+              }
+              locale={locale}
+            />
           </section>
         </div>
       )}
 
       <BenchmarksDossierDrawer
         row={activeRow}
-        onClose={() => setActiveRunKey(null)}
+        onClose={() => updateState({ runKey: null }, "replace")}
         isCompared={activeRow ? compare.has(activeRow.key) : false}
         onToggleCompare={compare.toggle}
         securityPolicy={activePolicy}

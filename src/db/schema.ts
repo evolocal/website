@@ -439,7 +439,7 @@ export const communityAggregatesCache = pgTable(
       t.reasoningMode,
       t.speedMetric,
       t.agentId,
-      t.contextTier,
+      t.contextTier, t.scorerVersion,
     ),
     check(
       "community_aggregates_cache_agent_id_check",

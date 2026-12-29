@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
@@ -16,9 +24,17 @@ import { BenchmarksTrackTable } from "@/components/site/benchmarks-track-table";
 import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { useBenchmarkData } from "@/components/site/use-benchmark-data";
+import { ListEmptyState } from "@/components/ui/list-state-feedback";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
+import {
+  clearListReturnSnapshot,
+  readListReturnSnapshot,
+  restoreScrollInstant,
+  saveListReturnSnapshot,
+  scrollToListTop,
+} from "@/lib/list-return-state";
 import { facetOptions } from "@/modules/community/benchmark-dimensions";
 import {
   ASCENDING_FIRST,
@@ -27,7 +43,9 @@ import {
 } from "@/modules/community/benchmark-rows";
 import type { ScoredTrackSlug } from "@/modules/community/benchmark-tracks";
 import {
+  applyTrackViewPatch,
   defaultTrackViewState,
+  hasActiveTrackFilters,
   parseTrackViewState,
   serializeTrackViewState,
   type TrackViewState,
@@ -45,6 +63,10 @@ type BenchmarksTrackWorkspaceProps = BenchmarksHubViewProps & {
   track: ScoredTrackSlug;
 };
 
+type HistorySyncMode = "skip" | "replace" | "push";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export function BenchmarksTrackWorkspace({
   track,
   officialBenchmarks = [],
@@ -55,34 +77,77 @@ export function BenchmarksTrackWorkspace({
 }: BenchmarksTrackWorkspaceProps) {
   const t = getBenchmarksHubMessages(locale);
   const trackCopy = t.tracks[track];
-  const [state, setState] = useState<TrackViewState>(defaultTrackViewState(track));
+  const [state, setState] = useState<TrackViewState>(() => defaultTrackViewState(track));
   const [hydrated, setHydrated] = useState(false);
-  const hydratedRef = useRef(false);
+  const historyModeRef = useRef<HistorySyncMode>("skip");
+  const lastSerializedRef = useRef<string | null>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const restoredScrollRef = useRef(false);
 
-  const handleQueryString = useCallback(
+  const returnKey = `benchmarks-track:${track}`;
+
+  const syncFromQueryString = useCallback(
     (queryString: string) => {
-      if (hydratedRef.current) return;
-      hydratedRef.current = true;
-      setState(parseTrackViewState(track, queryString));
+      const normalized = queryString.replace(/^\?/, "");
+      if (lastSerializedRef.current === normalized && hydrated) return;
+      const parsed = parseTrackViewState(track, normalized);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeTrackViewState(track, parsed);
+      setState(parsed);
       setHydrated(true);
     },
-    [track, setState],
-  );
-
-  const update = useCallback(
-    (patch: Partial<TrackViewState>) => {
-      setState((prev) => ({ ...prev, ...patch }));
-    },
-    [setState],
+    [track, hydrated],
   );
 
   useEffect(() => {
+    const onPopState = () => {
+      const qs = window.location.search.replace(/^\?/, "");
+      const parsed = parseTrackViewState(track, qs);
+      historyModeRef.current = "skip";
+      lastSerializedRef.current = serializeTrackViewState(track, parsed);
+      setState(parsed);
+      setHydrated(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [track]);
+
+  const update = useCallback(
+    (patch: Partial<TrackViewState>, explicitMode?: "push" | "replace") => {
+      setState((prev) => {
+        const next = applyTrackViewPatch(prev, patch);
+        const shouldPush =
+          explicitMode === "push" ||
+          (explicitMode === undefined &&
+            ((patch.runKey !== undefined && patch.runKey !== null && patch.runKey !== prev.runKey) ||
+              (patch.page !== undefined && patch.page !== prev.page) ||
+              (patch.view !== undefined && patch.view !== prev.view)));
+        historyModeRef.current = shouldPush ? "push" : "replace";
+        return next;
+      });
+    },
+    [],
+  );
+
+  const resetFilters = useCallback(() => {
+    historyModeRef.current = "replace";
+    setState(defaultTrackViewState(track));
+  }, [track]);
+
+  useEffect(() => {
     if (!hydrated) return;
+    const mode = historyModeRef.current;
     const qs = serializeTrackViewState(track, state);
-    const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
-    const current = `${window.location.pathname}${window.location.search}`;
-    if (next !== current) {
-      window.history.replaceState(null, "", next);
+    lastSerializedRef.current = qs;
+    if (mode === "skip") return;
+    historyModeRef.current = "skip";
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl === currentUrl) return;
+    if (mode === "push") {
+      window.history.pushState(null, "", nextUrl);
+    } else {
+      window.history.replaceState(null, "", nextUrl);
     }
   }, [hydrated, track, state]);
 
@@ -93,6 +158,7 @@ export function BenchmarksTrackWorkspace({
     community,
     status,
     error,
+    retry,
   } = useBenchmarkData(officialBenchmarks, artifactMeta, {
     initialCatalogSha256: officialCatalogSha256,
     initialSecurityPolicy,
@@ -137,6 +203,37 @@ export function BenchmarksTrackWorkspace({
     [dataset, track, effectiveState],
   );
 
+  const saveScrollSnapshot = useCallback(
+    (openedItemKey?: string) => {
+      if (typeof window === "undefined") return;
+      saveListReturnSnapshot(returnKey, {
+        scrollY: window.scrollY,
+        openedItemKey: openedItemKey ?? state.runKey ?? undefined,
+      });
+    },
+    [returnKey, state.runKey],
+  );
+
+  useEffect(() => {
+    const onPageHide = () => {
+      saveScrollSnapshot();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [saveScrollSnapshot]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!hydrated || restoredScrollRef.current || entries.length === 0) return;
+    const snap = readListReturnSnapshot(returnKey);
+    if (!snap) return;
+    restoredScrollRef.current = true;
+    const selector = snap.openedItemKey
+      ? `[data-track-row="${CSS.escape(snap.openedItemKey)}"]`
+      : undefined;
+    restoreScrollInstant({ scrollY: snap.scrollY, itemSelector: selector });
+    clearListReturnSnapshot(returnKey);
+  }, [hydrated, entries.length, returnKey]);
+
   const blockedQueryAdvisory = useMemo(
     () => findBlockedQueryAdvisory(deferredQuery, activePolicy, dataset.blocked),
     [deferredQuery, activePolicy, dataset.blocked],
@@ -162,6 +259,7 @@ export function BenchmarksTrackWorkspace({
         key === state.sort
           ? { dir: state.dir === "desc" ? "asc" : "desc" }
           : { sort: key, dir: ASCENDING_FIRST.has(key) ? "asc" : "desc" },
+        "replace",
       );
     },
     [state.sort, state.dir, update],
@@ -169,7 +267,24 @@ export function BenchmarksTrackWorkspace({
 
   const onSelectEntry = useCallback(
     (entry: RankedTrackEntry) => {
-      update({ runKey: entry.row.key });
+      saveScrollSnapshot(entry.row.key);
+      update({ runKey: entry.row.key }, "push");
+    },
+    [saveScrollSnapshot, update],
+  );
+
+  const onPageChange = useCallback(
+    (nextPage: number) => {
+      update({ page: nextPage }, "push");
+      scrollToListTop(listTopRef.current);
+    },
+    [update],
+  );
+
+  const onPageSizeChange = useCallback(
+    (nextSize: number) => {
+      update({ pageSize: nextSize, page: 1 }, "replace");
+      scrollToListTop(listTopRef.current);
     },
     [update],
   );
@@ -184,19 +299,23 @@ export function BenchmarksTrackWorkspace({
     [dataset.unifiedByTrack],
   );
 
+  const isTrackEmpty = scopeRows.length === 0 && !hasActiveTrackFilters(track, state);
+  const syncing = status === "loading";
+
   return (
     <BenchmarksShell
       active={track}
       locale={locale}
       communityError={status === "error" ? (error ?? "") : null}
+      onRetry={retry}
       counts={{
         official: dataset.officialTotalCount,
         community: dataset.communityTotalCount,
         byTrack: trackCounts,
-        syncing: status === "loading",
+        syncing,
       }}
     >
-      <SearchParamsSync onChange={handleQueryString} />
+      <SearchParamsSync onChange={syncFromQueryString} />
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -218,7 +337,7 @@ export function BenchmarksTrackWorkspace({
           track={track}
           state={state}
           onChange={update}
-          onReset={() => setState(defaultTrackViewState(track))}
+          onReset={resetFilters}
           hardwareOptions={facetOpts.hardware}
           engineOptions={facetOpts.engine}
           quantOptions={facetOpts.quant}
@@ -230,17 +349,16 @@ export function BenchmarksTrackWorkspace({
           <ModelSecurityBanner advisory={blockedQueryAdvisory} locale={locale} />
         )}
 
+        <div ref={listTopRef} />
+
         {entries.length === 0 ? (
-          <div className="border-y border-rule py-10 text-sm text-ink-2">
-            {trackCopy.empty}
-            <button
-              type="button"
-              onClick={() => setState(defaultTrackViewState(track))}
-              className="ms-2 cursor-pointer text-seal hover:underline"
-            >
-              {t.controls.resetAll}
-            </button>
-          </div>
+          <ListEmptyState
+            kind={isTrackEmpty ? "empty" : "no-match"}
+            message={isTrackEmpty ? t.controls.emptyTrack : trackCopy.empty}
+            onReset={isTrackEmpty ? undefined : resetFilters}
+            resetLabel={t.controls.resetAll}
+            locale={locale}
+          />
         ) : state.view === "pareto" ? (
           <BenchmarksParetoChart
             track={track}
@@ -253,6 +371,11 @@ export function BenchmarksTrackWorkspace({
             track={track}
             entries={entries}
             onSelectEntry={onSelectEntry}
+            page={state.page}
+            pageSize={state.pageSize}
+            onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            syncing={syncing}
             locale={locale}
           />
         ) : (
@@ -265,6 +388,11 @@ export function BenchmarksTrackWorkspace({
             onSelectEntry={onSelectEntry}
             comparedKeys={compare.keys}
             onToggleCompare={compare.toggle}
+            page={state.page}
+            pageSize={state.pageSize}
+            onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            syncing={syncing}
             locale={locale}
           />
         )}
@@ -273,10 +401,11 @@ export function BenchmarksTrackWorkspace({
       <BenchmarksDossierDrawer
         row={activeRow}
         otherConfigs={activeOtherConfigs}
-        onSelectOther={(next) => update({ runKey: next.key })}
-        onClose={() => update({ runKey: null })}
+        onSelectOther={(next) => update({ runKey: next.key }, "push")}
+        onClose={() => update({ runKey: null }, "replace")}
         isCompared={activeRow ? compare.has(activeRow.key) : false}
         onToggleCompare={compare.toggle}
+        onBeforeNavigate={() => saveScrollSnapshot()}
         securityPolicy={activePolicy}
         locale={locale}
       />

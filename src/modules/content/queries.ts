@@ -1,15 +1,17 @@
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, max, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { feedItems, getDatabase, sources, tools } from "@/db";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { BlogPostSummary } from "@/modules/blog/parse";
-import { searchBlogPosts } from "@/modules/blog/posts";
+import { searchBlogPostsWithTotal } from "@/modules/blog/posts";
 import { tokenize } from "@/modules/search/tokenize";
 import {
   approvedItem,
   countSearchFeedItems,
+  countSearchTools,
   feedListColumns,
+  listToolFeedLatest,
   listToolsPage,
   newestFirst,
   publishedTool,
@@ -22,7 +24,13 @@ import {
 import { parseQuery } from "@/modules/search/relevance";
 
 import { PAGE_SIZE, SEARCH_LIMITS, type HardwareTier, type Platform, type PricingModel } from "./contracts";
-import type { FeedFilters, SearchFilters, ToolFilters } from "./filters";
+import {
+  clampPage,
+  parsePositiveId,
+  type FeedFilters,
+  type SearchFilters,
+  type ToolFilters,
+} from "./filters";
 import { RSS_LIMIT } from "./rss";
 
 export type { FeedItemListItem, ToolListItem } from "@/modules/search/search-queries";
@@ -83,19 +91,43 @@ export interface FeedFacets {
 export interface SearchResults {
   query: string;
   tools: ToolListItem[];
+  toolTotal?: number;
   posts: BlogPostSummary[];
+  postTotal?: number;
   items: FeedItemListItem[];
   itemTotal: number;
+  page?: number;
 }
 
-export async function listTools(filters: ToolFilters): Promise<{ items: ToolListItem[]; total: number }> {
+export async function listTools(
+  filters: ToolFilters,
+): Promise<{ items: ToolListItem[]; total: number; page: number; pageSize: number }> {
   "use cache";
   cacheLife("days");
   cacheTag(CONTENT_TAG);
+  const pageSize = filters.pageSize ?? PAGE_SIZE.tools;
   const query = parseQuery(filters.q);
-  if (filters.q?.trim() && !query) return { items: [], total: 0 };
-  const page = Number.isFinite(filters.page) ? Math.max(1, Math.trunc(filters.page)) : 1;
-  return listToolsPage(getDatabase(), filters, query, PAGE_SIZE.tools, (page - 1) * PAGE_SIZE.tools);
+  if (filters.q?.trim() && !query) return { items: [], total: 0, page: 1, pageSize };
+  const requestedPage = Number.isFinite(filters.page) ? Math.max(1, Math.trunc(filters.page)) : 1;
+  const first = await listToolsPage(
+    getDatabase(),
+    filters,
+    query,
+    pageSize,
+    (requestedPage - 1) * pageSize,
+  );
+  const resolvedPage = clampPage(requestedPage, first.total, pageSize);
+  if (resolvedPage !== requestedPage && first.total > 0) {
+    const clamped = await listToolsPage(
+      getDatabase(),
+      filters,
+      query,
+      pageSize,
+      (resolvedPage - 1) * pageSize,
+    );
+    return { items: clamped.items, total: clamped.total, page: resolvedPage, pageSize };
+  }
+  return { items: first.items, total: first.total, page: resolvedPage, pageSize };
 }
 
 function isSafeDynamicKey(key: string): boolean {
@@ -168,7 +200,7 @@ export async function getRelatedTools(tool: Pick<ToolRow, "id" | "category">, li
     .select(toolListColumns)
     .from(tools)
     .where(and(publishedTool, eq(tools.category, tool.category), sql`${tools.id} <> ${tool.id}`))
-    .orderBy(desc(tools.featured), starsFirst, asc(tools.name))
+    .orderBy(desc(tools.featured), starsFirst, asc(tools.name), asc(tools.slug))
     .limit(limit);
 }
 
@@ -180,30 +212,48 @@ export async function getToolFeed(tool: Pick<ToolRow, "name">, limit = 5): Promi
   if (!token) return [];
   const query = parseQuery(token);
   if (!query) return [];
-  return searchFeedItems(getDatabase(), query, limit, 0);
+  return listToolFeedLatest(getDatabase(), query, limit);
 }
 
-export async function listFeedItems(filters: FeedFilters): Promise<{ items: FeedItemListItem[]; total: number }> {
+export async function listFeedItems(filters: FeedFilters): Promise<{
+  items: FeedItemListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  snapshotBefore?: number;
+}> {
   "use cache";
   cacheLife("minutes");
   cacheTag(FEED_TAG);
+  const pageSize = filters.pageSize ?? PAGE_SIZE.feed;
   const conditions = [approvedItem];
   if (filters.source) conditions.push(eq(feedItems.sourceId, filters.source));
   if (filters.type) conditions.push(eq(feedItems.itemType, filters.type));
+  if (filters.before) conditions.push(lte(feedItems.id, filters.before));
   const where = and(...conditions);
   const order = filters.sort === "score" ? [desc(feedItems.score), ...newestFirst] : [...newestFirst];
-  const [items, totals] = await Promise.all([
-    getDatabase()
-      .select(feedListColumns)
-      .from(feedItems)
-      .innerJoin(sources, eq(sources.id, feedItems.sourceId))
-      .where(where)
-      .orderBy(...order)
-      .limit(PAGE_SIZE.feed)
-      .offset((filters.page - 1) * PAGE_SIZE.feed),
-    getDatabase().select({ total: count() }).from(feedItems).where(where),
-  ]);
-  return { items, total: totals[0]?.total ?? 0 };
+  const requestedPage = Number.isFinite(filters.page) ? Math.max(1, Math.trunc(filters.page)) : 1;
+  const db = getDatabase();
+  const totals = await db
+    .select({ total: count(), maxId: max(feedItems.id) })
+    .from(feedItems)
+    .where(where);
+  const total = totals[0]?.total ?? 0;
+  const maxId = parsePositiveId(totals[0]?.maxId);
+  const resolvedPage = clampPage(requestedPage, total, pageSize);
+  const items =
+    total === 0
+      ? []
+      : await db
+          .select(feedListColumns)
+          .from(feedItems)
+          .innerJoin(sources, eq(sources.id, feedItems.sourceId))
+          .where(where)
+          .orderBy(...order)
+          .limit(pageSize)
+          .offset((resolvedPage - 1) * pageSize);
+  const snapshotBefore = filters.before ?? (filters.sort === "latest" ? maxId : undefined);
+  return { items, total, page: resolvedPage, pageSize, snapshotBefore };
 }
 
 export async function getFeedFacets(): Promise<FeedFacets> {
@@ -239,16 +289,46 @@ export async function searchAll(
   cacheLife("minutes");
   cacheTag(CONTENT_TAG, FEED_TAG);
   const query = parseQuery(filters.q);
-  if (!query) return { query: filters.q, tools: [], posts: [], items: [], itemTotal: 0 };
+  if (!query) {
+    return {
+      query: filters.q,
+      tools: [],
+      toolTotal: 0,
+      posts: [],
+      postTotal: 0,
+      items: [],
+      itemTotal: 0,
+      page: 1,
+    };
+  }
 
   const db = getDatabase();
-  const [toolRows, postRows, items, itemTotal] = await Promise.all([
+  const [toolRows, toolTotal, postResult, itemTotal] = await Promise.all([
     searchTools(db, query, SEARCH_LIMITS.tools),
-    searchBlogPosts(filters.q, SEARCH_LIMITS.posts, locale),
-    searchFeedItems(db, query, PAGE_SIZE.searchItems, (filters.page - 1) * PAGE_SIZE.searchItems),
+    countSearchTools(db, query),
+    searchBlogPostsWithTotal(filters.q, SEARCH_LIMITS.posts, locale),
     countSearchFeedItems(db, query),
   ]);
-  return { query: filters.q, tools: toolRows, posts: postRows, items, itemTotal };
+  const resolvedPage = clampPage(filters.page, itemTotal, PAGE_SIZE.searchItems);
+  const items =
+    itemTotal === 0
+      ? []
+      : await searchFeedItems(
+          db,
+          query,
+          PAGE_SIZE.searchItems,
+          (resolvedPage - 1) * PAGE_SIZE.searchItems,
+        );
+  return {
+    query: filters.q,
+    tools: toolRows,
+    toolTotal,
+    posts: postResult.posts,
+    postTotal: postResult.total,
+    items,
+    itemTotal,
+    page: resolvedPage,
+  };
 }
 
 export async function listFeaturedTools(limit = 4): Promise<ToolListItem[]> {

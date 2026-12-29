@@ -1,5 +1,4 @@
-import { Rss, X } from "lucide-react";
-import Link from "next/link";
+import { Rss } from "lucide-react";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
@@ -8,18 +7,24 @@ import { ActiveFilters, SortLinks } from "@/components/site/filters";
 import { StaticFeedView } from "@/components/site/static-feed-view";
 import { AutoSubmitForm } from "@/components/ui/auto-submit-form";
 import { Select } from "@/components/ui/forms";
+import { ListEmptyState } from "@/components/ui/list-state-feedback";
 import { Pagination } from "@/components/ui/pagination";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { asRoute } from "@/lib/routes";
 import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { IS_STATIC_EXPORT } from "@/lib/static-export";
-import { FEED_ITEM_TYPES, getFeedItemTypeLabel, localizeSourceName } from "@/modules/content/contracts";
+import {
+  ALLOWED_PAGE_SIZES,
+  DEFAULT_LIST_PAGE_SIZE,
+  FEED_ITEM_TYPES,
+  getFeedItemTypeLabel,
+  localizeSourceName,
+} from "@/modules/content/contracts";
 import { buildHref, feedFiltersToParams, parseFeedFilters, totalPages, type Params } from "@/modules/content/filters";
-import { PAGE_SIZE, getFeedFacets, listFeedItems } from "@/modules/content/queries";
+import { getFeedFacets, listFeedItems } from "@/modules/content/queries";
 import type { StaticFeedRecord } from "@/modules/static/types";
 
 export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
@@ -51,7 +56,10 @@ export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
 
 async function StaticFeedBody({ locale }: { locale: Locale }) {
   const defaultFilters = parseFeedFilters({});
-  const [{ items, total }, facets] = await Promise.all([listFeedItems(defaultFilters), getFeedFacets()]);
+  const [{ items, total, snapshotBefore }, facets] = await Promise.all([
+    listFeedItems(defaultFilters),
+    getFeedFacets(),
+  ]);
   const initialItems: StaticFeedRecord[] = items.map((item) => ({
     ...item,
     publishedAt: item.publishedAt?.toISOString() ?? null,
@@ -63,6 +71,7 @@ async function StaticFeedBody({ locale }: { locale: Locale }) {
     <StaticFeedView
       initialItems={initialItems}
       initialTotal={total}
+      initialSnapshotBefore={snapshotBefore}
       initialFacets={facets}
       locale={locale}
     />
@@ -79,15 +88,38 @@ async function FeedBody({
   const t = getContentMessages(locale);
   const feedPath = localizePath("/feed", locale);
   const filters = parseFeedFilters(await searchParams);
-  const [{ items, total }, facets] = await Promise.all([listFeedItems(filters), getFeedFacets()]);
+  const [{ items, total, page, pageSize, snapshotBefore }, facets] = await Promise.all([
+    listFeedItems(filters),
+    getFeedFacets(),
+  ]);
 
-  const base = feedFiltersToParams(filters);
-  const pages = totalPages(total, PAGE_SIZE.feed);
+  const resolvedFilters = { ...filters, page, pageSize };
+  const base = feedFiltersToParams(resolvedFilters);
+  const pages = totalPages(total, pageSize);
   const clearHrefFor = (key: string) => {
-    const next: Params = { ...base, page: undefined };
+    const next: Params = { ...base, page: undefined, before: undefined };
     delete next[key];
     return buildHref(feedPath, next);
   };
+  const pageSizeHrefFor = (nextSize: number) =>
+    buildHref(feedPath, {
+      ...base,
+      pageSize: nextSize !== DEFAULT_LIST_PAGE_SIZE ? nextSize : undefined,
+      page: undefined,
+      before: undefined,
+    });
+  const pinnedBefore = filters.sort === "latest" ? (filters.before ?? snapshotBefore) : undefined;
+  const hrefForPage = (nextPage: number) =>
+    buildHref(feedPath, {
+      ...base,
+      before:
+        filters.sort === "latest" && (nextPage > 1 || filters.before !== undefined)
+          ? pinnedBefore
+          : undefined,
+      page: nextPage > 1 ? nextPage : undefined,
+    });
+  const catalogTotal = Object.values(facets.types).reduce((sum, count) => sum + count, 0);
+  const sentenceJoin = locale === "zh" ? "。" : ". ";
 
   const activeSourceName = filters.source
     ? facets.sources.find((s) => s.id === filters.source)?.name
@@ -108,11 +140,16 @@ async function FeedBody({
       : []),
   ];
 
+  const hasActiveFilters = chips.length > 0 || filters.before !== undefined;
+
   return (
     <>
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <AutoSubmitForm action={feedPath} className="flex flex-wrap items-center gap-3">
           {filters.sort !== "latest" && <input type="hidden" name="sort" value={filters.sort} />}
+          {pageSize !== DEFAULT_LIST_PAGE_SIZE && (
+            <input type="hidden" name="pageSize" value={pageSize} />
+          )}
           <label className="flex items-center gap-2 text-sm text-ink-2">
             {t.feed.typeLabel}
             <span className="w-36">
@@ -148,12 +185,22 @@ async function FeedBody({
             {
               value: "latest",
               label: t.feed.sortLatest,
-              href: buildHref(feedPath, { ...base, sort: undefined, page: undefined }),
+              href: buildHref(feedPath, {
+                ...base,
+                sort: undefined,
+                page: undefined,
+                before: undefined,
+              }),
             },
             {
               value: "score",
               label: t.feed.sortScore,
-              href: buildHref(feedPath, { ...base, sort: "score", page: undefined }),
+              href: buildHref(feedPath, {
+                ...base,
+                sort: "score",
+                page: undefined,
+                before: undefined,
+              }),
             },
           ]}
         />
@@ -165,19 +212,17 @@ async function FeedBody({
       </div>
 
       {items.length === 0 ? (
-        <div className="border-b border-rule py-10">
-          <p className="font-display text-xl leading-snug">{t.feed.emptyTitle}</p>
-          <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-ink-2">{t.feed.emptyHint}</p>
-          {chips.length > 0 && (
-            <Link
-              href={asRoute(feedPath)}
-              className="mt-rel-cluster inline-flex items-center gap-rel-tight border border-ink px-inset-control-compact-x py-inset-control-y text-sm leading-6 text-ink transition-colors hover:bg-ink hover:text-paper"
-            >
-              <X className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-              {t.common.clearFilters}
-            </Link>
-          )}
-        </div>
+        <ListEmptyState
+          kind={catalogTotal === 0 && !hasActiveFilters ? "empty" : "no-match"}
+          message={
+            catalogTotal === 0 && !hasActiveFilters
+              ? t.feed.feedEmptyTitle
+              : `${t.feed.emptyTitle}${sentenceJoin}${t.feed.emptyHint}`
+          }
+          resetHref={hasActiveFilters ? feedPath : undefined}
+          resetLabel={t.common.clearFilters}
+          locale={locale}
+        />
       ) : (
         <ul className="border-t border-rule">
           {items.map((item) => (
@@ -187,9 +232,13 @@ async function FeedBody({
       )}
 
       <Pagination
-        page={filters.page}
+        page={page}
         totalPages={pages}
-        hrefFor={(page) => buildHref(feedPath, { ...base, page: page > 1 ? page : undefined })}
+        total={total}
+        pageSize={pageSize}
+        pageSizeOptions={ALLOWED_PAGE_SIZES}
+        pageSizeHrefFor={pageSizeHrefFor}
+        hrefFor={hrefForPage}
         locale={locale}
       />
     </>
@@ -221,7 +270,7 @@ export function FeedPageView({
           </a>
         }
       />
-      <Suspense fallback={<ListSkeleton rows={10} className="mt-8" />}>
+      <Suspense fallback={<ListSkeleton rows={12} className="mt-8" />}>
         {IS_STATIC_EXPORT ? (
           <StaticFeedBody locale={locale} />
         ) : (

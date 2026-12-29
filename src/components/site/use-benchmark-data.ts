@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { fetchPublicBenchmarks, type PublicBenchmarksResult } from "@/modules/community/client-api";
@@ -61,7 +61,9 @@ export function useBenchmarkData(
   const [community, setCommunity] = useState<PublicBenchmarksResult>(EMPTY_COMMUNITY);
   const [fetchState, setFetchState] = useState<CommunityFetchState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const communityStartedRef = useRef(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const lastStartedTickRef = useRef(-1);
+  const requestSeqRef = useRef(0);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -85,20 +87,31 @@ export function useBenchmarkData(
   }, [initialCatalogSha256, hasInitialOfficial]);
 
   useEffect(() => {
-    if (!configured || !loadCommunity || communityStartedRef.current) return;
-    communityStartedRef.current = true;
+    if (!configured || !loadCommunity) return;
+    if (lastStartedTickRef.current === retryTick) return;
+    lastStartedTickRef.current = retryTick;
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
     void fetchPublicBenchmarks()
       .then((res) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
         setCommunity(res);
+        setError(null);
         setFetchState("ready");
       })
       .catch((err) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
         const message = err instanceof Error ? err.message.trim() : "";
         setError(message || COMMUNITY_LOAD_FAILED);
         setFetchState("error");
       });
+  }, [configured, loadCommunity, retryTick]);
+
+  const retry = useCallback(() => {
+    if (!configured || !loadCommunity) return;
+    setError(null);
+    setFetchState("idle");
+    setRetryTick((prev) => prev + 1);
   }, [configured, loadCommunity]);
 
   const status = resolveCommunityStatus(configured, fetchState, loadCommunity);
@@ -125,5 +138,18 @@ export function useBenchmarkData(
     return map;
   }, [baseMeta, official]);
 
-  return { official, artifactMeta, securityPolicy, community, status, error };
+  const partialLoaded =
+    community.aggregateTotal > community.aggregates.length ||
+    community.submissionTotal > community.submissions.length;
+
+  return {
+    official,
+    artifactMeta,
+    securityPolicy,
+    community,
+    status,
+    error,
+    retry,
+    partialLoaded,
+  };
 }

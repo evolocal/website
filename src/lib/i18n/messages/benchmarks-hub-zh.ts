@@ -147,6 +147,12 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     },
     interactionHint: "点击行打开「实测档案」 · 勾选最多 4 项并排对比",
     resetAll: "重置",
+    sortSelectAria: "榜单排序方式",
+    sortDirToggleAria: (dir) =>
+      dir === "asc" ? "当前升序，点击切换为降序" : "当前降序，点击切换为升序",
+    sortAscShort: "升序",
+    sortDescShort: "降序",
+    emptyTrack: "该赛道暂未收录核实实测记录。",
   },
   kpi: {
     trackRuns: "赛道实测",
@@ -233,6 +239,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     openHardwarePage: "进入该硬件选型页 →",
     compareButton: "+ 加入并排对比",
     comparedButton: "已在对比清单",
+    otherConfigsLoaded: (count) => `已展开 ${count} 组更多配置`,
   },
   compare: {
     metaTitle: "并排对比",
@@ -247,6 +254,8 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     emptyTitle: "请先选择 2 至 4 组实测配置",
     emptyHint: "在任意赛道榜单中点击「+ 对比」即可加入底部对比清单，并生成可分享的并排对比链接。",
     browseCore: "前往中文综合榜单 →",
+    loadingRows: "正在加载待对比的社区实测配置...",
+    unresolvedWarning: (count) => `有 ${count} 组已选配置未找到或已下线。`,
     dimensionCol: "对比维度",
     removeCol: "移除",
     rows: {
@@ -285,6 +294,10 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     showdownSubtitle: (model, hw) => `在 ${hw} 上运行 ${model} 时各本地推理引擎的实测解码速度对比。`,
     trackFilterAll: "全部赛道",
     noHardware: "当前设备族下暂无已识别的硬件实测档案。",
+    showAllDevices: (count) => `展开全部 ${count} 款设备`,
+    collapseDevices: "收起设备列表",
+    colDate: "实测日期",
+    emptyTrackRuns: "该设备在此赛道暂无核实实测记录。",
   },
   modelPage: {
     metaTitle: "模型跨赛道档案",
@@ -299,6 +312,12 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     scorecardHeading: "跨赛道成绩总览",
     notTestedYet: "该赛道尚无实测",
     openTrack: "进入赛道 →",
+    searchModelsPlaceholder: "搜索全部已实测模型...",
+    searchModelsAria: "搜索已实测模型",
+    modelCountSummary: (shown, total) => `共 ${total} 款模型（当前匹配 ${shown} 款）`,
+    noModelsMatch: "没有匹配当前搜索的模型。",
+    noModelsYet: "暂未收录已核实模型。",
+    emptyTrackRuns: "该模型在此赛道暂无实测配置。",
   },
   submissionsPage: {
     metaTitle: "社区实测流水",
@@ -314,6 +333,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     colMetrics: "通过率 · 速度",
     colSubmitter: "贡献者",
     empty: "没有符合当前条件的社区核实实测记录。",
+    emptyNoRuns: "暂无社区核实实测提交。",
     unconfigured: "当前环境未配置 Supabase 客户端变量，社区实测流水将在配置完成后自动加载。",
     loading: "正在加载社区核实实测流水...",
   },

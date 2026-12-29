@@ -47,6 +47,10 @@ interface ScrollAreaViewportProps {
   viewportRef?: Ref<HTMLDivElement>;
 }
 
+interface ScrollAreaAccessProps {
+  label?: string;
+}
+
 interface ScrollAreaViewportPassthroughProps {
   viewportProps?: Omit<ComponentPropsWithoutRef<"div">, "className" | "style" | "children">;
 }
@@ -56,6 +60,7 @@ export interface ScrollAreaProps
     ScrollAreaChromeProps,
     ScrollAreaEdgeProps,
     ScrollAreaViewportProps,
+    ScrollAreaAccessProps,
     ScrollAreaViewportPassthroughProps {
   children: ReactNode;
 }
@@ -73,6 +78,7 @@ export function ScrollArea({
   viewportClassName,
   viewportStyle,
   viewportRef,
+  label,
   viewportProps,
   children,
 }: ScrollAreaProps) {
@@ -130,6 +136,9 @@ export function ScrollArea({
       className={cn("sb-root", fill && "sb-root--fill", className)}
     >
       <div
+        tabIndex={0}
+        role="region"
+        aria-label={label ?? "Scrollable content"}
         {...viewportProps}
         ref={setViewportNode}
         style={viewportStyle}

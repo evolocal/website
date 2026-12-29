@@ -1,34 +1,65 @@
 "use client";
 
-import { Check } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
-import { Button } from "@/components/ui/button";
+import {
+  artworkCursor,
+  artworkKey,
+  artworkUrlId,
+  findArtworkByUrlId,
+  GalleryCard,
+  GallerySkeleton,
+  parsePelicanSavedData,
+  toPelicanLightboxItem,
+} from "@/components/site/pelican-gallery-card";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { LightboxDialog } from "@/components/ui/lightbox-dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
+import { ShowMoreFooter } from "@/components/ui/show-more-footer";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { localizePath } from "@/lib/i18n/routing";
-import { asRoute } from "@/lib/routes";
+import { getCommonMessages } from "@/lib/i18n/messages/common";
+import {
+  clearListReturnSnapshot,
+  readListReturnSnapshot,
+  restoreScrollInstant,
+  saveListReturnSnapshot,
+} from "@/lib/list-return-state";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
 import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
-import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
+import { fetchPublicBenchmarkSvgsCursor } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";
-import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
+import {
+  mergeGalleryCursorPage,
+  type GalleryState,
+} from "@/modules/community/gallery-paging";
 import {
   fetchOfficialCatalogIfChanged,
   type CatalogArtifactMeta,
 } from "@/modules/community/official-catalog";
-import { svgDataUri } from "@/modules/community/svg-thumb";
 
 const PAGE_SIZE = 24;
+const MAX_AUTO_LOADS = 2;
+const VIRTUALIZE_THRESHOLD = 100;
+const RETURN_KEY = "pelican-gallery";
 const LOAD_ERROR_FALLBACK = "__pelican_load_error__";
 
-const EMPTY_GALLERY: GalleryState<PublicBenchmarkSvg> = { rows: [], total: null, done: false };
+const EMPTY_GALLERY: GalleryState<PublicBenchmarkSvg> = {
+  rows: [],
+  total: null,
+  done: false,
+  cursor: null,
+  snapshotBefore: null,
+};
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type Status = "unconfigured" | "loading" | "error" | "ready";
 
@@ -36,108 +67,6 @@ interface PelicanGalleryProps {
   artifactMeta: Record<string, CatalogArtifactMeta>;
   officialCatalogSha256?: string | null;
   locale?: Locale;
-}
-
-function artworkKey(row: PublicBenchmarkSvg): string {
-  return `${row.submission_id}:${row.case_id}`;
-}
-
-function artworkCaption(row: PublicBenchmarkSvg, meta?: CatalogArtifactMeta): string {
-  const title = meta?.title || row.artifact_id;
-  const label = meta?.quantization ? `${title} (${meta.quantization})` : title;
-  return `${label} · ${row.hardware_label} · ${row.engine}`;
-}
-
-function GalleryCard({
-  row,
-  meta,
-  onOpen,
-  locale,
-}: {
-  row: PublicBenchmarkSvg;
-  meta?: CatalogArtifactMeta;
-  onOpen: (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => void;
-  locale: Locale;
-}) {
-  const t = getBenchmarksMessages(locale).pelicanGallery;
-  const src = svgDataUri(row.svg);
-  const caption = artworkCaption(row, meta);
-  const verifiedDate = row.verified_at.slice(0, 10);
-  return (
-    <li className="row-span-4 grid grid-rows-[subgrid] border-b border-e border-rule">
-      <button
-        type="button"
-        onClick={(event) => onOpen(row, event.currentTarget)}
-        aria-haspopup="dialog"
-        aria-label={t.zoomAria(caption)}
-        className="group block aspect-square w-full cursor-zoom-in bg-canvas p-inset-nested-sm focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
-      >
-        <img
-          src={src}
-          alt={caption}
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-contain"
-        />
-      </button>
-      <div className="border-t border-rule px-inset-nested-sm pt-inset-nested-sm pb-rel-tight">
-        <ModelIdentity
-          artifactId={row.artifact_id}
-          title={meta?.title}
-          quantization={meta?.quantization}
-          modelPublisher={meta?.model_publisher}
-          artifactPublisher={meta?.artifact_publisher}
-          baseModel={meta?.base_model}
-          sources={meta?.sources}
-          compact
-          showLinks={false}
-          locale={locale}
-        />
-      </div>
-      <p className="px-inset-nested-sm pb-rel-tight font-mono text-[11px] leading-relaxed text-ink-3">
-        {row.hardware_label}
-        <br />
-        {row.engine} · {row.backend}
-        {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
-        {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
-      </p>
-      <p className="flex items-center justify-between gap-rel-tight self-end px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] leading-4 text-ink-3">
-        {row.submitter_login ? (
-          <Link
-            href={asRoute(localizePath(`/u?login=${encodeURIComponent(row.submitter_login)}`, locale))}
-            className="truncate hover:text-seal"
-          >
-            @{row.submitter_login}
-          </Link>
-        ) : (
-          <span>{t.anonymous}</span>
-        )}
-        <span
-          className="inline-flex shrink-0 items-center gap-rel-atomic tabular-nums"
-          title={t.verifiedDate(verifiedDate)}
-        >
-          <Check aria-hidden="true" size={12} strokeWidth={1.5} className="shrink-0 text-seal" />
-          <time className="optical-trim" dateTime={verifiedDate}>{verifiedDate}</time>
-        </span>
-      </p>
-    </li>
-  );
-}
-
-function GallerySkeleton() {
-  return (
-    <ul aria-hidden className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
-      {Array.from({ length: 8 }, (_, index) => (
-        <li key={index} className="border-b border-e border-rule">
-          <Skeleton className="aspect-square w-full" />
-          <div className="space-y-2 border-t border-rule px-inset-nested-sm py-inset-nested-sm">
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-3 w-3/5" />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 export function PelicanGallery({
@@ -149,16 +78,111 @@ export function PelicanGallery({
   const locale = explicitLocale ?? contextLocale;
   const messages = getBenchmarksMessages(locale);
   const t = messages.pelicanGallery;
+  const listT = getCommonMessages(locale).listContinuation;
   const configured = isSupabaseBrowserConfigured();
-  const [refreshedMeta, setRefreshedMeta] = useState<Record<string, CatalogArtifactMeta> | null>(null);
+
+  const [refreshedMeta, setRefreshedMeta] = useState<Record<string, CatalogArtifactMeta> | null>(
+    null,
+  );
   const [gallery, setGallery] = useState<GalleryState<PublicBenchmarkSvg>>(EMPTY_GALLERY);
   const [status, setStatus] = useState<Status>(configured ? "loading" : "unconfigured");
-  const [error, setError] = useState<string | null>(null);
+  const [initialError, setInitialError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [active, setActive] = useState<PublicBenchmarkSvg | null>(null);
+  const [autoLoadsUsed, setAutoLoadsUsed] = useState(0);
+  const [announcement, setAnnouncement] = useState("");
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [initialRetryTick, setInitialRetryTick] = useState(0);
+
+  const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const restoredFromSnapshotRef = useRef(false);
+  const pendingScrollRef = useRef<{ scrollY: number; openedItemKey?: string } | null>(null);
+  const galleryRef = useRef(gallery);
+  const autoLoadsUsedRef = useRef(autoLoadsUsed);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const cardBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pendingFocusIndexRef = useRef<number | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const deepLinkHandledRef = useRef(false);
 
   const hasInitialMeta = Object.keys(artifactMeta).length > 0;
+
+  useEffect(() => {
+    galleryRef.current = gallery;
+    autoLoadsUsedRef.current = autoLoadsUsed;
+  }, [gallery, autoLoadsUsed]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!configured) return;
+    const snap = readListReturnSnapshot(RETURN_KEY);
+    if (!snap) return;
+    const saved = parsePelicanSavedData(snap.data);
+    if (!saved || saved.gallery.rows.length === 0) return;
+    restoredFromSnapshotRef.current = true;
+    galleryRef.current = saved.gallery;
+    autoLoadsUsedRef.current = saved.autoLoadsUsed;
+    setGallery(saved.gallery);
+    setAutoLoadsUsed(saved.autoLoadsUsed);
+    setStatus("ready");
+    pendingScrollRef.current = {
+      scrollY: snap.scrollY,
+      openedItemKey: snap.openedItemKey,
+    };
+    clearListReturnSnapshot(RETURN_KEY);
+  }, [configured]);
+
+  useIsomorphicLayoutEffect(() => {
+    const pending = pendingScrollRef.current;
+    if (!pending || status !== "ready" || gallery.rows.length === 0) return;
+    pendingScrollRef.current = null;
+    const selector = pending.openedItemKey
+      ? `[data-artwork-key="${CSS.escape(pending.openedItemKey)}"]`
+      : undefined;
+    restoreScrollInstant({ scrollY: pending.scrollY, itemSelector: selector });
+  }, [status, gallery.rows.length]);
+
+  const persistSnapshot = useCallback((openedItemKey?: string) => {
+    if (typeof window === "undefined") return;
+    const current = galleryRef.current;
+    if (current.rows.length === 0) return;
+    saveListReturnSnapshot(RETURN_KEY, {
+      scrollY: window.scrollY,
+      openedItemKey,
+      data: {
+        gallery: current,
+        autoLoadsUsed: autoLoadsUsedRef.current,
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        persistSnapshot();
+      }, 150);
+    };
+    const onPageHide = () => {
+      persistSnapshot();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [persistSnapshot]);
 
   useEffect(() => {
     let alive = true;
@@ -175,146 +199,288 @@ export function PelicanGallery({
 
   useEffect(() => {
     if (!configured) return;
-    let alive = true;
-    void fetchPublicBenchmarkSvgs(0, PAGE_SIZE - 1)
+    if (restoredFromSnapshotRef.current && initialRetryTick === 0) return;
+    const seq = requestSeqRef.current + 1;
+    requestSeqRef.current = seq;
+    setStatus("loading");
+    setInitialError(null);
+    setLoadMoreError(null);
+
+    void fetchPublicBenchmarkSvgsCursor({ pageSize: PAGE_SIZE })
       .then((page) => {
-        if (!alive) return;
-        setGallery(mergeGalleryPage(EMPTY_GALLERY, page, PAGE_SIZE, artworkKey));
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        const { next } = mergeGalleryCursorPage(
+          EMPTY_GALLERY,
+          page,
+          PAGE_SIZE,
+          artworkKey,
+          artworkCursor,
+        );
+        setGallery(next);
+        setAutoLoadsUsed(0);
         setStatus("ready");
       })
       .catch((err: unknown) => {
-        if (!alive) return;
-        setError(err instanceof Error && err.message ? err.message : LOAD_ERROR_FALLBACK);
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        setInitialError(
+          err instanceof Error && err.message.trim() ? err.message.trim() : LOAD_ERROR_FALLBACK,
+        );
         setStatus("error");
       });
-    return () => {
-      alive = false;
+  }, [configured, initialRetryTick]);
+
+  const loadMore = useCallback(
+    async (trigger: "auto" | "manual") => {
+      const current = galleryRef.current;
+      if (loadingMoreRef.current || current.done) return;
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      setLoadMoreError(null);
+      const seq = requestSeqRef.current;
+      const prevLength = current.rows.length;
+
+      try {
+        const page = await fetchPublicBenchmarkSvgsCursor({
+          pageSize: PAGE_SIZE,
+          cursor: current.cursor,
+          before: current.snapshotBefore,
+        });
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        const { next, addedCount } = mergeGalleryCursorPage(
+          galleryRef.current,
+          page,
+          PAGE_SIZE,
+          artworkKey,
+          artworkCursor,
+        );
+        setGallery(next);
+        if (trigger === "auto") {
+          setAutoLoadsUsed((prev) => prev + 1);
+        } else if (addedCount > 0) {
+          pendingFocusIndexRef.current = prevLength;
+          setAnnouncement(listT.loadedNMore(addedCount));
+        }
+      } catch (err: unknown) {
+        if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        setLoadMoreError(
+          err instanceof Error && err.message.trim() ? err.message.trim() : LOAD_ERROR_FALLBACK,
+        );
+      } finally {
+        if (mountedRef.current && requestSeqRef.current === seq) {
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+        }
+      }
+    },
+    [listT],
+  );
+
+  useEffect(() => {
+    const idx = pendingFocusIndexRef.current;
+    if (idx === null) return;
+    pendingFocusIndexRef.current = null;
+    const btn = cardBtnRefs.current[idx];
+    if (btn) {
+      btn.focus();
+    }
+  }, [gallery.rows.length]);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      !sentinel ||
+      status !== "ready" ||
+      autoLoadsUsed >= MAX_AUTO_LOADS ||
+      loadingMore ||
+      gallery.done ||
+      Boolean(loadMoreError) ||
+      gallery.rows.length === 0 ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMore("auto");
+        }
+      },
+      { rootMargin: "500px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [status, autoLoadsUsed, loadingMore, gallery.done, loadMoreError, gallery.rows.length, loadMore]);
+
+  useEffect(() => {
+    if (status !== "ready" || deepLinkHandledRef.current || gallery.rows.length === 0) return;
+    deepLinkHandledRef.current = true;
+    const raw = new URLSearchParams(window.location.search).get("artwork");
+    const found = findArtworkByUrlId(gallery.rows, raw);
+    if (found) {
+      const targetKey = artworkKey(found);
+      void Promise.resolve().then(() => {
+        if (mountedRef.current) setActiveKey(targetKey);
+      });
+    }
+  }, [status, gallery.rows]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const raw = new URLSearchParams(window.location.search).get("artwork");
+      if (!raw) {
+        setActiveKey(null);
+        triggerRef.current?.focus();
+        return;
+      }
+      const found = findArtworkByUrlId(galleryRef.current.rows, raw);
+      setActiveKey(found ? artworkKey(found) : null);
     };
-  }, [configured]);
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
-  const loadMore = () => {
-    setLoadingMore(true);
-    setError(null);
-    const offset = gallery.rawOffset ?? rows.length;
-    fetchPublicBenchmarkSvgs(offset, offset + PAGE_SIZE - 1)
-      .then((page) => setGallery((prev) => mergeGalleryPage(prev, page, PAGE_SIZE, artworkKey)))
-      .catch((err: unknown) =>
-        setError(err instanceof Error && err.message ? err.message : LOAD_ERROR_FALLBACK),
-      )
-      .finally(() => setLoadingMore(false));
-  };
-
-  const { rows, total, done } = gallery;
   const effectiveMeta = refreshedMeta ?? artifactMeta;
-  const metaOf = (row: PublicBenchmarkSvg) => resolveSubmissionMeta(row, effectiveMeta[row.artifact_id]);
-  const displayError = error === LOAD_ERROR_FALLBACK ? t.loadErrorFallback : error;
+  const metaOf = (row: PublicBenchmarkSvg) =>
+    resolveSubmissionMeta(row, effectiveMeta[row.artifact_id]);
+  const lightboxItems = activeKey
+    ? gallery.rows.map((row) => toPelicanLightboxItem(row, metaOf(row), messages))
+    : [];
 
   const openArtwork = (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => {
     triggerRef.current = trigger;
-    setActive(row);
+    const key = artworkKey(row);
+    setActiveKey(key);
+    persistSnapshot(key);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.set("artwork", artworkUrlId(row));
+      window.history.pushState(null, "", `${window.location.pathname}?${params.toString()}`);
+    }
   };
 
   const closeArtwork = () => {
-    setActive(null);
+    setActiveKey(null);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("artwork")) {
+        params.delete("artwork");
+        const qs = params.toString();
+        window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+      }
+    }
     triggerRef.current?.focus();
   };
 
+  const retryInitial = () => {
+    restoredFromSnapshotRef.current = false;
+    setInitialRetryTick((n) => n + 1);
+  };
+
+  const { rows, total, done } = gallery;
+  const displayInitialError =
+    initialError === LOAD_ERROR_FALLBACK ? t.loadErrorFallback : initialError;
+  const displayLoadMoreError =
+    loadMoreError === LOAD_ERROR_FALLBACK ? t.loadMoreErrorFallback : loadMoreError;
+
   if (status === "unconfigured") {
     return (
-      <div className="border-y border-rule py-6 text-sm text-ink-2">
-        {t.unconfigured}
+      <div className="space-y-4">
+        <OfflineNotice locale={locale} />
+        <div className="border-y border-rule py-6 text-sm text-ink-2">{t.unconfigured}</div>
       </div>
     );
   }
+
   if (status === "error") {
-    return <div className="border border-red bg-red-tint p-4 text-sm text-red">{displayError}</div>;
+    return (
+      <div className="space-y-4">
+        <OfflineNotice locale={locale} />
+        <ListErrorStrip
+          message={displayInitialError ?? t.loadErrorFallback}
+          onRetry={retryInitial}
+          locale={locale}
+        />
+      </div>
+    );
   }
+
   if (status === "loading") {
     return (
-      <div>
+      <div className="space-y-4">
+        <OfflineNotice locale={locale} />
         <span className="sr-only">{t.loadingSr}</span>
         <GallerySkeleton />
       </div>
     );
   }
+
   if (rows.length === 0) {
     return (
-      <div className="border-y border-rule py-8 text-sm leading-relaxed text-ink-2 text-pretty">
-        {t.empty}
+      <div className="space-y-4">
+        <OfflineNotice locale={locale} />
+        <div className="border-y border-rule py-8 text-sm leading-relaxed text-ink-2 text-pretty">
+          {t.empty}
+        </div>
       </div>
     );
   }
 
-  const activeMeta = active ? metaOf(active) : undefined;
-  const activeCaption = active ? artworkCaption(active, activeMeta) : "";
-  const activeSources = activeMeta?.sources ?? [];
-  const activePrimarySource = activeSources[0];
-  const activeSourceLinks = activeSources.map((src) => {
-    const platformName = src.platform === "huggingface" ? "Hugging Face" : "ModelScope";
-    return {
-      label: `${platformName} · ${src.repo}`,
-      href: src.url,
-      title: messages.modelCells.platformTitle(platformName, src.repo),
-    };
-  });
-  const activeOpenExternalLabel = activePrimarySource
-    ? messages.modelCells.platformTitle(
-        activePrimarySource.platform === "huggingface" ? "Hugging Face" : "ModelScope",
-        activePrimarySource.repo,
-      )
-    : undefined;
+  const activeIndex = activeKey ? rows.findIndex((row) => artworkKey(row) === activeKey) : -1;
+  const remaining = total !== null ? Math.max(0, total - rows.length) : null;
+  const nextBatchCount = remaining !== null ? Math.min(PAGE_SIZE, remaining) : PAGE_SIZE;
+  const virtualize = rows.length > VIRTUALIZE_THRESHOLD;
 
   return (
     <div>
-      <p className="mb-3 font-mono text-xs text-ink-3">
-        {t.countSummary(total ?? rows.length)}
-      </p>
+      <OfflineNotice locale={locale} className="mb-4" />
+
+      <p className="mb-3 font-mono text-xs text-ink-3">{t.countSummary(total ?? rows.length)}</p>
       <div className="relative">
         <CropMarks />
-        <ul className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4">
-          {rows.map((row) => (
+        <div
+          role="list"
+          className="grid grid-cols-2 border-s border-t border-rule sm:grid-cols-3 lg:grid-cols-4"
+        >
+          {rows.map((row, index) => (
             <GalleryCard
               key={artworkKey(row)}
               row={row}
               meta={metaOf(row)}
-              onOpen={openArtwork}
+              virtualize={virtualize}
               locale={locale}
+              onOpen={openArtwork}
+              onBeforeNavigate={persistSnapshot}
+              buttonRef={(el) => {
+                cardBtnRefs.current[index] = el;
+              }}
             />
           ))}
-        </ul>
-      </div>
-      {displayError && <p className="mt-4 text-sm text-red">{displayError}</p>}
-      {!done && (
-        <div className="mt-6 flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="h-9 border-rule-strong text-xs tracking-normal text-ink-2 normal-case hover:border-ink"
-          >
-            {loadingMore ? t.loadingMore : t.loadMore(rows.length, total)}
-          </Button>
         </div>
-      )}
-      {active && (
+      </div>
+
+      <div ref={sentinelRef} aria-hidden="true" className="h-1 w-full" />
+
+      <ShowMoreFooter
+        shownCount={rows.length}
+        totalCount={total}
+        nextBatchCount={nextBatchCount}
+        done={done}
+        loading={loadingMore}
+        error={displayLoadMoreError}
+        onLoadMore={() => void loadMore("manual")}
+        onRetry={() => void loadMore("manual")}
+        announcement={announcement}
+        locale={locale}
+      />
+
+      {activeIndex >= 0 && (
         <LightboxDialog
-          items={[
-            {
-              id: artworkKey(active),
-              src: svgDataUri(active.svg),
-              alt: activeCaption,
-              caption: activeCaption,
-              externalHref: activeSources.length === 1 ? activePrimarySource?.url : undefined,
-              links: activeSourceLinks.length > 0 ? activeSourceLinks : undefined,
-            },
-          ]}
+          items={lightboxItems}
+          initialIndex={activeIndex}
           canvas
           zoomable
-          showOpenExternal={activeSources.length === 1 && Boolean(activePrimarySource?.url)}
           cropMarks
           locale={locale}
-          labels={activeOpenExternalLabel ? { openExternal: activeOpenExternalLabel } : undefined}
           onClose={closeArtwork}
         />
       )}

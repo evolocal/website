@@ -132,13 +132,25 @@ export function fetchDashboard() {
   return callAdminApi<DashboardResponse>("dashboard.get");
 }
 
-export function fetchQueue(params: {
-  status: FeedItemStatus;
-  page: number;
+interface QueueFilterFields {
   sourceId?: number;
   itemType?: string;
   q?: string;
-}) {
+}
+
+interface QueueExcludeFields {
+  excludeIds?: number[];
+}
+
+interface QueuePageFields {
+  pageSize?: number;
+}
+
+export type QueueSelectAllFilter = { status: FeedItemStatus } & QueueFilterFields & QueueExcludeFields;
+
+export type FetchQueueParams = { status: FeedItemStatus; page: number } & QueueFilterFields & QueuePageFields;
+
+export function fetchQueue(params: FetchQueueParams) {
   return callAdminApi<{
     items: AdminQueueItemRow[];
     total: number;
@@ -147,7 +159,7 @@ export function fetchQueue(params: {
     counts: Record<FeedItemStatus, number>;
     sources: SourceRef[];
     workflowConfigured: boolean;
-  }>("queue.list", params);
+  }>("queue.list", { ...params });
 }
 
 export function fetchQueueItem(id: number) {
@@ -155,11 +167,19 @@ export function fetchQueueItem(id: number) {
 }
 
 export function setQueueStatus(ids: number[], status: FeedItemStatus) {
-  return callAdminApi<{ message: string }>("queue.setStatus", { ids, status });
+  return callAdminApi<{ message: string; updatedCount?: number }>("queue.setStatus", { ids, status });
+}
+
+export function setQueueStatusAllMatching(selectAll: QueueSelectAllFilter, status: FeedItemStatus) {
+  return callAdminApi<{ message: string; updatedCount?: number }>("queue.setStatus", { selectAll, status });
 }
 
 export function approveAndDeployQueue(ids: number[]) {
-  return callAdminApi<{ message: string }>("queue.approveAndDeploy", { ids });
+  return callAdminApi<{ message: string; updatedCount?: number }>("queue.approveAndDeploy", { ids });
+}
+
+export function approveAndDeployQueueAllMatching(selectAll: QueueSelectAllFilter) {
+  return callAdminApi<{ message: string; updatedCount?: number }>("queue.approveAndDeploy", { selectAll });
 }
 
 export function updateQueueItem(id: number, data: Record<string, unknown>) {
@@ -170,11 +190,26 @@ export function deleteQueueItem(id: number) {
   return callAdminApi<{ deleted: boolean }>("queue.delete", { id });
 }
 
-export function fetchBenchmarks(status: SubmissionStatus) {
+interface BenchmarkPageFields {
+  page?: number;
+  pageSize?: number;
+}
+
+interface BenchmarkFilterFields {
+  suite?: string;
+  q?: string;
+}
+
+export function fetchBenchmarks(
+  params: { status: SubmissionStatus } & BenchmarkPageFields & BenchmarkFilterFields,
+) {
   return callAdminApi<{
     counts: Record<SubmissionStatus, number>;
     items: AdminBenchmarkRow[];
-  }>("benchmarks.list", { status });
+    total: number;
+    page: number;
+    pageSize: number;
+  }>("benchmarks.list", { ...params });
 }
 
 export function approveBenchmark(id: number) {
@@ -189,7 +224,7 @@ export function setUserTrustLevel(userId: string, trustLevel: UserTrustLevel) {
   return callAdminApi<{ message: string }>("benchmarks.setTrustLevel", { userId, trustLevel });
 }
 
-export function fetchTools(params: { page: number; category?: string; q?: string }) {
+export function fetchTools(params: { page: number; pageSize?: number; category?: string; q?: string }) {
   return callAdminApi<{
     items: AdminToolSummaryRow[];
     total: number;
@@ -249,8 +284,14 @@ export function deleteSourceApi(id: number) {
   return callAdminApi<{ deleted: boolean }>("sources.delete", { id });
 }
 
-export function fetchIngestRuns(limit = 40) {
-  return callAdminApi<{ items: AdminIngestRunRow[]; workflowConfigured: boolean }>("runs.list", { limit });
+export function fetchIngestRuns(params: { page?: number; pageSize?: number } = {}) {
+  return callAdminApi<{
+    items: AdminIngestRunRow[];
+    total: number;
+    page: number;
+    pageSize: number;
+    workflowConfigured: boolean;
+  }>("runs.list", params);
 }
 
 export function triggerDeployApi() {

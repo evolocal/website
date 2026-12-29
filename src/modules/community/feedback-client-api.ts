@@ -250,6 +250,115 @@ export async function fetchMyFeedbackTickets(
   return parsed.data;
 }
 
+export interface MyFeedbackTicketsPage {
+  items: MyFeedbackTicket[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+interface FeedbackTicketsRangeOptions {
+  page?: number;
+  offset?: number;
+  pageSize?: number;
+}
+
+interface FeedbackTicketsLocaleOptions {
+  locale?: Locale;
+}
+
+export type FetchMyFeedbackTicketsPagedOptions = FeedbackTicketsRangeOptions &
+  FeedbackTicketsLocaleOptions;
+
+export async function fetchMyFeedbackTicketsPaged(
+  options: FetchMyFeedbackTicketsPagedOptions = {},
+): Promise<MyFeedbackTicketsPage> {
+  const locale = options.locale ?? DEFAULT_LOCALE;
+  const pageSize = Math.min(Math.max(Math.trunc(options.pageSize ?? 10), 1), 100);
+  const hasExplicitOffset =
+    typeof options.offset === "number" && Number.isFinite(options.offset) && options.offset >= 0;
+  const from = hasExplicitOffset
+    ? Math.trunc(options.offset ?? 0)
+    : (Math.max(1, Math.trunc(options.page ?? 1)) - 1) * pageSize;
+  const requestedPage = Math.floor(from / pageSize) + 1;
+  const client = requireClient(locale);
+  const api = getCommunityFeedbackMessages(locale).api;
+
+  const queryRange = (start: number, end: number) =>
+    client
+      .from("feedback_tickets")
+      .select(MY_FEEDBACK_COLUMNS, { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(start, end);
+
+  const first = await queryRange(from, from + pageSize - 1);
+  let rows = first.data ?? [];
+  let total = first.count ?? rows.length;
+  let resolvedPage = requestedPage;
+
+  if (first.error && (first.error.code === "PGRST103" || /range not satisfiable/i.test(first.error.message))) {
+    const probe = await queryRange(0, 0);
+    if (probe.error && probe.error.code !== "PGRST103") throw new Error(probe.error.message);
+    total = probe.count ?? 0;
+    resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+    if (hasExplicitOffset) {
+      rows = [];
+    } else if (total > 0) {
+      const retryFrom = (resolvedPage - 1) * pageSize;
+      const retry = await queryRange(retryFrom, retryFrom + pageSize - 1);
+      if (retry.error) throw new Error(retry.error.message);
+      rows = retry.data ?? [];
+      if (typeof retry.count === "number") total = retry.count;
+    } else {
+      rows = [];
+    }
+  } else if (first.error) {
+    throw new Error(first.error.message);
+  } else if (total > 0 && from >= total) {
+    resolvedPage = Math.max(1, Math.ceil(total / pageSize));
+    if (hasExplicitOffset) {
+      rows = [];
+    } else {
+      const retryFrom = (resolvedPage - 1) * pageSize;
+      const retry = await queryRange(retryFrom, retryFrom + pageSize - 1);
+      if (retry.error) throw new Error(retry.error.message);
+      rows = retry.data ?? [];
+      if (typeof retry.count === "number") total = retry.count;
+    }
+  } else if (total === 0) {
+    resolvedPage = 1;
+  }
+
+  const parsed = z.array(myFeedbackTicketSchema).safeParse(rows);
+  if (!parsed.success) {
+    throw new Error(api.invalidTicketsResponse);
+  }
+  return { items: parsed.data, total, page: resolvedPage, pageSize };
+}
+
+export async function fetchMyFeedbackTicketById(
+  id: number,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<MyFeedbackTicket | null> {
+  const client = requireClient(locale);
+  const api = getCommunityFeedbackMessages(locale).api;
+  const { data, error } = await client
+    .from("feedback_tickets")
+    .select(MY_FEEDBACK_COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) return null;
+  const parsed = myFeedbackTicketSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new Error(api.invalidTicketsResponse);
+  }
+  return parsed.data;
+}
+
 export async function fetchMyFeedbackAttachmentUrls(
   paths: string[],
   locale: Locale = DEFAULT_LOCALE,

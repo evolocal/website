@@ -36,6 +36,7 @@ import {
   extractTriage,
   formatDateTime,
   okActionState,
+  resolveAdminReturnHref,
 } from "./admin-view-helpers";
 
 const QUEUE_STATUS_TONE: Record<FeedItemStatus, StatusDotTone> = {
@@ -51,7 +52,13 @@ const QUEUE_STATUS_OPTIONS: readonly StatusOption<FeedItemStatus>[] = FEED_ITEM_
   tone: QUEUE_STATUS_TONE[s],
 }));
 
-export function QueueEditView({ id }: { id: number }) {
+export function QueueEditView({
+  id,
+  returnQuery,
+}: {
+  id: number;
+  returnQuery?: string | null;
+}) {
   const router = useRouter();
   const [item, setItem] = useState<AdminQueueItemRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +74,13 @@ export function QueueEditView({ id }: { id: number }) {
   const [isFeatured, setIsFeatured] = useState(false);
 
   const [reloadTick, setReloadTick] = useState(0);
+
+  const backHref = resolveAdminReturnHref(
+    "queue",
+    "/admin/queue",
+    returnQuery,
+    item ? `status=${item.status}` : undefined,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -129,7 +143,7 @@ export function QueueEditView({ id }: { id: number }) {
 
   const handleDelete = async () => {
     await deleteQueueItem(id);
-    router.push(asRoute("/admin/queue"));
+    router.push(asRoute(backHref));
   };
 
   if (loading) {
@@ -139,7 +153,7 @@ export function QueueEditView({ id }: { id: number }) {
     return (
       <div className="space-y-4 border border-red/40 bg-red-tint p-6 text-sm text-red">
         <p>{loadError ?? "条目不存在。"}</p>
-        <Link href="/admin/queue" className="font-mono text-xs text-ink underline">
+        <Link href={asRoute(backHref)} className="font-mono text-xs text-ink underline">
           返回待审池
         </Link>
       </div>
@@ -205,7 +219,7 @@ export function QueueEditView({ id }: { id: number }) {
         breadcrumb={
           <div className="flex flex-wrap items-center gap-rel-tight">
             <Link
-              href={asRoute(`/admin/queue?status=${item.status}`)}
+              href={asRoute(backHref)}
               className="inline-flex items-center gap-rel-atomic text-ink-2 no-underline hover:text-seal hover:underline"
             >
               <ArrowLeft size={13} strokeWidth={1.5} aria-hidden="true" />
@@ -257,7 +271,7 @@ export function QueueEditView({ id }: { id: number }) {
                 id="itemType"
                 value={itemType}
                 onChange={(e) => {
-                  const matched = FEED_ITEM_TYPES.find((item) => item === e.target.value);
+                  const matched = FEED_ITEM_TYPES.find((entry) => entry === e.target.value);
                   if (matched) setItemType(matched);
                 }}
               >

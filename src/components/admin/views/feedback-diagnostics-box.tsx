@@ -47,7 +47,10 @@ export function FeedbackDiagnosticsBox({
             variant="ghost"
             size="sm"
             label={copiedKey === "json" ? "已复制 JSON" : "复制诊断 JSON"}
-            onClick={async () => { await copyText(JSON.stringify(diagnostics, null, 2), "json"); }}
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            onClick={async () => {
+              await copyText(JSON.stringify(diagnostics, null, 2), "json");
+            }}
           >
             {copiedKey === "json" ? (
               <Check size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -61,7 +64,7 @@ export function FeedbackDiagnosticsBox({
             size="sm"
             aria-expanded={showRawJson}
             onClick={() => setShowRawJson((prev) => !prev)}
-            className="text-xs text-ink-2"
+            className="text-xs text-ink-2 max-sm:min-h-11"
           >
             <span>原始 JSON</span>
             {showRawJson ? (
@@ -133,7 +136,10 @@ export function FeedbackDiagnosticsBox({
                   variant="ghost"
                   size="sm"
                   label={copiedKey === "log" ? "已复制日志" : "复制日志"}
-                  onClick={async () => { await copyText(logTail, "log"); }}
+                  className="max-sm:min-h-11 max-sm:min-w-11"
+                  onClick={async () => {
+                    await copyText(logTail, "log");
+                  }}
                 >
                   {copiedKey === "log" ? (
                     <Check size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -145,6 +151,7 @@ export function FeedbackDiagnosticsBox({
               <ScrollArea
                 axis="y"
                 overscrollContain
+                label="诊断日志尾部"
                 className="mt-rel-atomic bg-surface-subtle"
                 viewportClassName="max-h-52 py-inset-nested-sm ps-inset-nested-sm"
               >
@@ -175,7 +182,12 @@ export function FeedbackDiagnosticsBox({
         <ScrollArea
           axis="both"
           overscrollContain
-          className={summary.hasStructuredContent ? "mt-rel-cluster bg-surface-subtle" : "mt-rel-tight bg-surface-subtle"}
+          label="诊断原始 JSON"
+          className={
+            summary.hasStructuredContent
+              ? "mt-rel-cluster bg-surface-subtle"
+              : "mt-rel-tight bg-surface-subtle"
+          }
           viewportClassName="max-h-80 p-inset-nested"
         >
           <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
