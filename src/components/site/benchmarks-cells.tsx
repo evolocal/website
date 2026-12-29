@@ -105,7 +105,7 @@ export function SpeedBlock({
     <div className={cn("font-mono tabular-nums", align === "end" && "text-end")}>
       <div
         className={cn(
-          "flex flex-wrap items-baseline gap-rel-atomic",
+          "flex flex-wrap items-center gap-rel-atomic",
           align === "end" && "justify-end",
         )}
       >

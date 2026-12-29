@@ -151,16 +151,16 @@ export function BenchmarksOverviewFrontier({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-mono text-[11px] tracking-[0.1em] text-ink-3 uppercase">
+              <p className="font-mono text-[11px] leading-4 tracking-[0.1em] text-ink-3 uppercase">
                 {t.frontierKicker}
               </p>
-              <span className="border border-rule-strong bg-surface-subtle px-2 py-0 font-mono text-[10px] text-ink-2">
-                {t.qualityFloorBadge(hiddenLowCount)}
+              <span className="inline-flex h-5 items-center border border-rule-strong bg-surface-subtle px-2 py-0 font-mono text-[10px] leading-4 text-ink-2">
+                <span className="optical-trim">{t.qualityFloorBadge(hiddenLowCount)}</span>
               </span>
             </div>
-            <h2 className="mt-1 text-xl font-normal tracking-[-0.02em] text-ink sm:text-2xl">
-              {activeLensLabel}
-              <span className="ms-3 font-mono text-xs text-seal">
+            <h2 className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xl font-normal tracking-[-0.02em] text-ink sm:text-2xl">
+              <span>{activeLensLabel}</span>
+              <span className="font-mono text-xs text-seal">
                 {t.runsCount(filteredPool.length)} · {t.modelsCount(stats.modelCount)}
               </span>
             </h2>

@@ -85,19 +85,19 @@ export function BenchmarksMatrixView({
                 >
                   <td
                     className={cn(
-                      "py-3 ps-1 pe-2 text-end font-mono text-xs tabular-nums",
+                      "py-3 ps-1 pe-2 text-end align-middle font-mono text-xs tabular-nums",
                       rank <= 3 ? "text-seal" : "text-ink-3",
                     )}
                   >
                     {String(rank).padStart(2, "0")}
                   </td>
-                  <td className="py-3 pe-4">
-                    <div className="truncate text-sm text-ink">{modelLabel(row)}</div>
-                    <div className="mt-1 font-mono text-[11px] text-ink-3">
+                  <td className="py-3 pe-4 align-middle">
+                    <div className="truncate text-sm leading-5 text-ink">{modelLabel(row)}</div>
+                    <div className="mt-1 font-mono text-[11px] leading-4 text-ink-3">
                       {row.meta?.quantization || row.artifactId}
                     </div>
                   </td>
-                  <td className="py-3 pe-3 text-end font-mono text-sm tabular-nums text-ink">
+                  <td className="py-3 pe-3 text-end align-middle font-mono text-sm tabular-nums text-ink">
                     {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
                   </td>
                   {subKeys.map((key) => {
@@ -106,17 +106,17 @@ export function BenchmarksMatrixView({
                     const isTop =
                       score !== undefined && best !== undefined && Math.abs(score.passRate - best) < 1e-6;
                     return (
-                      <td key={key} className="py-3 pe-3 text-end font-mono text-xs tabular-nums">
+                      <td key={key} className="py-3 pe-3 text-end align-middle font-mono text-xs tabular-nums">
                         {score ? (
                           <span
                             className={cn(
-                              "inline-block px-2 py-1",
+                              "inline-flex h-6 min-w-[60px] items-center justify-center border px-2 py-0 leading-4",
                               isTop
-                                ? "border border-seal bg-surface-selected text-seal"
-                                : "text-ink-2",
+                                ? "border-seal bg-surface-selected text-seal"
+                                : "border-transparent text-ink-2",
                             )}
                           >
-                            {(score.passRate * 100).toFixed(1)}%
+                            <span className="optical-trim">{(score.passRate * 100).toFixed(1)}%</span>
                           </span>
                         ) : (
                           <span className="text-ink-3">—</span>
@@ -124,7 +124,7 @@ export function BenchmarksMatrixView({
                       </td>
                     );
                   })}
-                  <td className="py-3 pe-1 font-mono text-xs text-ink-2">
+                  <td className="py-3 pe-1 align-middle font-mono text-xs text-ink-2">
                     {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
                     <span className="text-seal">{row.engine}</span>
                   </td>

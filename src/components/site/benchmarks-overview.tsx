@@ -205,8 +205,8 @@ export function BenchmarksOverviewView({
                                 </Link>
                               </h2>
                             </div>
-                            <span className="shrink-0 border border-seal bg-surface-selected px-2 py-1 font-mono text-xs tabular-nums text-seal">
-                              {t.overview.runsCount(podium.totalRows)}
+                            <span className="inline-flex h-6 shrink-0 items-center border border-seal bg-surface-selected px-2 py-0 font-mono text-xs leading-4 tabular-nums text-seal">
+                              <span className="optical-trim">{t.overview.runsCount(podium.totalRows)}</span>
                             </span>
                           </div>
                           <p className="mt-2 text-xs leading-5 text-ink-2">{trackCopy.tagline}</p>
@@ -242,11 +242,11 @@ export function BenchmarksOverviewView({
                                     </span>
                                     <ModelOrgLogo org={identity.org} size="sm" />
                                     <div className="min-w-0">
-                                      <div className="flex items-baseline gap-2">
-                                        <span className="truncate text-sm text-ink">{title}</span>
+                                      <div className="flex items-center gap-2">
+                                        <span className="truncate text-sm leading-5 text-ink">{title}</span>
                                         {row.meta?.quantization && (
-                                          <span className="hidden border border-rule bg-surface-subtle px-1 font-mono text-[10px] leading-4 text-ink-3 sm:inline">
-                                            {row.meta.quantization}
+                                          <span className="hidden h-5 shrink-0 items-center border border-rule bg-surface-subtle px-inset-micro-tight-x font-mono text-[10px] leading-4 text-ink-3 sm:inline-flex">
+                                            <span className="optical-trim">{row.meta.quantization}</span>
                                           </span>
                                         )}
                                       </div>
@@ -331,8 +331,8 @@ export function BenchmarksOverviewView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-normal text-ink">{trackCopy.title}</h3>
-                          <span className="border border-rule-strong bg-paper px-2 py-0 font-mono text-[11px] text-ink-3">
-                            {t.overview.openTracksBadge}
+                          <span className="inline-flex h-5 shrink-0 items-center border border-rule-strong bg-paper px-2 py-0 font-mono text-[11px] leading-4 text-ink-3">
+                            <span className="optical-trim">{t.overview.openTracksBadge}</span>
                           </span>
                         </div>
                         <p className="mt-1 truncate text-xs text-ink-2">{trackCopy.tagline}</p>

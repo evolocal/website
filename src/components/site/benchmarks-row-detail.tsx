@@ -108,6 +108,22 @@ function orderedCategoryEntries(
   });
 }
 
+function renderMetricParts(parts: readonly string[]) {
+  if (parts.length <= 1) {
+    return <span className="whitespace-nowrap">{parts[0]}</span>;
+  }
+  return (
+    <span>
+      {parts.map((part, idx) => (
+        <span key={part}>
+          {idx > 0 ? " · " : null}
+          <span className="whitespace-nowrap">{part}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function BenchmarkRowDetail({
   row,
   kind,
@@ -179,7 +195,7 @@ export function BenchmarkRowDetail({
     conditions.push({
       key: "speed",
       label: t.speedLabel,
-      value: speedParts.join(" · "),
+      value: renderMetricParts(speedParts),
       hint: row.speedMetric ? t.primaryMetric(row.speedMetric) : undefined,
       mono: true,
     });
@@ -197,7 +213,7 @@ export function BenchmarkRowDetail({
       conditions.push({
         key: "latency",
         label: t.latencyLabel,
-        value: latencyParts.join(" · "),
+        value: renderMetricParts(latencyParts),
         mono: true,
       });
     }
@@ -213,7 +229,7 @@ export function BenchmarkRowDetail({
       conditions.push({
         key: "memory",
         label: t.memoryLabel,
-        value: memoryParts.join(" · "),
+        value: renderMetricParts(memoryParts),
         mono: true,
       });
     }

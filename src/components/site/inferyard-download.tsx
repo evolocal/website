@@ -181,7 +181,7 @@ export function InferYardPlatformLinksView({
         target="_blank"
         rel="noopener noreferrer"
         title={copy.githubReleasesTitle}
-        className="text-ink-2 underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-seal hover:decoration-seal"
+        className="whitespace-nowrap text-ink-2 underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-seal hover:decoration-seal"
       >
         {copy.githubReleases}
         <span className="sr-only">{common.markdown.opensInNewTab}</span>

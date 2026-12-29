@@ -194,6 +194,11 @@ em, i, cite, var, address, dfn { font-style: normal; }
   text-transform: uppercase;
 }
 
+@utility optical-trim {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
 @utility page-container {
   margin-inline: auto;
   width: 100%;

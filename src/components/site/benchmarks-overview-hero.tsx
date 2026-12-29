@@ -181,13 +181,13 @@ export function BenchmarksOverviewHero({
             aria-pressed={lens.kind === "all"}
             onClick={() => setLens({ kind: "all" })}
             className={cn(
-              "cursor-pointer border px-3 py-1 font-mono text-xs transition-colors",
+              "inline-flex h-7 cursor-pointer items-center border px-3 py-0 font-mono text-xs leading-4 transition-colors",
               lens.kind === "all"
                 ? "border-ink bg-ink text-paper"
                 : "border-rule-strong bg-paper text-ink hover:border-ink",
             )}
           >
-            {t.lensAll}
+            <span className="optical-trim">{t.lensAll}</span>
           </button>
           {topHardware.slice(0, 3).map((hw) => {
             const active = lens.kind === "hardware" && lens.key === hw.key;
@@ -200,14 +200,14 @@ export function BenchmarksOverviewHero({
                 aria-pressed={active}
                 onClick={() => setLens({ kind: "hardware", key: hw.key, label: hw.label })}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-2 border px-3 py-1 font-mono text-xs transition-colors",
+                  "inline-flex h-7 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
                   active
                     ? "border-ink bg-ink text-paper"
                     : "border-rule-strong bg-paper text-ink hover:border-ink",
                 )}
               >
-                <span className="whitespace-nowrap">{compactHardwareChipLabel(fullLabel)}</span>
-                <span className={cn("tabular-nums", active ? "text-paper/70" : "text-ink-3")}>
+                <span className="optical-trim whitespace-nowrap">{compactHardwareChipLabel(fullLabel)}</span>
+                <span className={cn("optical-trim tabular-nums", active ? "text-paper/70" : "text-ink-3")}>
                   {hw.totalRows}
                 </span>
               </button>
@@ -222,13 +222,13 @@ export function BenchmarksOverviewHero({
                 aria-pressed={active}
                 onClick={() => setLens({ kind: "memory", bucket })}
                 className={cn(
-                  "cursor-pointer border px-2 py-1 font-mono text-xs transition-colors",
+                  "inline-flex h-7 cursor-pointer items-center border px-2 py-0 font-mono text-xs leading-4 transition-colors",
                   active
                     ? "border-seal bg-surface-selected text-seal"
                     : "border-rule bg-paper text-ink-2 hover:border-ink hover:text-ink",
                 )}
               >
-                {hub.controls.memoryBuckets[bucket]}
+                <span className="optical-trim">{hub.controls.memoryBuckets[bucket]}</span>
               </button>
             );
           })}
@@ -314,11 +314,11 @@ export function BenchmarksOverviewHero({
                             </span>
                             <ModelOrgLogo org={identity.org} size="sm" />
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-baseline gap-2">
-                                <span className="truncate text-sm text-ink">{title}</span>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-sm leading-5 text-ink">{title}</span>
                                 {row.meta?.quantization && (
-                                  <span className="border border-rule bg-surface-subtle px-1 font-mono text-[11px] leading-4 text-ink-2">
-                                    {row.meta.quantization}
+                                  <span className="inline-flex h-5 shrink-0 items-center border border-rule bg-surface-subtle px-inset-micro-tight-x font-mono text-[11px] leading-4 text-ink-2">
+                                    <span className="optical-trim">{row.meta.quantization}</span>
                                   </span>
                                 )}
                               </div>
@@ -389,7 +389,7 @@ export function BenchmarksOverviewHero({
           <div className="border-t border-rule-strong bg-surface-subtle p-4">
             <Link
               href={asRoute(primaryCtaHref)}
-              className="group flex h-10 w-full items-center justify-between bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
+              className="group flex h-10 w-full items-center justify-between bg-ink px-4 font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
             >
               <span className="truncate">{primaryCtaLabel}</span>
               <ArrowRight

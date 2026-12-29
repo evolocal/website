@@ -228,39 +228,41 @@ export function BenchmarksModelView({
                         onClick={() => setActiveRunKey(row.key)}
                         className="cursor-pointer border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
                       >
-                        <td className="py-3 ps-1 pe-4 font-mono text-xs text-ink-2">
+                        <td className="py-3 ps-1 pe-4 align-middle font-mono text-xs text-ink-2">
                           {hub.scoredTrackNames[row.track]}
                         </td>
-                        <td className="py-3 pe-4 text-sm text-ink">
+                        <td className="py-3 pe-4 align-middle text-sm text-ink">
                           {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
                         </td>
-                        <td className="py-3 pe-4 font-mono text-xs text-seal">
+                        <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">
                           {row.engine} / {row.backend}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-sm tabular-nums text-ink">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
                           {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-sm tabular-nums text-ink">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
                           {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
                         </td>
-                        <td className="py-3 pe-4 text-end font-mono text-xs tabular-nums text-ink-2">
+                        <td className="py-3 pe-4 text-end align-middle font-mono text-xs tabular-nums text-ink-2">
                           {mem !== null ? formatBytes(mem) : "—"}
                         </td>
                         <td
-                          className="py-3 pe-1 text-end"
+                          className="py-3 pe-1 text-end align-middle"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <button
                             type="button"
                             onClick={() => compare.toggle(row.key)}
                             className={cn(
-                              "h-7 cursor-pointer border px-2 font-mono text-[11px]",
+                              "inline-flex h-7 cursor-pointer items-center justify-center border px-2 font-mono text-[11px] leading-4 whitespace-nowrap",
                               isCompared
                                 ? "border-seal bg-surface-selected text-seal"
                                 : "border-rule-strong text-ink-2 hover:border-ink",
                             )}
                           >
-                            {isCompared ? hub.table.addedCompare : hub.table.addCompare}
+                            <span className="optical-trim">
+                              {isCompared ? hub.table.addedCompare : hub.table.addCompare}
+                            </span>
                           </button>
                         </td>
                       </tr>

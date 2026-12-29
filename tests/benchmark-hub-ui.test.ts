@@ -19,6 +19,7 @@ vi.mock("@/components/site/use-benchmark-data", async (importOriginal) => {
 });
 
 import { BenchmarksCompareView } from "@/components/site/benchmarks-compare-view";
+import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import {
   DualLogoNodePin,
   FrontierDotPin,
@@ -463,5 +464,34 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     );
     expect(enHtml).toContain("55% Pass · 25% Speed · 20% Memory");
     expect(CJK_RE.test(enHtml)).toBe(false);
+  });
+
+  it("keeps track nav overflow-safe and aligns quantization and tuning gain badges in core rows", () => {
+    const tunedRow = official({
+      id: "off-core-tuned", artifact_id: "qwen4-35b-a3b", model_title: "Qwen4-35B-A3B",
+      quantization: "UD-IQ4_XS", suite: "zh-core", pass_rate: 0.983, speed_tps: 231.1,
+      launch_config: { tuning: { source: "splash_auto", answer_class: "exact", gain_pct: 5.6, base_tps: 198.8, tuned_tps: 209.9 } },
+    });
+    mockUseBenchmarkData.mockReturnValue({
+      official: [tunedRow], artifactMeta: {}, securityPolicy: null,
+      community: { aggregates: [], submissions: [], aggregateTotal: 0, submissionTotal: 0 },
+      status: "ready", error: null,
+    });
+    const $ = load(renderToStaticMarkup(createElement(BenchmarksTrackWorkspace, { track: "core", officialBenchmarks: [tunedRow], locale: "zh" })));
+    expect($('.sb-viewport--x [data-benchmarks-track-nav="true"]').length).toBe(1);
+    expect($('[data-benchmarks-track-nav="true"] [aria-current="page"] span.bottom-0').length).toBe(1);
+    expect($('[data-benchmarks-track-nav="true"] [aria-current="page"] span.-bottom-px').length).toBe(0);
+    const gainBadge = $('tr[data-track-row] [data-tuning-gain="exact"]');
+    expect((gainBadge.attr("class") ?? "").split(/\s+/)).toEqual(expect.arrayContaining(["h-5", "min-w-[56px]", "justify-center"]));
+    expect(gainBadge.find(".optical-trim").text().trim()).toBe("+5.6%");
+    expect(gainBadge.prev("span").text()).toContain("198.8 → 209.9");
+    const quantBadge = $('tr[data-track-row] [data-quant-badge="true"]');
+    expect((quantBadge.attr("class") ?? "").split(/\s+/)).toEqual(expect.arrayContaining(["inline-flex", "h-5", "items-center"]));
+    expect(quantBadge.find(".optical-trim").text().trim()).toBe("UD-IQ4_XS");
+    const ds = buildUnifiedDataset({ official: [tunedRow], aggregates: [], submissions: [], artifactMeta: {} });
+    const $modal = load(renderToStaticMarkup(createElement(BenchmarksDossierDrawer, { row: ds.unifiedByTrack.core[0] ?? null, onClose: () => {}, isCompared: false, onToggleCompare: () => {}, locale: "zh" })));
+    const dialogClasses = ($modal('[data-run-dossier-drawer="true"]').attr("class") ?? "").split(/\s+/);
+    expect(dialogClasses).toEqual(expect.arrayContaining(["items-center", "justify-center"]));
+    expect(dialogClasses).not.toContain("justify-end");
   });
 });

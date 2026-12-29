@@ -92,16 +92,16 @@ export function AgentIdentityBadges({
   const bridge = isBridgeProtocol(protocolMode);
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-rel-atomic", className)}>
-      <span className="inline-flex items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-ink">
+      <span className="inline-flex h-5 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-0 font-mono text-[11px] leading-4 text-ink">
         <AgentLogo agentId={agentId} className="h-3 w-3" />
-        <span>{label}</span>
+        <span className="optical-trim">{label}</span>
       </span>
       {bridge && (
         <span
           title={t.bridgeTitle}
-          className="inline-flex items-center border border-amber px-inset-micro-x py-inset-micro-y font-mono text-[11px] leading-none text-amber"
+          className="inline-flex h-5 items-center border border-amber px-inset-micro-x py-0 font-mono text-[11px] leading-4 text-amber"
         >
-          {t.bridgeBadge}
+          <span className="optical-trim">{t.bridgeBadge}</span>
         </span>
       )}
     </span>
@@ -186,8 +186,8 @@ export function AgentContextDepthCell({
         )}
       >
         {tier && (
-          <span className="inline-flex shrink-0 items-center border border-rule-strong px-inset-micro-tight-x py-0 font-mono text-[11px] leading-4 whitespace-nowrap text-ink-2">
-            {tier}
+          <span className="inline-flex h-5 shrink-0 items-center border border-rule-strong px-inset-micro-tight-x py-0 font-mono text-[11px] leading-4 whitespace-nowrap text-ink-2">
+            <span className="optical-trim">{tier}</span>
           </span>
         )}
         <span
@@ -197,8 +197,8 @@ export function AgentContextDepthCell({
           {m.sweet_spot_reached ? t.sweetSpotReached : t.sweetSpotMissed}
         </span>
         {m.compaction_count > 0 && (
-          <span className="inline-flex shrink-0 items-center border border-rule px-inset-micro-tight-x py-0 whitespace-nowrap text-ink-3">
-            {t.compactions(m.compaction_count)}
+          <span className="inline-flex h-5 shrink-0 items-center border border-rule px-inset-micro-tight-x py-0 leading-4 whitespace-nowrap text-ink-3">
+            <span className="optical-trim">{t.compactions(m.compaction_count)}</span>
           </span>
         )}
       </div>

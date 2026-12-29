@@ -40,7 +40,7 @@ export function BenchmarkTuningPanel({
 
   return (
     <div data-tuning-panel="true" className="min-w-0 space-y-rel-group">
-      <div className="flex flex-wrap items-center justify-between gap-rel-tight">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-rel-tight">
         <p className="token-label text-ink-3">{t.panelHeading}</p>
         <TuningSummaryChip tuning={tuning} locale={locale} />
       </div>
@@ -48,7 +48,7 @@ export function BenchmarkTuningPanel({
       <div className="space-y-rel-group border border-rule-strong bg-paper px-inset-nested py-inset-nested-sm">
         {hasBars ? (
           <>
-            <div className="flex flex-wrap items-baseline justify-between gap-rel-tight">
+            <div className="flex flex-wrap items-center justify-between gap-rel-tight">
               <div className="font-mono tabular-nums">
                 <span className="text-sm text-ink-3">{baseTps.toFixed(1)}</span>
                 <span aria-hidden="true" className="mx-rel-tight text-ink-3">

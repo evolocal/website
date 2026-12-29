@@ -352,11 +352,11 @@ export function BenchmarksSummaryBar({
                   <span
                     data-tuning-summary-gain="true"
                     className={cn(
-                      "inline-flex items-center border px-inset-micro-x py-inset-micro-y text-[11px] leading-none tabular-nums whitespace-nowrap",
+                      "inline-flex h-5 items-center border px-inset-micro-x py-0 text-[11px] leading-4 tabular-nums whitespace-nowrap",
                       tuningGainToneClass(bestGain.answerClass),
                     )}
                   >
-                    {bestGainPctText}
+                    <span className="optical-trim">{bestGainPctText}</span>
                   </span>
                   <span className="truncate text-ink">{bestGain.label}</span>
                   <span className="text-ink-3">· {bestGainHardware}</span>
@@ -376,13 +376,15 @@ export function BenchmarksSummaryBar({
               aria-pressed={tuningFilterActive}
               onClick={() => onSelectTuningFilter(tuningFilterActive ? "all" : "tuned")}
               className={cn(
-                "shrink-0 cursor-pointer border px-inset-micro-x py-inset-micro-y font-mono text-xs transition-colors duration-150",
+                "inline-flex h-7 shrink-0 cursor-pointer items-center border px-inset-micro-x py-0 font-mono text-xs leading-4 transition-colors duration-150",
                 tuningFilterActive
                   ? "border-seal bg-seal-tint text-ink"
                   : "border-rule-strong bg-transparent text-ink-2 hover:border-ink hover:text-ink",
               )}
             >
-              {tuningFilterActive ? t.filterShowAll : t.filterTunedOnly}
+              <span className="optical-trim">
+                {tuningFilterActive ? t.filterShowAll : t.filterTunedOnly}
+              </span>
             </button>
           )}
         </div>

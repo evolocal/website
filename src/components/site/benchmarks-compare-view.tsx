@@ -162,10 +162,14 @@ export function BenchmarksCompareView({
             <button
               type="button"
               onClick={copyShareUrl}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule-strong px-3 font-mono text-xs text-ink hover:border-ink"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 border border-rule-strong px-3 font-mono text-xs leading-4 text-ink hover:border-ink"
             >
-              {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-              <span>{copied ? t.copiedShareLink : t.copyShareLink}</span>
+              {copied ? (
+                <Check size={13} aria-hidden="true" className="shrink-0" />
+              ) : (
+                <Copy size={13} aria-hidden="true" className="shrink-0" />
+              )}
+              <span className="optical-trim">{copied ? t.copiedShareLink : t.copyShareLink}</span>
             </button>
           )}
         </div>
@@ -189,11 +193,11 @@ export function BenchmarksCompareView({
             >
               <thead>
                 <tr className="border-b border-rule-strong">
-                  <th className="w-36 py-3 pe-4 font-mono text-[11px] font-normal tracking-[0.08em] text-ink-3">
+                  <th className="w-36 py-3 pe-4 align-top font-mono text-[11px] font-normal tracking-[0.08em] text-ink-3">
                     {t.dimensionCol}
                   </th>
                   {rows.map((row) => (
-                    <th key={row.key} className="py-3 pe-4 align-top font-normal">
+                    <th key={row.key} className="px-3 py-3 align-top font-normal">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <Link
@@ -225,7 +229,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.track}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className="py-3 pe-4 text-ink">
+                    <td key={r.key} className="px-3 py-3 text-ink">
                       {hub.scoredTrackNames[r.track]}
                     </td>
                   ))}
@@ -233,7 +237,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.provenance}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className={cn("py-3 pe-4", r.provenance === "official" ? "text-seal" : "text-ink-2")}>
+                    <td key={r.key} className={cn("px-3 py-3", r.provenance === "official" ? "text-seal" : "text-ink-2")}>
                       {r.provenance === "official"
                         ? hub.table.provenanceOfficial
                         : hub.table.provenanceCommunity(r.sampleCount ?? 1)}
@@ -243,7 +247,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.hardware}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className="py-3 pe-4 text-ink">
+                    <td key={r.key} className="px-3 py-3 text-ink">
                       {formatHardwareDisplay(r.hardwareKey, r.hardwareLabel, locale)}
                     </td>
                   ))}
@@ -251,7 +255,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.engine}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className="py-3 pe-4 text-ink">
+                    <td key={r.key} className="px-3 py-3 text-ink">
                       <span className="text-seal">{r.engine}</span> / {r.backend}
                     </td>
                   ))}
@@ -261,7 +265,7 @@ export function BenchmarksCompareView({
                   {rows.map((r) => {
                     const win = isCompareWinner(rows, r.key, (item) => item.passRate, "max");
                     return (
-                      <td key={r.key} className={cn("py-3 pe-4", win ? "bg-surface-selected text-seal" : "text-ink")}>
+                      <td key={r.key} className={cn("px-3 py-3", win ? "bg-surface-selected text-seal" : "text-ink")}>
                         {r.passRate !== null ? `${(r.passRate * 100).toFixed(1)}%` : "—"}
                       </td>
                     );
@@ -272,7 +276,7 @@ export function BenchmarksCompareView({
                   {rows.map((r) => {
                     const win = isCompareWinner(rows, r.key, (item) => item.speed, "max");
                     return (
-                      <td key={r.key} className={cn("py-3 pe-4", win ? "bg-surface-selected text-seal" : "text-ink")}>
+                      <td key={r.key} className={cn("px-3 py-3", win ? "bg-surface-selected text-seal" : "text-ink")}>
                         {r.speed !== null ? `${r.speed.toFixed(1)} tok/s` : "—"}
                       </td>
                     );
@@ -289,7 +293,7 @@ export function BenchmarksCompareView({
                       "max",
                     );
                     return (
-                      <td key={r.key} className={cn("py-3 pe-4", win ? "bg-surface-selected text-seal" : "text-ink-2")}>
+                      <td key={r.key} className={cn("px-3 py-3", win ? "bg-surface-selected text-seal" : "text-ink-2")}>
                         {typeof gain === "number" ? `+${gain.toFixed(1)}%` : "—"}
                       </td>
                     );
@@ -301,7 +305,7 @@ export function BenchmarksCompareView({
                     const mem = memoryFootprint(r);
                     const win = isCompareWinner(rows, r.key, (item) => memoryFootprint(item), "min");
                     return (
-                      <td key={r.key} className={cn("py-3 pe-4", win ? "bg-surface-selected text-seal" : "text-ink")}>
+                      <td key={r.key} className={cn("px-3 py-3", win ? "bg-surface-selected text-seal" : "text-ink")}>
                         {mem !== null ? formatBytes(mem) : "—"}
                       </td>
                     );
@@ -312,7 +316,7 @@ export function BenchmarksCompareView({
                   {rows.map((r) => {
                     const win = isCompareWinner(rows, r.key, (item) => item.latencyP50Ms, "min");
                     return (
-                      <td key={r.key} className={cn("py-3 pe-4", win ? "bg-surface-selected text-seal" : "text-ink")}>
+                      <td key={r.key} className={cn("px-3 py-3", win ? "bg-surface-selected text-seal" : "text-ink")}>
                         {r.latencyP50Ms !== null ? formatLatency(r.latencyP50Ms) : "—"}
                       </td>
                     );
@@ -321,7 +325,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.reasoning}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className="py-3 pe-4 text-ink-2">
+                    <td key={r.key} className="px-3 py-3 text-ink-2">
                       {r.reasoningMode.toUpperCase()}
                     </td>
                   ))}
@@ -329,7 +333,7 @@ export function BenchmarksCompareView({
                 <tr>
                   <td className="py-3 pe-4 text-ink-3">{t.rows.context}</td>
                   {rows.map((r) => (
-                    <td key={r.key} className="py-3 pe-4 text-ink-2">
+                    <td key={r.key} className="px-3 py-3 text-ink-2">
                       {formatContext(r.contextSize) ?? "—"}
                     </td>
                   ))}
@@ -340,7 +344,7 @@ export function BenchmarksCompareView({
                     {rows.map((r) => {
                       const rate = r.categoryScores?.[catKey]?.passRate;
                       return (
-                        <td key={r.key} className="py-2 pe-4 text-ink-2">
+                        <td key={r.key} className="px-3 py-2 text-ink-2">
                           {rate !== undefined ? `${(rate * 100).toFixed(1)}%` : "—"}
                         </td>
                       );
@@ -355,9 +359,9 @@ export function BenchmarksCompareView({
                       contextSize: r.contextSize,
                     });
                     return (
-                      <td key={r.key} className="py-3 pe-4 align-top">
+                      <td key={r.key} className="px-3 py-3 align-top">
                         {cmd ? (
-                          <pre className="overflow-x-auto border border-rule bg-surface-subtle p-2 text-[11px] break-all whitespace-pre-wrap text-ink">
+                          <pre className="border border-rule bg-surface-subtle p-2 text-[11px] leading-relaxed whitespace-pre-wrap break-words text-ink">
                             <code>{cmd}</code>
                           </pre>
                         ) : (

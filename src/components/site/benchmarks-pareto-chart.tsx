@@ -123,59 +123,69 @@ export function BenchmarksParetoChart({
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
           {hasLowScoreRows && (
-            <div className="inline-flex border border-rule-strong">
+            <div className="inline-flex h-7 items-stretch border border-rule-strong">
               <button
                 type="button"
                 aria-pressed={qualityFloorOnly}
                 onClick={() => setQualityFloorOnly(true)}
                 className={cn(
-                  "cursor-pointer border-e border-rule px-2 py-1 text-xs",
+                  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
                   qualityFloorOnly ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {t.qualityFloorOnly}
+                <span className="optical-trim">{t.qualityFloorOnly}</span>
               </button>
               <button
                 type="button"
                 aria-pressed={!qualityFloorOnly}
                 onClick={() => setQualityFloorOnly(false)}
                 className={cn(
-                  "cursor-pointer px-2 py-1 text-xs",
+                  "inline-flex cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
                   !qualityFloorOnly ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {t.showAllPoints}
+                <span className="optical-trim">{t.showAllPoints}</span>
               </button>
             </div>
           )}
           {isAgent && (
-            <div className="inline-flex border border-rule-strong">
+            <div className="inline-flex h-7 items-stretch border border-rule-strong">
               <button
                 type="button"
                 aria-pressed={agentAxis === "decode"}
                 onClick={() => setAgentAxis("decode")}
                 className={cn(
-                  "cursor-pointer border-e border-rule px-2 py-1 text-xs",
+                  "inline-flex cursor-pointer items-center justify-center border-e border-rule px-2 py-0 text-xs leading-4",
                   agentAxis === "decode" ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {t.axisToggleDecode}
+                <span className="optical-trim">{t.axisToggleDecode}</span>
               </button>
               <button
                 type="button"
                 aria-pressed={agentAxis === "warm_ttft"}
                 onClick={() => setAgentAxis("warm_ttft")}
                 className={cn(
-                  "cursor-pointer px-2 py-1 text-xs",
+                  "inline-flex cursor-pointer items-center justify-center px-2 py-0 text-xs leading-4",
                   agentAxis === "warm_ttft" ? "bg-surface-selected text-seal" : "text-ink-2",
                 )}
               >
-                {t.axisToggleWarm}
+                <span className="optical-trim">{t.axisToggleWarm}</span>
               </button>
             </div>
           )}
-          <span className="text-[11px] text-seal">● {t.legendFrontier}</span>
-          <span className="text-[11px] text-ink-3">○ {t.legendOther}</span>
+          <span className="inline-flex items-center gap-1 text-[11px] leading-4 text-seal">
+            <svg width="8" height="8" aria-hidden="true" className="shrink-0">
+              <circle cx="4" cy="4" r="3" fill="currentColor" />
+            </svg>
+            <span className="optical-trim">{t.legendFrontier}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] leading-4 text-ink-3">
+            <svg width="8" height="8" aria-hidden="true" className="shrink-0">
+              <circle cx="4" cy="4" r="3" fill="var(--paper)" stroke="currentColor" strokeWidth="1.25" />
+            </svg>
+            <span className="optical-trim">{t.legendOther}</span>
+          </span>
         </div>
       </div>
 
@@ -203,7 +213,8 @@ export function BenchmarksParetoChart({
                 />
                 <text
                   x={PAD_L - 8}
-                  y={cy + 4}
+                  y={cy}
+                  dominantBaseline="central"
                   textAnchor="end"
                   fill="var(--ink-3)"
                   fontSize="11"
@@ -299,15 +310,16 @@ export function BenchmarksParetoChart({
                   <g className="pointer-events-none">
                     <rect
                       x={rectX}
-                      y={labelY - 11}
+                      y={labelY - 8}
                       width={approxW}
-                      height={15}
+                      height={16}
                       fill="var(--paper)"
                       fillOpacity="0.92"
                     />
                     <text
                       x={labelX}
                       y={labelY}
+                      dominantBaseline="central"
                       textAnchor={flipLeft ? "end" : "start"}
                       fill={isHovered ? "var(--seal)" : "var(--ink)"}
                       fontSize="11"
