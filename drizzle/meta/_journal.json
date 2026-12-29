@@ -134,6 +134,13 @@
       "when": 1798515000000,
       "tag": "0018_community_vision_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798530000000,
+      "tag": "0019_community_track_indexes",
+      "breakpoints": true
     }
   ]
 }

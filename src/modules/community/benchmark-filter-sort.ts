@@ -1,5 +1,6 @@
 import { agentSortMetricValue, isAgentSortKey } from "@/modules/community/agent-interaction";
 import { dimensionKey } from "@/modules/community/benchmark-dimensions";
+import { isVisionSortKey, visionPassRate } from "@/modules/community/benchmark-tracks";
 import type {
   BenchmarkFilters,
   BenchmarkRow,
@@ -10,7 +11,7 @@ import type {
 import { hasModelPlatform, matchesArtifactSearch } from "@/modules/community/catalog-sources";
 import { isOsOpsSortKey, osOpsPassRate } from "@/modules/community/os-ops";
 
-export function filterRows(rows: readonly BenchmarkRow[], filters: BenchmarkFilters): BenchmarkRow[] {
+export function filterRows<T extends BenchmarkRow>(rows: readonly T[], filters: BenchmarkFilters): T[] {
   const q = filters.query.trim().toLowerCase();
   return rows.filter((row) => {
     if (filters.reasoning !== "all" && row.reasoningMode !== filters.reasoning) return false;
@@ -100,6 +101,7 @@ function sortValue(row: BenchmarkRow, key: SortKey): number | null {
   if (key === "memory") return memoryFootprint(row);
   if (key === "latency") return row.latencyP50Ms;
   if (isOsOpsSortKey(key)) return osOpsPassRate(row.categoryScores, key);
+  if (isVisionSortKey(key)) return visionPassRate(row.categoryScores, key);
   if (isAgentSortKey(key)) return agentSortMetricValue(row.agentMetrics, key);
   return dateValue(row.date);
 }
@@ -115,6 +117,6 @@ export function compareRows(sort: BenchmarkSort) {
     a.key.localeCompare(b.key);
 }
 
-export function sortRows(rows: readonly BenchmarkRow[], sort: BenchmarkSort): BenchmarkRow[] {
+export function sortRows<T extends BenchmarkRow>(rows: readonly T[], sort: BenchmarkSort): T[] {
   return [...rows].sort(compareRows(sort));
 }

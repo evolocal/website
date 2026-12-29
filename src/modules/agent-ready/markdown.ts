@@ -8,6 +8,7 @@ import {
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
 
 import { AGENT_SEARCH_META_TAGS, normalizeSiteUrl } from "./constants";
+import { renderTrackMirrorFiles } from "./markdown-tracks";
 import {
   formatGiB,
   formatIsoDate,
@@ -413,6 +414,7 @@ export function renderAllPageMarkdownMirrors(
       { relativePath: `${prefix}/index.md`, content: renderHomeMarkdown(snapshot, siteUrl, locale) },
       { relativePath: `${prefix}/directory.md`, content: renderDirectoryMarkdown(snapshot, siteUrl, locale) },
       { relativePath: `${prefix}/benchmarks.md`, content: renderBenchmarksMarkdown(snapshot, siteUrl, locale) },
+      ...renderTrackMirrorFiles(snapshot, siteUrl, locale),
       { relativePath: `${prefix}/benchmarks/pelican.md`, content: renderPelicanMarkdown(siteUrl, locale) },
       { relativePath: `${prefix}/blog.md`, content: renderBlogListMarkdown(snapshot, siteUrl, locale) },
       { relativePath: `${prefix}/feed.md`, content: renderFeedMarkdown(snapshot, siteUrl, locale) },

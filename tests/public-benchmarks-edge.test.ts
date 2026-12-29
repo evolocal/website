@@ -453,12 +453,13 @@ describe("public-benchmarks Edge Function handler", () => {
     expect(aggSelects[3]).not.toContain("median_category_pass_rates");
 
     const subSelects = selectsByView.get("public_benchmark_submissions") ?? [];
-    expect(subSelects).toHaveLength(5);
-    expect(subSelects[0]).toContain("agent_metrics");
-    expect(subSelects[1]).toContain("launch_config");
-    expect(subSelects[2]).toContain("category_scores");
-    expect(subSelects[3]).toContain("model_title");
-    expect(subSelects[4]).not.toContain("model_title");
+    expect(subSelects).toHaveLength(6);
+    expect(subSelects[0]).toContain("hardware_spec");
+    expect(subSelects[1]).toContain("agent_metrics");
+    expect(subSelects[2]).toContain("launch_config");
+    expect(subSelects[3]).toContain("category_scores");
+    expect(subSelects[4]).toContain("model_title");
+    expect(subSelects[5]).not.toContain("model_title");
   });
 
   it("paginates across multiple pages up to the row cap", async () => {

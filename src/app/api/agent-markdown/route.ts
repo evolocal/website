@@ -16,7 +16,12 @@ import {
   renderPelicanMarkdown,
   renderToolDetailMarkdown,
 } from "@/modules/agent-ready/markdown";
+import {
+  renderBenchmarkTrackMarkdown,
+  renderHardwareMatrixMarkdown,
+} from "@/modules/agent-ready/markdown-tracks";
 import { resolveRuntimeSiteUrl } from "@/modules/agent-ready/runtime-url";
+import { isScoredTrackSlug } from "@/modules/community/benchmark-tracks";
 
 export async function GET(request: Request) {
   await connection();
@@ -43,6 +48,16 @@ export async function GET(request: Request) {
       break;
     case "benchmarks":
       markdown = renderBenchmarksMarkdown(snapshot, siteUrl, target.locale);
+      break;
+    case "benchmarks-track": {
+      const seg = target.canonicalPath.split("/").pop() ?? "";
+      markdown = isScoredTrackSlug(seg)
+        ? renderBenchmarkTrackMarkdown(snapshot, siteUrl, target.locale, seg)
+        : null;
+      break;
+    }
+    case "benchmarks-hardware":
+      markdown = renderHardwareMatrixMarkdown(snapshot, siteUrl, target.locale);
       break;
     case "pelican":
       markdown = renderPelicanMarkdown(siteUrl, target.locale);

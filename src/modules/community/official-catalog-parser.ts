@@ -4,6 +4,10 @@ import {
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
 import {
+  parseHardwareSpec,
+  type HardwareSpec,
+} from "@/modules/community/benchmark-hardware-taxonomy";
+import {
   extractModelSources,
   type ModelHostLink,
 } from "@/modules/community/catalog-sources";
@@ -72,6 +76,7 @@ interface OfficialBenchmarkOptionalMetadata {
 interface OfficialBenchmarkAgentExtras {
   agent_id?: string | null;
   agent_metrics?: AgentMetricsRecord | null;
+  hardware_spec?: HardwareSpec | null;
 }
 
 export interface OfficialBenchmarkEntry
@@ -284,6 +289,7 @@ function parseCatalogBundleWithPolicy(
         launch_config: parseLaunchConfig(item.launch_config),
         agent_id: agentId,
         agent_metrics: agentMetrics,
+        hardware_spec: parseHardwareSpec(item.hardware_spec),
       });
     });
   }

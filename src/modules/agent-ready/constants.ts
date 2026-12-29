@@ -122,6 +122,11 @@ const STATIC_PAGE_KINDS: ReadonlyMap<string, ParsedMarkdownKind> = new Map([
   ["/", "home"],
   ["/directory", "directory"],
   ["/benchmarks", "benchmarks"],
+  ["/benchmarks/core", "benchmarks-track"],
+  ["/benchmarks/vision", "benchmarks-track"],
+  ["/benchmarks/os-ops", "benchmarks-track"],
+  ["/benchmarks/agent", "benchmarks-track"],
+  ["/benchmarks/hardware", "benchmarks-hardware"],
   ["/benchmarks/pelican", "pelican"],
   ["/blog", "blog-list"],
   ["/feed", "feed"],
@@ -130,7 +135,9 @@ const STATIC_PAGE_KINDS: ReadonlyMap<string, ParsedMarkdownKind> = new Map([
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
 
-type AgentPageKind = "home" | "directory" | "benchmarks" | "pelican";
+type CoreAgentPageKind = "home" | "directory" | "benchmarks" | "pelican";
+type BenchmarksSubPageKind = "benchmarks-track" | "benchmarks-hardware";
+type AgentPageKind = CoreAgentPageKind | BenchmarksSubPageKind;
 type AgentContentKind = "blog-list" | "blog-detail" | "tool-detail" | "feed";
 type ParsedMarkdownKind = AgentPageKind | AgentContentKind | "about";
 

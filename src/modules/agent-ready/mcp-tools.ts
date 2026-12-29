@@ -43,6 +43,7 @@ export const listBenchmarksArgsSchema = z
     hardware: z.string().trim().max(80).optional(),
     engine: z.string().trim().max(40).optional(),
     suite: z.string().trim().max(40).optional(),
+    track: z.enum(["core", "vision", "os-ops", "agent"]).optional(),
     limit: z.number().int().min(1).max(50).default(15),
   })
   .strict();
@@ -128,6 +129,11 @@ export const MCP_TOOLS = [
         hardware: { type: "string", description: "Optional hardware substring filter (e.g. M4, RTX 4090)." },
         engine: { type: "string", description: "Optional inference engine filter (e.g. llama.cpp, mlx, ollama)." },
         suite: { type: "string", description: "Optional benchmark suite filter (e.g. zh-core)." },
+        track: {
+          type: "string",
+          enum: ["core", "vision", "os-ops", "agent"],
+          description: "Optional leaderboard track slug (core, vision, os-ops, agent).",
+        },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 15 },
       },
       additionalProperties: false,

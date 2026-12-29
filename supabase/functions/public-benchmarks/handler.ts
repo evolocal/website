@@ -18,6 +18,11 @@ import {
   parseContentRangeTotal,
 } from "./http.ts";
 
+import {
+  applyPostgrestFilters,
+  parsePublicBenchmarksQuery,
+  type PublicBenchmarksQuery,
+} from "./query.ts";
 export {
   ALLOW_METHODS,
   CORS_HEADERS,
@@ -52,6 +57,7 @@ const LEGACY_SUBMISSION_COLUMNS =
   "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, visibility, submitter_login, submitter_avatar_url, verified_at, created_at";
 const SUBMISSION_COLUMNS = `${LEGACY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
 export const PUBLIC_SUBMISSION_PROJECTIONS = [
+  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics, hardware_spec`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config`,
   `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores`,
@@ -149,6 +155,7 @@ async function fetchPostgrestPage(params: {
   view: PublicBenchmarkView;
   columns: string;
   order: string;
+  query: PublicBenchmarksQuery;
   from: number;
   to: number;
   withCount: boolean;
@@ -157,7 +164,7 @@ async function fetchPostgrestPage(params: {
 }): Promise<PageResult> {
   const url = new URL(`${params.baseUrl}/rest/v1/${params.view}`);
   url.searchParams.set("select", params.columns.replace(/\s+/g, ""));
-  url.searchParams.set("suite", `neq.${SVG_SUITE}`);
+  applyPostgrestFilters(url, params.query);
   url.searchParams.set("order", params.order);
   url.searchParams.set("offset", String(params.from));
   url.searchParams.set("limit", String(params.to - params.from + 1));
@@ -231,6 +238,7 @@ async function fetchViewPagesOnce(params: {
   view: PublicBenchmarkView;
   columns: string;
   order: string;
+  query: PublicBenchmarksQuery;
   fetchImpl: typeof fetch;
   pageSize: number;
   rowCap: number;
@@ -250,6 +258,7 @@ async function fetchViewPagesOnce(params: {
       view: params.view,
       columns: params.columns,
       order: params.order,
+      query: params.query,
       from,
       to,
       withCount: true,
@@ -310,6 +319,7 @@ async function fetchAllViewPages(params: {
   view: PublicBenchmarkView;
   columns: string;
   order: string;
+  query: PublicBenchmarksQuery;
   fetchImpl: typeof fetch;
   pageSize: number;
   rowCap: number;
@@ -409,20 +419,26 @@ export async function handlePublicBenchmarksRequest(
 
   const fetchImpl = deps.fetchImpl ?? fetch;
   const pageSize = typeof deps.pageSize === "number" && deps.pageSize > 0 ? Math.floor(deps.pageSize) : PUBLIC_PAGE_SIZE;
-  const rowCap = typeof deps.rowCap === "number" && deps.rowCap > 0 ? Math.floor(deps.rowCap) : PUBLIC_BENCHMARK_ROW_CAP;
+  const baseCap = typeof deps.rowCap === "number" && deps.rowCap > 0 ? Math.floor(deps.rowCap) : PUBLIC_BENCHMARK_ROW_CAP;
+  const query = parsePublicBenchmarksQuery(req.url, baseCap);
+  const rowCap = query.rowCapOverride ?? baseCap;
   const timeoutMs =
     typeof deps.timeoutMs === "number" && deps.timeoutMs > 0 ? Math.floor(deps.timeoutMs) : DEFAULT_UPSTREAM_TIMEOUT_MS;
 
-  let aggregates: { rows: unknown[]; total: number };
-  let submissions: { rows: unknown[]; total: number };
+  let aggregates: { rows: unknown[]; total: number } = { rows: [], total: 0 };
+  let submissions: { rows: unknown[]; total: number } = { rows: [], total: 0 };
   try {
     const fetchView = (view: PublicBenchmarkView, projections: readonly string[], order: string) =>
       withColumnFallbacks(view, projections, log, (columns) =>
-        fetchAllViewPages({ baseUrl, anonKey, view, columns, order: view === "public_community_aggregates" && !columns.includes("agent_id") ? order.replace(/,agent_id\.asc$/, "") : order, fetchImpl, pageSize, rowCap, timeoutMs, log }),
+        fetchAllViewPages({ baseUrl, anonKey, view, columns, order: view === "public_community_aggregates" && !columns.includes("agent_id") ? order.replace(/,agent_id\.asc$/, "") : order, query, fetchImpl, pageSize, rowCap, timeoutMs, log }),
       );
     [aggregates, submissions] = await Promise.all([
-      fetchView("public_community_aggregates", AGGREGATE_PROJECTIONS, AGGREGATE_ORDER),
-      fetchView("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, SUBMISSION_ORDER),
+      query.scope === "submissions"
+        ? Promise.resolve({ rows: [], total: 0 })
+        : fetchView("public_community_aggregates", AGGREGATE_PROJECTIONS, AGGREGATE_ORDER),
+      query.scope === "aggregates"
+        ? Promise.resolve({ rows: [], total: 0 })
+        : fetchView("public_benchmark_submissions", PUBLIC_SUBMISSION_PROJECTIONS, SUBMISSION_ORDER),
     ]);
   } catch (err) {
     if (err instanceof SnapshotInconsistentError) {

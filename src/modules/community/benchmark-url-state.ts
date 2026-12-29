@@ -14,6 +14,8 @@ import type {
 } from "@/modules/community/benchmark-rows";
 import type { GroupBy } from "@/modules/community/benchmark-dimensions";
 import { OS_OPS_KEYS, OS_OPS_SUITE, isOsOpsSortKey } from "@/modules/community/os-ops";
+import { VISION_CATEGORY_KEYS, isVisionSortKey } from "@/modules/community/benchmark-tracks";
+import { VISION_SUITE } from "@/modules/community/suites";
 
 export interface BenchmarkViewState extends BenchmarkFilters {
   tab: BenchmarkTab;
@@ -51,6 +53,7 @@ const SORT_KEYS: readonly SortKey[] = [
   "latency",
   "date",
   ...OS_OPS_KEYS,
+  ...VISION_CATEGORY_KEYS,
   ...AGENT_SORT_KEYS,
 ];
 const GROUPS: readonly GroupBy[] = ["auto", "model", "hardware", "engine", "quant", "none"];
@@ -79,6 +82,7 @@ export function parseViewState(queryString: string, hash?: string): BenchmarkVie
   const rawSort = pick(params.get("sort"), SORT_KEYS, d.sort);
   const incompatibleSort =
     (suite !== OS_OPS_SUITE && isOsOpsSortKey(rawSort)) ||
+    (suite !== VISION_SUITE && isVisionSortKey(rawSort)) ||
     (suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(rawSort));
   const sort = incompatibleSort ? d.sort : rawSort;
   const dir = incompatibleSort ? d.dir : pick(params.get("dir"), SORT_DIRS, d.dir);
@@ -179,6 +183,7 @@ export function applyViewStatePatch(
   if (patch.suite !== undefined && patch.sort === undefined) {
     if (
       (next.suite !== OS_OPS_SUITE && isOsOpsSortKey(next.sort)) ||
+      (next.suite !== VISION_SUITE && isVisionSortKey(next.sort)) ||
       (next.suite !== AGENT_INTERACTION_SUITE && isAgentSortKey(next.sort))
     ) {
       next.sort = DEFAULT_VIEW_STATE.sort;

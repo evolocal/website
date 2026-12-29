@@ -26,6 +26,10 @@ import {
   type LaunchTuningMode,
   type LaunchTuningSource,
 } from "./launch-config.ts";
+import {
+  parseStrictHardwareSpec,
+  type ValidHardwareSpec,
+} from "./hardware-spec.ts";
 import { hasSecurityOverride } from "./security.ts";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
 
@@ -112,6 +116,7 @@ export interface ValidSubmissionStructuredExtras {
 export interface ValidSubmissionAgentExtras {
   agent_id: string | null;
   agent_metrics: AgentMetrics | null;
+  hardware_spec?: ValidHardwareSpec | null;
 }
 
 export interface ValidSubmission
@@ -425,6 +430,9 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     context_size: optionalNumber(obj, "context_size", 1, 10_000_000, true),
     hardware_label: hardwareLabel,
     hardware_class: hardwareClass,
+    ...(obj.hardware_spec !== undefined
+      ? { hardware_spec: parseStrictHardwareSpec(obj.hardware_spec) }
+      : {}),
     visibility,
     note: optString(obj, "note", 280),
     svg_outputs: parseSvgOutputs(obj, suite),

@@ -1,0 +1,265 @@
+import type { ClassifiedHardware } from "@/modules/community/benchmark-hardware-taxonomy";
+import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
+import { modelLabel, sortRows, type BenchmarkRow } from "@/modules/community/benchmark-rows";
+import {
+  SCORED_TRACK_SLUGS,
+  type ProvenanceScope,
+  type ScoredTrackSlug,
+} from "@/modules/community/benchmark-tracks";
+import {
+  rowsForScope,
+  type UnifiedBenchmarkDataset,
+  type UnifiedBenchmarkRow,
+} from "@/modules/community/benchmark-unified";
+import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
+
+export interface EngineShowdownItem {
+  engine: string;
+  backend: string;
+  row: UnifiedBenchmarkRow;
+  speed: number;
+  passRate: number | null;
+  isFastest: boolean;
+}
+
+interface HardwareProfileLeaders {
+  bestQuality: UnifiedBenchmarkRow | null;
+  bestSpeed: UnifiedBenchmarkRow | null;
+  bestTuning: UnifiedBenchmarkRow | null;
+}
+
+interface HardwareProfileShowdown {
+  engineShowdownModel: string | null;
+  engineShowdown: EngineShowdownItem[];
+}
+
+export interface HardwareProfileSummary extends HardwareProfileLeaders, HardwareProfileShowdown {
+  key: string;
+  label: string;
+  classified: ClassifiedHardware;
+  totalRows: number;
+  modelCount: number;
+  tracks: ScoredTrackSlug[];
+  rows: UnifiedBenchmarkRow[];
+}
+
+export interface ModelCrossTrackProfile {
+  artifactId: string;
+  title: string;
+  meta: CatalogArtifactMeta | undefined;
+  tracks: Partial<Record<ScoredTrackSlug, UnifiedBenchmarkRow[]>>;
+  allRows: UnifiedBenchmarkRow[];
+  hardwareKeys: string[];
+  bestTuning: UnifiedBenchmarkRow | null;
+}
+
+export interface TrackOverviewPodium {
+  track: ScoredTrackSlug;
+  totalRows: number;
+  officialCount: number;
+  communityCount: number;
+  modelCount: number;
+  topRows: UnifiedBenchmarkRow[];
+}
+
+export interface BenchmarkOverviewData {
+  podiums: TrackOverviewPodium[];
+  tuningHighlights: UnifiedBenchmarkRow[];
+  topHardware: HardwareProfileSummary[];
+  recentSubmissions: BenchmarkRow[];
+  officialTotal: number;
+  communityTotal: number;
+  modelTotal: number;
+}
+
+function bestBy(
+  rows: readonly UnifiedBenchmarkRow[],
+  score: (row: UnifiedBenchmarkRow) => number | null,
+): UnifiedBenchmarkRow | null {
+  let best: UnifiedBenchmarkRow | null = null;
+  let bestVal = -Infinity;
+  for (const row of rows) {
+    const val = score(row);
+    if (val === null || !Number.isFinite(val)) continue;
+    if (val > bestVal) {
+      bestVal = val;
+      best = row;
+    }
+  }
+  return best;
+}
+
+export function buildHardwareProfiles(
+  dataset: UnifiedBenchmarkDataset,
+  scope: ProvenanceScope = "unified",
+): HardwareProfileSummary[] {
+  const allRows = SCORED_TRACK_SLUGS.flatMap((slug) => rowsForScope(dataset, slug, scope));
+  const byHw = new Map<string, UnifiedBenchmarkRow[]>();
+  for (const row of allRows) {
+    if (row.hardwareProfile.unknown) continue;
+    const list = byHw.get(row.hardwareKey);
+    if (list) list.push(row);
+    else byHw.set(row.hardwareKey, [row]);
+  }
+
+  const profiles: HardwareProfileSummary[] = [];
+  for (const [key, hwRows] of byHw.entries()) {
+    const sample = hwRows[0];
+    if (!sample) continue;
+    const models = new Set(hwRows.map((r) => r.artifactId));
+    const trackSet = new Set(hwRows.map((r) => r.track));
+    const sortedQuality = sortRows(hwRows, {
+      key: "pass_rate",
+      dir: "desc",
+    });
+    const qualifiedHwRows = filterQualityFloorRows(hwRows).rows;
+    const bestQuality = sortedQuality.find((r) => r.passRate !== null) ?? null;
+    const bestSpeed = bestBy(qualifiedHwRows, (r) => r.speed);
+    const bestTuning = bestBy(qualifiedHwRows, (r) => r.launchConfig?.tuning?.gain_pct ?? null);
+
+    const byModelEngines = new Map<string, Map<string, UnifiedBenchmarkRow>>();
+    for (const row of hwRows) {
+      if (row.speed === null || row.speed <= 0) continue;
+      let engMap = byModelEngines.get(row.artifactId);
+      if (!engMap) {
+        engMap = new Map();
+        byModelEngines.set(row.artifactId, engMap);
+      }
+      const engKey = row.engine.toLowerCase();
+      const prev = engMap.get(engKey);
+      if (!prev || (row.speed ?? 0) > (prev.speed ?? 0)) {
+        engMap.set(engKey, row);
+      }
+    }
+
+    let showdownModel: string | null = null;
+    let showdownRows: UnifiedBenchmarkRow[] = [];
+    for (const engMap of byModelEngines.values()) {
+      const list = [...engMap.values()];
+      const firstRow = list[0];
+      if (firstRow && list.length > showdownRows.length) {
+        showdownRows = list;
+        showdownModel = modelLabel(firstRow);
+      }
+    }
+    showdownRows.sort((a, b) => (b.speed ?? 0) - (a.speed ?? 0));
+    const maxShowdownSpeed = showdownRows[0]?.speed ?? 0;
+    const engineShowdown: EngineShowdownItem[] =
+      showdownRows.length >= 2
+        ? showdownRows.map((row) => ({
+            engine: row.engine,
+            backend: row.backend,
+            row,
+            speed: row.speed ?? 0,
+            passRate: row.passRate,
+            isFastest: Math.abs((row.speed ?? 0) - maxShowdownSpeed) < 1e-6,
+          }))
+        : [];
+
+    profiles.push({
+      key,
+      label: sample.hardwareLabel,
+      classified: sample.hardwareProfile,
+      totalRows: hwRows.length,
+      modelCount: models.size,
+      tracks: SCORED_TRACK_SLUGS.filter((slug) => trackSet.has(slug)),
+      bestQuality,
+      bestSpeed,
+      bestTuning,
+      rows: sortedQuality,
+      engineShowdownModel: engineShowdown.length >= 2 ? showdownModel : null,
+      engineShowdown,
+    });
+  }
+
+  return profiles.sort((a, b) => b.totalRows - a.totalRows || a.label.localeCompare(b.label));
+}
+
+export function buildModelProfile(
+  dataset: UnifiedBenchmarkDataset,
+  artifactId: string,
+  meta?: CatalogArtifactMeta,
+): ModelCrossTrackProfile | null {
+  const matched = dataset.allUnified.filter((row) => row.artifactId === artifactId);
+  const first = matched[0];
+  if (!first) return null;
+  const tracks: Partial<Record<ScoredTrackSlug, UnifiedBenchmarkRow[]>> = {};
+  for (const slug of SCORED_TRACK_SLUGS) {
+    const trackRows = matched.filter((row) => row.track === slug);
+    if (trackRows.length > 0) {
+      tracks[slug] = sortRows(trackRows, {
+        key: "pass_rate",
+        dir: "desc",
+      });
+    }
+  }
+  const hardwareKeys = [...new Set(matched.map((row) => row.hardwareKey))];
+  const bestTuning = bestBy(matched, (row) => row.launchConfig?.tuning?.gain_pct ?? null);
+  return {
+    artifactId,
+    title: meta?.title || modelLabel(first),
+    meta: meta ?? first.meta,
+    tracks,
+    allRows: matched,
+    hardwareKeys,
+    bestTuning,
+  };
+}
+
+export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): BenchmarkOverviewData {
+  const podiums: TrackOverviewPodium[] = SCORED_TRACK_SLUGS.map((track) => {
+    const unified = dataset.unifiedByTrack[track];
+    const sorted = sortRows(unified, { key: "pass_rate", dir: "desc" });
+    const seenModels = new Set<string>();
+    const topRows: UnifiedBenchmarkRow[] = [];
+    for (const row of sorted) {
+      if (seenModels.has(row.artifactId)) continue;
+      seenModels.add(row.artifactId);
+      topRows.push(row);
+      if (topRows.length >= 3) break;
+    }
+    const allModels = new Set(unified.map((r) => r.artifactId));
+    return {
+      track,
+      totalRows: unified.length,
+      officialCount: dataset.officialByTrack[track].length,
+      communityCount: dataset.communityByTrack[track].length,
+      modelCount: allModels.size,
+      topRows,
+    };
+  });
+
+  const tunedCandidates = dataset.allUnified
+    .filter(
+      (row) =>
+        typeof row.launchConfig?.tuning?.gain_pct === "number" &&
+        row.launchConfig.tuning.gain_pct > 0,
+    )
+    .sort((a, b) => (b.launchConfig?.tuning?.gain_pct ?? 0) - (a.launchConfig?.tuning?.gain_pct ?? 0));
+
+  const seenTuned = new Set<string>();
+  const tuningHighlights: UnifiedBenchmarkRow[] = [];
+  for (const row of tunedCandidates) {
+    const sig = `${row.artifactId}|${row.engine.toLowerCase()}`;
+    if (seenTuned.has(sig)) continue;
+    seenTuned.add(sig);
+    tuningHighlights.push(row);
+    if (tuningHighlights.length >= 3) break;
+  }
+
+  const topHardware = buildHardwareProfiles(dataset, "unified").slice(0, 6);
+  const recentSubmissions = [...dataset.submissions]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
+  const modelSet = new Set(dataset.allUnified.map((row) => row.artifactId));
+
+  return {
+    podiums,
+    tuningHighlights,
+    topHardware,
+    recentSubmissions,
+    officialTotal: dataset.officialTotalCount,
+    communityTotal: dataset.communityTotalCount,
+    modelTotal: modelSet.size,
+  };
+}
