@@ -102,9 +102,9 @@ export function redactString(input: string): string {
     .replace(/\bgithub_pat_[A-Za-z0-9_]{4,}\b/g, REDACTED)
     .replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{4,}\b/g, REDACTED)
     .replace(/\bhf_[A-Za-z0-9]{4,}\b/g, REDACTED)
-    .replace(/\bsb_secret_[A-Za-z0-9_-]{4,}\b/g, REDACTED)
-    .replace(/\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{6,}\b/g, REDACTED)
-    .replace(/\beyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/g, REDACTED)
+    .replace(/\bsb_secret_[A-Za-z0-9_-]{4,}(?![A-Za-z0-9_-])/g, REDACTED)
+    .replace(/\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{6,}(?![A-Za-z0-9_-])/g, REDACTED)
+    .replace(/\beyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}(?![A-Za-z0-9_-])/g, REDACTED)
     .replace(
       /(\b(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|service[_-]?role(?:[_-]?key)?|password|secret)\s*=\s*)([^\s&;,"']+)/gi,
       `$1${REDACTED}`,

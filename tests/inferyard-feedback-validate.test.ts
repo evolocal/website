@@ -63,11 +63,11 @@ describe("inferyard-feedback edge validator & secret redaction", () => {
       stderr: [
         "Authorization: Bearer super_secret_token_123456",
         "Proxy-Authorization: Basic dXNlcjpwYXNzd29yZA==",
-        "OPENAI_API_KEY=sk-proj-abcdef1234567890XYZ",
+        "OPENAI_API_KEY=sk-proj-abcdef1234567890XYZ sk-proj-abc12345678---",
         "HF_TOKEN=hf_AbCdEfGhIjKlMnOpQrSt",
         "GH=ghp_1234567890abcdef1234567890",
         "PAT=github_pat_11AAAAAA0123456789abcdef_XYZ123",
-        `JWT=${sampleJwt}`,
+        `JWT=${sampleJwt} eyJAAa_Aa0_0000._a_a0--0aa0A._0A0a-0Aa---`,
         "proxy=https://alice:s3cr3tPass@proxy.internal:8080/v1",
       ].join("\n"),
       headers: {
@@ -101,7 +101,7 @@ describe("inferyard-feedback edge validator & secret redaction", () => {
     expect(stderr).not.toContain("hf_AbCd");
     expect(stderr).not.toContain("ghp_1234");
     expect(stderr).not.toContain("github_pat_");
-    expect(stderr).not.toContain("signaturePayload12345");
+    expect(stderr).not.toMatch(/signaturePayload12345|_0A0a-0Aa|abc12345678|---/);
     expect(stderr).not.toContain("s3cr3tPass");
 
     expect(diag.headers).toEqual({

@@ -147,6 +147,14 @@ describe("structured logger", () => {
       name: "Error",
       message: "raw failure [REDACTED]",
     });
+    expect(
+      serializeError(
+        "trailing hyphen tokens eyJhbGciOi.eyJzdWIiOi.sig12--- sk-proj-abc--- sb_secret_ab-- end",
+      ),
+    ).toEqual({
+      name: "Error",
+      message: "trailing hyphen tokens [REDACTED] [REDACTED] [REDACTED] end",
+    });
 
     const nullProto: Record<string, unknown> = Object.create(null);
     nullProto.self = nullProto;
@@ -233,8 +241,12 @@ describe("structured logger", () => {
 
   it("keeps supabase/functions/_shared/logger.ts in strict parity with src/lib/logger.ts", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const sample = "Bearer secret123 ghp_99999999 hf_88888888 sk-12345678";
+    const sample =
+      "Bearer secret123 ghp_99999999 hf_88888888 sk-12345678 eyJhbGciOi.eyJzdWIiOi.sig12--- sk-proj-abc--- sb_secret_ab--";
     expect(edgeRedactString(sample)).toBe(redactString(sample));
+    expect(edgeRedactString(sample)).toBe(
+      "Bearer [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+    );
     expect(edgeResolveRequestId(new Headers({ "cf-ray": "ray-9" }))).toBe(
       resolveRequestId(new Headers({ "cf-ray": "ray-9" })),
     );
