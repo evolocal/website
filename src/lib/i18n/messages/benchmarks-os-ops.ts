@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
-import { AGENT_INTERACTION_SUITE } from "@/modules/community/suites";
+import { AGENT_INTERACTION_SUITE, VISION_SUITE } from "@/modules/community/suites";
 import { OS_OPS_SUITE, type OsOpsKey } from "@/modules/community/os-ops";
 
 export interface BenchmarksOsOpsMessages {
@@ -12,6 +12,7 @@ export interface BenchmarksOsOpsMessages {
 const EN_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
   suiteLabels: {
     [OS_OPS_SUITE]: "zh-os-ops · OS Ops",
+    [VISION_SUITE]: "zh-vision · Vision",
     [AGENT_INTERACTION_SUITE]: getBenchmarksAgentInteractionMessages("en").suiteLabel,
   },
   summaryTopLabels: {
@@ -25,6 +26,7 @@ const EN_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
 const ZH_OS_OPS_MESSAGES: BenchmarksOsOpsMessages = {
   suiteLabels: {
     [OS_OPS_SUITE]: "zh-os-ops · 系统运维",
+    [VISION_SUITE]: "zh-vision · 视觉多模态",
     [AGENT_INTERACTION_SUITE]: getBenchmarksAgentInteractionMessages("zh").suiteLabel,
   },
   summaryTopLabels: {

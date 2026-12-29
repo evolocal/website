@@ -45,12 +45,12 @@ import type {
   ReportMemoryMetrics,
   ReportThroughputMetrics,
 } from "@/modules/community/submission-record-parts";
-import { SUPPORTED_SUITE_MAJORS, SVG_SUITE } from "@/modules/community/suites";
+import { SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
   AGENT_ID_RE, AGENT_INTERACTION_SUITE, CATEGORY_SCORE_KEY_RE, isAcceptableSvg, MAX_CATEGORY_SCORES,
-  MAX_SVG_BYTES, OS_OPS_SUITE, SUPPORTED_SUITE_MAJORS, SVG_SUITE,
+  MAX_SVG_BYTES, OS_OPS_SUITE, SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE,
   type AgentCompletionStatus, type AgentDecodeCurvePoint, type AgentMetricsRecord, type AgentPrefillSource,
   type AgentProtocolMode, type CategoryScoreRecord, type CategoryScoresRecord, type LaunchConfigRecord,
   type LaunchTuningAnswerClass, type LaunchTuningMode, type LaunchTuningRecord, type LaunchTuningSource,
