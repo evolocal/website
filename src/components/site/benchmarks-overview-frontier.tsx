@@ -5,9 +5,11 @@ import { useMemo, useState } from "react";
 
 import {
   DualLogoNodePin,
+  FrontierCrosshair,
+  FrontierDotPin,
   FrontierInspectorBar,
   resolveNodeBrand,
-  type FrontierMarkerItem,
+  selectFrontierNodes,
 } from "@/components/site/benchmarks-frontier-nodes";
 import { formatTuningGainPct } from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -48,6 +50,8 @@ interface BenchmarksOverviewFrontierProps {
   filteredPool: readonly UnifiedBenchmarkRow[];
   hiddenLowCount: number;
   stats: HeroStatsSummary;
+  hoveredId?: string | null;
+  onHoverChange?: (id: string | null) => void;
   locale?: Locale;
 }
 
@@ -56,11 +60,25 @@ export function BenchmarksOverviewFrontier({
   filteredPool,
   hiddenLowCount,
   stats,
+  hoveredId: controlledHoveredId,
+  onHoverChange,
   locale = DEFAULT_LOCALE,
 }: BenchmarksOverviewFrontierProps) {
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.overview;
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [localHoveredId, setLocalHoveredId] = useState<string | null>(null);
+  const hoveredId = controlledHoveredId !== undefined ? controlledHoveredId : localHoveredId;
+  const activate = (id: string) => {
+    if (onHoverChange) onHoverChange(id);
+    else setLocalHoveredId(id);
+  };
+  const deactivate = (id: string) => {
+    if (onHoverChange) {
+      if (hoveredId === id) onHoverChange(null);
+    } else {
+      setLocalHoveredId((cur) => (cur === id ? null : cur));
+    }
+  };
 
   const pareto = useMemo(() => {
     const inputs = filteredPool
@@ -107,71 +125,19 @@ export function BenchmarksOverviewFrontier({
       ? `${polySvg[0]?.x.toFixed(1)},${baselineY.toFixed(1)} ${polyPoints} ${polySvg[polySvg.length - 1]?.x.toFixed(1)},${baselineY.toFixed(1)}`
       : "";
 
-  const featuredMarkers = useMemo<FrontierMarkerItem[]>(() => {
-    const chosen: FrontierMarkerItem[] = [];
-    const seenFamilies = new Set<string>();
+  const { featured: featuredMarkers, dots: nonFeaturedDots } = useMemo(
+    () =>
+      selectFrontierNodes(
+        pareto.points,
+        pareto.frontier,
+        (x) => scaleLeftPct(x, maxX),
+        (y) => scaleTopPct(y, minY, maxY),
+      ),
+    [pareto.points, pareto.frontier, maxX, minY, maxY],
+  );
 
-    const tryAdd = (
-      point: (typeof pareto.points)[number],
-      isCallout: boolean,
-      minDxPct: number,
-      minDyPct: number,
-      placement: "above" | "below",
-    ) => {
-      const leftPct = scaleLeftPct(point.x, maxX);
-      const topPct = scaleTopPct(point.y, minY, maxY);
-      const collides = chosen.some(
-        (item) => Math.abs(item.leftPct - leftPct) < minDxPct && Math.abs(item.topPct - topPct) < minDyPct,
-      );
-      if (collides) return false;
-      const brand = resolveNodeBrand(point.payload);
-      seenFamilies.add(brand.baseAsset?.src ?? brand.baseOrigin.modelName);
-      chosen.push({
-        id: point.id,
-        label: point.label,
-        x: point.x,
-        y: point.y,
-        leftPct,
-        topPct,
-        row: point.payload,
-        brand,
-        isCallout,
-        calloutPlacement: placement,
-      });
-      return true;
-    };
-
-    let calloutCount = 0;
-    for (const pt of pareto.frontier) {
-      const placement: "above" | "below" = calloutCount % 2 === 0 ? "below" : "above";
-      if (tryAdd(pt, true, 22, 14, placement)) {
-        calloutCount += 1;
-      }
-    }
-
-    const others = [...pareto.points].filter((pt) => !pt.isFrontier);
-    const diverseFirst = [...others].sort((a, b) => {
-      const ba = resolveNodeBrand(a.payload);
-      const bb = resolveNodeBrand(b.payload);
-      const aNew = seenFamilies.has(ba.baseAsset?.src ?? ba.baseOrigin.modelName) ? 1 : 0;
-      const bNew = seenFamilies.has(bb.baseAsset?.src ?? bb.baseOrigin.modelName) ? 1 : 0;
-      if (aNew !== bNew) return aNew - bNew;
-      return b.y - a.y || b.x - a.x;
-    });
-
-    for (const pt of diverseFirst) {
-      if (chosen.length >= 9) break;
-      if (!tryAdd(pt, false, 11, 15, "below")) continue;
-    }
-
-    return chosen;
-  }, [pareto, maxX, minY, maxY]);
-
-  const activePoint =
-    pareto.points.find((pt) => pt.id === hoveredId) ??
-    pareto.frontier[0] ??
-    pareto.points[0] ??
-    null;
+  const hoveredPoint = pareto.points.find((pt) => pt.id === hoveredId) ?? null;
+  const activePoint = hoveredPoint ?? pareto.frontier[0] ?? pareto.points[0] ?? null;
   const activeBrand = activePoint ? resolveNodeBrand(activePoint.payload) : null;
 
   const sweetLeftPct = toLeftPct(Math.min(maxX * 0.45, 100));
@@ -245,6 +211,7 @@ export function BenchmarksOverviewFrontier({
                       height={Math.max(0, ((sweetBottomPct - sweetTopPct) / 100) * PLOT_H)}
                       fill="var(--seal)"
                       fillOpacity="0.09"
+                      className="frontier-area-fade"
                     />
                   )}
 
@@ -282,52 +249,74 @@ export function BenchmarksOverviewFrontier({
                     );
                   })}
 
-                  {areaPoints && <polygon points={areaPoints} fill="url(#overviewFrontierFill)" />}
+                  {areaPoints && (
+                    <polygon
+                      key={`area-${activeLensLabel}`}
+                      points={areaPoints}
+                      fill="url(#overviewFrontierFill)"
+                      className="frontier-area-fade"
+                    />
+                  )}
 
                   {pareto.frontier.length >= 2 && (
                     <polyline
+                      key={`line-${activeLensLabel}`}
                       points={polyPoints}
+                      pathLength={100}
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
                       vectorEffect="non-scaling-stroke"
-                      className="text-seal"
+                      className="frontier-line-draw text-seal"
                     />
                   )}
-
-                  {pareto.points.map((pt) => (
-                    <circle
-                      key={`dot-${pt.id}`}
-                      cx={(toLeftPct(pt.x) / 100) * PLOT_W}
-                      cy={(toTopPct(pt.y) / 100) * PLOT_H}
-                      r={pt.isFrontier ? 5 : 3.5}
-                      fill={pt.isFrontier ? "currentColor" : "var(--paper)"}
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                      vectorEffect="non-scaling-stroke"
-                      className={pt.isFrontier ? "text-seal" : "text-ink-3"}
-                    />
-                  ))}
                 </svg>
+
+                {hoveredPoint && (
+                  <FrontierCrosshair
+                    leftPct={toLeftPct(hoveredPoint.x)}
+                    topPct={toTopPct(hoveredPoint.y)}
+                    passPct={hoveredPoint.y}
+                    speedTps={hoveredPoint.x}
+                  />
+                )}
 
                 {showSweetSpot && (
                   <span
                     style={{ top: `${sweetBottomPct}%`, right: `${RIGHT_PAD_PCT}%` }}
-                    className="pointer-events-none absolute pt-1 font-mono text-[10px] text-seal"
+                    className={
+                      hoveredId !== null
+                        ? "pointer-events-none absolute pt-1 font-mono text-[10px] text-seal opacity-25 transition-opacity"
+                        : "pointer-events-none absolute pt-1 font-mono text-[10px] text-seal transition-opacity"
+                    }
                   >
                     ↑ {t.sweetSpotLabel}
                   </span>
                 )}
 
-                <div className="pointer-events-none absolute inset-0">
-                  {featuredMarkers.map((item) => (
+                <div key={`pins-${activeLensLabel}`} className="pointer-events-none absolute inset-0">
+                  {nonFeaturedDots.map((item, idx) => (
+                    <FrontierDotPin
+                      key={item.id}
+                      item={item}
+                      isHovered={hoveredId === item.id}
+                      dimmed={hoveredId !== null && hoveredId !== item.id}
+                      staggerIndex={idx}
+                      locale={locale}
+                      onActivate={activate}
+                      onDeactivate={deactivate}
+                    />
+                  ))}
+                  {featuredMarkers.map((item, idx) => (
                     <DualLogoNodePin
                       key={item.id}
                       item={item}
-                      isActive={activePoint?.id === item.id}
+                      isHovered={hoveredId === item.id}
+                      dimCallout={hoveredId !== null && hoveredId !== item.id}
+                      staggerIndex={idx}
                       locale={locale}
-                      onActivate={setHoveredId}
-                      onDeactivate={(id) => setHoveredId((cur) => (cur === id ? null : cur))}
+                      onActivate={activate}
+                      onDeactivate={deactivate}
                     />
                   ))}
                 </div>

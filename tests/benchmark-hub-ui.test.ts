@@ -19,13 +19,20 @@ vi.mock("@/components/site/use-benchmark-data", async (importOriginal) => {
 });
 
 import { BenchmarksCompareView } from "@/components/site/benchmarks-compare-view";
+import {
+  DualLogoNodePin,
+  FrontierDotPin,
+  resolveNodeBrand,
+} from "@/components/site/benchmarks-frontier-nodes";
 import { BenchmarksHardwareView } from "@/components/site/benchmarks-hardware-view";
 import { BenchmarksMatrixView } from "@/components/site/benchmarks-matrix-view";
 import { BenchmarksModelView } from "@/components/site/benchmarks-model-view";
 import { BenchmarksOverviewView } from "@/components/site/benchmarks-overview";
+import { BenchmarksOverviewFrontier } from "@/components/site/benchmarks-overview-frontier";
 import { BenchmarksParetoChart } from "@/components/site/benchmarks-pareto-chart";
 import { BenchmarksSubmissionsView } from "@/components/site/benchmarks-submissions-view";
 import { BenchmarksTrackWorkspace } from "@/components/site/benchmarks-track-workspace";
+import { rankTopPicks } from "@/modules/community/benchmark-top-picks";
 import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
 import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 
@@ -266,5 +273,195 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     );
     expect(html).toContain("GoodModel");
     expect(html).not.toContain("BadSmokeModel");
+  });
+
+  it("renders magnified hovered logo state and floating info card for both featured logos and dot pins", () => {
+    const ds = buildUnifiedDataset({
+      official: SAMPLE_OFFICIAL,
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const row = ds.unifiedByTrack.core[0]!;
+    const brand = resolveNodeBrand(row);
+    const baseItem = {
+      id: row.key,
+      label: "Qwen3-32B",
+      x: 46.8,
+      y: 96.0,
+      leftPct: 40,
+      topPct: 24,
+      row,
+      brand,
+    };
+
+    const hoveredLogoHtml = renderToStaticMarkup(
+      createElement(DualLogoNodePin, {
+        item: { ...baseItem, isFrontier: true, isCallout: true, calloutPlacement: "below" },
+        isHovered: true,
+        dimCallout: false,
+        locale: "en",
+        onActivate: () => {},
+        onDeactivate: () => {},
+      }),
+    );
+    expect(hoveredLogoHtml).toContain("frontier-coin--hovered");
+    expect(hoveredLogoHtml).toContain('data-frontier-hover-card="true"');
+    expect(hoveredLogoHtml).toContain("Qwen3-32B");
+    expect(hoveredLogoHtml).toContain("96.0%");
+    expect(hoveredLogoHtml).toContain("46.8 tok/s");
+    expect(hoveredLogoHtml).toContain("mlx-lm");
+    expect(hoveredLogoHtml).toContain("Apple M5 Pro 64GB");
+    expect(CJK_RE.test(hoveredLogoHtml)).toBe(false);
+
+    const idleDotHtml = renderToStaticMarkup(
+      createElement(FrontierDotPin, {
+        item: { ...baseItem, isFrontier: false },
+        isHovered: false,
+        dimmed: false,
+        locale: "zh",
+        onActivate: () => {},
+        onDeactivate: () => {},
+      }),
+    );
+    expect(idleDotHtml).toContain("frontier-dot-core");
+    expect(idleDotHtml).not.toContain('data-frontier-hover-card="true"');
+
+    const hoveredDotHtml = renderToStaticMarkup(
+      createElement(FrontierDotPin, {
+        item: { ...baseItem, isFrontier: false },
+        isHovered: true,
+        dimmed: false,
+        locale: "zh",
+        onActivate: () => {},
+        onDeactivate: () => {},
+      }),
+    );
+    expect(hoveredDotHtml).toContain("frontier-coin--hovered");
+    expect(hoveredDotHtml).toContain("frontier-coin--pop");
+    expect(hoveredDotHtml).toContain('data-frontier-hover-card="true"');
+  });
+
+  it("renders logo coins for every Pareto frontier point even when adjacent frontier points are close", () => {
+    const ds = buildUnifiedDataset({
+      official: [
+        official({
+          id: "f1",
+          artifact_id: "muse-30b",
+          model_title: "Muse-Glimmer-1.5-30B",
+          pass_rate: 1.0,
+          speed_tps: 100,
+        }),
+        official({
+          id: "f2",
+          artifact_id: "qwen4-35b",
+          model_title: "Qwen4-35B-A3B",
+          pass_rate: 0.992,
+          speed_tps: 212,
+        }),
+        official({
+          id: "f3",
+          artifact_id: "gemma-fast",
+          model_title: "Gemma-3-12B",
+          pass_rate: 0.984,
+          speed_tps: 224,
+        }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const html = renderToStaticMarkup(
+      createElement(BenchmarksOverviewFrontier, {
+        activeLensLabel: "全部设备",
+        filteredPool: ds.unifiedByTrack.core,
+        hiddenLowCount: 0,
+        stats: {
+          bestPass: ds.unifiedByTrack.core[0] ?? null,
+          bestSpeed: ds.unifiedByTrack.core[2] ?? null,
+          bestTuning: null,
+          modelCount: 3,
+        },
+        locale: "zh",
+      }),
+    );
+    const $ = load(html);
+    expect($('[data-frontier-optimal="true"]').length).toBe(3);
+    expect(html).toContain("frontier-coin--md");
+  });
+
+  it("ranks Top 3 by balancing pass rate, speed, and memory footprint while surfacing criteria copy", () => {
+    const giB = 1024 ** 3;
+    const ds = buildUnifiedDataset({
+      official: [
+        official({
+          id: "slow-heavy",
+          artifact_id: "slow-heavy",
+          model_title: "SlowHeavy-70B",
+          pass_rate: 0.99,
+          speed_tps: 12,
+          peak_gpu_mem_bytes: 64 * giB,
+        }),
+        official({
+          id: "fast-balanced",
+          artifact_id: "fast-balanced",
+          model_title: "FastBalanced-30B",
+          pass_rate: 0.992,
+          speed_tps: 210,
+          peak_gpu_mem_bytes: 18 * giB,
+        }),
+        official({
+          id: "light-sweet",
+          artifact_id: "light-sweet",
+          model_title: "LightSweet-8B",
+          pass_rate: 0.96,
+          speed_tps: 145,
+          peak_gpu_mem_bytes: 6 * giB,
+        }),
+        official({
+          id: "low-pass-tiny",
+          artifact_id: "low-pass-tiny",
+          model_title: "LowPassTiny-1B",
+          pass_rate: 0.72,
+          speed_tps: 260,
+          peak_gpu_mem_bytes: 2 * giB,
+        }),
+        official({
+          id: "missing-mem",
+          artifact_id: "missing-mem",
+          model_title: "MissingMem-14B",
+          pass_rate: 0.96,
+          speed_tps: 145,
+          peak_mem_bytes: null,
+          peak_gpu_mem_bytes: null,
+        }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+
+    const ranked = rankTopPicks(ds.unifiedByTrack.core, { limit: 5, dedupeByArtifact: true });
+    expect(ranked[0]?.row.artifactId).toBe("fast-balanced");
+    expect(ranked[1]?.row.artifactId).toBe("light-sweet");
+    expect(ranked.findIndex((r) => r.row.artifactId === "light-sweet")).toBeLessThan(
+      ranked.findIndex((r) => r.row.artifactId === "missing-mem"),
+    );
+    expect(ranked.findIndex((r) => r.row.artifactId === "light-sweet")).toBeLessThan(
+      ranked.findIndex((r) => r.row.artifactId === "slow-heavy"),
+    );
+    expect(ranked[ranked.length - 1]?.row.artifactId).toBe("low-pass-tiny");
+
+    const zhHtml = renderToStaticMarkup(
+      createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "zh" }),
+    );
+    expect(zhHtml).toContain('data-picks-criteria="true"');
+    expect(zhHtml).toContain("通过率 55% · 速度 25% · 内存 20%");
+
+    const enHtml = renderToStaticMarkup(
+      createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "en" }),
+    );
+    expect(enHtml).toContain("55% Pass · 25% Speed · 20% Memory");
+    expect(CJK_RE.test(enHtml)).toBe(false);
   });
 });

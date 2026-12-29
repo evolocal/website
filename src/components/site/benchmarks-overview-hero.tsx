@@ -24,7 +24,8 @@ import {
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
-import { modelLabel, sortRows } from "@/modules/community/benchmark-rows";
+import { modelLabel } from "@/modules/community/benchmark-rows";
+import { rankTopPicks } from "@/modules/community/benchmark-top-picks";
 import { CORE_CATEGORY_KEYS } from "@/modules/community/benchmark-tracks";
 import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified";
 import { formatBytes } from "@/modules/community/metric-format";
@@ -80,6 +81,7 @@ export function BenchmarksOverviewHero({
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.overview;
   const [lens, setLens] = useState<HeroLens>({ kind: "all" });
+  const [hoveredRunKey, setHoveredRunKey] = useState<string | null>(null);
 
   const primaryPool = coreRows.length > 0 ? coreRows : allRows;
 
@@ -109,18 +111,14 @@ export function BenchmarksOverviewHero({
     [filteredAllTracks],
   );
 
-  const topPicks = useMemo(() => {
-    const sorted = sortRows(qualifiedPool.rows, { key: "pass_rate", dir: "desc" });
-    const seen = new Set<string>();
-    const out: UnifiedBenchmarkRow[] = [];
-    for (const row of sorted) {
-      if (lens.kind === "all" && seen.has(row.artifactId)) continue;
-      seen.add(row.artifactId);
-      out.push(row);
-      if (out.length >= 3) break;
-    }
-    return out;
-  }, [qualifiedPool.rows, lens.kind]);
+  const topPicks = useMemo(
+    () =>
+      rankTopPicks(qualifiedPool.rows, {
+        limit: 3,
+        dedupeByArtifact: lens.kind === "all",
+      }),
+    [qualifiedPool.rows, lens.kind],
+  );
 
   const stats: HeroStatsSummary = useMemo(() => {
     let bestPass: UnifiedBenchmarkRow | null = null;
@@ -249,23 +247,30 @@ export function BenchmarksOverviewHero({
           filteredPool={qualifiedPool.rows}
           hiddenLowCount={qualifiedPool.hiddenCount}
           stats={stats}
+          hoveredId={hoveredRunKey}
+          onHoverChange={setHoveredRunKey}
           locale={locale}
         />
 
         <div className="flex flex-col justify-between border-t border-ink bg-paper lg:col-span-5 lg:border-t-0 lg:border-s">
           <div>
-            <div className="flex items-center justify-between gap-2 border-b border-rule-strong px-5 py-3">
-              <span className="font-mono text-xs text-ink">{t.picksHeading}</span>
-              <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                {topPicks.length} / {stats.modelCount}
-              </span>
+            <div className="border-b border-rule-strong px-5 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-ink">{t.picksHeading}</span>
+                <span className="font-mono text-[11px] tabular-nums text-ink-3">
+                  {topPicks.length} / {stats.modelCount}
+                </span>
+              </div>
+              <p className="mt-1 font-mono text-[10px] text-ink-3" data-picks-criteria="true">
+                {t.picksCriteria}
+              </p>
             </div>
 
             {topPicks.length === 0 ? (
               <div className="px-5 py-10 font-mono text-xs text-ink-3">{t.picksEmpty}</div>
             ) : (
               <ol className="divide-y divide-rule">
-                {topPicks.map((row, idx) => {
+                {topPicks.map(({ row, score }, idx) => {
                   const title = modelLabel(row);
                   const identity = resolveModelPublishingIdentity({
                     title,
@@ -274,15 +279,28 @@ export function BenchmarksOverviewHero({
                     baseModel: row.meta?.base_model,
                     sources: row.meta?.sources ?? [],
                   });
-                  const pct = row.passRate !== null ? Math.round(row.passRate * 100) : 0;
+                  const scorePct = Math.max(0, Math.min(100, Math.round(score.composite)));
                   const mem = row.peakGpuMemBytes ?? row.peakMemBytes;
+                  const isLinkedHover = hoveredRunKey === row.key;
                   return (
                     <li key={row.key}>
                       <Link
                         href={asRoute(
                           `${localizePath(`/benchmarks/${row.track}`, locale)}?run=${encodeURIComponent(row.key)}`,
                         )}
-                        className="block px-5 py-5 no-underline transition-colors hover:bg-surface-hover"
+                        onMouseEnter={() => setHoveredRunKey(row.key)}
+                        onFocus={() => setHoveredRunKey(row.key)}
+                        onMouseLeave={() =>
+                          setHoveredRunKey((cur) => (cur === row.key ? null : cur))
+                        }
+                        onBlur={() => setHoveredRunKey((cur) => (cur === row.key ? null : cur))}
+                        data-top-pick-active={isLinkedHover ? "true" : "false"}
+                        className={cn(
+                          "block border-s-2 px-5 py-5 no-underline transition-colors duration-150",
+                          isLinkedHover
+                            ? "border-s-seal bg-surface-selected"
+                            : "border-s-transparent hover:bg-surface-hover",
+                        )}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-start gap-3">
@@ -304,12 +322,18 @@ export function BenchmarksOverviewHero({
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-1 truncate font-mono text-[11px] text-ink-3">
-                                <span className="text-seal">{row.engine}</span>
+                              <p className="mt-1 truncate font-mono text-[11px] text-ink-2 tabular-nums">
+                                <span>
+                                  {row.passRate !== null
+                                    ? `${(row.passRate * 100).toFixed(1)}%`
+                                    : "—"}
+                                </span>
                                 {row.speed !== null ? ` · ${row.speed.toFixed(1)} tok/s` : ""}
                                 {mem !== null ? ` · ${formatBytes(mem)}` : ""}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[11px] text-ink-3">
+                                <span className="text-seal">{row.engine}</span>
+                                <span>·</span>
                                 {identity.derived && (
                                   <>
                                     <BaseModelOriginInline
@@ -333,8 +357,11 @@ export function BenchmarksOverviewHero({
                                 idx === 0 ? "text-seal" : "text-ink",
                               )}
                             >
-                              {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
+                              {score.composite.toFixed(1)}
                             </div>
+                            <p className="mt-1 font-mono text-[10px] leading-none text-ink-3">
+                              {t.picksScoreLabel}
+                            </p>
                             <div className="mt-2 flex justify-end">
                               <HeroMiniSparkline row={row} />
                             </div>
@@ -343,8 +370,12 @@ export function BenchmarksOverviewHero({
 
                         <div className="mt-3 h-1 w-full bg-rule">
                           <div
-                            className={cn("h-full", idx === 0 ? "bg-seal" : "bg-ink")}
-                            style={{ width: `${pct}%` }}
+                            key={`${activeLensLabel}-${row.key}`}
+                            className={cn(
+                              "frontier-bar-grow h-full transition-[width,background-color] duration-300 ease-out",
+                              idx === 0 || isLinkedHover ? "bg-seal" : "bg-ink",
+                            )}
+                            style={{ width: `${scorePct}%`, animationDelay: `${idx * 60}ms` }}
                           />
                         </div>
                       </Link>
@@ -358,10 +389,15 @@ export function BenchmarksOverviewHero({
           <div className="border-t border-rule-strong bg-surface-subtle p-4">
             <Link
               href={asRoute(primaryCtaHref)}
-              className="flex h-10 w-full items-center justify-between bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
+              className="group flex h-10 w-full items-center justify-between bg-ink px-4 font-mono text-xs text-paper no-underline transition-colors hover:bg-seal hover:text-paper"
             >
               <span className="truncate">{primaryCtaLabel}</span>
-              <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+              <ArrowRight
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="shrink-0 transition-transform duration-150 group-hover:translate-x-1"
+              />
             </Link>
           </div>
         </div>
