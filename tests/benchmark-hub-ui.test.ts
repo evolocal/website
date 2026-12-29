@@ -490,8 +490,8 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     expect(quantBadge.find(".optical-trim").text().trim()).toBe("UD-IQ4_XS");
     const ds = buildUnifiedDataset({ official: [tunedRow], aggregates: [], submissions: [], artifactMeta: {} });
     const $modal = load(renderToStaticMarkup(createElement(BenchmarksDossierDrawer, { row: ds.unifiedByTrack.core[0] ?? null, onClose: () => {}, isCompared: false, onToggleCompare: () => {}, locale: "zh" })));
-    const dialogClasses = ($modal('[data-run-dossier-drawer="true"]').attr("class") ?? "").split(/\s+/);
-    expect(dialogClasses).toEqual(expect.arrayContaining(["items-center", "justify-center"]));
+    const dialogClasses = ($modal('dialog[data-run-dossier-drawer="true"]').attr("class") ?? "").split(/\s+/);
+    expect(dialogClasses).toEqual(expect.arrayContaining(["open:flex", "open:items-center", "open:justify-center"]));
     expect(dialogClasses).not.toContain("justify-end");
   });
 });

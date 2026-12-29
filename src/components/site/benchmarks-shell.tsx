@@ -2,13 +2,13 @@
 
 import { ArrowUpRight, Terminal, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
+import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { resolveCommunityErrorMessage } from "@/components/site/use-benchmark-data";
 import { ButtonLink } from "@/components/ui/button";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -68,20 +68,6 @@ export function BenchmarksShell({
         )
       : null;
   const [guideOpen, setGuideOpen] = useState(false);
-
-  useEffect(() => {
-    if (!guideOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setGuideOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [guideOpen]);
 
   const primaryItems: Array<{
     id: BenchmarksSectionNav;
@@ -250,50 +236,44 @@ export function BenchmarksShell({
       {children}
 
       {guideOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.shell.guideDrawerHeading}
-          className="fixed inset-0 z-[400] flex items-center justify-center bg-scrim p-inset-nested-sm sm:p-inset-plate"
-          onClick={() => setGuideOpen(false)}
+        <BenchmarksModalPlate
+          open
+          ariaLabel={t.shell.guideDrawerHeading}
+          dataAttr="guide"
+          panelClassName="max-w-[min(92vw,52rem)]"
+          onClose={() => setGuideOpen(false)}
         >
-          <div
-            className="relative flex max-h-full w-full max-w-[min(92vw,52rem)] flex-col border border-ink bg-paper"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <CropMarks />
-            <div className="flex shrink-0 items-start justify-between gap-rel-group border-b border-rule-strong px-inset-surface py-inset-nested">
-              <div className="tool-logo-trigger flex min-w-0 items-start gap-3">
-                <ToolLogo slug="inferyard" name="InferYard" size="md" eager className="mt-1 shrink-0" />
-                <div className="min-w-0">
-                  <p className="token-label text-ink-3">INFERYARD</p>
-                  <h2 className="mt-1 text-xl font-normal tracking-[-0.02em] text-ink">
-                    {t.shell.guideDrawerHeading}
-                  </h2>
-                  <p className="mt-1 text-xs text-ink-2">{t.shell.guideDrawerSub}</p>
-                </div>
+          <div className="flex shrink-0 items-start justify-between gap-rel-group border-b border-rule-strong px-inset-surface py-inset-nested">
+            <div className="tool-logo-trigger flex min-w-0 items-start gap-3">
+              <ToolLogo slug="inferyard" name="InferYard" size="md" eager className="mt-1 shrink-0" />
+              <div className="min-w-0">
+                <p className="token-label text-ink-3">INFERYARD</p>
+                <h2 className="mt-1 text-xl font-normal tracking-[-0.02em] text-ink">
+                  {t.shell.guideDrawerHeading}
+                </h2>
+                <p className="mt-1 text-xs text-ink-2">{t.shell.guideDrawerSub}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setGuideOpen(false)}
-                aria-label={t.shell.closeDrawer}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs leading-4 text-ink-2 hover:border-ink hover:text-ink"
-              >
-                <X size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
-                <span className="optical-trim">{t.shell.closeDrawer}</span>
-              </button>
             </div>
-            <ScrollArea
-              axis="y"
-              overscrollContain
-              fill
-              className="min-h-0 flex-1"
-              viewportClassName="px-inset-surface py-inset-surface"
+            <button
+              type="button"
+              onClick={() => setGuideOpen(false)}
+              aria-label={t.shell.closeDrawer}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 border border-rule-strong px-2 font-mono text-xs leading-4 text-ink-2 hover:border-ink hover:text-ink"
             >
-              <InferYardGuide locale={locale} embedded />
-            </ScrollArea>
+              <X size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+              <span className="optical-trim">{t.shell.closeDrawer}</span>
+            </button>
           </div>
-        </div>
+          <ScrollArea
+            axis="y"
+            overscrollContain
+            fill
+            className="min-h-0 flex-1"
+            viewportClassName="px-inset-surface py-inset-surface"
+          >
+            <InferYardGuide locale={locale} embedded />
+          </ScrollArea>
+        </BenchmarksModalPlate>
       )}
     </section>
   );

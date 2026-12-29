@@ -163,7 +163,7 @@ const EN_HUB_MESSAGES = {
       matrix: "Matrix",
     }),
     moreFilters: "More filters",
-    searchPlaceholder: "Search model, org, engine, hardware...",
+    searchPlaceholder: "Search model, engine, hardware…",
     allAgents: "All agents",
     allContexts: "All contexts",
     capabilityLensNote: "Capability rank: 1 row per model (best verified run across hardware). Click a row to inspect all hardware configs.",

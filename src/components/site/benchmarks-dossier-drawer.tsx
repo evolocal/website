@@ -2,10 +2,9 @@
 
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
 
+import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
-import { CropMarks } from "@/components/ui/crop-marks";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
@@ -46,20 +45,6 @@ export function BenchmarksDossierDrawer({
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.dossier;
 
-  useEffect(() => {
-    if (!row) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [row, onClose]);
-
   if (!row) return null;
 
   const title = modelLabel(row);
@@ -68,21 +53,14 @@ export function BenchmarksDossierDrawer({
   const hardwareHref = `${localizePath("/benchmarks/hardware", locale)}?hw=${encodeURIComponent(row.hardwareKey)}`;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-run-dossier-drawer="true"
-      className="fixed inset-0 z-[400] flex items-center justify-center bg-scrim p-inset-nested-sm sm:p-inset-plate"
-      onClick={onClose}
+    <BenchmarksModalPlate
+      open
+      ariaLabel={title}
+      dataAttr="dossier"
+      panelClassName="max-w-[min(94vw,68rem)]"
+      onClose={onClose}
     >
-      <div
-        className="relative flex max-h-full w-full max-w-[min(94vw,68rem)] flex-col border border-ink bg-paper"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <CropMarks />
-
-        <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-rule-strong px-inset-surface py-inset-nested">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-rule-strong px-inset-surface py-inset-nested">
           <div className="min-w-0">
             <p className="token-label text-seal">
               {row.provenance === "official" ? t.kickerOfficial : t.kickerCommunity}
@@ -204,7 +182,6 @@ export function BenchmarksDossierDrawer({
             </Link>
           )}
         </div>
-      </div>
-    </div>
+    </BenchmarksModalPlate>
   );
 }
