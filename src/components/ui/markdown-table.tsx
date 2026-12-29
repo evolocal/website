@@ -1,9 +1,8 @@
 import type { ComponentProps } from "react";
-import type { ExtraProps } from "react-markdown";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-export function MarkdownTable({ node: _, children, ...props }: ComponentProps<"table"> & ExtraProps) {
+export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
   return (
     <ScrollArea axis="x" stickyHorizontal className="table-wrap">
       <table {...props}>{children}</table>
@@ -11,7 +10,7 @@ export function MarkdownTable({ node: _, children, ...props }: ComponentProps<"t
   );
 }
 
-export function MarkdownCell({ node: _, children, ...props }: ComponentProps<"td"> & ExtraProps) {
+export function MarkdownCell({ children, ...props }: ComponentProps<"td">) {
   return (
     <td {...props}>
       <span>{children}</span>

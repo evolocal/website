@@ -1,4 +1,4 @@
-import type { Root } from "mdast";
+import type { Root } from "@/components/ui/markdown-ast";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
