@@ -3,6 +3,7 @@ import {
   parseAgentId,
   parseAgentMetrics,
 } from "@/modules/community/agent-interaction";
+import { parseHardwareSpec } from "@/modules/community/benchmark-hardware-taxonomy";
 import { isUnknownHardware } from "@/modules/community/benchmark-hardware";
 import type {
   BenchmarkRow,
@@ -53,6 +54,7 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
     },
     hardwareKey,
     hardwareLabel: row.hardware_label || hw.label(hardwareKey),
+    hardwareSpec: parseHardwareSpec(row.hardware_spec),
     engine: row.engine,
     backend: row.backend,
     suite: row.suite,
@@ -203,6 +205,7 @@ export function submissionToRow(
     meta: resolveSubmissionMeta(row, meta),
     hardwareKey,
     hardwareLabel,
+    hardwareSpec: parseHardwareSpec(row.hardware_spec),
     engine: row.engine,
     backend: row.backend,
     suite: row.suite,

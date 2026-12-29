@@ -1,0 +1,101 @@
+.frontier-coin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: var(--paper);
+  border: 1.5px solid var(--rule-strong);
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.frontier-coin--sm {
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+}
+
+.frontier-coin--lg {
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-width: 2px;
+  border-color: var(--seal);
+}
+
+.frontier-coin--active {
+  border-color: var(--seal);
+  transform: scale(1.1);
+}
+
+.frontier-coin:hover {
+  border-color: var(--seal);
+  transform: scale(1.1);
+}
+
+.frontier-coin__base-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 9999px;
+  user-select: none;
+}
+
+.frontier-coin__base-img[data-avatar="true"] {
+  object-fit: cover;
+}
+
+.frontier-coin__org-pip {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 9999px;
+  background-color: var(--paper);
+  border: 1.5px solid var(--rule-strong);
+  overflow: hidden;
+}
+
+.frontier-coin--lg .frontier-coin__org-pip {
+  width: 18px;
+  height: 18px;
+  border-color: var(--seal);
+}
+
+.frontier-coin__org-img {
+  display: block;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.frontier-coin__org-pip[data-avatar="true"] .frontier-coin__org-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frontier-coin__monogram {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-2);
+}
+
+.dark .frontier-coin__base-img[data-mono="true"],
+.dark .frontier-coin__org-img[data-mono="true"] {
+  filter: invert(1);
+}
+
+.dark .frontier-coin__base-img[data-deep-color="true"],
+.dark .frontier-coin__org-img[data-deep-color="true"] {
+  filter: brightness(1.6) saturate(1.15);
+}

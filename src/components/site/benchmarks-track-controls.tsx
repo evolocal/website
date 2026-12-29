@@ -1,0 +1,412 @@
+"use client";
+
+import { Search, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+
+import { Input } from "@/components/ui/forms";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
+import { cn } from "@/lib/utils";
+import {
+  formatAgentName,
+  formatContextTier,
+  KNOWN_AGENTS,
+  KNOWN_CONTEXT_TIERS,
+} from "@/modules/community/agent-interaction";
+import type { FacetOption } from "@/modules/community/benchmark-dimensions";
+import { MEMORY_BUCKETS } from "@/modules/community/benchmark-hardware-taxonomy";
+import type {
+  HardwareOption,
+  PlatformFilter,
+  ReasoningFilter,
+  TuningFilter,
+} from "@/modules/community/benchmark-rows";
+import {
+  BENCHMARK_TRACK_SPECS,
+  PROVENANCE_SCOPES,
+  type ScoredTrackSlug,
+} from "@/modules/community/benchmark-tracks";
+import {
+  hasActiveTrackFilters,
+  type TrackViewState,
+} from "@/modules/community/benchmark-track-url";
+
+const SEG_BTN =
+  "cursor-pointer border-e border-rule px-3 py-1 font-mono text-xs transition-colors last:border-e-0";
+
+export function BenchmarksTrackControls({
+  track,
+  state,
+  onChange,
+  onReset,
+  hardwareOptions,
+  engineOptions,
+  quantOptions,
+  isCapabilityMode,
+  locale = DEFAULT_LOCALE,
+}: {
+  track: ScoredTrackSlug;
+  state: TrackViewState;
+  onChange: (patch: Partial<TrackViewState>) => void;
+  onReset: () => void;
+  hardwareOptions: readonly HardwareOption[];
+  engineOptions: readonly FacetOption[];
+  quantOptions: readonly FacetOption[];
+  isCapabilityMode: boolean;
+  locale?: Locale;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const hub = getBenchmarksHubMessages(locale);
+  const t = hub.controls;
+  const legacyT = getBenchmarksMessages(locale).toolbar;
+  const spec = BENCHMARK_TRACK_SPECS[track];
+  const hasFilters = hasActiveTrackFilters(track, state);
+  const isAgent = track === "agent";
+
+  const selectedHwValue =
+    state.memoryBucket !== "all"
+      ? `mem:${state.memoryBucket}`
+      : state.hardware !== "all"
+        ? `hw:${state.hardware}`
+        : "all";
+
+  const handleHardwareLensChange = (raw: string) => {
+    if (raw === "all") {
+      onChange({ hardware: "all", memoryBucket: "all" });
+    } else if (raw.startsWith("mem:")) {
+      const candidate = raw.slice(4);
+      const bucket = MEMORY_BUCKETS.find((b) => b === candidate);
+      if (bucket) {
+        onChange({ hardware: "all", memoryBucket: bucket });
+      }
+    } else if (raw.startsWith("hw:")) {
+      onChange({ hardware: raw.slice(3), memoryBucket: "all" });
+    }
+  };
+
+  const reasoningOptions: readonly (readonly [ReasoningFilter, string])[] = [
+    ["all", legacyT.reasoningAll],
+    ["on", legacyT.reasoningOn],
+    ["off", legacyT.reasoningOff],
+  ];
+  const tuningOptions: readonly (readonly [TuningFilter, string])[] = [
+    ["all", legacyT.tuningAll],
+    ["tuned", legacyT.tuningTuned],
+    ["exact", legacyT.tuningExact],
+  ];
+  const platformOptions: readonly (readonly [PlatformFilter, string])[] = [
+    ["all", legacyT.platformAll],
+    ["huggingface", "HF"],
+    ["modelscope", "ModelScope"],
+  ];
+
+  const activeLensLabel =
+    state.memoryBucket !== "all"
+      ? t.memoryBuckets[state.memoryBucket]
+      : formatHardwareDisplay(
+          state.hardware,
+          hardwareOptions.find((h) => h.key === state.hardware)?.label,
+          locale,
+        );
+
+  const extraFilterCount = [
+    state.engine !== "all",
+    state.quant !== "all",
+    state.platform !== "all",
+    state.reasoning !== "all",
+    state.tuning !== "all",
+  ].filter(Boolean).length;
+
+  return (
+    <div className="space-y-3 border-b border-rule-strong pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={t.hardwareLensLabel}
+            data-hardware-lens="true"
+            value={selectedHwValue}
+            onChange={(event) => handleHardwareLensChange(event.target.value)}
+            className="h-9 max-w-[280px] cursor-pointer border border-ink bg-paper px-3 font-mono text-xs text-ink"
+          >
+            <option value="all">{t.allHardwareOption}</option>
+            {hardwareOptions.length > 0 && (
+              <optgroup label={t.devicesOptGroup}>
+                {hardwareOptions.map((opt) => (
+                  <option key={opt.key} value={`hw:${opt.key}`}>
+                    {formatHardwareDisplay(opt.key, opt.label, locale)} ({opt.count})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={t.memoryOptGroup}>
+              {MEMORY_BUCKETS.filter((b) => b !== "all").map((bucket) => (
+                <option key={bucket} value={`mem:${bucket}`}>
+                  {t.memoryBuckets[bucket]}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+
+          <div
+            role="group"
+            aria-label={t.provenanceAria}
+            data-provenance-toggle="true"
+            className="inline-flex h-9 items-stretch border border-rule-strong"
+          >
+            {PROVENANCE_SCOPES.map((scope) => (
+              <button
+                key={scope}
+                type="button"
+                aria-pressed={state.source === scope}
+                onClick={() => onChange({ source: scope })}
+                className={cn(
+                  SEG_BTN,
+                  state.source === scope
+                    ? "bg-surface-selected text-seal"
+                    : "text-ink-2 hover:bg-surface-hover hover:text-ink",
+                )}
+              >
+                {t.provenanceLabels[scope]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1 sm:flex-none">
+            <Search
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.5}
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-3"
+            />
+            <Input
+              controlSize="sm"
+              type="search"
+              aria-label={legacyT.searchAria}
+              value={state.query}
+              onChange={(event) => onChange({ query: event.target.value })}
+              placeholder={t.searchPlaceholder}
+              className="h-9 border-rule-strong ps-8 pe-3"
+            />
+          </div>
+
+          <div
+            role="group"
+            aria-label={t.viewModeAria}
+            data-view-mode-toggle="true"
+            className="inline-flex h-9 items-stretch border border-rule-strong"
+          >
+            {spec.supportedViews.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={state.view === mode}
+                onClick={() => onChange({ view: mode })}
+                className={cn(
+                  SEG_BTN,
+                  state.view === mode
+                    ? "bg-surface-selected text-seal"
+                    : "text-ink-2 hover:bg-surface-hover hover:text-ink",
+                )}
+              >
+                {t.viewModeLabels[mode]}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((prev) => !prev)}
+            className={cn(
+              "inline-flex h-9 cursor-pointer items-center gap-2 border px-3 font-mono text-xs transition-colors",
+              moreOpen || extraFilterCount > 0
+                ? "border-seal bg-surface-selected text-seal"
+                : "border-rule-strong text-ink-2 hover:border-ink hover:text-ink",
+            )}
+          >
+            <SlidersHorizontal size={13} strokeWidth={1.5} aria-hidden="true" />
+            <span>
+              {t.moreFilters}
+              {extraFilterCount > 0 ? ` (${extraFilterCount})` : ""}
+            </span>
+          </button>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="h-9 cursor-pointer px-2 font-mono text-xs text-seal hover:underline"
+            >
+              {t.resetAll}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isAgent && (
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="inline-flex items-stretch border border-rule-strong">
+            <button
+              type="button"
+              aria-pressed={state.agent === "all"}
+              onClick={() => onChange({ agent: "all" })}
+              className={cn(
+                SEG_BTN,
+                state.agent === "all" ? "bg-surface-selected text-seal" : "text-ink-2 hover:text-ink",
+              )}
+            >
+              {t.allAgents}
+            </button>
+            {KNOWN_AGENTS.map((ag) => (
+              <button
+                key={ag.id}
+                type="button"
+                aria-pressed={state.agent === ag.id}
+                onClick={() => onChange({ agent: ag.id })}
+                className={cn(
+                  SEG_BTN,
+                  state.agent === ag.id
+                    ? "bg-surface-selected text-seal"
+                    : "text-ink-2 hover:text-ink",
+                )}
+              >
+                {formatAgentName(ag.id)}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-stretch border border-rule-strong">
+            <button
+              type="button"
+              aria-pressed={state.contextTier === "all"}
+              onClick={() => onChange({ contextTier: "all" })}
+              className={cn(
+                SEG_BTN,
+                state.contextTier === "all"
+                  ? "bg-surface-selected text-seal"
+                  : "text-ink-2 hover:text-ink",
+              )}
+            >
+              {t.allContexts}
+            </button>
+            {KNOWN_CONTEXT_TIERS.map((tier) => {
+              const key = String(tier);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={state.contextTier === key}
+                  onClick={() => onChange({ contextTier: key })}
+                  className={cn(
+                    SEG_BTN,
+                    state.contextTier === key
+                      ? "bg-surface-selected text-seal"
+                      : "text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {formatContextTier(tier) ?? key}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {moreOpen && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-3 font-mono text-xs">
+          <select
+            aria-label={legacyT.engineFilterAria}
+            value={state.engine}
+            onChange={(event) => onChange({ engine: event.target.value })}
+            className="h-8 border border-rule-strong bg-paper px-2 text-xs text-ink"
+          >
+            <option value="all">{legacyT.allEngines}</option>
+            {engineOptions.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label} ({opt.count})
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label={legacyT.quantFilterAria}
+            value={state.quant}
+            onChange={(event) => onChange({ quant: event.target.value })}
+            className="h-8 border border-rule-strong bg-paper px-2 text-xs text-ink"
+          >
+            <option value="all">{legacyT.allQuants}</option>
+            {quantOptions.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label} ({opt.count})
+              </option>
+            ))}
+          </select>
+
+          <div className="inline-flex items-stretch border border-rule-strong">
+            {reasoningOptions.map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={state.reasoning === val}
+                onClick={() => onChange({ reasoning: val })}
+                className={cn(
+                  SEG_BTN,
+                  state.reasoning === val ? "bg-surface-selected text-seal" : "text-ink-2",
+                )}
+              >
+                {val === "all" ? `${legacyT.reasoningLabel}: ${lbl}` : lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-stretch border border-rule-strong">
+            {tuningOptions.map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={state.tuning === val}
+                onClick={() => onChange({ tuning: val })}
+                className={cn(
+                  SEG_BTN,
+                  state.tuning === val ? "bg-surface-selected text-seal" : "text-ink-2",
+                )}
+              >
+                {val === "all" ? `${legacyT.tuningLabel}: ${lbl}` : lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-stretch border border-rule-strong">
+            {platformOptions.map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={state.platform === val}
+                onClick={() => onChange({ platform: val })}
+                className={cn(
+                  SEG_BTN,
+                  state.platform === val ? "bg-surface-selected text-seal" : "text-ink-2",
+                )}
+              >
+                {val === "all" ? `${legacyT.platformLabel}: ${lbl}` : lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-3">
+        <span>
+          <strong className="font-normal text-ink">
+            {isCapabilityMode ? t.capabilityLensNote : t.hardwareLensNote(activeLensLabel)}
+          </strong>{" "}
+          · {t.provenanceNote[state.source]}
+        </span>
+        <span>{t.interactionHint}</span>
+      </div>
+    </div>
+  );
+}

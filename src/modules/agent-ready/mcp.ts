@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Locale } from "@/lib/i18n/config";
 import { createLogger, serializeError } from "@/lib/logger";
+import { BENCHMARK_TRACK_SPECS } from "@/modules/community/benchmark-tracks";
 import { localizeToolDetail, localizeToolListItem } from "@/modules/i18n/catalog";
 import { queryStaticFeed, queryStaticTools } from "@/modules/static/client-query";
 
@@ -221,9 +222,16 @@ async function executeTool(
         const needle = args.suite.toLowerCase();
         rows = rows.filter((r) => r.suite.toLowerCase() === needle);
       }
+      if (args.track) {
+        const suiteId = BENCHMARK_TRACK_SPECS[args.track].suiteId;
+        rows = rows.filter((r) => r.suite.toLowerCase() === suiteId);
+      }
+      const leaderboardUrl = args.track
+        ? `${base}/benchmarks/${args.track}`
+        : `${base}/benchmarks`;
       return toolResult({
         total: rows.length,
-        leaderboardUrl: `${base}/benchmarks`,
+        leaderboardUrl,
         items: rows.slice(0, args.limit),
       });
     }

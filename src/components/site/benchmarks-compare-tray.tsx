@@ -1,0 +1,83 @@
+"use client";
+
+import { ArrowRight, X } from "lucide-react";
+import Link from "next/link";
+
+import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
+import { localizePath } from "@/lib/i18n/routing";
+import { asRoute } from "@/lib/routes";
+import {
+  encodeCompareKeys,
+  MAX_COMPARE_ITEMS,
+} from "@/modules/community/benchmark-compare";
+import { modelLabel } from "@/modules/community/benchmark-rows";
+import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified";
+
+export function BenchmarksCompareTray({
+  rowsByKey,
+  locale = DEFAULT_LOCALE,
+}: {
+  rowsByKey: ReadonlyMap<string, UnifiedBenchmarkRow>;
+  locale?: Locale;
+}) {
+  const { keys, remove, clear } = useBenchmarkCompare();
+  const t = getBenchmarksHubMessages(locale).compare;
+
+  if (keys.length === 0) return null;
+
+  const compareHref = `${localizePath("/benchmarks/compare", locale)}?ids=${encodeCompareKeys(keys)}`;
+
+  return (
+    <div
+      data-compare-tray="true"
+      className="sticky bottom-0 z-40 mt-6 border border-ink border-t-2 bg-paper"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-rel-group px-inset-nested py-inset-row-y">
+        <div className="flex min-w-0 flex-wrap items-center gap-rel-tight">
+          <span className="token-label text-ink-3">
+            {t.trayLabel(keys.length, MAX_COMPARE_ITEMS)}
+          </span>
+          {keys.map((key) => {
+            const row = rowsByKey.get(key);
+            const label = row ? `${modelLabel(row)} · ${row.engine}` : key;
+            return (
+              <span
+                key={key}
+                className="inline-flex max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle px-inset-micro-x py-inset-micro-y font-mono text-xs text-ink"
+              >
+                <span className="truncate">{label}</span>
+                <button
+                  type="button"
+                  aria-label={`${t.removeCol}: ${label}`}
+                  onClick={() => remove(key)}
+                  className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink"
+                >
+                  <X size={12} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-rel-tight">
+          <button
+            type="button"
+            onClick={clear}
+            className="h-8 cursor-pointer px-inset-micro-x font-mono text-xs text-ink-2 transition-colors hover:text-ink"
+          >
+            {t.trayClear}
+          </button>
+          <Link
+            href={asRoute(compareHref)}
+            className="inline-flex h-8 items-center gap-rel-atomic bg-ink px-inset-control-compact-x font-mono text-xs text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
+          >
+            <span>{t.trayOpen}</span>
+            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

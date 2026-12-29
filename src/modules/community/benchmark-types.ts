@@ -1,4 +1,6 @@
 import type { AgentMetricsRecord, AgentSortKey } from "@/modules/community/agent-interaction";
+import type { HardwareSpec } from "@/modules/community/benchmark-hardware-taxonomy";
+import type { VisionCategoryKey } from "@/modules/community/benchmark-tracks";
 import type { ModelHostPlatform } from "@/modules/community/catalog-sources";
 import type {
   LaunchConfigRecord,
@@ -14,11 +16,9 @@ export type ReasoningFilter = "all" | "off" | "on";
 export type TuningFilter = "all" | "tuned" | "exact";
 type BenchmarkMetricSortKey = "pass_rate" | "speed" | "tuning_gain" | "memory";
 type BenchmarkRecencySortKey = "latency" | "date";
-export type SortKey =
-  | BenchmarkMetricSortKey
-  | BenchmarkRecencySortKey
-  | OsOpsKey
-  | AgentSortKey;
+type BenchmarkGeneralSortKey = BenchmarkMetricSortKey | BenchmarkRecencySortKey;
+type BenchmarkTrackSortKey = OsOpsKey | VisionCategoryKey | AgentSortKey;
+export type SortKey = BenchmarkGeneralSortKey | BenchmarkTrackSortKey;
 export type SortDir = "desc" | "asc";
 
 export interface BenchmarkFilters {
@@ -99,6 +99,7 @@ export interface BenchmarkRow
   artifactId: string;
   hardwareKey: string;
   hardwareLabel: string;
+  hardwareSpec?: HardwareSpec | null;
   engine: string;
   backend: string;
   suite: string;

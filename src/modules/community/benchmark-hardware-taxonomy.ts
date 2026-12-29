@@ -1,0 +1,287 @@
+import { isUnknownHardware } from "@/modules/community/benchmark-hardware";
+
+export const HARDWARE_VENDORS = ["apple", "nvidia", "amd", "intel", "other"] as const;
+export type HardwareVendor = (typeof HARDWARE_VENDORS)[number];
+
+export const HARDWARE_ACCELERATORS = ["unified", "gpu", "cpu"] as const;
+export type HardwareAccelerator = (typeof HARDWARE_ACCELERATORS)[number];
+
+export const MEMORY_BUCKETS = ["all", "le8", "le16", "le24", "le48", "le64", "gt64"] as const;
+export type HardwareMemoryBucket = (typeof MEMORY_BUCKETS)[number];
+
+export interface HardwareSpec {
+  vendor: HardwareVendor;
+  accelerator: HardwareAccelerator;
+  chip_family?: string | null;
+  ram_gb?: number | null;
+  vram_gb?: number | null;
+}
+
+export interface ClassifiedHardware {
+  key: string;
+  label: string;
+  unknown: boolean;
+  vendor: HardwareVendor;
+  accelerator: HardwareAccelerator;
+  chipFamily: string;
+  ramGb: number | null;
+  vramGb: number | null;
+  budgetGb: number | null;
+}
+
+const BYTES_PER_GIB = 1024 ** 3;
+const MAX_MEM_GB = 65536;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validGb(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_MEM_GB) {
+    return null;
+  }
+  return Math.round(value * 10) / 10;
+}
+
+function matchVendor(value: unknown): HardwareVendor | null {
+  for (const vendor of HARDWARE_VENDORS) {
+    if (vendor === value) return vendor;
+  }
+  return null;
+}
+
+function matchAccelerator(value: unknown): HardwareAccelerator | null {
+  for (const accelerator of HARDWARE_ACCELERATORS) {
+    if (accelerator === value) return accelerator;
+  }
+  return null;
+}
+
+export function parseHardwareSpec(raw: unknown): HardwareSpec | null {
+  if (!isRecord(raw)) return null;
+  const vendor = matchVendor(raw.vendor);
+  const accelerator = matchAccelerator(raw.accelerator);
+  if (!vendor || !accelerator) return null;
+  const chipFamily =
+    typeof raw.chip_family === "string" && raw.chip_family.trim().length > 0
+      ? raw.chip_family.trim().slice(0, 64)
+      : null;
+  const ramGb = validGb(raw.ram_gb);
+  const vramGb = validGb(raw.vram_gb);
+  return {
+    vendor,
+    accelerator,
+    ...(chipFamily ? { chip_family: chipFamily } : {}),
+    ...(ramGb !== null ? { ram_gb: ramGb } : {}),
+    ...(vramGb !== null ? { vram_gb: vramGb } : {}),
+  };
+}
+
+function parseSizeGb(matchNum: string, unit: string): number | null {
+  const num = Number(matchNum);
+  if (!Number.isFinite(num) || num <= 0 || num > MAX_MEM_GB) return null;
+  if (unit.toLowerCase().startsWith("t")) return Math.round(num * 1024);
+  return Math.round(num * 10) / 10;
+}
+
+const NVIDIA_GPU_RE =
+  /\b(?:nvidia|rtx|gtx|geforce|tesla|quadro|a100|a6000|h100|h200|l40s?|b200|dgx|jetson)\b/;
+const AMD_GPU_RE = /\b(?:radeon|rx\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|mi\d{2,4}x?|instinct)\b/;
+const AMD_UNIFIED_RE = /\bryzen\s+ai\s+max\b|\bstrix\s+halo\b/;
+const AMD_VENDOR_RE =
+  /\b(?:amd|radeon|rx\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|instinct|mi\d{2,4}x?|ryzen|epyc|strix)\b/;
+const INTEL_GPU_RE = /\barc\s*[ab]\d{3}m?\b/;
+const INTEL_VENDOR_RE = /\b(?:intel|core\s*i\d|core\s*ultra|xeon|arc\s*[ab]\d{3}m?)\b/;
+const RAM_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*(?:ram|system\s*ram|memory|unified)\b/i;
+const VRAM_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(g|gb|gib|tb|tib)\s*vram\b/i;
+const STANDALONE_MEM_RE = /^\s*(\d+(?:\.\d+)?)\s*(gb|gib|tb|tib)\s*$/i;
+const SIZE_TOKEN_RE = /(\d+(?:\.\d+)?)\s*(gb|gib|tb|tib)\b/i;
+
+function detectVendorAndAccelerator(lower: string): {
+  vendor: HardwareVendor;
+  accelerator: HardwareAccelerator;
+} {
+  if (/\b(?:apple|m[1-9](?:[\s-]*(?:pro|max|ultra))?)\b/.test(lower)) {
+    return { vendor: "apple", accelerator: "unified" };
+  }
+  if (NVIDIA_GPU_RE.test(lower)) return { vendor: "nvidia", accelerator: "gpu" };
+  if (AMD_UNIFIED_RE.test(lower)) return { vendor: "amd", accelerator: "unified" };
+  if (AMD_GPU_RE.test(lower)) return { vendor: "amd", accelerator: "gpu" };
+  if (INTEL_GPU_RE.test(lower)) return { vendor: "intel", accelerator: "gpu" };
+  if (AMD_VENDOR_RE.test(lower)) return { vendor: "amd", accelerator: "cpu" };
+  if (INTEL_VENDOR_RE.test(lower)) return { vendor: "intel", accelerator: "cpu" };
+  return { vendor: "other", accelerator: "cpu" };
+}
+
+function detectChipFamily(lower: string, vendor: HardwareVendor): string {
+  const apple = /\b(m[1-9](?:[\s-]+(?:pro|max|ultra))?)\b/i.exec(lower);
+  if (vendor === "apple" && apple?.[1]) {
+    return `Apple ${apple[1].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
+  }
+  const nvidia = /\b((?:rtx|gtx)\s*\d{3,4}(?:\s*(?:ti|super|laptop|mobile))?|[ahbl]\d{2,3}s?)\b/i.exec(lower);
+  if (vendor === "nvidia" && nvidia?.[1]) {
+    return nvidia[1].toUpperCase().replace(/\s+/g, " ");
+  }
+  const amd = /\b((?:rx|mi)\s*\d{3,4}(?:\s*(?:xtx|xt|x|m))?|ryzen\s+ai\s+max\+?\s*\d{3})\b/i.exec(lower);
+  if (vendor === "amd" && amd?.[1]) {
+    return amd[1].toUpperCase().replace(/\s+/g, " ");
+  }
+  if (vendor === "intel") {
+    const arc = /\b(arc\s*[ab]\d{3}m?)\b/i.exec(lower);
+    if (arc?.[1]) return `Intel ${arc[1].toUpperCase()}`;
+    return "Intel CPU";
+  }
+  return vendor === "other" ? "Other" : vendor.toUpperCase();
+}
+
+function matchToGb(match: RegExpMatchArray | null): number | null {
+  const num = match?.[1];
+  const unit = match?.[2];
+  if (!num || !unit) return null;
+  return parseSizeGb(num, unit);
+}
+
+function isDiscreteGpuSegment(segment: string): boolean {
+  return NVIDIA_GPU_RE.test(segment) || AMD_GPU_RE.test(segment) || INTEL_GPU_RE.test(segment);
+}
+
+function extractMemory(
+  primary: string,
+  accelerator: HardwareAccelerator,
+): {
+  ramGb: number | null;
+  vramGb: number | null;
+} {
+  let ramGb = matchToGb(RAM_TOKEN_RE.exec(primary));
+  let vramGb = matchToGb(VRAM_TOKEN_RE.exec(primary));
+
+  if (accelerator === "gpu") {
+    for (const rawSegment of primary.split(/[·+,]/)) {
+      const seg = rawSegment.trim();
+      if (!seg) continue;
+      const standalone = STANDALONE_MEM_RE.exec(seg);
+      if (standalone) {
+        if (ramGb === null) ramGb = matchToGb(standalone);
+        continue;
+      }
+      if (vramGb === null && isDiscreteGpuSegment(seg)) {
+        const stripped = seg.replace(new RegExp(RAM_TOKEN_RE.source, "gi"), "");
+        const matched = SIZE_TOKEN_RE.exec(stripped);
+        if (matched) vramGb = matchToGb(matched);
+      }
+    }
+    return { ramGb, vramGb };
+  }
+
+  if (ramGb === null) {
+    ramGb = matchToGb(SIZE_TOKEN_RE.exec(primary));
+  }
+  return { ramGb, vramGb: null };
+}
+
+export function classifyHardware(
+  hardwareKey: string,
+  hardwareLabel: string,
+  spec?: HardwareSpec | null,
+): ClassifiedHardware {
+  const unknown = isUnknownHardware(hardwareKey, hardwareLabel);
+  if (unknown) {
+    return {
+      key: "unknown-hardware",
+      label: hardwareLabel || hardwareKey,
+      unknown: true,
+      vendor: "other",
+      accelerator: "cpu",
+      chipFamily: "Unknown",
+      ramGb: null,
+      vramGb: null,
+      budgetGb: null,
+    };
+  }
+  const trimmedLabel = hardwareLabel.trim();
+  const primary = (trimmedLabel ? trimmedLabel : hardwareKey).toLowerCase();
+  const lower = `${hardwareLabel} ${hardwareKey}`.toLowerCase();
+  if (spec) {
+    const ramGb = spec.ram_gb ?? null;
+    const vramGb = spec.vram_gb ?? null;
+    const budgetGb = spec.accelerator === "gpu" ? (vramGb ?? ramGb) : (ramGb ?? vramGb);
+    return {
+      key: hardwareKey,
+      label: hardwareLabel || hardwareKey,
+      unknown: false,
+      vendor: spec.vendor,
+      accelerator: spec.accelerator,
+      chipFamily: spec.chip_family || detectChipFamily(primary, spec.vendor),
+      ramGb,
+      vramGb,
+      budgetGb,
+    };
+  }
+
+  const { vendor, accelerator } = detectVendorAndAccelerator(lower);
+  const chipFamily = detectChipFamily(primary, vendor);
+  const { ramGb, vramGb } = extractMemory(primary, accelerator);
+  const budgetGb = accelerator === "gpu" ? (vramGb ?? ramGb) : (ramGb ?? vramGb);
+
+  return {
+    key: hardwareKey,
+    label: hardwareLabel || hardwareKey,
+    unknown: false,
+    vendor,
+    accelerator,
+    chipFamily,
+    ramGb,
+    vramGb,
+    budgetGb,
+  };
+}
+
+export function rowMeasuredFootprintGb(
+  peakMemBytes: number | null,
+  peakGpuMemBytes: number | null,
+): number | null {
+  const ram = typeof peakMemBytes === "number" && Number.isFinite(peakMemBytes) && peakMemBytes > 0
+    ? peakMemBytes / BYTES_PER_GIB
+    : null;
+  const vram =
+    typeof peakGpuMemBytes === "number" && Number.isFinite(peakGpuMemBytes) && peakGpuMemBytes > 0
+      ? peakGpuMemBytes / BYTES_PER_GIB
+      : null;
+  if (vram !== null) return vram;
+  return ram;
+}
+
+export function matchesMemoryBucket(
+  hw: ClassifiedHardware,
+  peakMemBytes: number | null,
+  peakGpuMemBytes: number | null,
+  bucket: HardwareMemoryBucket,
+): boolean {
+  if (bucket === "all") return true;
+  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes);
+  const ceiling =
+    bucket === "le8"
+      ? 8
+      : bucket === "le16"
+        ? 16
+        : bucket === "le24"
+          ? 24
+          : bucket === "le48"
+            ? 48
+            : bucket === "le64"
+              ? 64
+              : null;
+
+  if (ceiling === null) {
+    if (hw.budgetGb !== null) return hw.budgetGb > 64;
+    return footprintGb !== null && footprintGb > 64;
+  }
+
+  if (footprintGb !== null) {
+    return footprintGb <= ceiling;
+  }
+  if (hw.budgetGb !== null) {
+    return hw.budgetGb <= ceiling;
+  }
+  return false;
+}

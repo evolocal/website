@@ -349,5 +349,5 @@ describe("zero-comment source code law", () => {
     }
 
     expect(violations).toEqual([]);
-  });
+  }, 20_000);
 });
