@@ -320,7 +320,18 @@ describe("WEB-63-03: materialized_community_aggregates_matches_live_query", () =
       .option(
         fc.array(
           fc.tuple(
-            fc.constantFrom("instruction", "math", "os_linux", "os_macos", "ignored_custom"),
+            fc.constantFrom(
+              "instruction",
+              "math",
+              "os_linux",
+              "os_macos",
+              "vision_ocr",
+              "vision_chart",
+              "vision_struct",
+              "vision_spatial",
+              "vision_dev_multi",
+              "ignored_custom",
+            ),
             fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }).map((r) => Number(r.toFixed(3))),
           ),
           { minLength: 1, maxLength: 3 },
@@ -329,12 +340,18 @@ describe("WEB-63-03: materialized_community_aggregates_matches_live_query", () =
       )
       .map((entries) => (entries ? Object.fromEntries(entries.map(([k, rate]) => [k, { passed: Math.round(rate * 10), total: 10, pass_rate: rate }])) : null));
 
+    const arbSuite = fc.constantFrom(
+      { suite: "zh-core", bundleVersion: "3.1.0" },
+      { suite: "zh-vision", bundleVersion: "1.0.0" },
+    );
+
     const arbSpeed = fc.option(fc.double({ min: 5, max: 200, noNaN: true, noDefaultInfinity: true }).map((n) => Number(n.toFixed(2))), { nil: null });
     const arbRate = fc.option(fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }).map((n) => Number(n.toFixed(3))), { nil: null });
 
     const arbOp = fc.oneof(
       fc.record({
         type: fc.constant("insert" as const), user: fc.constantFrom(...USERS), artifact: fc.constantFrom("model-a", "model-b"),
+        suiteInfo: arbSuite,
         hw: arbHw, status: fc.constantFrom("pending", "approved", "rejected", "withdrawn"), binding: fc.constantFrom("catalog_matched", "unmatched_local"),
         speed: arbSpeed, passRate: arbRate, mem: fc.option(fc.integer({ min: 1_000_000, max: 50_000_000 }), { nil: null }),
         gpuMem: fc.option(fc.integer({ min: 1_000_000, max: 50_000_000 }), { nil: null }), lat: fc.option(fc.integer({ min: 50, max: 5000 }), { nil: null }), cats: arbCatScores,
@@ -363,14 +380,14 @@ describe("WEB-63-03: materialized_community_aggregates_matches_live_query", () =
                 peak_gpu_mem_bytes, latency_p50_ms, hardware_label, hardware_class,
                 source_manifest_sha256, payload, status, reviewed_at, category_scores
               ) VALUES (
-                $1, $2, $3, 'llama-cpp', 'metal', 'zh-core', '3.1.0', 'phase2.v3',
+                $1, $2, $3, 'llama-cpp', 'metal', $16, $17, 'phase2.v3',
                 'off', 'decode_tps', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '{}'::jsonb, $14,
                 CASE WHEN $14 = 'approved' THEN now() ELSE NULL END, $15::jsonb
               ) RETURNING id`,
               [
                 op.user, op.artifact, op.binding, op.speed, op.passRate === null ? null : Math.round(op.passRate * 100),
                 op.passRate === null ? null : 100, op.passRate, op.mem, op.gpuMem, op.lat, op.hw.hwLabel, op.hw.hwClass,
-                sha, op.status, op.cats ? JSON.stringify(op.cats) : null,
+                sha, op.status, op.cats ? JSON.stringify(op.cats) : null, op.suiteInfo.suite, op.suiteInfo.bundleVersion,
               ],
             );
             ids.push(Number(ins.rows[0].id));
