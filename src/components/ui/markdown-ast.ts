@@ -58,6 +58,19 @@ export interface Image {
   data?: NodeData;
 }
 
+export interface FootnoteReference {
+  type: "footnoteReference";
+  identifier: string;
+  label: string;
+  data?: NodeData;
+}
+
+export interface FootnoteDefinition {
+  identifier: string;
+  label: string;
+  children: BlockContent[];
+}
+
 export interface Html {
   type: "html";
   value: string;
@@ -66,7 +79,7 @@ export interface Html {
 
 export type PhrasingLeaf = Text | InlineCode | Break | Html;
 export type PhrasingFormat = Emphasis | Strong | Delete;
-export type PhrasingMedia = Link | Image;
+export type PhrasingMedia = Link | Image | FootnoteReference;
 export type PhrasingContent = PhrasingLeaf | PhrasingFormat | PhrasingMedia;
 
 export interface Heading {
@@ -145,6 +158,7 @@ export type RootContent = BlockContent;
 export interface Root {
   type: "root";
   children: RootContent[];
+  footnotes?: FootnoteDefinition[];
   data?: NodeData;
 }
 

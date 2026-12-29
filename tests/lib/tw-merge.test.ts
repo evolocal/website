@@ -102,6 +102,13 @@ describe("lib/tw-merge zero-dependency Tailwind v4 class conflict resolution", (
     expect(cn("sb-root tool-logo dot-matrix group @container relative")).toBe(
       "sb-root tool-logo dot-matrix group @container relative",
     );
+    expect(cn("font-mono font-[600]")).toBe("font-mono font-[600]");
+    expect(cn("font-semibold font-[600]")).toBe("font-[600]");
+    expect(cn("bg-ink bg-[linear-gradient(90deg,red,blue)]")).toBe("bg-ink bg-[linear-gradient(90deg,red,blue)]");
+    expect(cn("bg-ink bg-linear-to-r bg-radial")).toBe("bg-ink bg-radial");
+    expect(cn("shrink-0 flex-1")).toBe("flex-1");
+    expect(cn("grow basis-1/2 flex-auto")).toBe("flex-auto");
+    expect(cn("flex-1 shrink-0")).toBe("flex-1 shrink-0");
     expect(mergeTailwindClasses("")).toBe("");
     expect(mergeTailwindClasses("   foo   bar   foo  ")).toBe("foo bar foo");
   });

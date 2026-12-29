@@ -1,4 +1,10 @@
-import type { BlockContent, LinkDefinition, ListItem, Root } from "@/components/ui/markdown-ast";
+import type {
+  BlockContent,
+  FootnoteDefinition,
+  LinkDefinition,
+  ListItem,
+  Root,
+} from "@/components/ui/markdown-ast";
 import {
   ATX_HEADING_RE,
   BLOCKQUOTE_RE,
@@ -23,6 +29,8 @@ import {
 import { parseInline } from "@/components/ui/markdown-inline";
 import { decodeEntitiesAndEscapes, normalizeRefLabel } from "@/components/ui/markdown-inline-helpers";
 
+const FOOTNOTE_DEF_RE = /^[ ]{0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$/;
+
 function interruptsParagraph(lines: readonly string[], index: number): boolean {
   const line = lines[index];
   if (line === undefined || isBlank(line)) return true;
@@ -32,6 +40,7 @@ function interruptsParagraph(lines: readonly string[], index: number): boolean {
   if (BLOCKQUOTE_RE.test(line)) return true;
   if (isTableStart(lines, index)) return true;
   if (HTML_BLOCK_START_RE.test(line)) return true;
+  if (FOOTNOTE_DEF_RE.test(line)) return true;
   const list = matchListMarker(line);
   if (list && !list.isEmpty && (!list.ordered || list.start === 1)) return true;
   return false;
@@ -42,6 +51,7 @@ function parseListBlock(
   startIndex: number,
   firstMarker: ListMarkerInfo,
   definitions: Map<string, LinkDefinition>,
+  footnotes: Map<string, FootnoteDefinition>,
 ): { block: BlockContent; nextIndex: number } {
   const items: ListItem[] = [];
   let listSpread = false;
@@ -86,7 +96,7 @@ function parseListBlock(
       i += 1;
     }
 
-    const itemChildren = parseBlocks(itemLines, definitions);
+    const itemChildren = parseBlocks(itemLines, definitions, footnotes);
     let checked: boolean | null = null;
     const firstChild = itemChildren[0];
     if (firstChild && firstChild.type === "paragraph") {
@@ -134,7 +144,11 @@ function parseListBlock(
   };
 }
 
-function parseBlocks(lines: readonly string[], definitions: Map<string, LinkDefinition>): BlockContent[] {
+function parseBlocks(
+  lines: readonly string[],
+  definitions: Map<string, LinkDefinition>,
+  footnotes: Map<string, FootnoteDefinition>,
+): BlockContent[] {
   const blocks: BlockContent[] = [];
   let i = 0;
 
@@ -228,7 +242,7 @@ function parseBlocks(lines: readonly string[], definitions: Map<string, LinkDefi
         quoteLines.push(cur);
         i += 1;
       }
-      blocks.push({ type: "blockquote", children: parseBlocks(quoteLines, definitions) });
+      blocks.push({ type: "blockquote", children: parseBlocks(quoteLines, definitions, footnotes) });
       continue;
     }
 
@@ -242,9 +256,48 @@ function parseBlocks(lines: readonly string[], definitions: Map<string, LinkDefi
 
     const listMarker = matchListMarker(line);
     if (listMarker) {
-      const { block, nextIndex } = parseListBlock(lines, i, listMarker, definitions);
+      const { block, nextIndex } = parseListBlock(lines, i, listMarker, definitions, footnotes);
       blocks.push(block);
       i = nextIndex;
+      continue;
+    }
+
+    const fnMatch = FOOTNOTE_DEF_RE.exec(line);
+    if (fnMatch && fnMatch[1]) {
+      const label = fnMatch[1];
+      const key = normalizeRefLabel(label);
+      const fnLines: string[] = [];
+      const firstBody = fnMatch[2] ?? "";
+      if (firstBody.length > 0) fnLines.push(firstBody);
+      i += 1;
+      let pendingBlanks = 0;
+      while (i < lines.length) {
+        const cur = lines[i] ?? "";
+        if (isBlank(cur)) {
+          pendingBlanks += 1;
+          i += 1;
+          continue;
+        }
+        if (leadingColumns(cur) >= 4) {
+          if (pendingBlanks > 0 && fnLines.length > 0) {
+            for (let b = 0; b < pendingBlanks; b += 1) fnLines.push("");
+          }
+          pendingBlanks = 0;
+          fnLines.push(stripColumns(cur, 4));
+          i += 1;
+          continue;
+        }
+        if (pendingBlanks > 0 || interruptsParagraph(lines, i) || REF_DEF_RE.test(cur)) break;
+        fnLines.push(cur.trimStart());
+        i += 1;
+      }
+      if (key && !footnotes.has(key)) {
+        footnotes.set(key, {
+          identifier: key,
+          label,
+          children: parseBlocks(fnLines, definitions, footnotes),
+        });
+      }
       continue;
     }
 
@@ -299,25 +352,29 @@ function parseBlocks(lines: readonly string[], definitions: Map<string, LinkDefi
   return blocks;
 }
 
-function resolveBlockInlines(blocks: BlockContent[], definitions: ReadonlyMap<string, LinkDefinition>): void {
+function resolveBlockInlines(
+  blocks: BlockContent[],
+  definitions: ReadonlyMap<string, LinkDefinition>,
+  footnoteIds: ReadonlySet<string>,
+): void {
   for (const block of blocks) {
     if (block.type === "paragraph" || block.type === "heading") {
       const first = block.children[0];
       if (block.children.length === 1 && first && first.type === "text") {
-        block.children = parseInline(first.value, definitions);
+        block.children = parseInline(first.value, definitions, false, footnoteIds);
       }
     } else if (block.type === "blockquote") {
-      resolveBlockInlines(block.children, definitions);
+      resolveBlockInlines(block.children, definitions, footnoteIds);
     } else if (block.type === "list") {
       for (const item of block.children) {
-        resolveBlockInlines(item.children, definitions);
+        resolveBlockInlines(item.children, definitions, footnoteIds);
       }
     } else if (block.type === "table") {
       for (const row of block.children) {
         for (const cell of row.children) {
           const first = cell.children[0];
           if (cell.children.length === 1 && first && first.type === "text") {
-            cell.children = parseInline(first.value, definitions);
+            cell.children = parseInline(first.value, definitions, false, footnoteIds);
           }
         }
       }
@@ -329,7 +386,18 @@ export function parseMarkdown(markdown: string): Root {
   const normalized = markdown.replace(/\r\n?/g, "\n");
   const lines = normalized.split("\n");
   const definitions = new Map<string, LinkDefinition>();
-  const children = parseBlocks(lines, definitions);
-  resolveBlockInlines(children, definitions);
-  return { type: "root", children };
+  const footnotes = new Map<string, FootnoteDefinition>();
+  const children = parseBlocks(lines, definitions, footnotes);
+  const footnoteIds = new Set(footnotes.keys());
+  resolveBlockInlines(children, definitions, footnoteIds);
+  const footnoteList: FootnoteDefinition[] = [];
+  for (const def of footnotes.values()) {
+    resolveBlockInlines(def.children, definitions, footnoteIds);
+    footnoteList.push(def);
+  }
+  return {
+    type: "root",
+    children,
+    ...(footnoteList.length > 0 ? { footnotes: footnoteList } : {}),
+  };
 }

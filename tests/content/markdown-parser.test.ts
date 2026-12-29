@@ -159,6 +159,34 @@ describe("zero-dependency Markdown parser and ArticleMarkdown renderer", () => {
     expect(tree.type).toBe("root");
   });
 
+  it("supports GFM footnotes, single-tilde strikethrough, bare email autolinks, and zero-indexed ordered lists", () => {
+    const markdown = [
+      "Offline mode[^1] uses ~old~ and ~~legacy~~ syntax, reach docs@example.org.",
+      "",
+      "Approx ~40.5 GiB or 5 ~ 8 bit stays literal.",
+      "",
+      "0. Zero",
+      "1. One",
+      "",
+      "[^1]: Offline footnote body",
+    ].join("\n");
+
+    const html = renderToStaticMarkup(createElement(ArticleMarkdown, { markdown, locale: "en" }));
+
+    expect(html).toContain('href="#user-content-fn-1"');
+    expect(html).toContain('id="user-content-fnref-1"');
+    expect(html).toContain('data-footnotes=""');
+    expect(html).toContain('id="user-content-fn-1"');
+    expect(html).toContain("Offline footnote body");
+    expect(html).toContain('href="#user-content-fnref-1"');
+    expect(html).not.toContain('href="Offline"');
+    expect(html).toContain("<del>old</del>");
+    expect(html).toContain("<del>legacy</del>");
+    expect(html).toContain("Approx ~40.5 GiB or 5 ~ 8 bit stays literal.");
+    expect(html).toContain('href="mailto:docs@example.org"');
+    expect(html).toContain('<ol start="0">');
+  });
+
   it("renders all real bilingual blog articles cleanly with expected structural elements", async () => {
     for (const locale of ["en", "zh"] as const) {
       const posts = await readAllBlogPosts(locale);

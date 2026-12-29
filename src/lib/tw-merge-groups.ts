@@ -173,11 +173,14 @@ function classifyBg(rest: string): UtilityClassification {
   }
   if (
     rest === "none" ||
+    rest === "linear" ||
+    rest === "radial" ||
+    rest === "conic" ||
     rest.startsWith("gradient-") ||
     rest.startsWith("linear-") ||
     rest.startsWith("radial-") ||
     rest.startsWith("conic-") ||
-    (isArbitrary(rest) && /^\[(?:url\(|image:)/.test(rest))
+    (isArbitrary(rest) && /^\[(?:url\(|image:|(?:repeating-)?(?:linear|radial|conic)-gradient\()/.test(rest))
   ) {
     return { group: "bg-image" };
   }
@@ -193,7 +196,7 @@ function classifySpecialPrefix(utility: string): UtilityClassification | null {
   if (utility.startsWith("font-")) {
     const rest = utility.slice(5);
     if (rest.startsWith("stretch-")) return { group: "font-stretch" };
-    if (FONT_WEIGHTS.has(rest) || NUMBER_RE.test(rest) || /^\[number:/.test(rest)) {
+    if (FONT_WEIGHTS.has(rest) || NUMBER_RE.test(rest) || /^\[(?:\d+(?:\.\d+)?|number:)/.test(rest)) {
       return { group: "font-weight" };
     }
     return { group: "font-family" };

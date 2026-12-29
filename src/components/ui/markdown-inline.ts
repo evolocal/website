@@ -20,6 +20,10 @@ const ANGLE_EMAIL_RE =
 const INLINE_HTML_RE =
   /^(?:<!--[\s\S]*?-->|<\/[A-Za-z][A-Za-z0-9-]*\s*>|<[A-Za-z][A-Za-z0-9-]*(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>)/;
 const BARE_URL_RE = /^(?:https?:\/\/[^\s<]+|www\.[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+[^\s<]*)/;
+const BARE_EMAIL_RE = /^[a-zA-Z0-9._+-]+@[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+/;
+const EMAIL_LOCAL_CHAR_RE = /^[a-zA-Z0-9._+-]$/;
+const FOOTNOTE_REF_RE = /^\[\^([^\]\s[\]]+)\]/;
+const EMPTY_FOOTNOTE_IDS: ReadonlySet<string> = new Set();
 
 interface DelimiterState {
   char: "*" | "_" | "~";
@@ -91,7 +95,7 @@ function resolveDelimiters(list: TokenList): PhrasingContent[] {
     }
 
     const ch = closer.delim.char;
-    const use = ch === "~" ? 2 : opener.delim.count >= 2 && closer.delim.count >= 2 ? 2 : 1;
+    const use = ch === "~" ? closer.delim.origCount : opener.delim.count >= 2 && closer.delim.count >= 2 ? 2 : 1;
 
     const inner: PhrasingContent[] = [];
     let cur = opener.next;
@@ -211,8 +215,10 @@ export function parseInline(
   source: string,
   definitions: ReadonlyMap<string, LinkDefinition>,
   inLink = false,
+  footnoteIds: ReadonlySet<string> = EMPTY_FOOTNOTE_IDS,
 ): PhrasingContent[] {
   const list: TokenList = { head: null, tail: null };
+  const hasAt = !inLink && source.includes("@");
 
   const push = (node: PhrasingContent, delim?: DelimiterState) => {
     const token: InlineToken = { node, prev: list.tail, next: null, delim };
@@ -293,6 +299,18 @@ export function parseInline(
     }
 
     if (ch === "[" && !inLink) {
+      if (footnoteIds.size > 0 && source.charAt(i + 1) === "^") {
+        const fnRefMatch = FOOTNOTE_REF_RE.exec(source.slice(i));
+        if (fnRefMatch && fnRefMatch[1]) {
+          const label = fnRefMatch[1];
+          const identifier = normalizeRefLabel(label);
+          if (footnoteIds.has(identifier)) {
+            push({ type: "footnoteReference", identifier, label });
+            i += fnRefMatch[0].length;
+            continue;
+          }
+        }
+      }
       const parsed = tryParseLinkOrImage(source, i, false, definitions, inLink);
       if (parsed) {
         push(parsed.node);
@@ -333,7 +351,7 @@ export function parseInline(
       continue;
     }
 
-    if ((ch === "*" || ch === "_" || ch === "~") && (ch !== "~" || source.charAt(i + 1) === "~")) {
+    if (ch === "*" || ch === "_" || ch === "~") {
       const run = countRun(source, i, ch);
       const before = i > 0 ? source.charAt(i - 1) : "";
       const after = i + run < source.length ? source.charAt(i + run) : "";
@@ -345,10 +363,10 @@ export function parseInline(
       const rightFlanking = !beforeWs && (!beforePunct || afterWs || afterPunct);
 
       if (ch === "~") {
-        if (run === 2 && (leftFlanking || rightFlanking)) {
+        if ((run === 1 || run === 2) && (leftFlanking || rightFlanking)) {
           push(
-            { type: "text", value: "~~" },
-            { char: "~", count: 2, origCount: 2, canOpen: leftFlanking, canClose: rightFlanking },
+            { type: "text", value: "~".repeat(run) },
+            { char: "~", count: run, origCount: run, canOpen: leftFlanking, canClose: rightFlanking },
           );
         } else {
           push({ type: "text", value: "~".repeat(run) });
@@ -392,6 +410,20 @@ export function parseInline(
       }
     }
 
+    if (hasAt && EMAIL_LOCAL_CHAR_RE.test(ch) && canStartBareAutolink(source, i)) {
+      const emailMatch = BARE_EMAIL_RE.exec(source.slice(i));
+      if (emailMatch) {
+        let email = emailMatch[0];
+        while (email.endsWith(".")) email = email.slice(0, -1);
+        const domain = email.slice(email.indexOf("@") + 1);
+        if (domain.includes(".") && !email.endsWith("-") && !email.endsWith("_")) {
+          push({ type: "link", url: `mailto:${email}`, children: [{ type: "text", value: email }] });
+          i += email.length;
+          continue;
+        }
+      }
+    }
+
     let next = i + 1;
     while (next < source.length) {
       const c = source.charAt(next);
@@ -406,7 +438,8 @@ export function parseInline(
         c === "_" ||
         c === "~" ||
         c === "&" ||
-        (!inLink && (c === "h" || c === "w") && canStartBareAutolink(source, next))
+        (!inLink && (c === "h" || c === "w") && canStartBareAutolink(source, next)) ||
+        (hasAt && EMAIL_LOCAL_CHAR_RE.test(c) && canStartBareAutolink(source, next))
       ) {
         break;
       }

@@ -42,6 +42,7 @@ export const CONFLICTING_GROUPS: Readonly<Record<string, readonly string[]>> = {
   inset: ["inset-x", "inset-y", "start", "end", "top", "right", "bottom", "left"],
   "inset-x": ["start", "end", "right", "left"],
   "inset-y": ["top", "bottom"],
+  flex: ["grow", "shrink", "basis"],
   size: ["w", "h"],
   gap: ["gap-x", "gap-y"],
   overflow: ["overflow-x", "overflow-y"],

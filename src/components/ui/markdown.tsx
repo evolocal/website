@@ -13,6 +13,12 @@ import type {
   Root,
   Table,
 } from "@/components/ui/markdown-ast";
+import {
+  createFootnoteRegistry,
+  registerFootnoteRef,
+  renderFootnotesSection,
+  type FootnoteRegistry,
+} from "@/components/ui/markdown-footnotes";
 import { parseMarkdown } from "@/components/ui/markdown-parse";
 import { MarkdownCell, MarkdownTable } from "@/components/ui/markdown-table";
 import { visitMdast } from "@/components/ui/mdast-visit";
@@ -86,6 +92,7 @@ interface RenderContext {
   locale: Locale;
   assetBasePath?: string;
   opensInNewTab: string;
+  footnotes: FootnoteRegistry;
 }
 
 function renderHeadingElement(
@@ -182,6 +189,22 @@ function renderInlineNode(node: PhrasingContent, ctx: RenderContext, key: string
           title={node.title ?? undefined}
           locale={ctx.locale}
         />
+      );
+    }
+    case "footnoteReference": {
+      const ref = registerFootnoteRef(ctx.footnotes, node.identifier);
+      if (!ref) return <Fragment key={key}>{`[^${node.label}]`}</Fragment>;
+      return (
+        <sup key={key}>
+          <a
+            href={`#user-content-fn-${ref.slug}`}
+            id={ref.refId}
+            data-footnote-ref=""
+            aria-describedby="footnote-label"
+          >
+            {ref.index}
+          </a>
+        </sup>
       );
     }
     case "link": {
@@ -338,7 +361,7 @@ function renderBlockNode(node: BlockContent, ctx: RenderContext, key: string): R
       const spread = Boolean(node.spread);
       const items = node.children.map((item, idx) => renderListItem(item, spread, ctx, `${key}-${idx}`));
       if (node.ordered) {
-        const start = node.start && node.start !== 1 ? node.start : undefined;
+        const start = node.start !== undefined && node.start !== 1 ? node.start : undefined;
         return (
           <ol key={key} start={start} className={className}>
             {items}
@@ -388,11 +411,20 @@ export function ArticleMarkdown({
     locale,
     assetBasePath,
     opensInNewTab: getCommonMessages(locale).markdown.opensInNewTab,
+    footnotes: createFootnoteRegistry(tree.footnotes),
   };
+
+  const body = tree.children.map((node, index) => renderBlockNode(node, ctx, `b-${index}`));
+  const footnoteSection = renderFootnotesSection(
+    ctx.footnotes,
+    (nodes, prefix) => renderInlineList(nodes, ctx, prefix),
+    (node, key) => renderBlockNode(node, ctx, key),
+  );
 
   return (
     <div className="article-body">
-      {tree.children.map((node, index) => renderBlockNode(node, ctx, `b-${index}`))}
+      {body}
+      {footnoteSection}
     </div>
   );
 }
