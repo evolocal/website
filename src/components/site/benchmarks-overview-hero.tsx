@@ -32,7 +32,7 @@ import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified"
 import { formatBytes } from "@/modules/community/metric-format";
 import { resolveModelPublishingIdentity } from "@/modules/community/model-org-logos";
 
-const HERO_BUCKETS: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le64"];
+const HERO_BUCKETS: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le48", "le64"];
 
 type HeroLens =
   | { kind: "all" }
@@ -304,7 +304,10 @@ export function BenchmarksOverviewHero({
                     sources: row.meta?.sources ?? [],
                   });
                   const scorePct = Math.max(0, Math.min(100, Math.round(score.composite)));
-                  const mem = row.peakGpuMemBytes ?? row.peakMemBytes;
+                  const mem =
+                    score.footprintGb !== null
+                      ? Math.round(score.footprintGb * 1024 ** 3)
+                      : (row.peakGpuMemBytes ?? row.peakMemBytes);
                   const isLinkedHover = hoveredRunKey === row.key;
                   return (
                     <li key={row.key}>

@@ -82,18 +82,18 @@ function scoreTargetMemoryUtilization(
   }
   const u = footprintGb / targetMemoryGb;
   if (u > 1.0) {
-    return clamp01(Math.max(0.15, 0.75 - (u - 1.0) * 0.9));
+    return clamp01(Math.max(0.15, 0.72 - (u - 1.0) * 0.9));
   }
-  if (u > 0.9) {
-    return clamp01(0.92 - ((u - 0.9) / 0.1) * 0.12);
+  if (u > 0.96) {
+    return clamp01(0.92 - ((u - 0.96) / 0.04) * 0.14);
   }
-  if (u >= 0.4) {
-    return clamp01(1.0 - Math.abs(u - 0.65) * 0.32);
+  if (u >= 0.55) {
+    return clamp01(1.0 - Math.abs(u - 0.78) * 0.35);
   }
-  return clamp01(0.25 + 0.67 * (u / 0.4));
+  return clamp01(0.15 + 0.77 * Math.pow(u / 0.55, 1.35));
 }
 
-function normalizeFamilyKey(row: UnifiedBenchmarkRow): string {
+export function normalizeTopPickFamilyKey(row: UnifiedBenchmarkRow): string {
   const raw = (row.meta?.base_model || row.meta?.title || row.artifactId).trim().toLowerCase();
   const slug = raw.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return slug || row.artifactId;
@@ -206,7 +206,7 @@ export function rankTopPicks(
   const out: RankedTopPick[] = [];
   for (const item of scored) {
     if (dedupeByArtifact && seenArtifacts.has(item.row.artifactId)) continue;
-    const famKey = normalizeFamilyKey(item.row);
+    const famKey = normalizeTopPickFamilyKey(item.row);
     if (dedupeByFamily && seenFamilies.has(famKey)) continue;
     seenArtifacts.add(item.row.artifactId);
     seenFamilies.add(famKey);

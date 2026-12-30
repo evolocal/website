@@ -3,6 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildBenchmarkOverview,
+  buildHardwareProfiles,
+} from "@/modules/community/benchmark-entities";
+import {
   classifyHardware,
   effectiveModelFootprintGb,
   matchesMemoryBucket,
@@ -10,7 +14,7 @@ import {
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
-import { rankTopPicks } from "@/modules/community/benchmark-top-picks";
+import { normalizeTopPickFamilyKey, rankTopPicks } from "@/modules/community/benchmark-top-picks";
 import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
 import {
   parseOfficialCatalogData,
@@ -214,8 +218,9 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
       });
       const core = filterQualityFloorRows(ds.unifiedByTrack.core).rows;
 
-      const buckets: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le64"];
+      const buckets: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le48", "le64"];
       const topByBucket = new Map<HardwareMemoryBucket, string>();
+      const setsByBucket = new Map<HardwareMemoryBucket, string>();
 
       for (const bucket of buckets) {
         const ceiling = memoryBucketCeilingGb(bucket)!;
@@ -235,18 +240,35 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
           targetMemoryGb: ceiling,
         });
         expect(picks.length).toBeGreaterThan(0);
+        for (let i = 1; i < picks.length; i += 1) {
+          expect(picks[i - 1]!.score.composite).toBeGreaterThanOrEqual(picks[i]!.score.composite - 1e-9);
+        }
         topByBucket.set(bucket, picks[0]!.row.artifactId);
-        if (bucket === "le64" && picks.length === 3) {
-          const fams = new Set(
-            picks.map((p) =>
-              (p.row.meta?.base_model || p.row.meta?.title || p.row.artifactId).toLowerCase(),
-            ),
-          );
+        setsByBucket.set(bucket, picks.map((p) => p.row.artifactId).join(","));
+        if ((bucket === "le48" || bucket === "le64") && picks.length === 3) {
+          const fams = new Set(picks.map((p) => normalizeTopPickFamilyKey(p.row)));
           expect(fams.size).toBe(3);
         }
       }
 
       expect(new Set(topByBucket.values()).size).toBeGreaterThanOrEqual(3);
+      expect(new Set(setsByBucket.values()).size).toBeGreaterThanOrEqual(4);
+
+      const overview = buildBenchmarkOverview(ds);
+      const corePodium = overview.podiums.find((p) => p.track === "core");
+      expect(corePodium?.topRows).toHaveLength(3);
+      const podiumFamilies = new Set(
+        (corePodium?.topRows ?? []).map((row) => normalizeTopPickFamilyKey(row)),
+      );
+      expect(podiumFamilies.size).toBe(3);
+
+      const hwProfiles = buildHardwareProfiles(ds);
+      const hwLeads = new Set(
+        hwProfiles
+          .filter((p) => p.topPicks.length > 0)
+          .map((p) => p.topPicks[0]!.row.artifactId),
+      );
+      expect(hwLeads.size).toBeGreaterThanOrEqual(3);
     },
   );
 });

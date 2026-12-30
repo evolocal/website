@@ -2,6 +2,11 @@ import type { ClassifiedHardware } from "@/modules/community/benchmark-hardware-
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
 import { modelLabel, sortRows, type BenchmarkRow } from "@/modules/community/benchmark-rows";
 import {
+  normalizeTopPickFamilyKey,
+  rankTopPicks,
+  type RankedTopPick,
+} from "@/modules/community/benchmark-top-picks";
+import {
   SCORED_TRACK_SLUGS,
   type ProvenanceScope,
   type ScoredTrackSlug,
@@ -41,6 +46,7 @@ export interface HardwareProfileSummary extends HardwareProfileLeaders, Hardware
   modelCount: number;
   tracks: ScoredTrackSlug[];
   rows: UnifiedBenchmarkRow[];
+  topPicks: RankedTopPick[];
 }
 
 export interface ModelCrossTrackProfile {
@@ -195,6 +201,14 @@ export function buildHardwareProfiles(
           }))
         : [];
 
+    const coreQualified = qualifiedHwRows.filter((r) => r.track === "core");
+    const topPicks = rankTopPicks(coreQualified.length > 0 ? coreQualified : qualifiedHwRows, {
+      limit: 3,
+      dedupeByArtifact: true,
+      dedupeByFamily: true,
+      targetMemoryGb: sample.hardwareProfile.budgetGb,
+    });
+
     profiles.push({
       key,
       label: sample.hardwareLabel,
@@ -206,6 +220,7 @@ export function buildHardwareProfiles(
       bestSpeed,
       bestTuning,
       rows: sortedQuality,
+      topPicks,
       engineShowdownModel: engineShowdown.length >= 2 ? showdownModel : null,
       engineShowdown,
     });
@@ -253,12 +268,23 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
     const unified = dataset.unifiedByTrack[track];
     const sorted = sortRows(unified, { key: "pass_rate", dir: "desc" });
     const seenModels = new Set<string>();
+    const seenFamilies = new Set<string>();
     const topRows: UnifiedBenchmarkRow[] = [];
     for (const row of sorted) {
-      if (seenModels.has(row.artifactId)) continue;
+      const famKey = normalizeTopPickFamilyKey(row);
+      if (seenModels.has(row.artifactId) || seenFamilies.has(famKey)) continue;
       seenModels.add(row.artifactId);
+      seenFamilies.add(famKey);
       topRows.push(row);
       if (topRows.length >= 3) break;
+    }
+    if (topRows.length < 3) {
+      for (const row of sorted) {
+        if (seenModels.has(row.artifactId)) continue;
+        seenModels.add(row.artifactId);
+        topRows.push(row);
+        if (topRows.length >= 3) break;
+      }
     }
     const allModels = new Set(unified.map((r) => r.artifactId));
     return {
