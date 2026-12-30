@@ -48,6 +48,29 @@ function quoteFilter(v: string): string {
   return `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+const SEED_MANAGED_TOOL_MESSAGE =
+  "Seeded tools are managed via content/seed/tools/*.json in Git.";
+
+function seedManagedToolFail(withSlugError = false): HandlerResponse {
+  return fail("seed_managed_tool", 409, {
+    message: SEED_MANAGED_TOOL_MESSAGE,
+    ...(withSlugError
+      ? { fieldErrors: { slug: ["该 slug 为 Git 种子工具，请修改 content/seed/tools/*.json"] } }
+      : {}),
+  });
+}
+
+async function fetchToolSeedState(
+  db: SupabaseClient,
+  id: number,
+): Promise<{ found: false; error?: string } | { found: true; seedManaged: boolean }> {
+  const { data, error } = await db.from("tools").select("id, seed_managed").eq("id", id).limit(1);
+  if (error) return { found: false, error: error.message };
+  const row = data?.[0];
+  if (!row) return { found: false };
+  return { found: true, seedManaged: row.seed_managed === true };
+}
+
 export async function handleCatalogAction(
   db: SupabaseClient,
   action: string,
@@ -63,7 +86,7 @@ export async function handleCatalogAction(
       const buildQuery = () => {
         let query = db
           .from("tools")
-          .select("id, slug, name, tagline, category, published, featured, stars, verified_at, updated_at", {
+          .select("id, slug, name, tagline, category, published, featured, seed_managed, stars, verified_at, updated_at", {
             count: "exact",
           });
         if (category && Object.prototype.hasOwnProperty.call(TOOL_CATEGORY_META, category)) {
@@ -133,9 +156,14 @@ export async function handleCatalogAction(
       if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
       const input = parsed.data;
 
-      const { data: taken, error: takenErr } = await db.from("tools").select("id").eq("slug", input.slug).limit(1);
+      const { data: taken, error: takenErr } = await db
+        .from("tools")
+        .select("id, seed_managed")
+        .eq("slug", input.slug)
+        .limit(1);
       if (takenErr) return fail(takenErr.message, 500);
       if (taken && taken.length > 0) {
+        if (taken[0]?.seed_managed === true) return seedManagedToolFail(true);
         return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一个条目占用了"] } });
       }
 
@@ -195,9 +223,19 @@ export async function handleCatalogAction(
       if (!parsed.ok) return fail(parsed.error, 400, { fieldErrors: parsed.fieldErrors });
       const input = parsed.data;
 
-      const { data: clash, error: clashErr } = await db.from("tools").select("id").eq("slug", input.slug).limit(2);
+      const target = await fetchToolSeedState(db, id);
+      if (!target.found) return target.error ? fail(target.error, 500) : fail("工具不存在", 404);
+      if (target.seedManaged) return seedManagedToolFail();
+
+      const { data: clash, error: clashErr } = await db
+        .from("tools")
+        .select("id, seed_managed")
+        .eq("slug", input.slug)
+        .limit(2);
       if (clashErr) return fail(clashErr.message, 500);
-      if (clash?.some((row) => row.id !== id)) {
+      const conflicting = clash?.find((row) => row.id !== id);
+      if (conflicting) {
+        if (conflicting.seed_managed === true) return seedManagedToolFail(true);
         return fail("保存失败", 409, { fieldErrors: { slug: ["这个 slug 已经被另一个条目占用了"] } });
       }
 
@@ -257,6 +295,9 @@ export async function handleCatalogAction(
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的工具 ID", 400);
       if (typeof payload.published !== "boolean") return fail("published 必须为布尔值。", 400);
+      const target = await fetchToolSeedState(db, id);
+      if (!target.found) return target.error ? fail(target.error, 500) : fail("工具不存在", 404);
+      if (target.seedManaged) return seedManagedToolFail();
       const published = payload.published;
       const { count, error } = await executeMutationReturningCount(
         db
@@ -273,6 +314,9 @@ export async function handleCatalogAction(
     case "tools.delete": {
       const id = parsePosInt(payload.id);
       if (!id) return fail("无效的工具 ID", 400);
+      const target = await fetchToolSeedState(db, id);
+      if (!target.found) return target.error ? fail(target.error, 500) : fail("工具不存在", 404);
+      if (target.seedManaged) return seedManagedToolFail();
       const { count, error } = await executeMutationReturningCount(
         db.from("tools").delete().eq("id", id),
         "id",

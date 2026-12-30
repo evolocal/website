@@ -135,12 +135,13 @@ export function loadSeedBundle(seedDir: string): LoadedSeedBundle {
       }
       seenSlugs.set(tool.slug, file);
 
-      toolRows.push(
-        toolContentValues({
+      toolRows.push({
+        ...toolContentValues({
           ...tool,
           verifiedAt: new Date(`${tool.verifiedAt}T00:00:00Z`),
         }),
-      );
+        seedManaged: true,
+      });
     }
   }
 
@@ -239,6 +240,7 @@ async function applyInTransaction(
             docsUrl: sql`excluded.docs_url`,
             featured: sql`excluded.featured`,
             published: sql`excluded.published`,
+            seedManaged: sql`excluded.seed_managed`,
             verifiedAt: sql`excluded.verified_at`,
             searchTitle: sql`excluded.search_title`,
             searchBody: sql`excluded.search_body`,

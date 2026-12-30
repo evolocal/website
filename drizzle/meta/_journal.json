@@ -155,6 +155,13 @@
       "when": 1798650000000,
       "tag": "0021_fix_agent_median_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0022_harden_rules_and_invariants",
+      "breakpoints": true
     }
   ]
 }
