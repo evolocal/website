@@ -117,37 +117,65 @@ export function buildHardwareProfiles(
     const bestSpeed = bestBy(qualifiedHwRows, (r) => r.speed);
     const bestTuning = bestBy(qualifiedHwRows, (r) => r.launchConfig?.tuning?.gain_pct ?? null);
 
-    const byModelEngines = new Map<string, Map<string, UnifiedBenchmarkRow>>();
-    for (const row of hwRows) {
-      if (row.speed === null || row.speed <= 0) continue;
-      let engMap = byModelEngines.get(row.artifactId);
+    const byShowdownCohort = new Map<string, Map<string, UnifiedBenchmarkRow>>();
+    for (const row of qualifiedHwRows) {
+      if (row.speed === null || !Number.isFinite(row.speed) || row.speed <= 0) continue;
+      const engKey = row.engine.trim().toLowerCase();
+      if (!engKey) continue;
+      const effectiveContext = row.agentMetrics?.context_tier ?? row.contextSize;
+      const cohortKey = [
+        row.artifactId,
+        row.suite.trim().toLowerCase(),
+        effectiveContext !== null ? String(effectiveContext) : "",
+        row.reasoningMode,
+        row.speedMetric.trim().toLowerCase(),
+        (row.agentId ?? "").trim().toLowerCase(),
+      ].join("|");
+      let engMap = byShowdownCohort.get(cohortKey);
       if (!engMap) {
         engMap = new Map();
-        byModelEngines.set(row.artifactId, engMap);
+        byShowdownCohort.set(cohortKey, engMap);
       }
-      const engKey = row.engine.toLowerCase();
       const prev = engMap.get(engKey);
-      if (!prev || (row.speed ?? 0) > (prev.speed ?? 0)) {
+      const isBetterEngineRow =
+        !prev ||
+        row.speed > (prev.speed ?? 0) ||
+        (row.speed === (prev.speed ?? 0) &&
+          ((row.passRate ?? -1) > (prev.passRate ?? -1) ||
+            ((row.passRate ?? -1) === (prev.passRate ?? -1) &&
+              row.key.localeCompare(prev.key) < 0)));
+      if (isBetterEngineRow) {
         engMap.set(engKey, row);
       }
     }
 
     let showdownModel: string | null = null;
-    let showdownModelId = "";
+    let showdownKey = "";
     let showdownRows: UnifiedBenchmarkRow[] = [];
-    for (const [artifactId, engMap] of byModelEngines.entries()) {
+    for (const [cohortKey, engMap] of byShowdownCohort.entries()) {
       const list = [...engMap.values()];
       const firstRow = list[0];
-      if (
-        firstRow &&
-        (list.length > showdownRows.length ||
-          (list.length === showdownRows.length &&
-            list.length > 0 &&
-            artifactId.localeCompare(showdownModelId) < 0))
-      ) {
+      if (!firstRow || list.length < 2) continue;
+      const currentFirst = showdownRows[0];
+      const firstIsDecode = firstRow.speedMetric.trim().toLowerCase() === "decode_tps";
+      const currentIsDecode =
+        currentFirst !== undefined &&
+        currentFirst.speedMetric.trim().toLowerCase() === "decode_tps";
+      const better =
+        list.length > showdownRows.length ||
+        (list.length === showdownRows.length &&
+          currentFirst !== undefined &&
+          ((firstRow.track === "core") !== (currentFirst.track === "core")
+            ? firstRow.track === "core"
+            : firstIsDecode !== currentIsDecode
+              ? firstIsDecode
+              : firstRow.artifactId !== currentFirst.artifactId
+                ? firstRow.artifactId.localeCompare(currentFirst.artifactId) < 0
+                : cohortKey.localeCompare(showdownKey) < 0));
+      if (better) {
         showdownRows = list;
         showdownModel = modelLabel(firstRow);
-        showdownModelId = artifactId;
+        showdownKey = cohortKey;
       }
     }
     showdownRows.sort(

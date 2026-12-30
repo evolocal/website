@@ -148,6 +148,13 @@
       "when": 1798600000000,
       "tag": "0020_list_pagination_and_stability",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798650000000,
+      "tag": "0021_fix_agent_median_invariants",
+      "breakpoints": true
     }
   ]
 }
