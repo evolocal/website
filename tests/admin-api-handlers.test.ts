@@ -216,12 +216,22 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
     expect(noSelectTrust.status).toBe(404);
   });
 
-  it("returns 404 on 0-row catalog mutations and rejects non-boolean toggle flags", async () => {
-    const makeCatalogDb = (affectedRows: Array<{ id: number }>) => ({
+  it("returns 404 on 0-row catalog mutations, blocks seed_managed tools with 409, and rejects non-boolean toggle flags", async () => {
+    const makeCatalogDb = (
+      affectedRows: Array<{ id: number; seed_managed?: boolean }>,
+      slugMatches: Array<{ id: number; seed_managed?: boolean }> = [],
+    ) => ({
       from(table: string) {
         if (table === "tools" || table === "sources") {
           return {
-            select: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }),
+            select: () => ({
+              eq: (col: string) => ({
+                limit: async () => ({
+                  data: col === "id" ? affectedRows : slugMatches,
+                  error: null,
+                }),
+              }),
+            }),
             update: () => ({
               eq: () => ({ select: async () => ({ data: affectedRows, error: null }) }),
             }),
@@ -243,7 +253,25 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
     expect((await handleCatalogAction(zeroDb as never, "sources.setAutoApprove", { id: 99, autoApprove: true }))?.status).toBe(404);
     expect((await handleCatalogAction(zeroDb as never, "sources.delete", { id: 99 }))?.status).toBe(404);
 
-    const okDb = makeCatalogDb([{ id: 1 }]);
+    const seedManagedDb = makeCatalogDb([{ id: 7, seed_managed: true }], [{ id: 7, seed_managed: true }]);
+    expect(await handleCatalogAction(seedManagedDb as never, "tools.create", { data: VALID_TOOL_DATA })).toMatchObject({
+      status: 409,
+      body: { error: "seed_managed_tool" },
+    });
+    expect(await handleCatalogAction(seedManagedDb as never, "tools.update", { id: 7, data: VALID_TOOL_DATA })).toMatchObject({
+      status: 409,
+      body: { error: "seed_managed_tool" },
+    });
+    expect(await handleCatalogAction(seedManagedDb as never, "tools.setPublished", { id: 7, published: false })).toMatchObject({
+      status: 409,
+      body: { error: "seed_managed_tool" },
+    });
+    expect(await handleCatalogAction(seedManagedDb as never, "tools.delete", { id: 7 })).toMatchObject({
+      status: 409,
+      body: { error: "seed_managed_tool" },
+    });
+
+    const okDb = makeCatalogDb([{ id: 1, seed_managed: false }]);
     expect((await handleCatalogAction(okDb as never, "tools.setPublished", { id: 1, published: "false" }))?.status).toBe(400);
     expect((await handleCatalogAction(okDb as never, "sources.setEnabled", { id: 1, enabled: "false" }))?.status).toBe(400);
     expect((await handleCatalogAction(okDb as never, "sources.setAutoApprove", { id: 1, autoApprove: "false" }))?.status).toBe(400);
@@ -364,6 +392,10 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
       data: { minScore: null },
     });
     expect(validateSourceInput({ ...VALID_SOURCE_DATA, minScore: "12" })).toMatchObject({
+      ok: true,
+      data: { minScore: 12 },
+    });
+    expect(validateSourceInput({ ...VALID_SOURCE_DATA, minScore: " 12 " })).toMatchObject({
       ok: true,
       data: { minScore: 12 },
     });

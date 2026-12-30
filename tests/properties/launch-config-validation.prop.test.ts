@@ -38,7 +38,7 @@ const BLOCKED_LOADER_KEYS = new Set([
   "PYTHONSTARTUP",
 ]);
 
-const MODEL_EXT_RE = /\.(gguf|strata|safetensors|bin|mlx)$/i;
+const MODEL_EXT_RE = /\.(gguf|strata|safetensors|bin|mlx|jinja|jinja2|j2|ninfer)$/i;
 
 const arbSafeEnvKey = fc
   .stringMatching(/^[A-Z][A-Z0-9_]{1,18}$/)

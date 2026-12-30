@@ -230,6 +230,11 @@ describe("AgentReady discovery specs", () => {
     expect(submitSkill?.content).toContain("inferyard update");
     expect(submitSkill?.content).toContain("inferyard submit --run");
     expect(submitSkill?.content).toContain("launch_config");
+    expect(submitSkill?.content).toContain("--endpoint http://127.0.0.1:<port>");
+    expect(submitSkill?.content).not.toContain("--endpoint http://127.0.0.1:<port>/v1");
+    expect(submitSkill?.content).toContain("inferyard agent-bench run");
+    expect(submitSkill?.content).toContain("built-in drivers: `dima`, `codex`");
+    expect(submitSkill?.content).toContain("example external extensions: `pi`, `dsh`");
 
     const compareSkill = bundle.artifacts.find((a) => a.name === "compare-local-benchmarks");
     expect(compareSkill?.name).toBe("compare-local-benchmarks");
@@ -268,6 +273,19 @@ describe("AgentReady discovery specs", () => {
       slug: "ollama",
     });
     expect(parseMarkdownRoute("/directory.md")?.assetPath).toBe("/md/directory.md");
+    expect(parseMarkdownRoute("/benchmarks/submissions")).toEqual({
+      locale: "en",
+      canonicalPath: "/benchmarks/submissions",
+      assetPath: "/md/benchmarks/submissions.md",
+      kind: "benchmarks-submissions",
+    });
+    expect(parseMarkdownRoute("/zh/benchmarks/submissions")?.assetPath).toBe(
+      "/md/zh/benchmarks/submissions.md",
+    );
+    expect(parseMarkdownRoute("/blog/feed.xml")).toBeNull();
+    expect(parseMarkdownRoute("/zh/blog/feed.xml")).toBeNull();
+    expect(parseMarkdownRoute("/feed.xml")).toBeNull();
+    expect(parseMarkdownRoute("/blog/feed.xml.md")).toBeNull();
     expect(parseMarkdownRoute("/tools/../../etc/passwd")).toBeNull();
     expect(parseMarkdownRoute("/admin")).toBeNull();
   });
@@ -287,9 +305,13 @@ describe("AgentReady discovery specs", () => {
     const mirrors = renderAllPageMarkdownMirrors(SAMPLE_SNAPSHOT, SITE);
     const homeEn = mirrors.find((file) => file.relativePath === "md/index.md");
     const toolZh = mirrors.find((file) => file.relativePath === "md/zh/tools/ollama.md");
+    const subsEn = mirrors.find((file) => file.relativePath === "md/benchmarks/submissions.md");
+    const subsZh = mirrors.find((file) => file.relativePath === "md/zh/benchmarks/submissions.md");
     expect(homeEn?.content).toContain("agent:\n  instructions:");
     expect(homeEn?.content).toContain('endpoint: "https://evolocal.ai/.well-known/search?q={query}"');
     expect(toolZh?.content).toContain("# Ollama");
     expect(toolZh?.content).toContain("封装 llama.cpp");
+    expect(subsEn?.content).toContain("/benchmarks/submissions");
+    expect(subsZh?.content).toContain("/zh/benchmarks/submissions");
   });
 });

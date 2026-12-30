@@ -195,8 +195,7 @@ export function BenchmarksOverviewView({
                         <div className="border-b border-rule-strong bg-surface-subtle px-5 py-4">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="token-label text-ink-3">{trackCopy.code}</p>
-                              <h2 className="mt-1 text-xl font-normal tracking-[-0.02em] text-ink">
+                              <h2 className="text-xl font-normal tracking-[-0.02em] text-ink">
                                 <Link
                                   href={asRoute(localizePath(`/benchmarks/${podium.track}`, locale))}
                                   className="text-ink no-underline hover:text-seal"

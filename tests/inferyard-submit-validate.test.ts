@@ -327,7 +327,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
           "--kv-resident",
           "65536",
         ],
-        startup_args: ["--kv-resident", "65536", "--kv-grow", "--max-context", "32768"],
+        startup_args: ["--kv-resident", "65536", "--kv-grow"],
         context_size: 32768,
         formal: true,
         env: {
@@ -365,7 +365,7 @@ describe("launch_config env, request_params, and tuning validation parity", () =
         "--kv-resident",
         "65536",
       ],
-      startup_args: ["--kv-resident", "65536", "--kv-grow", "--max-context", "32768"],
+      startup_args: ["--kv-resident", "65536", "--kv-grow"],
       context_size: 32768,
       formal: true,
       env: {

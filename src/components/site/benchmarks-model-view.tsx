@@ -271,8 +271,7 @@ export function BenchmarksModelView({
       {!profile ? (
         <div className="space-y-5">
           <div>
-            <p className="token-label text-ink-3">MODEL DOSSIER</p>
-            <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">
+            <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">
               {t.missingTitle}
             </h2>
             <p className="mt-1 text-sm text-ink-2">{t.missingHint}</p>

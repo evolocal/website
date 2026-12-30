@@ -111,6 +111,34 @@ ${list.join("\n")}
 `;
 }
 
+export function renderBenchmarksSubmissionsMarkdown(
+  snapshot: AgentSiteSnapshot,
+  siteUrl: string,
+  locale: Locale,
+): string {
+  const base = normalizeSiteUrl(siteUrl);
+  const prefix = locale === "zh" ? "/zh" : "";
+  const copy = getBenchmarksHubMessages(locale).submissionsPage;
+  const url = `${base}${prefix}/benchmarks/submissions`;
+  const fm = trackFrontmatter({
+    title: `${copy.heading} · EvoLocal Lab`,
+    description: copy.metaDescription,
+    url,
+    locale,
+    siteUrl: base,
+    updatedAt: snapshot.generatedAt,
+  });
+
+  return `${fm}# ${copy.heading}
+
+${copy.subtitle}
+
+- Overview: ${base}${prefix}/benchmarks
+- Hardware matrix: ${base}${prefix}/benchmarks/hardware
+- Official snapshot JSON: ${base}/data/benchmarks.json
+`;
+}
+
 export function renderTrackMirrorFiles(
   snapshot: AgentSiteSnapshot,
   siteUrl: string,
@@ -125,6 +153,10 @@ export function renderTrackMirrorFiles(
     {
       relativePath: `${prefix}/benchmarks/hardware.md`,
       content: renderHardwareMatrixMarkdown(snapshot, siteUrl, locale),
+    },
+    {
+      relativePath: `${prefix}/benchmarks/submissions.md`,
+      content: renderBenchmarksSubmissionsMarkdown(snapshot, siteUrl, locale),
     },
   ];
 }

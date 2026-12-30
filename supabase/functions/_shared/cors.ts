@@ -33,7 +33,41 @@ function parseSiteOrigin(siteUrl?: string): string | null {
   }
 }
 
-export function isAllowedPrivilegedOrigin(origin: string, siteUrl?: string): boolean {
+function readDenoEnv(key: string): string | undefined {
+  const denoGlobal: unknown = Reflect.get(globalThis, "Deno");
+  if (typeof denoGlobal !== "object" || denoGlobal === null) return undefined;
+  const envObj: unknown = Reflect.get(denoGlobal, "env");
+  if (typeof envObj !== "object" || envObj === null) return undefined;
+  const getter: unknown = Reflect.get(envObj, "get");
+  if (typeof getter !== "function") return undefined;
+  const val: unknown = Reflect.apply(getter, envObj, [key]);
+  return typeof val === "string" ? val : undefined;
+}
+
+export function shouldAllowLocalhostCors(): boolean {
+  const explicit = readDenoEnv("ALLOW_LOCALHOST_CORS")?.trim().toLowerCase();
+  if (explicit === "true" || explicit === "1") return true;
+  if (explicit === "false" || explicit === "0") return false;
+  const env = readDenoEnv("ENVIRONMENT")?.trim().toLowerCase();
+  if (env === "production" || env === "prod") return false;
+  if (env === "development" || env === "dev" || env === "local" || env === "test") return true;
+  const supabaseUrl = readDenoEnv("SUPABASE_URL")?.trim() ?? "";
+  if (supabaseUrl) {
+    try {
+      const parsed = new URL(supabaseUrl);
+      return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function isAllowedPrivilegedOrigin(
+  origin: string,
+  siteUrl?: string,
+  allowLocalhost?: boolean,
+): boolean {
   const parsed = parseExactOrigin(origin);
   if (!parsed) return false;
   if (
@@ -44,6 +78,7 @@ export function isAllowedPrivilegedOrigin(origin: string, siteUrl?: string): boo
     return true;
   }
   if (
+    (allowLocalhost ?? shouldAllowLocalhostCors()) &&
     parsed.protocol === "http:" &&
     (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
   ) {
@@ -53,12 +88,16 @@ export function isAllowedPrivilegedOrigin(origin: string, siteUrl?: string): boo
   return configuredOrigin !== null && parsed.origin === configuredOrigin;
 }
 
-export function evaluatePrivilegedOrigin(req: Request, siteUrl?: string): OriginPolicyResult {
+export function evaluatePrivilegedOrigin(
+  req: Request,
+  siteUrl?: string,
+  allowLocalhost?: boolean,
+): OriginPolicyResult {
   const origin = req.headers.get("origin");
   if (origin === null) {
     return { allowed: true, origin: null };
   }
-  if (isAllowedPrivilegedOrigin(origin, siteUrl)) {
+  if (isAllowedPrivilegedOrigin(origin, siteUrl, allowLocalhost)) {
     return { allowed: true, origin };
   }
   return { allowed: false, origin };

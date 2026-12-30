@@ -158,10 +158,11 @@ export async function handleSubmitRequest(
   }
 
   const parseSubmission = deps.parseSubmission ?? parseCommunitySubmission;
+  let parsedRaw: unknown;
   let submission: ValidSubmission;
   try {
-    const parsed = JSON.parse(rawText);
-    submission = parseSubmission(parsed);
+    parsedRaw = JSON.parse(rawText);
+    submission = parseSubmission(parsedRaw);
   } catch (err) {
     const msg =
       err instanceof SyntaxError
@@ -201,7 +202,19 @@ export async function handleSubmitRequest(
       { "Retry-After": "30" },
     );
   }
-  const blockedAdvisory = matchBlockedSubmission(securityResolution.snapshot, submission);
+  const rawObj = isPlainObject(parsedRaw) ? parsedRaw : null;
+  const optRawList = (...keys: string[]): string[] =>
+    keys.flatMap((key) => (rawObj && typeof rawObj[key] === "string" ? [rawObj[key]] : []));
+  const blockedAdvisory = matchBlockedSubmission(securityResolution.snapshot, {
+    artifact_id: submission.artifact_id,
+    model_source_ref: submission.model_source_ref,
+    model_title: submission.model_title,
+    model_publisher: submission.model_publisher,
+    file_hashes: optRawList("artifact_sha256", "file_sha256"),
+    template_hashes: optRawList("template_sha256"),
+    revisions: optRawList("model_revision"),
+    platforms: optRawList("platform"),
+  });
   if (blockedAdvisory) {
     log.warn("inferyard_submit_blocked_model_security", {
       userId: auth.userId,

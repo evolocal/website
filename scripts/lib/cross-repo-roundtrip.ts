@@ -32,6 +32,7 @@ export interface DeepLinkRoundtripCase {
     gpu_layers: number | null;
     threads: number | null;
     formal: boolean;
+    memory_override: boolean;
     extra_args: string[];
     env: Record<string, string>;
     request_params: Record<string, string | number | boolean>;
@@ -110,6 +111,10 @@ function makeDeepLinkCase(input: InferYardDeepLinkInput): DeepLinkRoundtripCase 
   const url = buildInferYardDeepLink(input);
   if (!url) throw new Error(`buildInferYardDeepLink returned null for ${input.engine ?? input.artifactId}`);
   const cfg = input.launchConfig;
+  const memoryOverride = Boolean(cfg?.memory_override);
+  if (memoryOverride && new URL(url).searchParams.get("memory_override") !== "1") {
+    throw new Error(`deep link for ${input.artifactId} missing memory_override=1: ${url}`);
+  }
   return {
     url,
     expected: {
@@ -120,6 +125,7 @@ function makeDeepLinkCase(input: InferYardDeepLinkInput): DeepLinkRoundtripCase 
       gpu_layers: cfg?.gpu_layers ?? null,
       threads: cfg?.threads ?? null,
       formal: Boolean(cfg?.formal),
+      memory_override: memoryOverride,
       extra_args: cfg?.startup_args ?? [],
       env: cfg?.env ?? {},
       request_params: cfg?.request_params ?? {},
@@ -137,14 +143,9 @@ function makeDeepLinkCase(input: InferYardDeepLinkInput): DeepLinkRoundtripCase 
 export function buildDeepLinkRoundtripCases(): DeepLinkRoundtripCase[] {
   return [
     makeDeepLinkCase({
-      artifactId: "contract-qwen3-8b-q4",
-      modelTitle: "Qwen3 8B Q4",
-      engine: "llama-cpp",
+      artifactId: "contract-qwen3-8b-q4", modelTitle: "Qwen3 8B Q4", engine: "llama-cpp",
       launchConfig: {
-        context_size: 16384,
-        gpu_layers: 99,
-        threads: 8,
-        formal: true,
+        context_size: 16384, gpu_layers: 99, threads: 8, formal: true,
         startup_args: ["-fa", "on", "--cache-type-k", "q8_0"],
         env: { GGML_METAL_FUSION: "1" },
         request_params: { temperature: 0.2, top_k: 40, fast_path: true },
@@ -152,62 +153,117 @@ export function buildDeepLinkRoundtripCases(): DeepLinkRoundtripCase[] {
       },
     }),
     makeDeepLinkCase({
-      artifactId: "contract-qwen3-14b-mlx",
-      modelTitle: "Qwen3 14B MLX",
-      engine: "mlx-lm",
+      artifactId: "contract-qwen3-14b-mlx", modelTitle: "Qwen3 14B MLX", engine: "mlx-lm",
       launchConfig: {
-        context_size: 32768,
-        formal: true,
+        context_size: 32768, formal: true,
         startup_args: ["--prompt-cache-size", "4", "--kv-bits", "8"],
         env: { MLX_METAL_FAST_SYNCH: "1" },
         tuning: { source: "mlx_lm_auto", answer_class: "quality", mode: "thorough" },
       },
     }),
     makeDeepLinkCase({
-      artifactId: "contract-qwen3-32b-awq",
-      modelTitle: "Qwen3 32B AWQ",
-      engine: "vllm",
+      artifactId: "contract-qwen3-32b-awq", modelTitle: "Qwen3 32B AWQ", engine: "vllm",
       launchConfig: {
         context_size: 32768,
         startup_args: ["--gpu-memory-utilization", "0.92", "--kv-cache-dtype", "fp8"],
-        env: { VLLM_USE_V1: "1" },
-        request_params: { top_p: 0.95 },
+        env: { VLLM_USE_V1: "1" }, request_params: { top_p: 0.95 },
         tuning: { source: "vllm_auto", answer_class: "placement", mode: "thorough" },
       },
     }),
     makeDeepLinkCase({
-      artifactId: "contract-qwen3-ops-8b-q4",
-      modelTitle: "Qwen3 Ops 8B",
-      engine: "strata",
+      artifactId: "contract-qwen3-ops-8b-q4", modelTitle: "Qwen3 Ops 8B", engine: "strata",
       launchConfig: {
-        context_size: 32768,
-        formal: true,
+        context_size: 32768, formal: true,
         startup_args: ["--kv-grow", "--kv", "q8_0"],
-        env: { STRATA_CUDA_GRAPHS: "1" },
-        request_params: { draft_len: 4, fast_path: true },
+        env: { STRATA_CUDA_GRAPHS: "1" }, request_params: { draft_len: 4, fast_path: true },
         tuning: { source: "strata_auto", answer_class: "placement", mode: "thorough" },
       },
     }),
     makeDeepLinkCase({
-      artifactId: "contract-qwen4-splash",
-      modelTitle: "Qwen4 Splash",
-      engine: "splash",
+      artifactId: "contract-qwen4-splash", modelTitle: "Qwen4 Splash", engine: "splash",
       launchConfig: {
-        context_size: 32768,
-        formal: true,
+        context_size: 32768, formal: true,
         startup_args: ["--kv-format", "nvfp4", "--disable-ane"],
-        env: { SPLASH_LOG_LEVEL: "info" },
-        request_params: { temperature: 0.1 },
+        env: { SPLASH_LOG_LEVEL: "info" }, request_params: { temperature: 0.1 },
         tuning: { source: "splash_auto", answer_class: "exact", mode: "quick" },
       },
     }),
     makeDeepLinkCase({
-      artifactId: "contract-ninfer-8b",
-      modelTitle: "Ninfer 8B",
-      engine: "ninfer",
-      launchConfig: { context_size: 16384, startup_args: ["--kv-dtype", "int8"] },
+      artifactId: "contract-ninfer-8b", modelTitle: "Ninfer 8B", engine: "ninfer",
+      launchConfig: { context_size: 16384, memory_override: true, startup_args: ["--kv-dtype", "int8"] },
     }),
   ];
+}
+
+const PARITY_SUBMISSION_BASE = {
+  schema_version: "community-submission.v1" as const, source_manifest_sha256: "a".repeat(64),
+  artifact_id: "contract-parity-q4", engine: "llama-cpp", backend: "metal",
+  suite: "zh-core", bundle_version: "3.1.0", scorer_version: "phase2.v3",
+  reasoning_mode: "off" as const, speed_metric: "decode_tps" as const,
+  speed_tps: 55.2, passed: 90, total: 100, pass_rate: 0.9, peak_mem_bytes: 12_000_000_000,
+  hardware_label: "Apple M4 Max 64GB", hardware_class: "apple-m4-max-64gb",
+};
+
+const APPLE_TITLE_CASE_RE = /^Apple M[1-9]\d*(?: (?:Pro|Max|Ultra))?$/;
+
+export function verifyHardwareSpecParity(): void {
+  const validSpecs = [
+    { input: { vendor: "apple", accelerator: "unified", chip_family: "Apple M4 Max", ram_gb: 64 }, expectedChip: "Apple M4 Max", expectedRam: 64 },
+    { input: { vendor: "apple", accelerator: "unified", chip_family: "Apple M5 Pro", ram_gb: 48.5 }, expectedChip: "Apple M5 Pro", expectedRam: 48.5 },
+    { input: { vendor: "apple", accelerator: "unified", chip_family: "Apple M3 Ultra", ram_gb: 192 }, expectedChip: "Apple M3 Ultra", expectedRam: 192 },
+    { input: { vendor: "apple", accelerator: "unified", chip_family: "Apple M4 MAX", ram_gb: 38.84 }, expectedChip: "Apple M4 Max", expectedRam: 38.8 },
+    { input: { vendor: "nvidia", accelerator: "gpu", chip_family: "RTX 4090", ram_gb: 64.2, vram_gb: 24.0 }, expectedChip: "RTX 4090", expectedRam: 64.2 },
+  ];
+  for (const tc of validSpecs) {
+    const payload = { ...PARITY_SUBMISSION_BASE, hardware_spec: tc.input };
+    const edge = parseCommunitySubmission(payload);
+    const zod = communitySubmissionInputSchema.parse(payload);
+    if (edge.hardware_spec?.chip_family !== tc.expectedChip || edge.hardware_spec?.ram_gb !== tc.expectedRam) {
+      throw new Error(`Edge hardware_spec mismatch for ${JSON.stringify(tc.input)}: got ${JSON.stringify(edge.hardware_spec)}`);
+    }
+    if (JSON.stringify(edge.hardware_spec) !== JSON.stringify(zod.hardware_spec)) {
+      throw new Error(`Edge vs Zod hardware_spec drift: edge=${JSON.stringify(edge.hardware_spec)} zod=${JSON.stringify(zod.hardware_spec)}`);
+    }
+  }
+  const invalidSpecs: unknown[] = [
+    { vendor: "apple", accelerator: "unified", ram_gb: 0 },
+    { vendor: "apple", accelerator: "unified", ram_gb: -16 },
+    { vendor: "apple", accelerator: "unified", chip_family: "Apple\u0000M4" },
+    { vendor: "unknown", accelerator: "gpu" },
+  ];
+  for (const bad of invalidSpecs) {
+    const payload = { ...PARITY_SUBMISSION_BASE, hardware_spec: bad };
+    let edgeRejected = false;
+    try {
+      const parsed = parseCommunitySubmission(payload);
+      edgeRejected = !parsed;
+    } catch {
+      edgeRejected = true;
+    }
+    if (!edgeRejected || communitySubmissionInputSchema.safeParse(payload).success) {
+      throw new Error(`Expected both Edge and Zod to reject invalid hardware_spec: ${JSON.stringify(bad)}`);
+    }
+  }
+}
+
+export function verifyNulByteRejectionParity(): void {
+  const stringFields = [
+    "artifact_id", "model_source_ref", "model_title", "model_quantization",
+    "model_publisher", "suite", "bundle_version", "hardware_label", "note",
+  ] as const;
+  for (const field of stringFields) {
+    const payload = { ...PARITY_SUBMISSION_BASE, [field]: `bad\u0000${field}` };
+    let edgeRejected = false;
+    try {
+      const parsed = parseCommunitySubmission(payload);
+      edgeRejected = !parsed;
+    } catch {
+      edgeRejected = true;
+    }
+    if (!edgeRejected || communitySubmissionInputSchema.safeParse(payload).success) {
+      throw new Error(`Expected both Edge and Zod to reject NUL byte in ${field}`);
+    }
+  }
 }
 
 function validateEmittedPayloads(rawPayloads: unknown): ValidSubmission[] {
@@ -248,6 +304,16 @@ function validateEmittedPayloads(rawPayloads: unknown): ValidSubmission[] {
     )
   ) {
     throw new Error("emitted payloads missing zh-svg-pelican CDATA style case");
+  }
+  if (
+    !validated.some(
+      (p) =>
+        p.hardware_spec?.vendor === "apple" &&
+        typeof p.hardware_spec.chip_family === "string" &&
+        APPLE_TITLE_CASE_RE.test(p.hardware_spec.chip_family),
+    )
+  ) {
+    throw new Error("emitted payloads missing Apple Title Case hardware_spec.chip_family");
   }
   return validated;
 }
@@ -371,6 +437,8 @@ export async function verifyCrossRepoRoundtrip(
   const bridgeArgs = ["test", "-count=1", "./internal/community", "-run", "^TestCrossRepoContractBridge$"];
   try {
     const emitPath = path.join(workDir, "emitted-payloads.json");
+    verifyHardwareSpecParity();
+    verifyNulByteRejectionParity();
     await runGoCommand(inferyardDir, bridgeArgs, { INFERYARD_CONTRACT_BRIDGE: "emit", INFERYARD_CONTRACT_OUT: emitPath });
 
     const validated = validateEmittedPayloads(JSON.parse(await readFile(emitPath, "utf8")));
@@ -398,28 +466,16 @@ export async function verifyCrossRepoRoundtrip(
         raw_aggregates: JSON.parse(rawAggregatesText),
         expectations: [
           {
-            artifact_id: "contract-qwen3-8b-q4",
-            suite: "zh-core",
-            agent_id: "",
-            context_tier: 0,
-            expected_median_peak_mem_bytes: 1002,
-            expected_median_peak_gpu_mem_bytes: 2002,
-            expected_sample_count: 2,
-            require_launch_config: true,
-            require_category_pass_rates: true,
-            require_median_agent_metrics: false,
+            artifact_id: "contract-qwen3-8b-q4", suite: "zh-core", agent_id: "", context_tier: 0,
+            expected_median_peak_mem_bytes: 1002, expected_median_peak_gpu_mem_bytes: 2002,
+            expected_sample_count: 2, require_launch_config: true,
+            require_category_pass_rates: true, require_median_agent_metrics: false,
           },
           {
-            artifact_id: "contract-qwen3-coder-30b-q4",
-            suite: "agent-interaction",
-            agent_id: "dima",
-            context_tier: 204800,
-            expected_median_peak_mem_bytes: 1610612736,
-            expected_median_peak_gpu_mem_bytes: 8589934592,
-            expected_sample_count: 2,
-            require_launch_config: false,
-            require_category_pass_rates: false,
-            require_median_agent_metrics: true,
+            artifact_id: "contract-qwen3-coder-30b-q4", suite: "agent-interaction", agent_id: "dima", context_tier: 204800,
+            expected_median_peak_mem_bytes: 1610612736, expected_median_peak_gpu_mem_bytes: 8589934592,
+            expected_sample_count: 2, require_launch_config: false,
+            require_category_pass_rates: false, require_median_agent_metrics: true,
           },
         ],
       }),

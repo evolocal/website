@@ -430,7 +430,7 @@ describe("launch-config helpers & submission validation", () => {
     expect(parseLaunchConfig(rawMlxLmTuned)).toEqual(expectedMlxLmTuned);
     expect(parseStrictLaunchConfig(rawMlxLmTuned)).toEqual(expectedMlxLmTuned);
     expect(formatLaunchCommand(expectedMlxLmTuned, { engine: "mlx-lm" })).toBe(
-      "python -m mlx_lm.server --model <model> --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
+      "python -m mlx_lm.server --model <model> --max-model-len 32768 --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
     );
 
     const mlxLmLink = buildInferYardDeepLink({

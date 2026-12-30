@@ -369,4 +369,43 @@ describe("inferyard-submit & inferyard-feedback handlers: auth, validation, and 
       errSpy.mockRestore();
     }
   });
+
+  it("fails closed with 503 security_policy_unavailable on security bundle timeout without calling RPC", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let rpcCalled = false;
+    try {
+      const adminClient: SubmitAdminClient = {
+        ...createAuthClient("github"),
+        async rpc() {
+          rpcCalled = true;
+          return { data: null, error: null };
+        },
+      };
+      const timeoutFetch: typeof fetch = async () => {
+        const abortErr = new Error("timed out");
+        abortErr.name = "AbortError";
+        throw abortErr;
+      };
+      const res = await handleSubmitRequest(
+        new Request("https://example.com/functions/v1/inferyard-submit", {
+          method: "POST",
+          headers: { Authorization: "Bearer valid-jwt", "Content-Type": "application/json" },
+          body: JSON.stringify(VALID_SUBMISSION),
+        }),
+        {
+          adminClient,
+          catalogBundleUrl: "https://updates.example.invalid/timeout-bundle.json",
+          fetchImpl: timeoutFetch,
+        },
+      );
+      expect(res.status).toBe(503);
+      expect(res.headers.get("Retry-After")).toBe("30");
+      expect(await res.json()).toEqual({ error: "security_policy_unavailable", retryable: true });
+      expect(rpcCalled).toBe(false);
+    } finally {
+      warnSpy.mockRestore();
+      errSpy.mockRestore();
+    }
+  });
 });

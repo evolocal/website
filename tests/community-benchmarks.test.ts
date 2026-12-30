@@ -396,8 +396,14 @@ describe("community benchmark migrations, auth lifecycle, RPCs & RLS", () => {
         USER_A,
         makePayload("b".repeat(64)),
       ]);
-      expect(resubmitted.rows[0].r).toMatchObject({ outcome: "created", status: "pending" });
-      expect(resubmitted.rows[0].r.submission_id).not.toBe(id2);
+      expect(resubmitted.rows[0].r).toMatchObject({ outcome: "error", error: "already_withdrawn", http_status: 409 });
+
+      const freshSubmission = await admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 20) AS r", [
+        USER_A,
+        makePayload("d".repeat(64)),
+      ]);
+      expect(freshSubmission.rows[0].r).toMatchObject({ outcome: "created", status: "pending" });
+      expect(freshSubmission.rows[0].r.submission_id).not.toBe(id2);
 
       await admin.query("DELETE FROM auth.users WHERE id = $1", [USER_A]);
       const orphanProfiles = await admin.query("SELECT count(*)::int AS c FROM public.user_profiles WHERE github_id = 'gh-1001'");

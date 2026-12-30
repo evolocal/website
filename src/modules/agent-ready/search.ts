@@ -15,6 +15,7 @@ import {
   buildMarkdownResponseHeaders,
   CONTENT_SIGNAL_DIRECTIVE,
   normalizeSiteUrl,
+  withSecurityHeaders,
 } from "./constants";
 import type { AgentBenchmarkRecord, AgentDataProvider } from "./types";
 
@@ -216,25 +217,32 @@ export async function handleAgentSearchRequest(
   siteUrl: string,
 ): Promise<Response> {
   if (request.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Accept, Content-Type",
-      },
-    });
+    return withSecurityHeaders(
+      new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, OPTIONS",
+          "Access-Control-Allow-Headers": "Accept, Content-Type",
+        },
+      }),
+    );
   }
 
   if (request.method !== "GET" && request.method !== "HEAD") {
-    return new Response("# Search results\n\nMethod not allowed. Use `GET /.well-known/search?q=<query>`.\n", {
-      status: 405,
-      headers: {
-        Allow: "GET, HEAD, OPTIONS",
-        "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Signal": CONTENT_SIGNAL_DIRECTIVE,
-      },
-    });
+    return withSecurityHeaders(
+      new Response(
+        "# Search results\n\nMethod not allowed. Use `GET /.well-known/search?q=<query>`.\n",
+        {
+          status: 405,
+          headers: {
+            Allow: "GET, HEAD, OPTIONS",
+            "Content-Type": "text/markdown; charset=utf-8",
+            "Content-Signal": CONTENT_SIGNAL_DIRECTIVE,
+          },
+        },
+      ),
+    );
   }
 
   const url = new URL(request.url);
@@ -247,5 +255,7 @@ export async function handleAgentSearchRequest(
     "Cache-Control": status === 200 ? "public, max-age=120, must-revalidate" : "no-store",
   });
 
-  return new Response(request.method === "HEAD" ? null : markdown, { status, headers });
+  return withSecurityHeaders(
+    new Response(request.method === "HEAD" ? null : markdown, { status, headers }),
+  );
 }

@@ -10,6 +10,8 @@ import {
   type PaletteId,
 } from "@/modules/ascii-dither/types";
 
+import "./effect.css";
+
 interface EffectPanelPreviewProps {
   originalPreviewSrc?: string;
   originalObjectPosition?: string;

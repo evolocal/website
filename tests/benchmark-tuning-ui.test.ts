@@ -203,7 +203,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect(enText).toContain("spec_min_p=0.5");
     expect(enText).toContain("Replace <config> with your local Strata model config file path.");
     expect($en("pre code").text()).toContain(
-      "STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --kv-resident 65536 --kv-grow",
+      "STRATA_PIN_BY_NEED=1 python serve/server.py --engine strata --config <config> --max-context 32768 --kv-resident 65536 --kv-grow",
     );
     expect($en("pre code").text()).not.toContain("'<config>'");
 
@@ -529,7 +529,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
           "--kv-group-size 64",
         ],
         expectedCommand:
-          "python -m mlx_lm.server --model <model> --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
+          "python -m mlx_lm.server --model <model> --max-model-len 32768 --prompt-cache-size 4 --kv-bits 8 --kv-group-size 64",
         expectedParams: {
           engine: "mlx-lm",
           context_size: "32768",

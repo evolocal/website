@@ -41,6 +41,7 @@ export interface LaunchTuningParseDeps {
   reqParamKeyRe: RegExp;
   forbiddenCredentialFlags: ReadonlySet<string>;
   forbiddenStartupFlags: ReadonlySet<string>;
+  safeTokenCountFlags?: ReadonlySet<string>;
   isSecretKey: (key: string) => boolean;
   isBlockedLoaderKey: (key: string) => boolean;
 }
@@ -101,7 +102,10 @@ function parseChangedArgs(
     const trimmed = item.trim();
     if (!LAUNCH_CHANGED_ARG_RE.test(trimmed)) throw new Error("invalid_launch_config");
     const lower = trimmed.toLowerCase();
-    if (deps.forbiddenCredentialFlags.has(lower) || deps.isSecretKey(trimmed)) {
+    if (
+      deps.forbiddenCredentialFlags.has(lower) ||
+      (!deps.safeTokenCountFlags?.has(lower) && deps.isSecretKey(trimmed))
+    ) {
       throw new Error("launch_config_credentials_forbidden");
     }
     if (deps.forbiddenStartupFlags.has(lower)) throw new Error("invalid_launch_config");

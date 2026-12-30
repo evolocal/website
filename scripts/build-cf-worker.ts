@@ -89,6 +89,9 @@ export async function buildCloudflareOutput(options?: BuildCloudflareOutputOptio
     mainFields: ["module", "main"],
     conditions: ["workerd", "worker", "browser"],
     tsconfig: path.join(root, "tsconfig.json"),
+    define: {
+      __EVOLOCAL_STATIC_NOINDEX__: JSON.stringify(process.env.STATIC_NOINDEX === "1" ? "1" : ""),
+    },
     minify: true,
     sourcemap: "linked",
     logLevel: "warning",

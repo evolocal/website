@@ -1,3 +1,5 @@
+import { SECURITY_HEADERS } from "../../lib/security-headers";
+
 export const CONTENT_SIGNAL_DIRECTIVE = "ai-train=yes, search=yes, ai-input=yes";
 
 export const AI_SEARCH_BOTS = [
@@ -127,6 +129,7 @@ const STATIC_PAGE_KINDS: ReadonlyMap<string, ParsedMarkdownKind> = new Map([
   ["/benchmarks/os-ops", "benchmarks-track"],
   ["/benchmarks/agent", "benchmarks-track"],
   ["/benchmarks/hardware", "benchmarks-hardware"],
+  ["/benchmarks/submissions", "benchmarks-submissions"],
   ["/benchmarks/pelican", "pelican"],
   ["/blog", "blog-list"],
   ["/feed", "feed"],
@@ -136,7 +139,10 @@ const STATIC_PAGE_KINDS: ReadonlyMap<string, ParsedMarkdownKind> = new Map([
 const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
 
 type CoreAgentPageKind = "home" | "directory" | "benchmarks" | "pelican";
-type BenchmarksSubPageKind = "benchmarks-track" | "benchmarks-hardware";
+type BenchmarksSubPageKind =
+  | "benchmarks-track"
+  | "benchmarks-hardware"
+  | "benchmarks-submissions";
 type AgentPageKind = CoreAgentPageKind | BenchmarksSubPageKind;
 type AgentContentKind = "blog-list" | "blog-detail" | "tool-detail" | "feed";
 type ParsedMarkdownKind = AgentPageKind | AgentContentKind | "about";
@@ -155,11 +161,13 @@ export function parseMarkdownRoute(pathname: string): ParsedMarkdownTarget | nul
   if (clean.length > 1 && clean.endsWith("/")) {
     clean = clean.slice(0, -1);
   }
+  if (/\.xml$/i.test(clean)) return null;
   if (clean.endsWith(".md")) {
     clean = clean.slice(0, -3) || "/";
     if (clean === "/index") clean = "/";
     if (clean === "/zh/index") clean = "/zh";
   }
+  if (/\.xml$/i.test(clean)) return null;
 
   let locale: "en" | "zh" = "en";
   let basePath = clean;
@@ -223,4 +231,21 @@ export function buildMarkdownResponseHeaders(
     "Cache-Control": "public, max-age=300, must-revalidate",
     ...extraHeaders,
   };
+}
+
+export function withSecurityHeaders(response: Response, noindex = false): Response {
+  const headers = new Headers(response.headers);
+  for (const { key, value } of SECURITY_HEADERS) {
+    if (!headers.has(key)) {
+      headers.set(key, value);
+    }
+  }
+  if (noindex && !headers.has("X-Robots-Tag")) {
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }

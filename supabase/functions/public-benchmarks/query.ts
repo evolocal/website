@@ -27,6 +27,7 @@ export interface PublicBenchmarksQuery
     PublicBenchmarksPageFilters {
   scope: PublicBenchmarksScope;
   excludeSmoke: boolean;
+  unsupportedSuite: boolean;
   rowCapOverride: number | null;
   offset: number;
 }
@@ -66,14 +67,16 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
       pageSize: null,
       scope: "all",
       excludeSmoke: false,
+      unsupportedSuite: false,
       rowCapOverride: null,
       offset: 0,
     };
   }
 
   const rawSuite = params.get("suite")?.trim().toLowerCase() ?? "";
+  const unsupportedSuite = rawSuite === SVG_SUITE;
   const suite =
-    rawSuite && rawSuite !== SVG_SUITE && SAFE_SUITE_RE.test(rawSuite) ? rawSuite : null;
+    rawSuite && !unsupportedSuite && SAFE_SUITE_RE.test(rawSuite) ? rawSuite : null;
 
   const rawHw = params.get("hardware")?.trim().toLowerCase() ?? "";
   const hardwareClass = rawHw && SAFE_HARDWARE_RE.test(rawHw) ? rawHw : null;
@@ -146,17 +149,26 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
     pageSize,
     scope,
     excludeSmoke,
+    unsupportedSuite,
     rowCapOverride,
     offset,
   };
+}
+
+function projectionHasColumn(columns: string | undefined, name: string): boolean {
+  if (columns === undefined) return true;
+  return columns.split(",").some((col) => col.trim() === name);
 }
 
 export function applyPostgrestFilters(
   url: URL,
   query: PublicBenchmarksQuery,
   view: "public_community_aggregates" | "public_benchmark_submissions" = "public_community_aggregates",
+  columns?: string,
 ): void {
-  if (query.suite) {
+  if (query.unsupportedSuite) {
+    url.searchParams.set("suite", "eq.__unsupported__");
+  } else if (query.suite) {
     url.searchParams.set("suite", `eq.${query.suite}`);
   } else if (query.excludeSmoke) {
     url.searchParams.set("suite", `not.in.(${SVG_SUITE},${SMOKE_SUITE})`);
@@ -179,7 +191,7 @@ export function applyPostgrestFilters(
     if (query.q) {
       const pattern = quotePostgrestFilter(`%${escapeIlike(query.q)}%`);
       const clauses = [
-        `model_title.ilike.${pattern}`,
+        ...(projectionHasColumn(columns, "model_title") ? [`model_title.ilike.${pattern}`] : []),
         `artifact_id.ilike.${pattern}`,
         `hardware_label.ilike.${pattern}`,
         `engine.ilike.${pattern}`,

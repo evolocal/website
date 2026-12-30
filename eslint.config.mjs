@@ -12,13 +12,19 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "supabase/functions/**",
     "_inferyard/**",
   ]),
   {
     rules: {
       "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }],
       "@next/next/no-img-element": "off",
+    },
+  },
+  {
+    files: ["supabase/functions/**/*.ts"],
+    rules: {
+      "@next/next/no-html-link-for-pages": "off",
+      "@next/next/no-head-element": "off",
     },
   },
   {

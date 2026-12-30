@@ -198,8 +198,7 @@ export function BenchmarksCompareView({
       <div className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="token-label text-ink-3">SIDE-BY-SIDE COMPARE</p>
-            <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
+            <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
             <p className="mt-1 text-sm text-ink-2">{t.subtitle}</p>
           </div>
           {rows.length > 0 && (

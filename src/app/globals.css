@@ -39,7 +39,7 @@
   --surface-hover: color-mix(in oklab, var(--ink) 4.5%, var(--paper));
   --surface-selected: color-mix(in oklab, var(--seal) 7%, var(--paper));
   --scrim: color-mix(in oklab, var(--paper) 94%, transparent);
-  --floating-bar: rgba(255, 255, 255, 0.78);
+  --floating-bar: color-mix(in srgb, var(--paper) 82%, transparent);
   --floating-shadow: 0 10px 28px -10px color-mix(in oklab, var(--ink) 12%, transparent),
     0 1px 0 color-mix(in oklab, var(--ink) 6%, transparent);
   --sheet-shadow: 0 -12px 32px -10px color-mix(in oklab, var(--ink) 14%, transparent);
@@ -71,9 +71,9 @@
   --surface-selected: color-mix(in oklab, var(--seal) 16%, var(--paper));
   --scrim: color-mix(in oklab, var(--paper) 92%, transparent);
   --floating-bar: color-mix(in oklab, var(--paper) 82%, transparent);
-  --floating-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45),
+  --floating-shadow: 0 12px 32px -10px color-mix(in srgb, var(--ink) 45%, transparent),
     0 1px 0 color-mix(in oklab, var(--ink) 8%, transparent);
-  --sheet-shadow: 0 -14px 36px -10px rgba(0, 0, 0, 0.5);
+  --sheet-shadow: 0 -14px 36px -10px color-mix(in srgb, var(--ink) 50%, transparent);
   color-scheme: dark;
 }
 

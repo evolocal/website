@@ -8,7 +8,14 @@ const SRC_DIR = path.join(ROOT, "src");
 const BASELINE_PATH = path.join(ROOT, "tests", "governance", "file-size-baseline.json");
 const MAX_LINES = 500;
 const SIZE_SCAN_DIRS = ["src", "worker", "scripts", "supabase/functions", "tests"] as const;
-const SIZE_SCAN_EXTS = new Set([".ts", ".tsx", ".js", ".mjs", ".css"]);
+const SIZE_SCAN_EXTS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".css"]);
+const ROOT_CONFIG_FILES = [
+  "next.config.ts",
+  "cloudflare.config.ts",
+  "drizzle.config.ts",
+  "eslint.config.mjs",
+  "vitest.config.mts",
+] as const;
 const LOCALE_AGNOSTIC_SITE_PAGES = new Set(["auth/callback/page.tsx"]);
 
 function walkFiles(dir: string, exts: ReadonlySet<string>): string[] {
@@ -58,7 +65,7 @@ function hasCallNamed(node: ts.Node, targetName: string): boolean {
 }
 
 describe("architecture and security invariants", () => {
-  it("guards all admin pages via AdminGate console layout or requireAdmin and authenticates admin-api before dispatch", () => {
+  it("guards all admin pages inside AdminGate console layout, forbids legacy server actions, and authenticates admin-api before dispatch", () => {
     const consoleLayout = readFileSync(
       path.join(SRC_DIR, "app", "admin", "(console)", "layout.tsx"),
       "utf8",
@@ -70,35 +77,22 @@ describe("architecture and security invariants", () => {
     );
     expect(adminPages.length).toBeGreaterThan(0);
 
-    for (const filePath of adminPages) {
-      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
-      if (rel === "src/app/admin/login/page.tsx") continue;
-      if (rel.startsWith("src/app/admin/(console)/")) continue;
-      const source = readFileSync(filePath, "utf8");
-      expect(source, `${rel} outside (console) must call requireAdmin(`).toContain("requireAdmin(");
-    }
+    const unguardedPages = adminPages
+      .map((filePath) => path.relative(ROOT, filePath).replaceAll("\\", "/"))
+      .filter(
+        (rel) =>
+          rel !== "src/app/admin/login/page.tsx" && !rel.startsWith("src/app/admin/(console)/"),
+      );
+    expect(unguardedPages).toEqual([]);
 
     const adminTsFiles = walkFiles(
       path.join(SRC_DIR, "app", "admin"),
       new Set([".ts", ".tsx"]),
     );
-    for (const filePath of adminTsFiles) {
-      const source = readFileSync(filePath, "utf8");
-      if (!/["']use server["']/.test(source)) continue;
-      const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
-      for (const stmt of sf.statements) {
-        if (
-          ts.isFunctionDeclaration(stmt) &&
-          stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
-          stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
-        ) {
-          expect(
-            hasCallNamed(stmt, "requireAdmin"),
-            `${path.relative(ROOT, filePath)} exported action ${stmt.name?.text ?? "<anon>"} must call requireAdmin()`,
-          ).toBe(true);
-        }
-      }
-    }
+    const serverActionFiles = adminTsFiles
+      .filter((filePath) => /["']use server["']/.test(readFileSync(filePath, "utf8")))
+      .map((filePath) => path.relative(ROOT, filePath).replaceAll("\\", "/"));
+    expect(serverActionFiles).toEqual([]);
 
     const adminApiEntry = readFileSync(
       path.join(ROOT, "supabase", "functions", "admin-api", "index.ts"),
@@ -222,9 +216,10 @@ describe("architecture and security invariants", () => {
 
   it("enforces the 500-line file-size budget and monotonically shrinking baseline ratchet", () => {
     const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, number>;
-    const allFiles = SIZE_SCAN_DIRS.flatMap((dir) =>
-      walkFiles(path.join(ROOT, dir), SIZE_SCAN_EXTS),
-    );
+    const allFiles = [
+      ...SIZE_SCAN_DIRS.flatMap((dir) => walkFiles(path.join(ROOT, dir), SIZE_SCAN_EXTS)),
+      ...ROOT_CONFIG_FILES.map((rel) => path.join(ROOT, rel)).filter((p) => existsSync(p)),
+    ];
 
     const overBudget: string[] = [];
     const regressedBaseline: string[] = [];

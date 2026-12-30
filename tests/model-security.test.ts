@@ -44,77 +44,13 @@ const INFERYARD_CANONICAL_POLICY_RAW = {
   schema_version: 1,
   definition: "model-security-policy.v1",
   advisories: [
-    {
-      id: "EVO-SEC-2026-0001",
-      status: "active",
-      severity: "block",
-      scope: "repo",
-      platform: "huggingface",
-      repo: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF",
-      vector: "chat_template_injection",
-      summary: "GGUF chat_template injects prompt payload dropping malware.",
-      evidence_urls: [ADVISORY_URL],
-      added_at: "2026-12-25",
-    },
-    {
-      id: "EVO-SEC-2026-0002",
-      status: "revoked",
-      severity: "block",
-      scope: "repo",
-      repo: "RestoredOrg/Safe-Model-GGUF",
-      summary: "Previously blocked repo restored.",
-      added_at: "2026-12-25",
-      revoked_reason: "False positive resolved.",
-    },
-    {
-      id: "EVO-SEC-2026-0003",
-      status: "active",
-      severity: "warn",
-      scope: "repo",
-      repo: "WarnOnlyOrg/Custom-MLX",
-      vector: "custom_python_code",
-      summary: "Model includes custom tokenizer python scripts.",
-      added_at: "2026-12-25",
-    },
-    {
-      id: "EVO-SEC-2026-0004",
-      status: "active",
-      severity: "block",
-      scope: "publisher",
-      publisher: "MaliciousOrg",
-      summary: "Confirmed malicious publisher.",
-      evidence_urls: [ADVISORY_URL],
-      added_at: "2026-12-25",
-    },
-    {
-      id: "EVO-SEC-2026-0005",
-      status: "active",
-      severity: "block",
-      scope: "sha256",
-      sha256: [FILE_SHA],
-      summary: "Poisoned weight file digest.",
-      evidence_urls: [ADVISORY_URL],
-      added_at: "2026-12-25",
-    },
-    {
-      id: "EVO-SEC-2026-0006",
-      status: "active",
-      severity: "block",
-      scope: "template_sha256",
-      template_sha256: [TEMPLATE_SHA],
-      summary: "Poisoned chat template digest.",
-      added_at: "2026-12-25",
-    },
-    {
-      id: "EVO-SEC-2026-0007",
-      status: "active",
-      severity: "block",
-      scope: "revision",
-      repo: "MixedOrg/Model-GGUF",
-      revision: BAD_REV,
-      summary: "Compromised commit revision only.",
-      added_at: "2026-12-25",
-    },
+    { id: "EVO-SEC-2026-0001", status: "active", severity: "block", scope: "repo", platform: "huggingface", repo: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF", vector: "chat_template_injection", summary: "GGUF chat_template injects prompt payload dropping malware.", evidence_urls: [ADVISORY_URL], added_at: "2026-12-25" },
+    { id: "EVO-SEC-2026-0002", status: "revoked", severity: "block", scope: "repo", repo: "RestoredOrg/Safe-Model-GGUF", summary: "Previously blocked repo restored.", added_at: "2026-12-25", revoked_reason: "False positive resolved." },
+    { id: "EVO-SEC-2026-0003", status: "active", severity: "warn", scope: "repo", repo: "WarnOnlyOrg/Custom-MLX", vector: "custom_python_code", summary: "Model includes custom tokenizer python scripts.", added_at: "2026-12-25" },
+    { id: "EVO-SEC-2026-0004", status: "active", severity: "block", scope: "publisher", publisher: "MaliciousOrg", summary: "Confirmed malicious publisher.", evidence_urls: [ADVISORY_URL], added_at: "2026-12-25" },
+    { id: "EVO-SEC-2026-0005", status: "active", severity: "block", scope: "sha256", sha256: [FILE_SHA], summary: "Poisoned weight file digest.", evidence_urls: [ADVISORY_URL], added_at: "2026-12-25" },
+    { id: "EVO-SEC-2026-0006", status: "active", severity: "block", scope: "template_sha256", template_sha256: [TEMPLATE_SHA], summary: "Poisoned chat template digest.", added_at: "2026-12-25" },
+    { id: "EVO-SEC-2026-0007", status: "active", severity: "block", scope: "revision", repo: "MixedOrg/Model-GGUF", revision: BAD_REV, summary: "Compromised commit revision only.", added_at: "2026-12-25" },
   ],
   trusted_chat_templates: {
     qwen3: [{ sha256: "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361", origin: "Qwen/Qwen3", bytes: 4100 }],
@@ -234,12 +170,41 @@ describe("parseModelSecurityPolicy and matchBlockedModelAdvisory", () => {
       "https://huggingface.co/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF/resolve/main/q4.gguf?download=true",
       "hf.co/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M",
       "https://hf-mirror.com/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF",
-      "https://modelscope.cn/models/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF/summary",
       "models--AmbreAi--Qwen4-35B-A3B-Uncensored-GGUF",
     ];
     for (const ref of repoCases) {
       expect(matchBlockedModelAdvisory(policy, { modelSourceRef: ref })?.id, ref).toBe("EVO-SEC-2026-0001");
     }
+    expect(
+      matchBlockedModelAdvisory(policy, {
+        modelSourceRef: "https://modelscope.cn/models/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF/summary",
+      }),
+    ).toBeNull();
+    const msPolicy = parseModelSecurityPolicy({
+      schema_version: 1,
+      policy_version: "2026.12.26.ms",
+      advisories: [
+        {
+          id: "EVO-SEC-MS-1",
+          status: "active",
+          severity: "block",
+          scope: "repo",
+          platform: "modelscope",
+          repo: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF",
+          summary: "Blocked on ModelScope only.",
+        },
+      ],
+    })!;
+    expect(
+      matchBlockedModelAdvisory(msPolicy, {
+        modelSourceRef: "https://modelscope.cn/models/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF/summary",
+      })?.id,
+    ).toBe("EVO-SEC-MS-1");
+    expect(
+      matchBlockedModelAdvisory(msPolicy, {
+        modelSourceRef: "https://huggingface.co/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF",
+      }),
+    ).toBeNull();
 
     expect(isBlockedBySecurityPolicy(policy, { modelPublisher: "maliciousorg" })).toBe(true);
     expect(isBlockedBySecurityPolicy(policy, { modelSourceRef: "hf.co/MaliciousOrg/Another-Model" })).toBe(true);
@@ -259,42 +224,40 @@ describe("official catalog parsing, deep-link blocking, and benchmark UI defense
   const bundleWithSecurity = {
     catalog: {
       models: [
-        {
-          id: "qwen4-safe",
-          title: "Qwen4 Safe",
-          publisher: "Qwen",
-          artifacts: [{ id: "model-qwen4-safe-q4", quantization: "Q4_K_M", publisher: "Unsloth", sources: { hf: { repo: "unsloth/Qwen4-35B-A3B-GGUF" } } }],
-        },
-        {
-          id: "ambreai-poison",
-          title: "Qwen4 Uncensored",
-          publisher: "AmbreAi",
-          artifacts: [{ id: "model-ambreai-qwen4-q4", quantization: "Q4_K_M", publisher: "AmbreAi", sources: { hf: { repo: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF" } } }],
-        },
+        { id: "qwen4-safe", title: "Qwen4 Safe", publisher: "Qwen", artifacts: [{ id: "model-qwen4-safe-q4", quantization: "Q4_K_M", publisher: "Unsloth", sources: { hf: { repo: "unsloth/Qwen4-35B-A3B-GGUF" } } }] },
+        { id: "ambreai-poison", title: "Qwen4 Uncensored", publisher: "AmbreAi", artifacts: [{ id: "model-ambreai-qwen4-q4", quantization: "Q4_K_M", publisher: "AmbreAi", sources: { hf: { repo: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF" } } }] },
+        { id: "mixed-rev", title: "Mixed Rev", publisher: "MixedOrg", artifacts: [
+          { id: "model-mixed-bad", quantization: "Q4_K_M", publisher: "MixedOrg", sources: { hf: { repo: "MixedOrg/Model-GGUF", revision: BAD_REV } } },
+          { id: "model-mixed-good", quantization: "Q4_K_M", publisher: "MixedOrg", sources: { hf: { repo: "MixedOrg/Model-GGUF", revision: GOOD_REV } } },
+        ] },
       ],
     },
     evidence: {
       "model-qwen4-safe-q4": [{ engine: "llama-cpp", backends: ["metal"], suite: "zh-core", passed: 100, total: 120, speed_tps: 55, hardware_label: "Apple M4 Max" }],
       "model-ambreai-qwen4-q4": [{ engine: "llama-cpp", backends: ["metal"], suite: "zh-core", passed: 110, total: 120, speed_tps: 60, hardware_label: "Apple M4 Max" }],
+      "model-mixed-bad": [{ engine: "llama-cpp", backends: ["metal"], suite: "zh-core", passed: 100, total: 120, speed_tps: 55, hardware_label: "Apple M4 Max" }],
+      "model-mixed-good": [{ engine: "llama-cpp", backends: ["metal"], suite: "zh-core", passed: 100, total: 120, speed_tps: 55, hardware_label: "Apple M4 Max" }],
     },
     security: SAMPLE_POLICY_RAW,
   };
 
-  it("parses securityPolicy, hides blocked official catalog benchmarks, and annotates blocked artifactMeta", async () => {
+  it("parses securityPolicy, hides blocked official catalog benchmarks including revision-scoped entries, and annotates blocked artifactMeta", async () => {
     const parsed = parseOfficialCatalogData(bundleWithSecurity);
     expect(parsed.securityPolicy?.policy_version).toBe("model-security-policy.v1");
-    expect(parsed.benchmarks.map((b) => b.artifact_id)).toEqual(["model-qwen4-safe-q4"]);
+    expect(parsed.benchmarks.map((b) => b.artifact_id).sort()).toEqual(["model-mixed-good", "model-qwen4-safe-q4"]);
     expect(parsed.artifactMeta["model-ambreai-qwen4-q4"]?.securityAdvisory?.id).toBe("EVO-SEC-2026-0001");
+    expect(parsed.artifactMeta["model-mixed-bad"]?.securityAdvisory?.id).toBe("EVO-SEC-2026-0007");
+    expect(parsed.artifactMeta["model-mixed-good"]?.securityAdvisory).toBeUndefined();
     expect(parsed.artifactMeta["model-qwen4-safe-q4"]?.securityAdvisory).toBeUndefined();
 
     const fetchImpl = (async () => new Response(JSON.stringify(bundleWithSecurity), { status: 200 })) as typeof fetch;
     const fetched = await fetchOfficialCatalogData({ bundleUrl: "https://catalog.test/catalog.bundle.json", fetchImpl });
     expect(fetched.securityPolicy?.advisories).toHaveLength(7);
-    expect(fetched.benchmarks).toHaveLength(1);
+    expect(fetched.benchmarks).toHaveLength(2);
 
     const browser = await fetchOfficialCatalogBrowser({ bundleUrl: "https://catalog.test/catalog.bundle.json", fetchImpl });
     expect(browser?.securityPolicy?.policy_version).toBe("model-security-policy.v1");
-    expect(browser?.benchmarks).toHaveLength(1);
+    expect(browser?.benchmarks).toHaveLength(2);
   });
 
   it("blocks deep links and renders disabled launch state plus bilingual revocation banner in launch bar and detail view", () => {
@@ -422,7 +385,7 @@ describe("Supabase inferyard-submit security guard", () => {
     for (const [payload, expectedId] of [
       [{ ...VALID_SUBMIT_BASE, model_source_ref: "https://huggingface.co/AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF" }, "EVO-SEC-2026-0001"],
       [{ ...VALID_SUBMIT_BASE, model_publisher: "MaliciousOrg" }, "EVO-SEC-2026-0004"],
-      [{ ...VALID_SUBMIT_BASE, source_manifest_sha256: FILE_SHA }, "EVO-SEC-2026-0005"],
+      [{ ...VALID_SUBMIT_BASE, file_sha256: FILE_SHA }, "EVO-SEC-2026-0005"],
       [{ ...VALID_SUBMIT_BASE, artifact_id: "model-ambreai-qwen4-q4" }, "EVO-SEC-2026-0001"],
     ] as const) {
       const { client, rpcCalls } = makeSubmitClient();
@@ -475,6 +438,7 @@ describe("Supabase inferyard-submit security guard", () => {
       { adminClient: client, fetchImpl: failingFetch, catalogBundleUrl: signedUrl },
     );
     expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("30");
     expect(await res.json()).toEqual({ error: "security_policy_unavailable", retryable: true });
     expect(rpcCalls).toEqual([]);
 

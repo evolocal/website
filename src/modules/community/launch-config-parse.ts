@@ -57,38 +57,19 @@ export interface LaunchConfigRecord
 }
 
 const FORBIDDEN_CREDENTIAL_FLAGS = new Set([
-  "--api-key",
-  "--api_key",
-  "--api-key-file",
-  "-k",
-  "--password",
-  "--token",
-  "--auth-token",
-  "--bearer-token",
-  "-hft",
-  "--hf-token",
+  "--api-key", "--api_key", "--api-key-file", "-k", "--password",
+  "--token", "--auth-token", "--bearer-token", "-hft", "--hf-token",
 ]);
 
 const FORBIDDEN_STARTUP_FLAGS = new Set([
-  "--port",
-  "-p",
-  "--host",
-  "-h",
-  "-c",
-  "--ctx-size",
-  "--context-length",
-  "--max-model-len",
+  "--port", "-p", "--host", "-h", "-c", "--ctx-size",
+  "--context-length", "--max-model-len", "--max-context", "--max-ctx",
 ]);
 
 const SAFE_TOKEN_COUNT_FLAGS = new Set([
-  "--max-tokens",
-  "--max_tokens",
-  "--max-num-batched-tokens",
-  "--max_num_batched_tokens",
-  "--max-output-tokens",
-  "--max-completion-tokens",
-  "--draft-tokens",
-  "--spec-draft-tokens",
+  "--max-tokens", "--max_tokens", "--max-num-batched-tokens", "--max_num_batched_tokens",
+  "--max-output-tokens", "--max-completion-tokens", "--draft-tokens", "--spec-draft-tokens",
+  "--num-speculative-tokens", "--max-tokens-per-request",
 ]);
 
 const CREDENTIAL_VALUE_PREFIXES = ["sk-", "ghp_", "github_pat_", "hf_"] as const;
@@ -96,28 +77,19 @@ const BEARER_TOKEN_RE = /\bbearer\s+\S/i;
 const JWT_TOKEN_RE = /^eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]{3,}$/;
 
 const SECRET_KEY_SUBSTRINGS = [
-  "KEY",
-  "TOKEN",
-  "SECRET",
-  "PASSWORD",
-  "PASSWD",
-  "AUTH",
-  "CREDENTIAL",
-  "COOKIE",
-  "PRIVATE",
-  "BEARER",
+  "KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD",
+  "AUTH", "CREDENTIAL", "COOKIE", "PRIVATE", "BEARER",
 ] as const;
 
 const BLOCKED_LOADER_ENV_KEYS = new Set([
-  "DYLD_INSERT_LIBRARIES",
-  "DYLD_LIBRARY_PATH",
-  "DYLD_FRAMEWORK_PATH",
-  "LD_PRELOAD",
-  "PYTHONINSPECT",
-  "PYTHONSTARTUP",
+  "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH",
+  "LD_PRELOAD", "PYTHONINSPECT", "PYTHONSTARTUP",
 ]);
 
-const MODEL_FILE_EXTS = [".gguf", ".strata", ".safetensors", ".bin", ".mlx"] as const;
+const MODEL_FILE_EXTS = [
+  ".gguf", ".strata", ".safetensors", ".bin", ".mlx",
+  ".jinja", ".jinja2", ".j2", ".ninfer",
+] as const;
 const UTF8_ENCODER = new TextEncoder();
 
 const LAUNCH_ENV_KEY_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
@@ -213,6 +185,7 @@ const TUNING_PARSE_DEPS = {
   reqParamKeyRe: LAUNCH_REQ_PARAM_KEY_RE,
   forbiddenCredentialFlags: FORBIDDEN_CREDENTIAL_FLAGS,
   forbiddenStartupFlags: FORBIDDEN_STARTUP_FLAGS,
+  safeTokenCountFlags: SAFE_TOKEN_COUNT_FLAGS,
   isSecretKey: isSecretLaunchKey,
   isBlockedLoaderKey,
 };

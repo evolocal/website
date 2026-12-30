@@ -12,43 +12,23 @@ import {
   type AgentProtocolMode,
 } from "@/modules/community/agent-interaction";
 import {
-  HARDWARE_ACCELERATORS,
-  HARDWARE_VENDORS,
-  type HardwareSpec,
+  HARDWARE_ACCELERATORS, HARDWARE_VENDORS, normalizeHardwareChipFamily, type HardwareSpec,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import {
-  parseStrictLaunchConfig,
-  type LaunchConfigRecord,
-  type LaunchTuningAnswerClass,
-  type LaunchTuningMode,
-  type LaunchTuningRecord,
-  type LaunchTuningSource,
+  parseStrictLaunchConfig, type LaunchConfigRecord, type LaunchTuningAnswerClass,
+  type LaunchTuningMode, type LaunchTuningRecord, type LaunchTuningSource,
 } from "@/modules/community/launch-config";
 import {
-  CATEGORY_SCORE_KEY_RE,
-  MAX_CATEGORY_SCORES,
-  MAX_CATEGORY_TOTAL,
-  OS_OPS_SUITE,
-  type CategoryScoreRecord,
-  type CategoryScoresRecord,
+  CATEGORY_SCORE_KEY_RE, MAX_CATEGORY_SCORES, MAX_CATEGORY_TOTAL, OS_OPS_SUITE,
+  type CategoryScoreRecord, type CategoryScoresRecord,
 } from "@/modules/community/os-ops";
 import { hasSecurityOverrideFlag } from "@/modules/community/model-security";
 import type {
-  BenchmarkModelMetadata,
-  BenchmarkPassCounts,
-  BenchmarkReviewState,
-  BenchmarkSpeedScore,
-  BenchmarkSubmissionAgentExtras,
-  BenchmarkSubmissionRecords,
-  BenchmarkSubmitterAttribution,
-  CommunityAggregateAgentExtras,
-  CommunityAggregateLatencyStats,
-  CommunityAggregateMedianStats,
-  CommunityAggregateTpsDistribution,
-  PublicBenchmarkSvgSubmission,
-  ReportLatencyMetrics,
-  ReportMemoryMetrics,
-  ReportThroughputMetrics,
+  BenchmarkModelMetadata, BenchmarkPassCounts, BenchmarkReviewState, BenchmarkSpeedScore,
+  BenchmarkSubmissionAgentExtras, BenchmarkSubmissionRecords, BenchmarkSubmitterAttribution,
+  CommunityAggregateAgentExtras, CommunityAggregateLatencyStats, CommunityAggregateMedianStats,
+  CommunityAggregateTpsDistribution, PublicBenchmarkSvgSubmission, ReportLatencyMetrics,
+  ReportMemoryMetrics, ReportThroughputMetrics,
 } from "@/modules/community/submission-record-parts";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
@@ -213,6 +193,19 @@ const communitySubmissionObjectSchema = z
         ram_gb: z.number().finite().gt(0).max(65536).nullable().optional(),
         vram_gb: z.number().finite().gt(0).max(65536).nullable().optional(),
       })
+      .transform((spec) => ({
+        vendor: spec.vendor,
+        accelerator: spec.accelerator,
+        ...(spec.chip_family !== undefined
+          ? { chip_family: normalizeHardwareChipFamily(spec.chip_family, spec.vendor) }
+          : {}),
+        ...(spec.ram_gb !== undefined
+          ? { ram_gb: spec.ram_gb === null ? null : Math.round(spec.ram_gb * 10) / 10 }
+          : {}),
+        ...(spec.vram_gb !== undefined
+          ? { vram_gb: spec.vram_gb === null ? null : Math.round(spec.vram_gb * 10) / 10 }
+          : {}),
+      }))
       .nullable()
       .optional(),
     visibility: z.enum(SUBMISSION_VISIBILITIES).optional().default("public"),

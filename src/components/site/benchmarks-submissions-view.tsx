@@ -388,8 +388,7 @@ export function BenchmarksSubmissionsView({
 
       <div className="space-y-4">
         <div>
-          <p className="token-label text-ink-3">SUBMISSIONS LEDGER</p>
-          <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
+          <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
           <p className="mt-1 text-sm text-ink-2">{t.subtitle}</p>
         </div>
 

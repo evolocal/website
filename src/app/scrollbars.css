@@ -141,7 +141,7 @@
 
 .sb-track {
   position: absolute;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   pointer-events: none;
   transition: background-color 150ms ease;
@@ -171,7 +171,7 @@
 
 .sb-thumb {
   position: absolute;
-  border-radius: 999px;
+  border-radius: 0;
   background: color-mix(in oklab, var(--sb-ink) 40%, transparent);
   will-change: transform;
 }
@@ -184,7 +184,7 @@
   top: 0;
   right: 3px;
   width: 4px;
-  transition: width 150ms ease, right 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition: width 150ms ease, right 150ms ease, background-color 150ms ease;
 }
 
 .sb-rail--y[data-variant="menu"] > .sb-thumb {
@@ -195,7 +195,7 @@
   bottom: 3px;
   left: 0;
   height: 4px;
-  transition: height 150ms ease, bottom 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition: height 150ms ease, bottom 150ms ease, background-color 150ms ease;
 }
 
 :is(.sb-rail--y, .sb-page-rail):is([data-hovered="true"], [data-dragging="true"]) > .sb-thumb {
@@ -241,7 +241,7 @@
   height: 4px;
   border: 0;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: color-mix(in oklab, var(--seal) 55%, transparent);
   transform: translateY(-50%);
   cursor: pointer;
@@ -286,7 +286,7 @@
   height: 3px;
   border: 0;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: color-mix(in oklab, var(--sb-ink) 22%, transparent);
   transform: translateY(-50%);
   cursor: pointer;
@@ -326,7 +326,6 @@
   border-radius: 0;
   background: var(--paper);
   color: var(--ink);
-  box-shadow: var(--floating-shadow);
   pointer-events: none;
 }
 

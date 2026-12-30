@@ -25,6 +25,7 @@ import {
   handleSubmitRequest,
   type SubmitAdminClient,
 } from "../supabase/functions/inferyard-submit/handler";
+import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
 import { handlePublicBenchmarksRequest } from "../supabase/functions/public-benchmarks/handler";
 
 const adminIndexPath = "../supabase/functions/admin-api/index.ts";
@@ -45,19 +46,45 @@ describe("privileged Edge Function CORS allowlist", () => {
     vi.restoreAllMocks();
   });
 
-  it("allows evolocal.ai, *.evolocal.ai, localhost, 127.0.0.1, and SITE_URL while rejecting untrusted origins", () => {
+  it("allows evolocal.ai, *.evolocal.ai, SITE_URL, and gates localhost CORS by env while rejecting untrusted origins", () => {
     for (const allowed of [
       "https://evolocal.ai",
       "https://www.evolocal.ai",
       "https://preview.evolocal.ai",
       "https://pr-42.website.evolocal.ai",
+    ]) {
+      expect(isAllowedPrivilegedOrigin(allowed), allowed).toBe(true);
+    }
+
+    for (const localOrigin of [
       "http://localhost",
       "http://localhost:3000",
       "http://127.0.0.1",
       "http://127.0.0.1:8787",
     ]) {
-      expect(isAllowedPrivilegedOrigin(allowed), allowed).toBe(true);
+      expect(isAllowedPrivilegedOrigin(localOrigin), `default ${localOrigin}`).toBe(false);
     }
+
+    stubDenoEnv({ ENVIRONMENT: "production", ALLOW_LOCALHOST_CORS: undefined });
+    expect(isAllowedPrivilegedOrigin("http://localhost:3000")).toBe(false);
+
+    stubDenoEnv({ ALLOW_LOCALHOST_CORS: "true" });
+    for (const localOrigin of [
+      "http://localhost",
+      "http://localhost:3000",
+      "http://127.0.0.1",
+      "http://127.0.0.1:8787",
+    ]) {
+      expect(isAllowedPrivilegedOrigin(localOrigin), `opt-in ${localOrigin}`).toBe(true);
+    }
+
+    stubDenoEnv({ ENVIRONMENT: "development" });
+    expect(isAllowedPrivilegedOrigin("http://localhost:3000")).toBe(true);
+    stubDenoEnv({ ENVIRONMENT: "development", ALLOW_LOCALHOST_CORS: "false" });
+    expect(isAllowedPrivilegedOrigin("http://localhost:3000")).toBe(false);
+    stubDenoEnv({ SUPABASE_URL: "http://127.0.0.1:54321" });
+    expect(isAllowedPrivilegedOrigin("http://127.0.0.1:8787")).toBe(true);
+    stubDenoEnv({});
 
     expect(
       isAllowedPrivilegedOrigin("https://staging.example.test", "https://staging.example.test/app"),
@@ -157,6 +184,23 @@ describe("privileged Edge Function CORS allowlist", () => {
       expect(noOriginRes.headers.get("Vary")).toBe("Origin");
       expect(await noOriginRes.json()).toEqual({ error: "invalid_or_expired_token" });
 
+      const localhostBlockedRes = await handleAdminRequest(
+        new Request("https://edge.test/functions/v1/admin-api", {
+          method: "POST",
+          headers: {
+            Origin: "http://localhost:3000",
+            Authorization: "Bearer expired",
+          },
+        }),
+      );
+      expect(localhostBlockedRes.status).toBe(403);
+      expect(localhostBlockedRes.headers.get("Access-Control-Allow-Origin")).toBeNull();
+
+      stubDenoEnv({
+        SUPABASE_URL: "https://proj.supabase.test",
+        SUPABASE_SERVICE_ROLE_KEY: "service-role-test",
+        ALLOW_LOCALHOST_CORS: "true",
+      });
       const localhostRes = await handleAdminRequest(
         new Request("https://edge.test/functions/v1/admin-api", {
           method: "POST",
@@ -367,6 +411,76 @@ describe("cross-repo launch-config, skills, and legacy aggregate order parity", 
       ]);
     } finally {
       warnSpy.mockRestore();
+    }
+  });
+
+  it("enforces Edge launch_config forbidden context flags, safe token-count flags in changed_args, and template/model extensions", () => {
+    const base = {
+      schema_version: "community-submission.v1",
+      source_manifest_sha256: "a".repeat(64),
+      artifact_id: "qwen3-8b-q4",
+      engine: "ninfer",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      speed_tps: 45,
+      passed: 9,
+      total: 10,
+      pass_rate: 0.9,
+      peak_mem_bytes: 5_000_000_000,
+      hardware_label: "Apple M4 Max 64GB",
+      hardware_class: "apple-m4-max-64gb",
+    };
+
+    const allowed = parseCommunitySubmission({
+      ...base,
+      launch_config: {
+        startup_args: [
+          "--max-tokens", "2048",
+          "--draft-tokens", "4",
+          "--num-speculative-tokens", "6",
+          "--max-tokens-per-request", "4096",
+        ],
+        tuning: {
+          source: "manual",
+          changed_args: [
+            "--max-tokens",
+            "--draft-tokens",
+            "--num-speculative-tokens",
+            "--max-tokens-per-request",
+          ],
+        },
+      },
+    });
+    expect(allowed.launch_config?.tuning?.changed_args).toEqual([
+      "--max-tokens",
+      "--draft-tokens",
+      "--num-speculative-tokens",
+      "--max-tokens-per-request",
+    ]);
+
+    for (const flag of ["--max-context", "--max-ctx"]) {
+      expect(() =>
+        parseCommunitySubmission({ ...base, launch_config: { startup_args: [flag, "32768"] } }),
+      ).toThrow("invalid_launch_config");
+      expect(() =>
+        parseCommunitySubmission({
+          ...base,
+          launch_config: { tuning: { source: "manual", changed_args: [flag] } },
+        }),
+      ).toThrow("invalid_launch_config");
+    }
+
+    for (const ext of [".jinja", ".jinja2", ".j2", ".ninfer"]) {
+      expect(() =>
+        parseCommunitySubmission({
+          ...base,
+          launch_config: { startup_args: ["--chat-template", `custom${ext}`] },
+        }),
+      ).toThrow("invalid_launch_config");
     }
   });
 });

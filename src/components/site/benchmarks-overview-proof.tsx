@@ -47,8 +47,7 @@ export function BenchmarksOverviewProof({
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="token-label text-ink-3">{t.overview.showdownKicker}</p>
-                    <h3 className="mt-1 text-lg font-normal tracking-[-0.02em] text-ink">
+                    <h3 className="text-lg font-normal tracking-[-0.02em] text-ink">
                       {formatHardwareDisplay(showdownProfile.key, showdownProfile.label, locale)} ·{" "}
                       <span className="text-seal">{showdownProfile.engineShowdownModel}</span>
                     </h3>
@@ -177,8 +176,7 @@ export function BenchmarksOverviewProof({
       <section className="grid grid-cols-1 border border-ink bg-paper lg:grid-cols-12">
         <div className="flex flex-col justify-between p-6 lg:col-span-7">
           <div>
-            <p className="token-label text-ink-3">{t.tracks.pelican.code}</p>
-            <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">
+            <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">
               <Link
                 href={asRoute(localizePath("/benchmarks/pelican", locale))}
                 className="text-ink no-underline hover:text-seal"

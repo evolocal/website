@@ -121,3 +121,28 @@ export function extractPublisherFromRepo(repo: string): string {
   const idx = repo.indexOf("/");
   return idx > 0 ? repo.slice(0, idx).toLowerCase() : "";
 }
+
+export function extractPlatformFromRef(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower.startsWith("ollama:")) return "ollama";
+  if (lower.startsWith("hf://")) return "huggingface";
+  if (lower.startsWith("modelscope://")) return "modelscope";
+  if (lower.startsWith("https://") || lower.startsWith("http://")) {
+    try {
+      const host = new URL(text).hostname.toLowerCase();
+      if (HF_HOSTS.has(host)) return "huggingface";
+      if (MS_HOSTS.has(host)) return "modelscope";
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const first = (text.split(/[?#]/, 1)[0] ?? "").split("/").filter(Boolean)[0]?.toLowerCase();
+  if (!first) return null;
+  if (HF_HOSTS.has(first)) return "huggingface";
+  if (MS_HOSTS.has(first)) return "modelscope";
+  return null;
+}

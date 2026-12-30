@@ -87,7 +87,7 @@ export async function fetchPostgrestPage(params: {
 }): Promise<PageResult> {
   const url = new URL(`${params.baseUrl}/rest/v1/${params.view}`);
   url.searchParams.set("select", params.columns.replace(/\s+/g, ""));
-  applyPostgrestFilters(url, params.query, params.view);
+  applyPostgrestFilters(url, params.query, params.view, params.columns);
   url.searchParams.set("order", params.order);
   url.searchParams.set("offset", String(params.from));
   url.searchParams.set("limit", String(params.to - params.from + 1));

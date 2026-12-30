@@ -57,14 +57,34 @@ function matchAccelerator(value: unknown): HardwareAccelerator | null {
   return null;
 }
 
+export function normalizeHardwareChipFamily(
+  raw: string | null | undefined,
+  vendor?: HardwareVendor,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (vendor === "apple") {
+    const match = /^(?:apple[\s-]+)?(m[1-9](?:[\s-]+(?:pro|max|ultra))?)$/i.exec(trimmed);
+    if (match?.[1]) {
+      const normalized = match[1]
+        .replace(/[\s-]+/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `Apple ${normalized}`;
+    }
+  }
+  return trimmed;
+}
+
 export function parseHardwareSpec(raw: unknown): HardwareSpec | null {
   if (!isRecord(raw)) return null;
   const vendor = matchVendor(raw.vendor);
   const accelerator = matchAccelerator(raw.accelerator);
   if (!vendor || !accelerator) return null;
   const chipFamily =
-    typeof raw.chip_family === "string" && raw.chip_family.trim().length > 0
-      ? raw.chip_family.trim().slice(0, 64)
+    typeof raw.chip_family === "string"
+      ? normalizeHardwareChipFamily(raw.chip_family.trim().slice(0, 64), vendor)
       : null;
   const ramGb = validGb(raw.ram_gb);
   const vramGb = validGb(raw.vram_gb);
@@ -236,19 +256,34 @@ export function classifyHardware(
   };
 }
 
+export function selectPrimaryMemoryBytes(
+  peakMemBytes: number | null | undefined,
+  peakGpuMemBytes: number | null | undefined,
+  accelerator: HardwareAccelerator,
+  options?: { allowZero?: boolean },
+): { bytes: number; source: "ram" | "vram" } | null {
+  const allowZero = options?.allowZero === true;
+  const isValid = (value: number | null | undefined): value is number =>
+    typeof value === "number" && Number.isFinite(value) && (allowZero ? value >= 0 : value > 0);
+  const ram = isValid(peakMemBytes) ? peakMemBytes : null;
+  const vram = isValid(peakGpuMemBytes) ? peakGpuMemBytes : null;
+  if (accelerator === "gpu") {
+    if (vram !== null) return { bytes: vram, source: "vram" };
+    if (ram !== null) return { bytes: ram, source: "ram" };
+    return null;
+  }
+  if (ram !== null) return { bytes: ram, source: "ram" };
+  if (vram !== null) return { bytes: vram, source: "vram" };
+  return null;
+}
+
 export function rowMeasuredFootprintGb(
   peakMemBytes: number | null,
   peakGpuMemBytes: number | null,
+  accelerator: HardwareAccelerator = "gpu",
 ): number | null {
-  const ram = typeof peakMemBytes === "number" && Number.isFinite(peakMemBytes) && peakMemBytes > 0
-    ? peakMemBytes / BYTES_PER_GIB
-    : null;
-  const vram =
-    typeof peakGpuMemBytes === "number" && Number.isFinite(peakGpuMemBytes) && peakGpuMemBytes > 0
-      ? peakGpuMemBytes / BYTES_PER_GIB
-      : null;
-  if (vram !== null) return vram;
-  return ram;
+  const selected = selectPrimaryMemoryBytes(peakMemBytes, peakGpuMemBytes, accelerator);
+  return selected ? selected.bytes / BYTES_PER_GIB : null;
 }
 
 export function matchesMemoryBucket(
@@ -258,7 +293,7 @@ export function matchesMemoryBucket(
   bucket: HardwareMemoryBucket,
 ): boolean {
   if (bucket === "all") return true;
-  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes);
+  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes, hw.accelerator);
   const ceiling =
     bucket === "le8"
       ? 8

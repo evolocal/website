@@ -27,7 +27,7 @@ const GIB = 1024 ** 3;
 const CJK_RE = /[\u4e00-\u9fff]/;
 
 describe("recommendMemoryTierGb and computeLaunchHardwareHint", () => {
-  it("rounds measured peak / 0.75 up to standard hardware memory tiers and handles overflow & invalid inputs", () => {
+  it("rounds measured peak up to standard memory tiers using 0.75 for unified/ram and 0.90 for discrete VRAM", () => {
     expect(recommendMemoryTierGb(0)).toBeNull();
     expect(recommendMemoryTierGb(-1024)).toBeNull();
     expect(recommendMemoryTierGb(Number.NaN)).toBeNull();
@@ -46,6 +46,11 @@ describe("recommendMemoryTierGb and computeLaunchHardwareHint", () => {
     expect(recommendMemoryTierGb(192 * GIB)).toBe(256);
     expect(recommendMemoryTierGb(256 * GIB)).toBe(512);
     expect(recommendMemoryTierGb(450 * GIB)).toBe(640);
+    expect(recommendMemoryTierGb(14.2 * GIB, "vram")).toBe(16);
+    expect(recommendMemoryTierGb(14.5 * GIB, "vram")).toBe(24);
+    expect(recommendMemoryTierGb(21.6 * GIB, "vram")).toBe(24);
+    expect(recommendMemoryTierGb(22 * GIB, "vram")).toBe(32);
+    expect(recommendMemoryTierGb(14.2 * GIB, "ram")).toBe(24);
   });
 
   it("selects primary peak bytes honestly by accelerator type and never fabricates missing measurements", () => {
@@ -78,7 +83,7 @@ describe("recommendMemoryTierGb and computeLaunchHardwareHint", () => {
     );
     expect(computeLaunchHardwareHint(gpuRow)).toMatchObject({
       peakBytes: Math.round(14.2 * GIB),
-      recommendedGb: 24,
+      recommendedGb: 16,
       memoryKind: "vram",
     });
 
@@ -200,10 +205,10 @@ describe("BenchmarksLaunchHardwareHint, BenchmarkLaunchBar, and BenchmarkQuickLa
       buildHardwareIndex([], [], []),
     );
     expect(formatLaunchMemorySummary(gpuRow, "submissions", "zh")).toBe(
-      "实测峰值 14.0 GB · 建议 24 GB+ 显存",
+      "实测峰值 14.0 GB · 建议 16 GB+ 显存",
     );
     expect(formatLaunchMemorySummary(gpuRow, "submissions", "en")).toBe(
-      "Peak 14.0 GB · Rec. 24 GB+ VRAM",
+      "Peak 14.0 GB · Rec. 16 GB+ VRAM",
     );
 
     const aggRow = aggregateToRow(
