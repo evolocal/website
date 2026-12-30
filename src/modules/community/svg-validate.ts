@@ -221,6 +221,30 @@ function hasUnsafeAttributeValue(attrLower: string, attrLocal: string, rawVal: s
   return hasUnsafeCssUrl(rawVal);
 }
 
+function parseStyleElementEnd(svg: string, start: number, rawTagName: string): number | null {
+  let pos = start;
+  let css = "";
+  while (pos < svg.length) {
+    const lt = svg.indexOf("<", pos);
+    if (lt === -1) return null;
+    css += svg.slice(pos, lt);
+    if (svg.startsWith("<![CDATA[", lt)) {
+      const cdataStart = lt + 9;
+      const cdataEnd = svg.indexOf("]]>", cdataStart);
+      if (cdataEnd === -1) return null;
+      const cdataBody = svg.slice(cdataStart, cdataEnd);
+      if (cdataBody.includes("<")) return null;
+      css += cdataBody;
+      pos = cdataEnd + 3;
+      continue;
+    }
+    const closeTag = parseCleanCloseTag(svg, lt, rawTagName);
+    if (!closeTag || hasUnsafeCss(css)) return null;
+    return closeTag.end;
+  }
+  return null;
+}
+
 function isValidSvgDocument(svg: string): boolean {
   const len = svg.length;
   let i = 0;
@@ -388,12 +412,9 @@ function isValidSvgDocument(svg: string): boolean {
     }
 
     if (tagLocal === "style" && !selfClosing) {
-      const closeLt = svg.indexOf("<", pos);
-      if (closeLt === -1) return false;
-      if (hasUnsafeCss(svg.slice(pos, closeLt))) return false;
-      const closeTag = parseCleanCloseTag(svg, closeLt, rawTagName);
-      if (!closeTag) return false;
-      pos = closeTag.end;
+      const styleEnd = parseStyleElementEnd(svg, pos, rawTagName);
+      if (styleEnd === null) return false;
+      pos = styleEnd;
     }
 
     i = pos;

@@ -16,6 +16,7 @@ import {
   parseOfficialCatalogMeta,
 } from "../src/modules/community/official-catalog";
 import { sha256HexSync } from "../src/modules/community/sha256";
+import { runGoCommand, verifyCrossRepoRoundtrip } from "./lib/cross-repo-roundtrip";
 
 const execFileAsync = promisify(execFile);
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
@@ -144,10 +145,7 @@ async function verifyCatalogPair(bundleBytes: Uint8Array, metaText: string, labe
 }
 
 async function runGo(inferyardDir: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("go", args, {
-    cwd: inferyardDir, env: { ...process.env, CGO_ENABLED: "0" }, maxBuffer: 16 * 1024 * 1024,
-  });
-  return stdout;
+  return runGoCommand(inferyardDir, args);
 }
 
 function extractCrossRepoContracts(raw: unknown, label: string): Map<string, CrossRepoContractSummary> {
@@ -268,10 +266,12 @@ async function verifyInferyardRepo(inferyardDir: string): Promise<string[]> {
     const engineOut = await runGo(resolved, ["run", "./cmd/inferyard", "engine", "verify-catalog", "--file", "engines/verified.json"]);
     const families = asObject(asObject(JSON.parse(engineOut), "engine verify-catalog").details, "engine details").families;
     if (typeof families !== "number" || families <= 0) throw new Error(`Invalid engine families: ${String(families)}`);
+    const roundtrip = await verifyCrossRepoRoundtrip(WEBSITE_ROOT, resolved);
     return [
       `local topology: schema parity OK, ${topology.contractCount} cross-repo contracts verified`,
       `local catalog: ${cat.artifactCount} artifacts, ${cat.benchmarkCount} benchmarks, ${cat.familyCount} families (sha256=${cat.sha256.slice(0, 12)})`,
       `local cli: tool_version=${versions.toolVersion}, studio_report=${schema.id}, engine_families=${families}`,
+      `local roundtrip: ${roundtrip.emittedCount} payloads (${roundtrip.suites.join(",")}), ${roundtrip.aggregateCount} aggregates (.5 verified), ${roundtrip.deepLinkCount} deep links`,
     ];
   } finally {
     await rm(tempDir, { recursive: true, force: true });

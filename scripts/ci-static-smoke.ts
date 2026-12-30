@@ -7,6 +7,8 @@ import path from "node:path";
 import { readBuildOutput } from "@cloudflare/build-output-utils";
 import EmbeddedPostgres from "embedded-postgres";
 
+import { runWorkerRuntimeSmoke } from "./lib/worker-smoke";
+
 const ROOT = process.cwd();
 const TSX_CLI = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 const OUT_DIR = path.join(ROOT, "out");
@@ -159,6 +161,13 @@ async function main(): Promise<void> {
     }
 
     await verifyExportedArtifacts();
+    const workerSummary = await runWorkerRuntimeSmoke({
+      root: ROOT,
+      origin: "https://evolocal.ai",
+    });
+    console.log(
+      `[static-smoke] worker runtime PASS (${workerSummary.checksPassed} checks, tools=${workerSummary.toolsCount}, mcpTools=${workerSummary.mcpTools.length})`,
+    );
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(`[static-smoke] PASS (${seconds}s)`);
   } finally {

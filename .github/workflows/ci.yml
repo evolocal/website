@@ -17,7 +17,7 @@ jobs:
   verify:
     name: typecheck, lint, arch, test & build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -52,6 +52,14 @@ jobs:
           key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
             next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Cache static Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/next-static-cache
+          key: next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Install dependencies
         run: npm ci
@@ -97,3 +105,8 @@ jobs:
 
       - name: Build dynamic app (database-free)
         run: npm run build
+
+      - name: Run static export & Cloudflare Worker smoke test
+        env:
+          STATIC_NEXT_CACHE_DIR: ${{ runner.temp }}/next-static-cache
+        run: npm run test:static-smoke -- --clean

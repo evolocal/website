@@ -41,7 +41,12 @@ describe("WS-C1 SVG validator hardening (Edge + Web parity)", () => {
       ["style-unclosed", "<svg><style>.a { fill: red; }</svg>"],
       ["style-unclosed-eof", "<svg><style>.a { fill: red; }"],
       ["style-comment-lt", "<svg><style><!-- <script>alert(1)</script> --></style></svg>"],
-      ["style-cdata", "<svg><style><![CDATA[.a { fill: red; }]]></style></svg>"],
+      ["style-cdata-unsafe-js", "<svg><style><![CDATA[a { background: url(javascript:alert(1)); }]]></style></svg>"],
+      ["style-cdata-unsafe-data", "<svg><style><![CDATA[a { background: url(data:image/svg+xml,foo); }]]></style></svg>"],
+      ["style-cdata-unsafe-import", '<svg><style><![CDATA[@import url("https://evil.example/a.css");]]></style></svg>'],
+      ["style-cdata-breakout", "<svg><style><![CDATA[</style><script>alert(1)</script>]]></style></svg>"],
+      ["style-cdata-split-js", "<svg><style>a { background: url(java<![CDATA[script:alert(1)]]>); }</style></svg>"],
+      ["style-cdata-unclosed", "<svg><style><![CDATA[.a { fill: red; }</style></svg>"],
       ["style-url-data", '<svg><style>a { background: url(data:image/svg+xml;base64,PHN2Zy8+); }</style></svg>'],
       ["style-url-vbscript", '<svg><style>a { background: url("vbscript:msgbox(1)"); }</style></svg>'],
       ["style-url-css-escape", "<svg><style>a { background: url(\\64 ata:image/svg+xml,foo); }</style></svg>"],
@@ -138,6 +143,14 @@ describe("WS-C1 SVG validator hardening (Edge + Web parity)", () => {
         "css-data-pseudoclass-and-fragment-url",
         '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"/></defs><style>.data:hover { opacity: 0.8; } rect { fill: url(#g); }</style><rect width="10" height="10"/></svg>',
       ],
+      [
+        "style-cdata-basic",
+        '<svg xmlns="http://www.w3.org/2000/svg"><style><![CDATA[.a { fill: red; } g > path { stroke: #111; }]]></style><g><path d="M0 0 L10 10"/></g></svg>',
+      ],
+      [
+        "style-cdata-multiline",
+        '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>\n  <![CDATA[\n    .wing { fill: #fff; }\n  ]]>\n</style><circle class="wing" r="10"/></svg>',
+      ],
     ];
     for (const [label, svg] of acceptedAnimations) {
       expectSvgParity(svg, true, label);
@@ -203,5 +216,15 @@ describe("WS-C1 SVG validator hardening (Edge + Web parity)", () => {
       expect(communitySubmissionInputSchema.safeParse(payload).success, svg).toBe(false);
       expect(() => parseCommunitySubmission(payload), svg).toThrow("invalid_svg_outputs");
     }
+    const validCdataSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style><![CDATA[g > circle { fill: #2563eb; }]]></style><g><circle cx="50" cy="50" r="20"/></g></svg>';
+    const validPayload = {
+      ...PELICAN_BASE,
+      svg_outputs: [{ case_id: "svg-pelican-cdata", svg: validCdataSvg }],
+    };
+    expect(communitySubmissionInputSchema.safeParse(validPayload).success).toBe(true);
+    expect(parseCommunitySubmission(validPayload).svg_outputs).toEqual([
+      { case_id: "svg-pelican-cdata", svg: validCdataSvg },
+    ]);
   });
 });
