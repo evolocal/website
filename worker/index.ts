@@ -40,6 +40,8 @@ import {
   isStaticToolRecord,
 } from "./asset-records";
 
+declare const __EVOLOCAL_STATIC_NOINDEX__: string | undefined;
+
 export interface AssetsFetcher {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
 }
@@ -400,7 +402,10 @@ export async function handleWorkerFetch(
   const url = new URL(request.url);
   const log = logger.child({ request_id: requestId });
 
-  const noindex = env.STATIC_NOINDEX === "1";
+  const buildNoindex =
+    typeof __EVOLOCAL_STATIC_NOINDEX__ === "string" && __EVOLOCAL_STATIC_NOINDEX__ === "1";
+  const noindex =
+    env.STATIC_NOINDEX !== undefined ? env.STATIC_NOINDEX === "1" : buildNoindex;
 
   try {
     const response = await routeWorkerRequest(request, env, url, log);
