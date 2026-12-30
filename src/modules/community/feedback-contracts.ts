@@ -2,44 +2,73 @@ import { z } from "zod";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/routing";
+import {
+  FEEDBACK_ADMIN_REPLY_MAX_LEN,
+  FEEDBACK_APP_VERSION_MAX_LEN,
+  FEEDBACK_ATTACHMENT_CONTENT_TYPES,
+  FEEDBACK_ATTACHMENTS_BUCKET,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_DESCRIPTION_MAX_LEN,
+  FEEDBACK_ERROR_CODE_MAX_LEN,
+  FEEDBACK_GITHUB_REPOS,
+  FEEDBACK_HARDWARE_CLASS_MAX_LEN,
+  FEEDBACK_HARDWARE_LABEL_MAX_LEN,
+  FEEDBACK_MAX_BODY_BYTES,
+  FEEDBACK_MAX_TICKETS_PER_HOUR,
+  FEEDBACK_OS_PLATFORM_MAX_LEN,
+  FEEDBACK_SOURCES,
+  FEEDBACK_STATUSES,
+  FEEDBACK_TICKET_SCHEMA_VERSION,
+  FEEDBACK_TITLE_MAX_LEN,
+  MAX_FEEDBACK_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_FEEDBACK_MULTIPART_BYTES,
+  codePointLength,
+  defaultGitHubRepoForSource,
+  sanitizeMultiline as sanitizeMultilineText,
+  sanitizeSingleLine as sanitizeSingleLineText,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+  type FeedbackCategory,
+  type FeedbackGitHubRepo,
+  type FeedbackSource,
+  type FeedbackStatus,
+} from "../../../supabase/functions/_shared/contracts/feedback.ts";
 
-export const FEEDBACK_TICKET_SCHEMA_VERSION = "feedback-ticket.v1" as const;
-
-export const FEEDBACK_SOURCES = ["studio", "cli", "web"] as const;
-export type FeedbackSource = (typeof FEEDBACK_SOURCES)[number];
-
-export const FEEDBACK_CATEGORIES = ["bug", "feature", "model_request", "other"] as const;
-export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
-
-export const FEEDBACK_STATUSES = ["open", "investigating", "resolved", "closed"] as const;
-export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
-
-export const FEEDBACK_GITHUB_REPOS = ["evolocal/inferyard", "evolocal/website"] as const;
-export type FeedbackGitHubRepo = (typeof FEEDBACK_GITHUB_REPOS)[number];
-
-export const FEEDBACK_MAX_BODY_BYTES = 64 * 1024;
-export const FEEDBACK_MAX_TICKETS_PER_HOUR = 10;
-
-export const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments" as const;
-export const MAX_FEEDBACK_ATTACHMENTS = 3;
-export const MAX_FEEDBACK_ATTACHMENT_BYTES = 5 * 1024 * 1024;
-export const MAX_FEEDBACK_MULTIPART_BYTES = 16 * 1024 * 1024;
-export const MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN = 120;
-export const FEEDBACK_ATTACHMENT_CONTENT_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-] as const;
-export type FeedbackAttachmentContentType = (typeof FEEDBACK_ATTACHMENT_CONTENT_TYPES)[number];
-
-export const FEEDBACK_TITLE_MAX_LEN = 140;
-export const FEEDBACK_DESCRIPTION_MAX_LEN = 4000;
-export const FEEDBACK_ERROR_CODE_MAX_LEN = 120;
-export const FEEDBACK_APP_VERSION_MAX_LEN = 64;
-export const FEEDBACK_OS_PLATFORM_MAX_LEN = 64;
-export const FEEDBACK_HARDWARE_LABEL_MAX_LEN = 160;
-export const FEEDBACK_HARDWARE_CLASS_MAX_LEN = 120;
-export const FEEDBACK_ADMIN_REPLY_MAX_LEN = 2000;
+export {
+  FEEDBACK_ADMIN_REPLY_MAX_LEN,
+  FEEDBACK_APP_VERSION_MAX_LEN,
+  FEEDBACK_ATTACHMENT_CONTENT_TYPES,
+  FEEDBACK_ATTACHMENTS_BUCKET,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_DESCRIPTION_MAX_LEN,
+  FEEDBACK_ERROR_CODE_MAX_LEN,
+  FEEDBACK_GITHUB_REPOS,
+  FEEDBACK_HARDWARE_CLASS_MAX_LEN,
+  FEEDBACK_HARDWARE_LABEL_MAX_LEN,
+  FEEDBACK_MAX_BODY_BYTES,
+  FEEDBACK_MAX_TICKETS_PER_HOUR,
+  FEEDBACK_OS_PLATFORM_MAX_LEN,
+  FEEDBACK_SOURCES,
+  FEEDBACK_STATUSES,
+  FEEDBACK_TICKET_SCHEMA_VERSION,
+  FEEDBACK_TITLE_MAX_LEN,
+  MAX_FEEDBACK_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_FEEDBACK_MULTIPART_BYTES,
+  codePointLength,
+  defaultGitHubRepoForSource,
+  sanitizeMultilineText,
+  sanitizeSingleLineText,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+  type FeedbackCategory,
+  type FeedbackGitHubRepo,
+  type FeedbackSource,
+  type FeedbackStatus,
+};
 
 export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackCategory, string> = {
   bug: "Bug 反馈",
@@ -102,25 +131,11 @@ export function getFeedbackSourceLabel(
   return locale === "zh" ? FEEDBACK_SOURCE_LABEL[source] : FEEDBACK_SOURCE_LABEL_EN[source];
 }
 
-const SINGLE_LINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
-const MULTILINE_CTRL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const ME_FEEDBACK_HASH_RE = /^#feedback-\d+$/;
-
-export function codePointLength(value: string): number {
-  return Array.from(value).length;
-}
 
 export function resolveMeSignInNextPath(hash: string, locale: Locale = DEFAULT_LOCALE): string {
   const basePath = localizePath("/me", locale);
   return ME_FEEDBACK_HASH_RE.test(hash) ? `${basePath}${hash}` : basePath;
-}
-
-export function sanitizeSingleLineText(value: string): string {
-  return value.replace(/[\r\n\t]+/g, " ").replace(SINGLE_LINE_CTRL_RE, "").trim();
-}
-
-export function sanitizeMultilineText(value: string): string {
-  return value.replace(/\r\n?/g, "\n").replace(MULTILINE_CTRL_RE, "").trim();
 }
 
 const singleLineOptional = (maxLen: number) =>
@@ -163,8 +178,6 @@ export const feedbackAttachmentSchema = z.object({
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
 });
-
-export type FeedbackAttachment = z.infer<typeof feedbackAttachmentSchema>;
 
 function isSafeWorkspaceUrl(value: string): boolean {
   if (!value || /[\u0000-\u0020\u007F]/.test(value)) return false;
@@ -223,20 +236,6 @@ export interface AdminFeedbackTicket extends MyFeedbackTicket {
 }
 
 export type FeedbackStatusCounts = Record<FeedbackStatus, number>;
-
-export function defaultGitHubRepoForSource(source: FeedbackSource): FeedbackGitHubRepo {
-  switch (source) {
-    case "web":
-      return "evolocal/website";
-    case "studio":
-    case "cli":
-      return "evolocal/inferyard";
-    default: {
-      const _exhaustive: never = source;
-      return _exhaustive;
-    }
-  }
-}
 
 export interface AdminFeedbackDraft {
   status: FeedbackStatus;

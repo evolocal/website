@@ -12,8 +12,7 @@ import {
   type AgentProtocolMode,
 } from "@/modules/community/agent-interaction";
 import {
-  HARDWARE_ACCELERATORS,
-  HARDWARE_VENDORS,
+  parseStrictHardwareSpec,
   type HardwareSpec,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import {
@@ -206,15 +205,20 @@ const communitySubmissionObjectSchema = z
       .transform((v) => v.toLowerCase())
       .pipe(z.string().min(1).max(120).regex(HARDWARE_CLASS_RE)),
     hardware_spec: z
-      .object({
-        vendor: z.enum(HARDWARE_VENDORS),
-        accelerator: z.enum(HARDWARE_ACCELERATORS),
-        chip_family: trimmedNoNul(64).nullable().optional(),
-        ram_gb: z.number().finite().gt(0).max(65536).nullable().optional(),
-        vram_gb: z.number().finite().gt(0).max(65536).nullable().optional(),
-      })
-      .nullable()
-      .optional(),
+      .unknown()
+      .optional()
+      .transform((val, ctx) => {
+        if (val === undefined) return undefined;
+        try {
+          return parseStrictHardwareSpec(val);
+        } catch (err) {
+          ctx.addIssue({
+            code: "custom",
+            message: err instanceof Error ? err.message : "invalid_hardware_spec",
+          });
+          return z.NEVER;
+        }
+      }),
     visibility: z.enum(SUBMISSION_VISIBILITIES).optional().default("public"),
     note: trimmedNoNul(280).optional().default(""),
     svg_outputs: z.array(svgOutputSchema).max(MAX_SVG_OUTPUTS).optional().default([]),

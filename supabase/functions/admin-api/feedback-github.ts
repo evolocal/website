@@ -1,3 +1,10 @@
+import {
+  FEEDBACK_ADMIN_REPLY_MAX_LEN,
+  FEEDBACK_CATEGORIES as FEEDBACK_CATEGORY_LIST,
+  FEEDBACK_SOURCES as FEEDBACK_SOURCE_LIST,
+  FEEDBACK_STATUSES as FEEDBACK_STATUS_LIST,
+  codePointLength,
+} from "../_shared/contracts/feedback.ts";
 import { isRecord, parsePosInt, trimmedStr } from "./feedback-db.ts";
 import {
   DEFAULT_SITE_URL,
@@ -12,9 +19,9 @@ import {
   type ParsedGitHubIssueLink,
 } from "./feedback-format.ts";
 
-export const FEEDBACK_STATUSES = new Set(["open", "investigating", "resolved", "closed"]);
-export const FEEDBACK_SOURCES = new Set(["studio", "cli", "web"]);
-export const FEEDBACK_CATEGORIES = new Set(["bug", "feature", "model_request", "other"]);
+export const FEEDBACK_STATUSES: ReadonlySet<string> = new Set(FEEDBACK_STATUS_LIST);
+export const FEEDBACK_SOURCES: ReadonlySet<string> = new Set(FEEDBACK_SOURCE_LIST);
+export const FEEDBACK_CATEGORIES: ReadonlySet<string> = new Set(FEEDBACK_CATEGORY_LIST);
 
 export interface FeedbackHandlerEnv {
   GITHUB_ISSUES_TOKEN?: string;
@@ -35,8 +42,6 @@ export type CreateGitHubIssueOutcome =
   | { ok: true; created: true; issueRepo: AllowedGitHubRepo; issueNumber: number; issueUrl: string }
   | { ok: false; status: number; error: string };
 
-const codePointLength = (v: string): number => Array.from(v).length;
-
 export function validateFeedbackUpdate(
   payload: Record<string, unknown>,
 ): { ok: true; data: ValidFeedbackUpdate } | { ok: false; error: string } {
@@ -55,7 +60,9 @@ export function validateFeedbackUpdate(
   if (payload.adminReply !== undefined) {
     if (typeof payload.adminReply !== "string") return { ok: false, error: "管理员回复必须为文本" };
     const trimmed = payload.adminReply.replace(/\r\n?/g, "\n").trim();
-    if (codePointLength(trimmed) > 2000) return { ok: false, error: "管理员回复不超过 2000 字" };
+    if (codePointLength(trimmed) > FEEDBACK_ADMIN_REPLY_MAX_LEN) {
+      return { ok: false, error: `管理员回复不超过 ${FEEDBACK_ADMIN_REPLY_MAX_LEN} 字` };
+    }
     adminReply = trimmed;
   }
 

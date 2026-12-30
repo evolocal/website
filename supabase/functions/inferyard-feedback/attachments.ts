@@ -1,20 +1,24 @@
-export const FEEDBACK_ATTACHMENTS_BUCKET = "feedback-attachments" as const;
-export const MAX_FEEDBACK_ATTACHMENTS = 3;
-export const MAX_FEEDBACK_ATTACHMENT_BYTES = 5 * 1024 * 1024;
-export const MAX_FEEDBACK_MULTIPART_BYTES = 16 * 1024 * 1024;
-export const MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN = 120;
+import {
+  FEEDBACK_ATTACHMENTS_BUCKET,
+  MAX_FEEDBACK_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_FEEDBACK_MULTIPART_BYTES,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+} from "../_shared/contracts/feedback.ts";
 
-export type FeedbackAttachmentContentType = "image/png" | "image/jpeg" | "image/webp";
+export {
+  FEEDBACK_ATTACHMENTS_BUCKET,
+  MAX_FEEDBACK_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_FEEDBACK_MULTIPART_BYTES,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+};
+
 export type FeedbackAttachmentExt = "png" | "jpg" | "webp";
-
-export interface FeedbackAttachment {
-  path: string;
-  filename: string;
-  content_type: FeedbackAttachmentContentType;
-  size_bytes: number;
-  width: number | null;
-  height: number | null;
-}
 
 export interface DetectedImageInfo {
   content_type: FeedbackAttachmentContentType;

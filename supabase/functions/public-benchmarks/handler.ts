@@ -1,3 +1,7 @@
+import {
+  AGGREGATE_PROJECTIONS,
+  PUBLIC_SUBMISSION_PROJECTIONS,
+} from "../_shared/contracts/benchmark-projections.ts";
 import { createLogger, resolveRequestId, serializeError } from "../_shared/logger.ts";
 import {
   SnapshotInconsistentError,
@@ -21,11 +25,13 @@ import { parsePublicBenchmarksQuery } from "./query.ts";
 import { fetchSubmissionsPaged, resolveAggregateOrder } from "./submissions-page.ts";
 
 export {
+  AGGREGATE_PROJECTIONS,
   ALLOW_METHODS,
   CORS_HEADERS,
   CORS_PREFLIGHT_HEADERS,
   NO_STORE_CACHE_CONTROL,
   PUBLIC_CACHE_CONTROL,
+  PUBLIC_SUBMISSION_PROJECTIONS,
   computeStrongEtag,
   matchesIfNoneMatch,
 };
@@ -34,33 +40,6 @@ const PUBLIC_PAGE_SIZE = 1000;
 const PUBLIC_BENCHMARK_ROW_CAP = 5000;
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 const logger = createLogger("edge:public-benchmarks");
-
-const REPORT_METRIC_COLUMNS =
-  "peak_gpu_mem_bytes, decode_tps, output_tps, latency_p50_ms, latency_p95_ms, context_size";
-const LEGACY_AGGREGATE_COLUMNS =
-  "artifact_id, hardware_class, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, median_tps, p25_tps, p75_tps, median_pass_rate, sample_count, contributor_count, updated_at";
-const AGGREGATE_COLUMNS = `${LEGACY_AGGREGATE_COLUMNS}, median_peak_mem_bytes, median_peak_gpu_mem_bytes, median_latency_p50_ms`;
-export const AGGREGATE_PROJECTIONS = [
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics, context_tier`,
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics`,
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config`,
-  `${AGGREGATE_COLUMNS}, median_category_pass_rates`,
-  AGGREGATE_COLUMNS,
-  LEGACY_AGGREGATE_COLUMNS,
-] as const;
-
-const LEGACY_SUBMISSION_COLUMNS =
-  "id, artifact_id, engine, backend, suite, bundle_version, scorer_version, reasoning_mode, speed_metric, speed_tps, passed, total, pass_rate, peak_mem_bytes, hardware_label, hardware_class, visibility, submitter_login, submitter_avatar_url, verified_at, created_at";
-const SUBMISSION_COLUMNS = `${LEGACY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
-export const PUBLIC_SUBMISSION_PROJECTIONS = [
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics, hardware_spec`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores`,
-  `${SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher`,
-  SUBMISSION_COLUMNS,
-  LEGACY_SUBMISSION_COLUMNS,
-] as const;
 
 const AGGREGATE_ORDER =
   "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc";

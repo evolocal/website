@@ -36,6 +36,8 @@ export interface LaunchTuningRecord
   source: LaunchTuningSource;
 }
 
+export type LaunchTuning = LaunchTuningRecord;
+
 export interface LaunchTuningParseDeps {
   envKeyRe: RegExp;
   reqParamKeyRe: RegExp;
