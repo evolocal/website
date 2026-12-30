@@ -3,6 +3,7 @@ import {
   HARDWARE_ACCELERATORS,
   HARDWARE_VENDORS,
   MAX_HARDWARE_MEM_GB,
+  normalizeHardwareChipFamily,
   parseHardwareSpec,
   parseStrictHardwareSpec,
   type HardwareAccelerator,
@@ -13,6 +14,7 @@ import {
 export {
   HARDWARE_ACCELERATORS,
   HARDWARE_VENDORS,
+  normalizeHardwareChipFamily,
   parseHardwareSpec,
   parseStrictHardwareSpec,
   type HardwareAccelerator,
@@ -197,19 +199,34 @@ export function classifyHardware(
   };
 }
 
+export function selectPrimaryMemoryBytes(
+  peakMemBytes: number | null | undefined,
+  peakGpuMemBytes: number | null | undefined,
+  accelerator: HardwareAccelerator,
+  options?: { allowZero?: boolean },
+): { bytes: number; source: "ram" | "vram" } | null {
+  const allowZero = options?.allowZero === true;
+  const isValid = (value: number | null | undefined): value is number =>
+    typeof value === "number" && Number.isFinite(value) && (allowZero ? value >= 0 : value > 0);
+  const ram = isValid(peakMemBytes) ? peakMemBytes : null;
+  const vram = isValid(peakGpuMemBytes) ? peakGpuMemBytes : null;
+  if (accelerator === "gpu") {
+    if (vram !== null) return { bytes: vram, source: "vram" };
+    if (ram !== null) return { bytes: ram, source: "ram" };
+    return null;
+  }
+  if (ram !== null) return { bytes: ram, source: "ram" };
+  if (vram !== null) return { bytes: vram, source: "vram" };
+  return null;
+}
+
 export function rowMeasuredFootprintGb(
   peakMemBytes: number | null,
   peakGpuMemBytes: number | null,
+  accelerator: HardwareAccelerator = "gpu",
 ): number | null {
-  const ram = typeof peakMemBytes === "number" && Number.isFinite(peakMemBytes) && peakMemBytes > 0
-    ? peakMemBytes / BYTES_PER_GIB
-    : null;
-  const vram =
-    typeof peakGpuMemBytes === "number" && Number.isFinite(peakGpuMemBytes) && peakGpuMemBytes > 0
-      ? peakGpuMemBytes / BYTES_PER_GIB
-      : null;
-  if (vram !== null) return vram;
-  return ram;
+  const selected = selectPrimaryMemoryBytes(peakMemBytes, peakGpuMemBytes, accelerator);
+  return selected ? selected.bytes / BYTES_PER_GIB : null;
 }
 
 export function matchesMemoryBucket(
@@ -219,7 +236,7 @@ export function matchesMemoryBucket(
   bucket: HardwareMemoryBucket,
 ): boolean {
   if (bucket === "all") return true;
-  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes);
+  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes, hw.accelerator);
   const ceiling =
     bucket === "le8"
       ? 8

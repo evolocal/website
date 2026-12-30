@@ -6,6 +6,8 @@ export type HardwareAccelerator = (typeof HARDWARE_ACCELERATORS)[number];
 
 export const MAX_HARDWARE_MEM_GB = 65536;
 
+const APPLE_CHIP_FAMILY_RE = /^(?:apple[\s-]+)?(m[1-9]\d*)(?:[\s-]+(pro|max|ultra))?$/i;
+
 export interface HardwareSpec {
   vendor: HardwareVendor;
   accelerator: HardwareAccelerator;
@@ -48,14 +50,34 @@ function parseStrictOptionalGb(
   return rounded;
 }
 
+export function normalizeHardwareChipFamily(
+  raw: string | null | undefined,
+  vendor?: HardwareVendor,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (vendor === "apple") {
+    const match = APPLE_CHIP_FAMILY_RE.exec(trimmed);
+    if (match?.[1]) {
+      const gen = match[1].toUpperCase();
+      const tier = match[2]
+        ? `${match[2].charAt(0).toUpperCase()}${match[2].slice(1).toLowerCase()}`
+        : "";
+      return tier ? `Apple ${gen} ${tier}` : `Apple ${gen}`;
+    }
+  }
+  return trimmed;
+}
+
 export function parseHardwareSpec(raw: unknown): HardwareSpec | null {
   if (!isPlainObject(raw)) return null;
   const vendor = matchOption(raw.vendor, HARDWARE_VENDORS);
   const accelerator = matchOption(raw.accelerator, HARDWARE_ACCELERATORS);
   if (!vendor || !accelerator) return null;
   const chipFamily =
-    typeof raw.chip_family === "string" && raw.chip_family.trim().length > 0
-      ? raw.chip_family.trim().slice(0, 64)
+    typeof raw.chip_family === "string"
+      ? normalizeHardwareChipFamily(raw.chip_family.trim().slice(0, 64), vendor)
       : null;
   const ramGb = validGb(raw.ram_gb);
   const vramGb = validGb(raw.vram_gb);
@@ -85,7 +107,7 @@ export function parseStrictHardwareSpec(raw: unknown): HardwareSpec | null {
       if (trimmed.length > 64 || trimmed.includes("\u0000")) {
         throw new Error("invalid_hardware_spec");
       }
-      chipFamily = trimmed.length > 0 ? trimmed : null;
+      chipFamily = normalizeHardwareChipFamily(trimmed, vendor);
     } else {
       throw new Error("invalid_hardware_spec");
     }

@@ -81,7 +81,10 @@ function makeBucketKey(row: BenchmarkRow): string {
     row.engine.trim().toLowerCase(),
     row.backend.trim().toLowerCase(),
     row.suite.trim().toLowerCase(),
+    row.bundleVersion.trim().toLowerCase(),
+    (row.scorerVersion ?? "").trim().toLowerCase(),
     row.reasoningMode,
+    row.speedMetric.trim().toLowerCase(),
     (row.agentId ?? "").trim().toLowerCase(),
     ctx !== null && ctx !== undefined ? String(ctx) : "",
   ].join("|");
@@ -118,13 +121,13 @@ function mergeOfficialAndCommunity(
     }
   }
 
-  const usedCommunityBuckets = new Set<string>();
+  const usedCommunityKeys = new Set<string>();
   const merged: UnifiedBenchmarkRow[] = [];
 
   for (const off of officialRows) {
     const companion = communityByBucket.get(off.bucketKey) ?? null;
     if (companion) {
-      usedCommunityBuckets.add(off.bucketKey);
+      usedCommunityKeys.add(companion.key);
     }
     merged.push({
       ...off,
@@ -133,7 +136,7 @@ function mergeOfficialAndCommunity(
   }
 
   for (const comm of communityRows) {
-    if (!usedCommunityBuckets.has(comm.bucketKey)) {
+    if (!usedCommunityKeys.has(comm.key)) {
       merged.push(comm);
     }
   }

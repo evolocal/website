@@ -102,7 +102,11 @@ export function rankTopPicks(
     if (row.speed !== null && Number.isFinite(row.speed) && row.speed > 0) {
       speedLogs.push(Math.log1p(row.speed));
     }
-    const gb = rowMeasuredFootprintGb(row.peakMemBytes, row.peakGpuMemBytes);
+    const gb = rowMeasuredFootprintGb(
+      row.peakMemBytes,
+      row.peakGpuMemBytes,
+      row.hardwareProfile.accelerator,
+    );
     footprints.set(row.key, gb);
     if (gb !== null && gb > 0) {
       memoryLogs.push(Math.log(gb));

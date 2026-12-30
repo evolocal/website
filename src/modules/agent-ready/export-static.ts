@@ -7,7 +7,6 @@ import { CONTENT_SIGNAL_DIRECTIVE, DISCOVERY_LINK_HEADER } from "./constants";
 import {
   buildAiCatalog,
   buildApiCatalog,
-  buildMcpServerCard,
   buildOpenApiDocument,
 } from "./discovery";
 import {
@@ -83,11 +82,6 @@ export function renderCloudflareHeadersFile(noindex = false): string {
     "  Access-Control-Allow-Origin: *",
     "  Cache-Control: public, max-age=3600",
     "",
-    "/mcp/server-card",
-    "  Content-Type: application/mcp-server-card+json; charset=utf-8",
-    "  Access-Control-Allow-Origin: *",
-    "  Cache-Control: public, max-age=3600",
-    "",
     "/md/*",
     "  Content-Type: text/markdown; charset=utf-8",
     `  Content-Signal: ${CONTENT_SIGNAL_DIRECTIVE}`,
@@ -129,13 +123,11 @@ export async function writeAgentReadyStaticFiles(params: {
   const { publicDir, siteUrl, snapshot, officialCatalogSha256 } = params;
   const wellKnownDir = path.join(publicDir, ".well-known");
   const skillsDir = path.join(wellKnownDir, "agent-skills");
-  const mcpDir = path.join(publicDir, "mcp");
   const dataDir = path.join(publicDir, "data");
 
   await Promise.all([
     mkdir(wellKnownDir, { recursive: true }),
     mkdir(skillsDir, { recursive: true }),
-    mkdir(mcpDir, { recursive: true }),
     mkdir(dataDir, { recursive: true }),
   ]);
 
@@ -172,11 +164,6 @@ export async function writeAgentReadyStaticFiles(params: {
     writeFile(
       path.join(skillsDir, "index.json"),
       `${JSON.stringify(skillsBundle.index, null, 2)}\n`,
-      "utf8",
-    ),
-    writeFile(
-      path.join(mcpDir, "server-card"),
-      `${JSON.stringify(buildMcpServerCard(siteUrl), null, 2)}\n`,
       "utf8",
     ),
     ...skillsBundle.artifacts.map(async (skill) => {

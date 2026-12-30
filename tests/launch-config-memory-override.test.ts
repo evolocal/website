@@ -150,8 +150,55 @@ describe("launch_config.memory_override contract & parity", () => {
       engine: "llama-cpp",
       launchConfig: { context_size: 8192 },
     });
-    expect(linkWithOverride).toBe(linkWithout);
-    expect(linkWithOverride).not.toContain("memory_override");
+    expect(new URL(linkWithOverride!).searchParams.get("memory_override")).toBe("1");
+    expect(new URL(linkWithout!).searchParams.get("memory_override")).toBeNull();
+
+    expect(
+      formatLaunchCommand({ context_size: 16384 }, { engine: "mlx-lm" }),
+    ).toBe("python -m mlx_lm.server --model <model> --max-model-len 16384");
+    expect(
+      formatLaunchCommand({ context_size: 32768 }, { engine: "strata" }),
+    ).toBe("python serve/server.py --engine strata --config <config> --max-context 32768");
+    expect(
+      formatLaunchCommand({ context_size: 32768 }, { engine: "polystrata" }),
+    ).toBe("python serve/server.py --engine strata --config <config> --max-context 32768");
+
+    expect(
+      parseLaunchConfig({
+        startup_args: ["--max-context", "8192", "--max-ctx", "4096", "--num-speculative-tokens", "4", "--max-tokens-per-request", "2048"],
+      }),
+    ).toEqual({
+      startup_args: ["--num-speculative-tokens", "4", "--max-tokens-per-request", "2048"],
+    });
+    expect(() => parseStrictLaunchConfig({ startup_args: ["--max-context", "8192"] })).toThrow(
+      "invalid_launch_config",
+    );
+    expect(() => parseStrictLaunchConfig({ startup_args: ["--max-ctx=4096"] })).toThrow(
+      "invalid_launch_config",
+    );
+    expect(
+      parseStrictLaunchConfig({
+        startup_args: ["--num-speculative-tokens", "4", "--max-tokens-per-request", "2048"],
+        tuning: {
+          source: "llama_cpp_auto",
+          changed_args: ["--num-speculative-tokens", "--max-tokens-per-request", "--max-tokens"],
+        },
+      }),
+    ).toEqual({
+      startup_args: ["--num-speculative-tokens", "4", "--max-tokens-per-request", "2048"],
+      tuning: {
+        source: "llama_cpp_auto",
+        changed_args: ["--num-speculative-tokens", "--max-tokens-per-request", "--max-tokens"],
+      },
+    });
+    for (const ext of ["chat.jinja", "chat.jinja2", "prompt.j2", "weights.ninfer"]) {
+      expect(() => parseStrictLaunchConfig({ startup_args: ["--template", ext] })).toThrow(
+        "invalid_launch_config",
+      );
+      expect(parseLaunchConfig({ startup_args: ["--template", ext] })).toEqual({
+        startup_args: ["--template"],
+      });
+    }
   });
 
   it("enriches admin benchmarks.list rows with launch_config from benchmark_submissions", async () => {

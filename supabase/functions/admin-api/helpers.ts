@@ -429,8 +429,11 @@ export function validateSourceInput(raw: unknown): ValidationResult<ValidSourceI
     let parsed = Number.NaN;
     if (typeof obj.minScore === "number") {
       parsed = obj.minScore;
-    } else if (typeof obj.minScore === "string" && /^\d+$/.test(obj.minScore)) {
-      parsed = Number(obj.minScore);
+    } else if (typeof obj.minScore === "string") {
+      const trimmedScore = obj.minScore.trim();
+      if (/^\d+$/.test(trimmedScore)) {
+        parsed = Number(trimmedScore);
+      }
     }
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 20) {
       addError(errors, "minScore", "最低分数阈值需为 0～20 的整数");

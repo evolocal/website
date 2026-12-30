@@ -54,11 +54,7 @@ describe("parseOfficialCatalogBundle", () => {
                 id: "model-qwen3-0.6b-q8",
                 quantization: "Q8_0",
                 publisher: "Unsloth",
-                sources: {
-                  hf: {
-                    repo: "unsloth/Qwen3-0.6B-GGUF",
-                  },
-                },
+                sources: { hf: { repo: "unsloth/Qwen3-0.6B-GGUF", revision: "abcdef0123456789abcdef0123456789abcdef01" } },
               },
             ],
           },
@@ -147,6 +143,7 @@ describe("parseOfficialCatalogBundle", () => {
           platform: "huggingface",
           repo: "unsloth/Qwen3-0.6B-GGUF",
           url: "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF",
+          revision: "abcdef0123456789abcdef0123456789abcdef01",
         },
       ],
       reasoning_mode: "off",

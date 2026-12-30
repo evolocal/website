@@ -108,6 +108,9 @@ export async function handlePublicBenchmarksRequest(
       ? Math.floor(deps.rowCap)
       : PUBLIC_BENCHMARK_ROW_CAP;
   const query = parsePublicBenchmarksQuery(req.url, baseCap);
+  if (query.unsupportedSuite) {
+    return errorResponse(400, "unsupported_suite", { headOnly, requestId });
+  }
   const rowCap = query.rowCapOverride ?? baseCap;
   const timeoutMs =
     typeof deps.timeoutMs === "number" && deps.timeoutMs > 0

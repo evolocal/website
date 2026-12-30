@@ -40,8 +40,7 @@ export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Lo
   return (
     <BenchmarksShell active="pelican" locale={locale}>
       <div className="mb-6 border-b border-rule-strong pb-4">
-        <p className="token-label text-ink-3">ZH-SVG-PELICAN · VISUAL PREVIEW</p>
-        <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
+        <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
         <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-pretty text-ink-2">
           {t.introBeforePrompt}
           <span className="font-mono text-[13px] text-ink">{t.promptText}</span>

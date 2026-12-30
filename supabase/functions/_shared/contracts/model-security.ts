@@ -1,15 +1,14 @@
-const SHA256_RE = /^[0-9a-f]{64}$/i;
-const REV_RE = /^[0-9a-f]{40}$/i;
-const REPO_SEG_RE = /^[A-Za-z0-9._-]+$/;
-const HF_HOSTS = new Set([
-  "huggingface.co",
-  "www.huggingface.co",
-  "hf.co",
-  "www.hf.co",
-  "hf-mirror.com",
-  "www.hf-mirror.com",
-]);
-const MS_HOSTS = new Set(["modelscope.cn", "www.modelscope.cn"]);
+import {
+  asNonEmptyString, asPlainObject, collectMany, extractPlatformFromRef, extractPublisherFromRepo,
+  extractRevisionFromRef, hasSecurityOverrideFlag, isPlainObject, normalizeRevisionHex,
+  normalizeSecurityRepoRef, normalizeSha256Hex, safeExternalAdvisoryUrl,
+} from "./model-security-ref.ts";
+
+export {
+  asNonEmptyString, asPlainObject, collectMany, extractPlatformFromRef, extractPublisherFromRepo,
+  extractRevisionFromRef, hasSecurityOverrideFlag, isPlainObject, normalizeRevisionHex,
+  normalizeSecurityRepoRef, normalizeSha256Hex, safeExternalAdvisoryUrl,
+};
 
 export type SecurityAdvisoryStatus = "active" | "revoked" | "superseded";
 export type SecurityAdvisoryAction = "block" | "warn";
@@ -75,6 +74,13 @@ export interface ModelSecurityPolicy {
   advisories: SecurityAdvisory[];
 }
 
+export interface SecurityMatchSourceItem {
+  platform?: string;
+  repo: string;
+  url?: string;
+  revision?: string;
+}
+
 interface SecurityMatchArtifactTarget {
   artifactId?: string | null;
   modelSourceRef?: string | null;
@@ -84,24 +90,38 @@ interface SecurityMatchArtifactTarget {
 interface SecurityMatchPublisherTarget {
   modelPublisher?: string | null;
   artifactPublisher?: string | null;
+  publishers?: ReadonlyArray<string | null | undefined>;
+}
+
+interface SecurityMatchLocationTarget {
+  platform?: string | null;
+  platforms?: ReadonlyArray<string | null | undefined>;
   revision?: string | null;
 }
 
-interface SecurityMatchDigestTarget {
-  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
-  sourceManifestSha256?: string | null;
-  artifactSha256?: string | null;
+interface SecurityMatchMultiRefTarget {
+  revisions?: ReadonlyArray<string | null | undefined>;
+  repoRefs?: ReadonlyArray<string | null | undefined>;
+  sources?: ReadonlyArray<SecurityMatchSourceItem> | null;
 }
 
-interface SecurityMatchExtraTarget {
+interface SecurityMatchDigestTarget {
+  sourceManifestSha256?: string | null;
+  artifactSha256?: string | null;
+  fileHashes?: ReadonlyArray<string | null | undefined>;
+}
+
+interface SecurityMatchTemplateTarget {
   templateSha256?: string | null;
-  repoRefs?: ReadonlyArray<string | null | undefined>;
+  templateHashes?: ReadonlyArray<string | null | undefined>;
 }
 
 export type SecurityMatchTarget = SecurityMatchArtifactTarget &
   SecurityMatchPublisherTarget &
+  SecurityMatchLocationTarget &
+  SecurityMatchMultiRefTarget &
   SecurityMatchDigestTarget &
-  SecurityMatchExtraTarget;
+  SecurityMatchTemplateTarget;
 
 export type MalformedSecurityEvent =
   | { kind: "policy"; reason: "not_an_object" | "invalid_header_or_advisories" }
@@ -126,131 +146,8 @@ const VALID_SCOPES = [
   "template_sha256",
 ] as const satisfies readonly SecurityAdvisoryScope[];
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-export function asPlainObject(value: unknown): Record<string, unknown> | null {
-  return isPlainObject(value) ? value : null;
-}
-
-export function asNonEmptyString(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-export function safeExternalAdvisoryUrl(raw: unknown): string | undefined {
-  const text = asNonEmptyString(raw);
-  if (!text) return undefined;
-  try {
-    const parsed = new URL(text);
-    return parsed.protocol === "https:" || parsed.protocol === "http:"
-      ? parsed.toString()
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function normalizeSha256Hex(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") return null;
-  const cleaned = raw.trim().replace(/^sha256:/i, "");
-  return SHA256_RE.test(cleaned) ? cleaned.toLowerCase() : null;
-}
-
-export function normalizeRevisionHex(raw: string | null | undefined): string | null {
-  const text = asNonEmptyString(raw);
-  return text && REV_RE.test(text) ? text.toLowerCase() : null;
-}
-
-export function extractRevisionFromRef(raw: string | null | undefined): string | null {
-  const text = asNonEmptyString(raw);
-  if (!text) return null;
-  const atMatch = /@([0-9a-f]{40})(?:[/?#]|$)/i.exec(text);
-  if (atMatch?.[1]) return atMatch[1].toLowerCase();
-  const pathMatch = /\/(?:resolve|blob|commit|tree)\/([0-9a-f]{40})(?:[/?#]|$)/i.exec(text);
-  return pathMatch?.[1] ? pathMatch[1].toLowerCase() : null;
-}
-
-function formatRepoPair(ownerRaw: string, repoRaw: string): string | null {
-  const owner = ownerRaw.trim();
-  const baseRepo = (repoRaw.trim().split(/[:@]/, 1)[0] ?? "").trim();
-  const repo = baseRepo.toLowerCase().endsWith(".git") ? baseRepo.slice(0, -4) : baseRepo;
-  if (!owner || !repo || owner === "." || owner === ".." || repo === "." || repo === "..") {
-    return null;
-  }
-  return REPO_SEG_RE.test(owner) && REPO_SEG_RE.test(repo)
-    ? `${owner.toLowerCase()}/${repo.toLowerCase()}`
-    : null;
-}
-
-function formatSegPair(segs: readonly string[], offset = 0): string | null {
-  const owner = segs[offset];
-  const repo = segs[offset + 1];
-  return owner !== undefined && repo !== undefined ? formatRepoPair(owner, repo) : null;
-}
-
-export function normalizeSecurityRepoRef(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim().replace(/^ollama:/i, "").trim();
-  if (!text) return null;
-  if (text.toLowerCase().startsWith("models--")) {
-    const parts = text.slice(8).split("--");
-    return parts.length === 2 ? formatSegPair(parts) : null;
-  }
-  const clean = text.split(/[?#]/, 1)[0] ?? "";
-  const lower = clean.toLowerCase();
-  if (lower.startsWith("hf://") || lower.startsWith("modelscope://")) {
-    const segs = clean.slice(clean.indexOf("://") + 3).split("/").filter(Boolean);
-    if (lower.startsWith("modelscope://") && segs[0]?.toLowerCase() === "models") segs.shift();
-    return formatSegPair(segs);
-  }
-  if (lower.startsWith("https://") || lower.startsWith("http://")) {
-    try {
-      const parsed = new URL(text);
-      const host = parsed.hostname.toLowerCase();
-      const segs = parsed.pathname.split("/").filter(Boolean);
-      if (HF_HOSTS.has(host)) return formatSegPair(segs);
-      if (MS_HOSTS.has(host)) {
-        if (segs[0]?.toLowerCase() === "models") segs.shift();
-        return formatSegPair(segs);
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-  const segs = clean.split("/").filter(Boolean);
-  const first = segs[0]?.toLowerCase();
-  if (segs.length >= 3 && first !== undefined) {
-    if (HF_HOSTS.has(first)) return formatSegPair(segs, 1);
-    if (MS_HOSTS.has(first)) {
-      const off = segs[1]?.toLowerCase() === "models" ? 2 : 1;
-      return formatSegPair(segs, off);
-    }
-    return null;
-  }
-  return segs.length === 2 && !clean.includes("://") ? formatSegPair(segs) : null;
-}
-
-export function extractPublisherFromRepo(repo: string): string {
-  const idx = repo.indexOf("/");
-  return idx > 0 ? repo.slice(0, idx).toLowerCase() : "";
-}
-
 function findOption<T extends string>(value: string | null, allowed: readonly T[]): T | null {
   return value !== null ? (allowed.find((item) => item === value) ?? null) : null;
-}
-
-function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): string[] {
-  const out: string[] = [];
-  for (const src of sources) {
-    for (const item of Array.isArray(src) ? src : [src]) {
-      if (typeof item !== "string") continue;
-      const norm = fn(item);
-      if (norm) out.push(norm);
-    }
-  }
-  return [...new Set(out)];
 }
 
 function parseAdvisory(
@@ -277,12 +174,19 @@ function parseAdvisory(
   const referenceUrl = safeExternalAdvisoryUrl(e.reference_url) ?? evidenceUrls[0];
   const rawMatch = asPlainObject(e.match);
   const repos = collectMany(normalizeSecurityRepoRef, rawMatch?.repos, e.repo);
-  const publishers = collectMany((v) => asNonEmptyString(v)?.toLowerCase() ?? null, rawMatch?.publishers, e.publisher);
+  const publishers = collectMany(
+    (v) => asNonEmptyString(v)?.toLowerCase() ?? null,
+    rawMatch?.publishers,
+    e.publisher,
+  );
   const fileSha = collectMany(normalizeSha256Hex, rawMatch?.file_sha256, e.file_sha256, e.sha256);
   const tmplSha = collectMany(normalizeSha256Hex, rawMatch?.template_sha256, e.template_sha256);
   const revision = normalizeRevisionHex(asNonEmptyString(e.revision));
   const invalidRev = scope === "revision" && (!revision || repos.length === 0);
-  if (!id || !status || !action || !severity || !summary || invalidRev || repos.length + publishers.length + fileSha.length + tmplSha.length === 0) {
+  if (
+    !id || !status || !action || !severity || !summary || invalidRev ||
+    repos.length + publishers.length + fileSha.length + tmplSha.length === 0
+  ) {
     onMalformed?.({ kind: "advisory", index, advisory_id: id ?? undefined, reason: "invalid_fields" });
     return null;
   }
@@ -352,71 +256,188 @@ export function isActiveBlockAdvisory(
   );
 }
 
+interface RepoCandidate {
+  repo: string;
+  platform: string | null;
+  revision: string | null;
+}
+
+interface PublisherCandidate {
+  publisher: string;
+  platform: string | null;
+}
+
+interface SingleSegmentCandidate {
+  segment: string;
+  platforms: ReadonlyArray<string | null>;
+  revisions: ReadonlyArray<string | null>;
+}
+
+function pushRepoCandidates(
+  repoCandidates: RepoCandidate[],
+  publisherCandidates: PublisherCandidate[],
+  repo: string,
+  platforms: ReadonlyArray<string | null>,
+  revisions: ReadonlyArray<string | null>,
+): void {
+  const pub = extractPublisherFromRepo(repo);
+  for (const platform of platforms) {
+    for (const revision of revisions) {
+      repoCandidates.push({ repo, platform, revision });
+    }
+    if (pub) publisherCandidates.push({ publisher: pub, platform });
+  }
+}
+
 export function matchBlockedModelAdvisory(
   policy: ModelSecurityPolicy | null | undefined,
   target: SecurityMatchTarget,
 ): SecurityAdvisory | null {
   if (!policy || policy.advisories.length === 0) return null;
-  const repos = new Set<string>();
-  const publishers = new Set<string>();
+  const repoCandidates: RepoCandidate[] = [];
+  const publisherCandidates: PublisherCandidate[] = [];
+  const targetPlatforms = new Set<string>();
   const explicitPublishers = new Set<string>();
-  const singleSegments = new Set<string>();
-  const revisions = new Set<string>();
+  const singleSegments: SingleSegmentCandidate[] = [];
   const fileHashes = new Set<string>();
   const templateHashes = new Set<string>();
+
+  const explicitPlatforms = collectMany(
+    (v) => asNonEmptyString(v)?.toLowerCase() ?? null,
+    target.platform,
+    target.platforms,
+  );
+  for (const plat of explicitPlatforms) targetPlatforms.add(plat);
+  const explicitRevisions = collectMany(normalizeRevisionHex, target.revision, target.revisions);
+  const fallbackPlatforms: ReadonlyArray<string | null> =
+    explicitPlatforms.length > 0 ? explicitPlatforms : [null];
+  const fallbackRevisions: ReadonlyArray<string | null> =
+    explicitRevisions.length > 0 ? explicitRevisions : [null];
+
+  for (const src of target.sources ?? []) {
+    const srcPlatform =
+      asNonEmptyString(src.platform)?.toLowerCase() ??
+      extractPlatformFromRef(src.url) ??
+      extractPlatformFromRef(src.repo);
+    if (srcPlatform) targetPlatforms.add(srcPlatform);
+    const platforms: ReadonlyArray<string | null> = srcPlatform ? [srcPlatform] : fallbackPlatforms;
+    const srcRev =
+      normalizeRevisionHex(src.revision) ??
+      extractRevisionFromRef(src.url) ??
+      extractRevisionFromRef(src.repo);
+    const revisions: ReadonlyArray<string | null> = srcRev ? [srcRev] : fallbackRevisions;
+    const repo = normalizeSecurityRepoRef(src.repo) ?? normalizeSecurityRepoRef(src.url);
+    if (repo) pushRepoCandidates(repoCandidates, publisherCandidates, repo, platforms, revisions);
+  }
+
   const rawRefs: Array<string | null | undefined> = [
     target.modelSourceRef,
     target.modelName,
     target.artifactId,
     ...(target.repoRefs ?? []),
-    ...(target.sources ?? []).flatMap((s) => [s.repo, s.url]),
   ];
   for (const rawRef of rawRefs) {
-    const rev = extractRevisionFromRef(rawRef);
-    if (rev) revisions.add(rev);
+    const refPlatform = extractPlatformFromRef(rawRef);
+    if (refPlatform) targetPlatforms.add(refPlatform);
+    const platforms: ReadonlyArray<string | null> = refPlatform ? [refPlatform] : fallbackPlatforms;
+    const refRev = extractRevisionFromRef(rawRef);
+    const revisions: ReadonlyArray<string | null> = refRev ? [refRev] : fallbackRevisions;
     const trimmed = asNonEmptyString(rawRef);
-    if (trimmed && !trimmed.includes("/") && !trimmed.includes("\\")) singleSegments.add(trimmed);
-    const norm = normalizeSecurityRepoRef(rawRef);
-    if (!norm) continue;
-    repos.add(norm);
-    const pub = extractPublisherFromRepo(norm);
-    if (pub) publishers.add(pub);
+    if (trimmed && !trimmed.includes("/") && !trimmed.includes("\\")) {
+      singleSegments.push({ segment: trimmed, platforms, revisions });
+    }
+    const repo = normalizeSecurityRepoRef(rawRef);
+    if (repo) pushRepoCandidates(repoCandidates, publisherCandidates, repo, platforms, revisions);
   }
-  const explicitRev = normalizeRevisionHex(target.revision);
-  if (explicitRev) revisions.add(explicitRev);
-  for (const pub of [target.modelPublisher, target.artifactPublisher]) {
+
+  const pubPlatforms: ReadonlyArray<string | null> =
+    targetPlatforms.size > 0 ? [...targetPlatforms] : [null];
+  const rawPublishers: Array<string | null | undefined> = [
+    target.modelPublisher,
+    target.artifactPublisher,
+    ...(target.publishers ?? []),
+  ];
+  for (const pub of rawPublishers) {
     const c = asNonEmptyString(pub);
     if (!c) continue;
     const low = c.toLowerCase();
-    publishers.add(low);
     explicitPublishers.add(low);
+    for (const platform of pubPlatforms) {
+      publisherCandidates.push({ publisher: low, platform });
+    }
   }
   for (const pub of explicitPublishers) {
     for (const seg of singleSegments) {
-      const combined = normalizeSecurityRepoRef(`${pub}/${seg}`);
-      if (combined) repos.add(combined);
+      const combined = normalizeSecurityRepoRef(`${pub}/${seg.segment}`);
+      if (!combined) continue;
+      const segPlatforms = seg.platforms[0] !== null ? seg.platforms : pubPlatforms;
+      for (const platform of segPlatforms) {
+        for (const revision of seg.revisions) {
+          repoCandidates.push({ repo: combined, platform, revision });
+        }
+      }
     }
   }
-  for (const h of [target.sourceManifestSha256, target.artifactSha256]) {
+
+  for (const h of [
+    target.sourceManifestSha256,
+    target.artifactSha256,
+    ...(target.fileHashes ?? []),
+  ]) {
     const n = normalizeSha256Hex(h);
     if (n) fileHashes.add(n);
   }
-  const tmpl = normalizeSha256Hex(target.templateSha256);
-  if (tmpl) templateHashes.add(tmpl);
-  if (repos.size + publishers.size + fileHashes.size + templateHashes.size === 0) return null;
+  for (const h of [target.templateSha256, ...(target.templateHashes ?? [])]) {
+    const n = normalizeSha256Hex(h);
+    if (n) templateHashes.add(n);
+  }
+  if (
+    repoCandidates.length +
+      publisherCandidates.length +
+      fileHashes.size +
+      templateHashes.size ===
+    0
+  ) {
+    return null;
+  }
 
   for (const adv of policy.advisories) {
     if (!isActiveBlockAdvisory(adv)) continue;
     const { match } = adv;
-    const repoMatched = Boolean(
-      match.repos?.some((r) => repos.has(normalizeSecurityRepoRef(r) ?? r.toLowerCase())),
+    const advPlatform = asNonEmptyString(adv.platform)?.toLowerCase() ?? null;
+    const platformMatches = (candidatePlatform: string | null): boolean =>
+      !advPlatform || !candidatePlatform || advPlatform === candidatePlatform;
+
+    const advRepos = new Set(
+      (match.repos ?? []).map((r) => normalizeSecurityRepoRef(r) ?? r.toLowerCase()),
     );
     if (adv.scope === "revision" && adv.revision) {
-      if (repoMatched && revisions.has(adv.revision.toLowerCase())) return adv;
+      const targetRev = adv.revision.toLowerCase();
+      if (
+        repoCandidates.some(
+          (c) => advRepos.has(c.repo) && platformMatches(c.platform) && c.revision === targetRev,
+        )
+      ) {
+        return adv;
+      }
       continue;
     }
-    if (repoMatched) return adv;
-    if (match.publishers?.some((p) => publishers.has(p.trim().toLowerCase()))) return adv;
+    if (
+      advRepos.size > 0 &&
+      repoCandidates.some((c) => advRepos.has(c.repo) && platformMatches(c.platform))
+    ) {
+      return adv;
+    }
+    if (
+      match.publishers?.some((p) => {
+        const wanted = p.trim().toLowerCase();
+        return publisherCandidates.some(
+          (c) => c.publisher === wanted && platformMatches(c.platform),
+        );
+      })
+    ) {
+      return adv;
+    }
     if (
       match.file_sha256?.some((h) => {
         const n = normalizeSha256Hex(h);
@@ -442,17 +463,4 @@ export function isBlockedBySecurityPolicy(
   target: SecurityMatchTarget,
 ): boolean {
   return matchBlockedModelAdvisory(policy, target) !== null;
-}
-
-export function hasSecurityOverrideFlag(raw: unknown, depth = 0): boolean {
-  if (depth > 5 || raw === null || raw === undefined || typeof raw !== "object") return false;
-  if (Array.isArray(raw)) return raw.some((item) => hasSecurityOverrideFlag(item, depth + 1));
-  const obj = asPlainObject(raw);
-  if (!obj) return false;
-  if (obj.security_override === true) return true;
-  const nested = asPlainObject(obj.security);
-  if (nested && (nested.override === true || nested.security_override === true)) return true;
-  return Object.values(obj).some((v) =>
-    Boolean(v && typeof v === "object" && hasSecurityOverrideFlag(v, depth + 1)),
-  );
 }

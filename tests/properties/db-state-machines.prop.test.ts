@@ -14,12 +14,6 @@ const USER_B = "22222222-2222-2222-2222-222222222222";
 const USER_C = "33333333-3333-3333-3333-333333333333";
 const USERS = [USER_A, USER_B, USER_C] as const;
 
-const TRACKED_CATEGORIES = [
-  "os_windows", "os_linux", "os_macos",
-  "instruction", "extraction", "qa", "math", "classification", "structured",
-  "vision_ocr", "vision_chart", "vision_struct", "vision_spatial", "vision_dev_multi",
-] as const;
-
 const REFERENCE_LIVE_AGG_SQL = `
   SELECT
     s."artifact_id", s."hardware_class", s."engine", s."backend", s."suite",
@@ -33,15 +27,36 @@ const REFERENCE_LIVE_AGG_SQL = `
     percentile_cont(0.5) WITHIN GROUP (ORDER BY s."peak_mem_bytes") FILTER (WHERE s."peak_mem_bytes" IS NOT NULL) AS "median_peak_mem_bytes",
     percentile_cont(0.5) WITHIN GROUP (ORDER BY s."peak_gpu_mem_bytes") FILTER (WHERE s."peak_gpu_mem_bytes" IS NOT NULL) AS "median_peak_gpu_mem_bytes",
     percentile_cont(0.5) WITHIN GROUP (ORDER BY s."latency_p50_ms") FILTER (WHERE s."latency_p50_ms" IS NOT NULL) AS "median_latency_p50_ms",
-    NULLIF(
-      jsonb_strip_nulls(
-        jsonb_build_object(
-          ${TRACKED_CATEGORIES.map(
-            (cat) => `'${cat}', percentile_cont(0.5) WITHIN GROUP (ORDER BY CASE WHEN jsonb_typeof(s."category_scores"->'${cat}'->'pass_rate') = 'number' THEN (s."category_scores"->'${cat}'->>'pass_rate')::double precision ELSE NULL END) FILTER (WHERE jsonb_typeof(s."category_scores"->'${cat}'->'pass_rate') = 'number')`,
-          ).join(",\n          ")}
-        )
-      ),
-      '{}'::jsonb
+    (
+      SELECT NULLIF(jsonb_object_agg(c.cat_key, to_jsonb(c.median_pass_rate)), '{}'::jsonb)
+      FROM (
+        SELECT
+          kv.key AS cat_key,
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY (kv.value->>'pass_rate')::double precision) AS median_pass_rate
+        FROM "public"."benchmark_submissions" cs
+        JOIN "public"."user_profiles" cp ON cp."user_id" = cs."user_id"
+        CROSS JOIN LATERAL jsonb_each(
+          CASE WHEN jsonb_typeof(cs."category_scores") = 'object' THEN cs."category_scores" ELSE '{}'::jsonb END
+        ) AS kv(key, value)
+        WHERE cs."status" = 'approved'
+          AND cs."binding_confidence" = 'catalog_matched'
+          AND cp."trust_level" <> 'blocked'
+          AND cs."speed_tps" IS NOT NULL
+          AND lower(btrim(cs."hardware_class")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND lower(btrim(cs."hardware_label")) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+          AND cs."artifact_id" = s."artifact_id"
+          AND cs."hardware_class" = s."hardware_class"
+          AND cs."engine" = s."engine"
+          AND cs."backend" = s."backend"
+          AND cs."suite" = s."suite"
+          AND cs."bundle_version" = s."bundle_version"
+          AND cs."scorer_version" = s."scorer_version"
+          AND cs."reasoning_mode" = s."reasoning_mode"
+          AND cs."speed_metric" = s."speed_metric"
+          AND jsonb_typeof(kv.value) = 'object'
+          AND jsonb_typeof(kv.value->'pass_rate') = 'number'
+        GROUP BY kv.key
+      ) c
     ) AS "median_category_pass_rates"
   FROM "public"."benchmark_submissions" s
   JOIN "public"."user_profiles" p ON p."user_id" = s."user_id"
@@ -75,7 +90,7 @@ async function runAs<T>(role: "anon" | "authenticated" | "service_role", uid: st
 
 async function resetDbState(): Promise<void> {
   await admin.query(
-    "TRUNCATE TABLE public.benchmark_submissions, public.community_aggregates_cache, public.feedback_tickets, public.feedback_rate_events RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE public.benchmark_submissions, public.benchmark_submission_rate_events, public.withdrawn_submission_tombstones, public.community_aggregates_cache, public.feedback_tickets, public.feedback_rate_events RESTART IDENTITY CASCADE",
   );
   await admin.query("UPDATE public.user_profiles SET trust_level = 'standard'");
 }
@@ -158,6 +173,7 @@ describe("WEB-13-03: ingest_benchmark_submission_state_machine_invariants", () =
         binding: fc.constantFrom("catalog_matched" as const, "unmatched_local" as const),
       }),
       fc.record({ type: fc.constant("withdraw" as const), shaIdx: fc.integer({ min: 0, max: 6 }), artifact: fc.constantFrom("qwen3-8b", "llama3-8b") }),
+      fc.record({ type: fc.constant("deleteWithdrawn" as const), shaIdx: fc.integer({ min: 0, max: 6 }), artifact: fc.constantFrom("qwen3-8b", "llama3-8b") }),
       fc.record({ type: fc.constant("setTrust" as const), trust: fc.constantFrom("standard" as const, "trusted" as const, "blocked" as const) }),
     );
 
@@ -165,8 +181,9 @@ describe("WEB-13-03: ingest_benchmark_submission_state_machine_invariants", () =
       fc.asyncProperty(fc.integer({ min: 1, max: 5 }), fc.array(arbOp, { minLength: 1, maxLength: 18 }), async (hourlyLimit, ops) => {
         await resetDbState();
         let trust: "standard" | "trusted" | "blocked" = "standard";
-        const rows = new Map<string, { id: number; status: "pending" | "approved" | "withdrawn" }>();
+        const rows = new Map<string, { id: number | null; status: "pending" | "approved" | "withdrawn" | "deleted_withdrawn" }>();
         let createdCount = 0;
+        let liveRowCount = 0;
 
         for (const op of ops) {
           if (op.type === "setTrust") {
@@ -177,10 +194,20 @@ describe("WEB-13-03: ingest_benchmark_submission_state_machine_invariants", () =
           const key = `${op.shaIdx}:${op.artifact}`;
           if (op.type === "withdraw") {
             const existing = rows.get(key);
-            if (!existing) continue;
+            if (!existing || existing.id === null) continue;
             const out = await runAs("authenticated", USER_A, (c) => c.query("SELECT public.withdraw_submission($1) AS st", [existing.id]));
             expect(out.rows[0].st).toBe("withdrawn");
             existing.status = "withdrawn";
+            continue;
+          }
+          if (op.type === "deleteWithdrawn") {
+            const existing = rows.get(key);
+            if (!existing || existing.id === null || existing.status !== "withdrawn") continue;
+            const out = await runAs("authenticated", USER_A, (c) => c.query("SELECT public.delete_withdrawn_submission($1) AS ok", [existing.id]));
+            expect(out.rows[0].ok).toBe(true);
+            existing.id = null;
+            existing.status = "deleted_withdrawn";
+            liveRowCount -= 1;
             continue;
           }
 
@@ -194,6 +221,8 @@ describe("WEB-13-03: ingest_benchmark_submission_state_machine_invariants", () =
           } else if (existing) {
             if (existing.status === "withdrawn") {
               expect(r).toMatchObject({ outcome: "error", error: "already_withdrawn", submission_id: existing.id, http_status: 409 });
+            } else if (existing.status === "deleted_withdrawn") {
+              expect(r).toMatchObject({ outcome: "error", error: "already_withdrawn", http_status: 409 });
             } else {
               expect(r).toMatchObject({ outcome: "duplicate", submission_id: existing.id, status: existing.status, http_status: 200 });
             }
@@ -204,9 +233,10 @@ describe("WEB-13-03: ingest_benchmark_submission_state_machine_invariants", () =
             expect(r).toMatchObject({ outcome: "created", status: expectedStatus, http_status: 201 });
             rows.set(key, { id: r.submission_id as number, status: expectedStatus });
             createdCount += 1;
+            liveRowCount += 1;
           }
           const dbCount = await admin.query("SELECT count(*)::int AS c FROM public.benchmark_submissions WHERE user_id = $1", [USER_A]);
-          expect(dbCount.rows[0].c).toBe(createdCount);
+          expect(dbCount.rows[0].c).toBe(liveRowCount);
         }
       }),
       { numRuns: 25 },

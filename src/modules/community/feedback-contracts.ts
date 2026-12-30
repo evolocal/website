@@ -142,7 +142,7 @@ const singleLineOptional = (maxLen: number) =>
   z
     .string()
     .transform(sanitizeSingleLineText)
-    .pipe(z.string().max(maxLen))
+    .refine((value) => codePointLength(value) <= maxLen, { message: "too_long" })
     .optional()
     .default("");
 
@@ -153,11 +153,19 @@ export const feedbackTicketInputSchema = z.object({
   title: z
     .string()
     .transform(sanitizeSingleLineText)
-    .pipe(z.string().min(1).max(FEEDBACK_TITLE_MAX_LEN)),
+    .refine(
+      (value) => {
+        const len = codePointLength(value);
+        return len >= 1 && len <= FEEDBACK_TITLE_MAX_LEN;
+      },
+      { message: "invalid_title_length" },
+    ),
   description: z
     .string()
     .transform(sanitizeMultilineText)
-    .pipe(z.string().max(FEEDBACK_DESCRIPTION_MAX_LEN))
+    .refine((value) => codePointLength(value) <= FEEDBACK_DESCRIPTION_MAX_LEN, {
+      message: "too_long",
+    })
     .optional()
     .default(""),
   error_code: singleLineOptional(FEEDBACK_ERROR_CODE_MAX_LEN),

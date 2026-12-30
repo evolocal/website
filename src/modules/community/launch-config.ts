@@ -77,8 +77,17 @@ const ENGINE_COMMAND_FLAGS: Readonly<Record<string, EngineCommandFlagSpec>> = {
     gpuLayersFlag: "--n-gpu-layers",
     threadsFlag: "--threads",
   },
+  "mlx-lm": {
+    contextFlag: "--max-model-len",
+  },
   vllm: {
     contextFlag: "--max-model-len",
+  },
+  strata: {
+    contextFlag: "--max-context",
+  },
+  polystrata: {
+    contextFlag: "--max-context",
   },
   ninfer: {
     contextFlag: "--max-context",
@@ -345,7 +354,7 @@ interface InferYardDeepLinkModelIdentity {
 
 interface InferYardDeepLinkLaunch {
   launchConfig?: LaunchConfigRecord | null;
-  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+  sources?: ReadonlyArray<{ platform?: string; repo: string; url?: string; revision?: string }> | null;
 }
 
 interface InferYardDeepLinkPublishers {
@@ -365,6 +374,25 @@ export interface InferYardDeepLinkInput
     InferYardDeepLinkPublishers,
     InferYardDeepLinkSecurity {
   artifactId: string;
+}
+
+const DEEPLINK_INT_RE = /^[+-]?\d+$/;
+const DEEPLINK_FLOAT_RE = /^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?$|^[+-]?\d+[eE][+-]?\d+$/;
+
+function formatDeepLinkScalar(value: string | number | boolean): string {
+  if (typeof value === "string") {
+    if (
+      value === "true" ||
+      value === "false" ||
+      value.startsWith("str:") ||
+      DEEPLINK_INT_RE.test(value) ||
+      DEEPLINK_FLOAT_RE.test(value)
+    ) {
+      return `str:${value}`;
+    }
+    return value;
+  }
+  return String(value);
 }
 
 export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | null {
@@ -407,6 +435,9 @@ export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | 
   if (cfg?.formal) {
     params.set("formal", "1");
   }
+  if (cfg?.memory_override === true) {
+    params.set("memory_override", "1");
+  }
   if (cfg?.startup_args && cfg.startup_args.length > 0) {
     for (const arg of cfg.startup_args) {
       params.append("arg", arg);
@@ -421,7 +452,7 @@ export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | 
     for (const [key, value] of Object.entries(cfg.request_params).sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
-      params.append("req_param", `${key}=${String(value)}`);
+      params.append("req_param", `${key}=${formatDeepLinkScalar(value)}`);
     }
   }
   if (cfg?.tuning) {

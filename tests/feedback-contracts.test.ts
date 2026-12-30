@@ -4,6 +4,7 @@ import {
   COMMUNITY_SUBMISSION_SCHEMA_VERSION,
   communitySubmissionInputSchema,
 } from "@/modules/community/contracts";
+import { toolInputSchema } from "@/modules/content/schemas";
 import {
   FEEDBACK_ATTACHMENTS_BUCKET,
   FEEDBACK_DESCRIPTION_MAX_LEN,
@@ -175,6 +176,14 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
     expect(feedbackTicketInputSchema.safeParse(validUnicode).success).toBe(true);
     expect(parseFeedbackTicket(validUnicode).title).toBe(title140);
 
+    const emojiTitle100 = "🔥".repeat(100);
+    expect(emojiTitle100.length).toBe(200);
+    expect(codePointLength(emojiTitle100)).toBe(100);
+    const emojiPayload = { ...minimalValid, title: emojiTitle100 };
+    expect(feedbackTicketInputSchema.parse(emojiPayload)).toEqual(parseFeedbackTicket(emojiPayload));
+    expect(feedbackTicketInputSchema.safeParse({ ...minimalValid, title: "🔥".repeat(140) }).success).toBe(true);
+    expect(feedbackTicketInputSchema.safeParse({ ...minimalValid, title: "🔥".repeat(141) }).success).toBe(false);
+
     for (const overLimit of [
       { ...minimalValid, title: title141 },
       { ...minimalValid, description: desc4001 },
@@ -183,6 +192,91 @@ describe("feedback-contracts schema, helpers & edge parity", () => {
       expect(feedbackTicketInputSchema.safeParse(overLimit).success).toBe(false);
       expect(() => parseFeedbackTicket(overLimit)).toThrow();
     }
+
+    const hwNormalized = communitySubmissionInputSchema.parse({
+      schema_version: COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+      source_manifest_sha256: "a".repeat(64),
+      artifact_id: "qwen3-8b-q4",
+      engine: "llama-cpp",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      speed_tps: 42.5,
+      passed: 80,
+      total: 100,
+      pass_rate: 0.8,
+      peak_mem_bytes: 4_000_000_000,
+      hardware_label: "Apple M4 Max 64GB",
+      hardware_class: "apple-m4-max-64gb",
+      hardware_spec: {
+        vendor: "apple",
+        accelerator: "unified",
+        chip_family: "  Apple M4 MAX  ",
+        ram_gb: 64.26,
+        vram_gb: null,
+      },
+    });
+    expect(hwNormalized.hardware_spec).toEqual({
+      vendor: "apple",
+      accelerator: "unified",
+      chip_family: "Apple M4 Max",
+      ram_gb: 64.3,
+      vram_gb: null,
+    });
+
+    const hwBlankChip = communitySubmissionInputSchema.parse({
+      schema_version: COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+      source_manifest_sha256: "a".repeat(64),
+      artifact_id: "qwen3-8b-q4",
+      engine: "llama-cpp",
+      backend: "cuda",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      speed_tps: 42.5,
+      passed: 80,
+      total: 100,
+      pass_rate: 0.8,
+      peak_mem_bytes: 4_000_000_000,
+      hardware_label: "NVIDIA RTX 4090 24GB",
+      hardware_class: "nvidia-rtx-4090-24gb",
+      hardware_spec: {
+        vendor: "nvidia",
+        accelerator: "gpu",
+        chip_family: "   ",
+        ram_gb: 63.94,
+        vram_gb: 24.06,
+      },
+    });
+    expect(hwBlankChip.hardware_spec).toEqual({
+      vendor: "nvidia",
+      accelerator: "gpu",
+      chip_family: null,
+      ram_gb: 63.9,
+      vram_gb: 24.1,
+    });
+
+    const parsedTool = toolInputSchema.parse({
+      slug: "ollama",
+      name: "Ollama",
+      tagline: "Run open LLMs locally with one command",
+      summary: "Cross-platform local model runtime powered by llama.cpp for developers and enthusiasts.",
+      bestFor: "Developers wanting local models",
+      highlights: ["One-command pull", "OpenAI REST API", "Local quantized models"],
+      category: "inference",
+      platforms: ["macos", "linux", "macos", "docker", "linux"],
+      license: "MIT",
+      isOpenSource: true,
+      pricing: "open",
+      hardware: "cpu",
+      websiteUrl: "https://ollama.com",
+    });
+    expect(parsedTool.platforms).toEqual(["macos", "linux", "docker"]);
   });
 
   it("maps sources to default repos, validates GitHub issue URLs, and preserves safe /me feedback hashes", () => {

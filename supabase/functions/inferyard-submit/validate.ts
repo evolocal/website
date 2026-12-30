@@ -224,7 +224,7 @@ function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | nul
 
 function reqString(obj: Record<string, unknown>, key: string, maxLen: number): string {
   const val = obj[key];
-  if (typeof val !== "string") throw new Error(`invalid_${key}`);
+  if (typeof val !== "string" || val.includes("\u0000")) throw new Error(`invalid_${key}`);
   const trimmed = val.trim();
   if (trimmed.length === 0 || trimmed.length > maxLen) throw new Error(`invalid_${key}`);
   return trimmed;
@@ -233,7 +233,7 @@ function reqString(obj: Record<string, unknown>, key: string, maxLen: number): s
 function optString(obj: Record<string, unknown>, key: string, maxLen: number): string {
   const val = obj[key];
   if (val === undefined) return "";
-  if (typeof val !== "string") throw new Error(`invalid_${key}`);
+  if (typeof val !== "string" || val.includes("\u0000")) throw new Error(`invalid_${key}`);
   const trimmed = val.trim();
   if (trimmed.length > maxLen) throw new Error(`invalid_${key}`);
   return trimmed;

@@ -320,8 +320,7 @@ export function BenchmarksTrackWorkspace({
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <p className="token-label text-ink-3">{trackCopy.code}</p>
-            <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">
+            <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">
               {trackCopy.title}
             </h2>
             <p className="mt-1 max-w-[72ch] text-sm text-ink-2">{trackCopy.tagline}</p>

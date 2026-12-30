@@ -1,5 +1,9 @@
 import { agentSortMetricValue, isAgentSortKey } from "@/modules/community/agent-interaction";
 import { dimensionKey } from "@/modules/community/benchmark-dimensions";
+import {
+  classifyHardware,
+  selectPrimaryMemoryBytes,
+} from "@/modules/community/benchmark-hardware-taxonomy";
 import { isVisionSortKey, visionPassRate } from "@/modules/community/benchmark-tracks";
 import type {
   BenchmarkFilters,
@@ -73,16 +77,13 @@ function dateValue(iso: string): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-function validMemoryBytes(value: number | null | undefined): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
 export function memoryFootprint(row: BenchmarkRow): number | null {
-  const ram = validMemoryBytes(row.peakMemBytes);
-  const vram = validMemoryBytes(row.peakGpuMemBytes);
-  if (ram === null && vram === null) return null;
-  const total = (ram ?? 0) + (vram ?? 0);
-  return Number.isFinite(total) ? total : null;
+  const hw = classifyHardware(row.hardwareKey, row.hardwareLabel, row.hardwareSpec);
+  return (
+    selectPrimaryMemoryBytes(row.peakMemBytes, row.peakGpuMemBytes, hw.accelerator, {
+      allowZero: true,
+    })?.bytes ?? null
+  );
 }
 
 export function tuningGainValue(row: BenchmarkRow): number | null {

@@ -12,6 +12,7 @@ import {
   MCP_SERVER_VERSION,
   MCP_SUPPORTED_PROTOCOLS,
   normalizeSiteUrl,
+  withSecurityHeaders,
 } from "./constants";
 import {
   listBenchmarksArgsSchema,
@@ -53,14 +54,16 @@ const CORS_HEADERS = {
 } as const;
 
 function jsonRpcOk(id: string | number | null, result: unknown): Response {
-  return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
-    status: 200,
-    headers: {
-      ...CORS_HEADERS,
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  return withSecurityHeaders(
+    new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
+      status: 200,
+      headers: {
+        ...CORS_HEADERS,
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    }),
+  );
 }
 
 function jsonRpcError(
@@ -69,14 +72,16 @@ function jsonRpcError(
   message: string,
   httpStatus = 200,
 ): Response {
-  return new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }), {
-    status: httpStatus,
-    headers: {
-      ...CORS_HEADERS,
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  return withSecurityHeaders(
+    new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }), {
+      status: httpStatus,
+      headers: {
+        ...CORS_HEADERS,
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    }),
+  );
 }
 
 function toolResult(payload: unknown, isError = false) {
@@ -274,25 +279,27 @@ export async function handleMcpRequest(
   siteUrl: string,
 ): Promise<Response> {
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
+    return withSecurityHeaders(new Response(null, { status: 204, headers: CORS_HEADERS }));
   }
 
   if (request.method !== "POST") {
     const base = normalizeSiteUrl(siteUrl);
-    return new Response(
-      JSON.stringify({
-        error: "Method Not Allowed",
-        message: "Use HTTP POST with JSON-RPC 2.0 (MCP Streamable HTTP).",
-        serverCard: `${base}/mcp/server-card`,
-      }),
-      {
-        status: 405,
-        headers: {
-          ...CORS_HEADERS,
-          Allow: "POST, OPTIONS",
-          "Content-Type": "application/json; charset=utf-8",
+    return withSecurityHeaders(
+      new Response(
+        JSON.stringify({
+          error: "Method Not Allowed",
+          message: "Use HTTP POST with JSON-RPC 2.0 (MCP Streamable HTTP).",
+          serverCard: `${base}/mcp/server-card`,
+        }),
+        {
+          status: 405,
+          headers: {
+            ...CORS_HEADERS,
+            Allow: "POST, OPTIONS",
+            "Content-Type": "application/json; charset=utf-8",
+          },
         },
-      },
+      ),
     );
   }
 
@@ -333,11 +340,11 @@ export async function handleMcpRequest(
   const isNotification = id === undefined;
 
   if (method === "notifications/initialized" || method === "notifications/cancelled") {
-    return new Response(null, { status: 202, headers: CORS_HEADERS });
+    return withSecurityHeaders(new Response(null, { status: 202, headers: CORS_HEADERS }));
   }
 
   if (isNotification) {
-    return new Response(null, { status: 202, headers: CORS_HEADERS });
+    return withSecurityHeaders(new Response(null, { status: 202, headers: CORS_HEADERS }));
   }
 
   switch (method) {

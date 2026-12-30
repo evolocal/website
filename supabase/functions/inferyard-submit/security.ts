@@ -1,9 +1,12 @@
 import {
   asNonEmptyString,
   asPlainObject,
+  collectMany,
   hasSecurityOverrideFlag,
+  isPlainObject,
   matchBlockedModelAdvisory,
   normalizeSecurityRepoRef,
+  normalizeSha256Hex,
   parseModelSecurityPolicy,
   type MalformedSecurityEvent,
   type ModelSecurityPolicy,
@@ -12,6 +15,7 @@ import {
   type SecurityAdvisoryMatch,
   type SecurityAdvisoryScope,
   type SecurityAdvisoryStatus,
+  type SecurityMatchTarget,
 } from "../_shared/contracts/model-security.ts";
 import { createLogger, redactString, type Logger } from "../_shared/logger.ts";
 
@@ -37,21 +41,6 @@ export interface EdgeSecurityBundleSnapshot {
   blockedArtifactIds: Map<string, SecurityAdvisory>;
 }
 
-export interface EdgeSubmissionSecurityTarget {
-  artifact_id: string;
-  model_source_ref: string;
-  model_title: string;
-  model_publisher: string;
-  source_manifest_sha256: string;
-}
-
-const defaultLogger = createLogger("edge:inferyard-submit");
-
-const policyCache = new Map<
-  string,
-  { snapshot: EdgeSecurityBundleSnapshot; freshUntil: number; staleUntil: number }
->();
-
 export type SecurityPolicyResolution =
   | {
       ok: true;
@@ -62,6 +51,24 @@ export type SecurityPolicyResolution =
       ok: false;
       reason: "fetch_failed" | "malformed";
     };
+
+export interface EdgeSubmissionSecurityTarget {
+  artifact_id: string;
+  model_source_ref: string;
+  model_title: string;
+  model_publisher: string;
+  file_hashes: readonly string[];
+  template_hashes: readonly string[];
+  revisions: readonly string[];
+  platforms: readonly string[];
+}
+
+const defaultLogger = createLogger("edge:inferyard-submit");
+
+const policyCache = new Map<
+  string,
+  { snapshot: EdgeSecurityBundleSnapshot; freshUntil: number; staleUntil: number }
+>();
 
 export function resetSecurityPolicyCacheForTests(): void {
   policyCache.clear();
@@ -74,6 +81,14 @@ function safeUrlForLog(rawUrl: string): string {
   } catch {
     return redactString(rawUrl.split(/[?#]/, 1)[0] ?? "");
   }
+}
+
+function collectSourceFileHashes(src: Record<string, unknown> | null): string[] {
+  if (!src) return [];
+  const shardHashes = Array.isArray(src.shards)
+    ? src.shards.map((item) => asNonEmptyString(asPlainObject(item)?.sha256))
+    : [];
+  return collectMany(normalizeSha256Hex, src.sha256, src.file_sha256, shardHashes);
 }
 
 function indexBlockedCatalogArtifacts(
@@ -91,23 +106,86 @@ function indexBlockedCatalogArtifacts(
       const artifactId = asNonEmptyString(art?.id);
       if (!art || !artifactId) continue;
       const sources = asPlainObject(art.sources);
+      const hf = asPlainObject(sources?.hf);
+      const ms = asPlainObject(sources?.modelscope);
       const polyGguf = asPlainObject(asPlainObject(sources?.polystrata)?.gguf_sources);
-      const advisory = matchBlockedModelAdvisory(policy, {
-        artifactId,
-        modelName: asNonEmptyString(model.title),
-        modelPublisher: asNonEmptyString(model.publisher),
-        artifactPublisher: asNonEmptyString(art.publisher),
-        repoRefs: [
-          asNonEmptyString(asPlainObject(sources?.hf)?.repo),
-          asNonEmptyString(asPlainObject(sources?.modelscope)?.repo),
-          asNonEmptyString(polyGguf?.huggingface_repo),
-          asNonEmptyString(polyGguf?.modelscope_repo),
-        ],
-      });
+      const modelPublisher = asNonEmptyString(model.publisher);
+      const artifactPublisher = asNonEmptyString(art.publisher);
+      const candidates: SecurityMatchTarget[] = [
+        {
+          artifactId,
+          modelName: asNonEmptyString(model.title),
+          modelPublisher,
+          artifactPublisher,
+          fileHashes: collectSourceFileHashes(art),
+          templateHashes: [asNonEmptyString(art.template_sha256)],
+        },
+      ];
+      if (hf) {
+        candidates.push({
+          repoRefs: [asNonEmptyString(hf.repo)],
+          modelPublisher,
+          artifactPublisher,
+          revisions: [asNonEmptyString(hf.revision)],
+          platforms: ["huggingface"],
+          fileHashes: collectSourceFileHashes(hf),
+          templateHashes: [asNonEmptyString(hf.template_sha256)],
+        });
+      }
+      if (ms) {
+        candidates.push({
+          repoRefs: [asNonEmptyString(ms.repo)],
+          modelPublisher,
+          artifactPublisher,
+          revisions: [asNonEmptyString(ms.revision)],
+          platforms: ["modelscope"],
+          fileHashes: collectSourceFileHashes(ms),
+          templateHashes: [asNonEmptyString(ms.template_sha256)],
+        });
+      }
+      if (polyGguf) {
+        if (asNonEmptyString(polyGguf.huggingface_repo)) {
+          candidates.push({
+            repoRefs: [asNonEmptyString(polyGguf.huggingface_repo)],
+            modelPublisher,
+            artifactPublisher,
+            revisions: [
+              asNonEmptyString(polyGguf.huggingface_revision) ??
+                asNonEmptyString(polyGguf.revision),
+            ],
+            platforms: ["huggingface"],
+          });
+        }
+        if (asNonEmptyString(polyGguf.modelscope_repo)) {
+          candidates.push({
+            repoRefs: [asNonEmptyString(polyGguf.modelscope_repo)],
+            modelPublisher,
+            artifactPublisher,
+            revisions: [asNonEmptyString(polyGguf.modelscope_revision)],
+            platforms: ["modelscope"],
+          });
+        }
+      }
+      const advisory =
+        candidates
+          .map((candidate) => matchBlockedModelAdvisory(policy, candidate))
+          .find((hit) => hit !== null) ?? null;
       if (advisory) blocked.set(artifactId.toLowerCase(), advisory);
     }
   }
   return blocked;
+}
+
+function logEdgeMalformedSecurity(log: Logger, event: MalformedSecurityEvent): void {
+  if (event.kind === "policy") {
+    log.warn("inferyard_submit_security_policy_malformed", { reason: event.reason });
+    return;
+  }
+  log.warn("inferyard_submit_security_advisory_malformed", {
+    index: event.index,
+    ...(event.advisory_id !== undefined ? { advisory_id: event.advisory_id } : {}),
+    reason: event.reason,
+  });
 }
 
 export function parseEdgeSecurityBundle(
@@ -115,25 +193,16 @@ export function parseEdgeSecurityBundle(
   log: Logger = defaultLogger,
 ): EdgeSecurityBundleSnapshot & { malformed?: boolean } {
   const doc = asPlainObject(raw);
-  if (!doc || !asPlainObject(doc.catalog)) {
+  if (!doc || !isPlainObject(doc.catalog)) {
     log.warn("inferyard_submit_security_policy_malformed", { reason: "invalid_bundle_root" });
     return { policy: null, blockedArtifactIds: new Map(), malformed: true };
   }
   if (doc.security === undefined || doc.security === null) {
     return { policy: null, blockedArtifactIds: new Map() };
   }
-  const onMalformed = (event: MalformedSecurityEvent): void => {
-    if (event.kind === "policy") {
-      log.warn("inferyard_submit_security_policy_malformed", { reason: event.reason });
-      return;
-    }
-    log.warn("inferyard_submit_security_advisory_malformed", {
-      index: event.index,
-      advisory_id: event.advisory_id,
-      reason: event.reason,
-    });
-  };
-  const policy = parseModelSecurityPolicy(doc.security, onMalformed);
+  const policy = parseModelSecurityPolicy(doc.security, (event) =>
+    logEdgeMalformedSecurity(log, event),
+  );
   if (!policy) {
     return { policy: null, blockedArtifactIds: new Map(), malformed: true };
   }
@@ -147,10 +216,10 @@ function classifyFetchError(err: unknown): { reason: string; error_name: string 
 }
 
 function readDenoEnvVar(key: string): string | undefined {
-  const denoGlobal = asPlainObject(Reflect.get(globalThis, "Deno"));
-  if (!denoGlobal) return undefined;
-  const envObj = asPlainObject(denoGlobal.env);
-  if (!envObj || typeof envObj.get !== "function") return undefined;
+  const denoGlobal = Reflect.get(globalThis, "Deno");
+  if (!isPlainObject(denoGlobal)) return undefined;
+  const envObj = denoGlobal.env;
+  if (!isPlainObject(envObj) || typeof envObj.get !== "function") return undefined;
   const val: unknown = Reflect.apply(envObj.get, envObj, [key]);
   return typeof val === "string" ? val : undefined;
 }
@@ -161,7 +230,9 @@ function resolveCatalogBundleUrl(explicitUrl?: string): string | null {
       ? explicitUrl
       : (readDenoEnvVar("INFERYARD_CATALOG_BUNDLE_URL") ?? DEFAULT_CATALOG_BUNDLE_URL);
   const trimmed = raw.trim();
-  return !trimmed || trimmed.toLowerCase() === "off" || trimmed.toLowerCase() === "disabled" ? null : trimmed;
+  return !trimmed || trimmed.toLowerCase() === "off" || trimmed.toLowerCase() === "disabled"
+    ? null
+    : trimmed;
 }
 
 export interface SecuritySnapshotFetchOptions {
@@ -208,7 +279,10 @@ export async function getCachedSecuritySnapshot(
   };
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? SECURITY_POLICY_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(),
+    options?.timeoutMs ?? SECURITY_POLICY_TIMEOUT_MS,
+  );
   try {
     const res = await fetchFn(bundleUrl, {
       headers: { Accept: "application/json", "User-Agent": "InferYard-Submit-Guard/1" },
@@ -258,6 +332,9 @@ export function matchBlockedSubmission(
     modelSourceRef: submission.model_source_ref,
     modelName: submission.model_title,
     modelPublisher: submission.model_publisher,
-    sourceManifestSha256: submission.source_manifest_sha256,
+    revisions: submission.revisions,
+    platforms: submission.platforms,
+    fileHashes: submission.file_hashes,
+    templateHashes: submission.template_hashes,
   });
 }

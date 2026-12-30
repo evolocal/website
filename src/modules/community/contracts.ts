@@ -16,38 +16,20 @@ import {
   type HardwareSpec,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import {
-  parseStrictLaunchConfig,
-  type LaunchConfigRecord,
-  type LaunchTuningAnswerClass,
-  type LaunchTuningMode,
-  type LaunchTuningRecord,
-  type LaunchTuningSource,
+  parseStrictLaunchConfig, type LaunchConfigRecord, type LaunchTuningAnswerClass,
+  type LaunchTuningMode, type LaunchTuningRecord, type LaunchTuningSource,
 } from "@/modules/community/launch-config";
 import {
-  CATEGORY_SCORE_KEY_RE,
-  MAX_CATEGORY_SCORES,
-  MAX_CATEGORY_TOTAL,
-  OS_OPS_SUITE,
-  type CategoryScoreRecord,
-  type CategoryScoresRecord,
+  CATEGORY_SCORE_KEY_RE, MAX_CATEGORY_SCORES, MAX_CATEGORY_TOTAL, OS_OPS_SUITE,
+  type CategoryScoreRecord, type CategoryScoresRecord,
 } from "@/modules/community/os-ops";
 import { hasSecurityOverrideFlag } from "@/modules/community/model-security";
 import type {
-  BenchmarkModelMetadata,
-  BenchmarkPassCounts,
-  BenchmarkReviewState,
-  BenchmarkSpeedScore,
-  BenchmarkSubmissionAgentExtras,
-  BenchmarkSubmissionRecords,
-  BenchmarkSubmitterAttribution,
-  CommunityAggregateAgentExtras,
-  CommunityAggregateLatencyStats,
-  CommunityAggregateMedianStats,
-  CommunityAggregateTpsDistribution,
-  PublicBenchmarkSvgSubmission,
-  ReportLatencyMetrics,
-  ReportMemoryMetrics,
-  ReportThroughputMetrics,
+  BenchmarkModelMetadata, BenchmarkPassCounts, BenchmarkReviewState, BenchmarkSpeedScore,
+  BenchmarkSubmissionAgentExtras, BenchmarkSubmissionRecords, BenchmarkSubmitterAttribution,
+  CommunityAggregateAgentExtras, CommunityAggregateLatencyStats, CommunityAggregateMedianStats,
+  CommunityAggregateTpsDistribution, PublicBenchmarkSvgSubmission, ReportLatencyMetrics,
+  ReportMemoryMetrics, ReportThroughputMetrics,
 } from "@/modules/community/submission-record-parts";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";

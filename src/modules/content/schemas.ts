@@ -14,7 +14,10 @@ export const toolInputSchema = z.object({
   bestFor: z.string().trim().min(4, "请填写适合谁").max(60),
   highlights: z.array(z.string().trim().min(4).max(50)).length(3, "亮点恰好写三条，每行一条"),
   category: z.enum(TOOL_CATEGORY_IDS),
-  platforms: z.array(z.enum(PLATFORMS)).min(1, "至少选一个平台"),
+  platforms: z
+    .array(z.enum(PLATFORMS))
+    .min(1, "至少选一个平台")
+    .transform((items) => [...new Set(items)]),
   license: z.string().trim().min(1, "请填写许可证").max(40),
   isOpenSource: z.boolean(),
   pricing: z.enum(PRICING_MODELS),

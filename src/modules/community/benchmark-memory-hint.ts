@@ -1,5 +1,6 @@
 import {
   classifyHardware,
+  selectPrimaryMemoryBytes,
   type HardwareSpec,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import type { LaunchConfigRecord } from "@/modules/community/launch-config";
@@ -9,7 +10,8 @@ export const COMMON_MEMORY_TIERS_GB = [
 ] as const;
 
 const GIB = 1024 ** 3;
-const RECOMMENDED_UTILIZATION_RATIO = 0.75;
+const RECOMMENDED_VRAM_UTILIZATION_RATIO = 0.9;
+const RECOMMENDED_HOST_UTILIZATION_RATIO = 0.75;
 const OVERFLOW_TIER_STEP_GB = 64;
 
 export type LaunchMemoryKind = "unified" | "vram" | "ram";
@@ -43,13 +45,16 @@ export interface LaunchHardwareHintData extends LaunchHardwareHintNumbers {
   memoryOverride: boolean;
 }
 
-function validPositiveBytes(value: number | null | undefined): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
-}
-
-export function recommendMemoryTierGb(peakBytes: number): number | null {
+export function recommendMemoryTierGb(
+  peakBytes: number,
+  memoryKind: LaunchMemoryKind = "unified",
+): number | null {
   if (!Number.isFinite(peakBytes) || peakBytes <= 0) return null;
-  const targetGb = peakBytes / GIB / RECOMMENDED_UTILIZATION_RATIO;
+  const ratio =
+    memoryKind === "vram"
+      ? RECOMMENDED_VRAM_UTILIZATION_RATIO
+      : RECOMMENDED_HOST_UTILIZATION_RATIO;
+  const targetGb = peakBytes / GIB / ratio;
   for (const tier of COMMON_MEMORY_TIERS_GB) {
     if (tier >= targetGb - 1e-9) return tier;
   }
@@ -58,43 +63,29 @@ export function recommendMemoryTierGb(peakBytes: number): number | null {
 
 export function computeLaunchHardwareHint(row: LaunchMemoryHintInput): LaunchHardwareHintData {
   const hw = classifyHardware(row.hardwareKey, row.hardwareLabel, row.hardwareSpec);
-  const ramBytes = validPositiveBytes(row.peakMemBytes);
-  const vramBytes = validPositiveBytes(row.peakGpuMemBytes);
-
-  let peakBytes: number | null = null;
-  let memoryKind: LaunchMemoryKind =
-    hw.accelerator === "gpu" ? "vram" : hw.accelerator === "unified" ? "unified" : "ram";
-
-  if (hw.accelerator === "gpu") {
-    if (vramBytes !== null) {
-      peakBytes = vramBytes;
-      memoryKind = "vram";
-    } else if (ramBytes !== null) {
-      peakBytes = ramBytes;
-      memoryKind = "ram";
-    }
-  } else if (hw.accelerator === "unified") {
-    if (ramBytes !== null) {
-      peakBytes = ramBytes;
-      memoryKind = "unified";
-    } else if (vramBytes !== null) {
-      peakBytes = vramBytes;
-      memoryKind = "unified";
-    }
-  } else if (ramBytes !== null) {
-    peakBytes = ramBytes;
-    memoryKind = "ram";
-  } else if (vramBytes !== null) {
-    peakBytes = vramBytes;
-    memoryKind = "vram";
-  }
+  const selected = selectPrimaryMemoryBytes(
+    row.peakMemBytes,
+    row.peakGpuMemBytes,
+    hw.accelerator,
+  );
+  const peakBytes = selected?.bytes ?? null;
+  const memoryKind: LaunchMemoryKind =
+    hw.accelerator === "unified"
+      ? "unified"
+      : selected
+        ? selected.source === "vram"
+          ? "vram"
+          : "ram"
+        : hw.accelerator === "gpu"
+          ? "vram"
+          : "ram";
 
   const trimmedHardware = row.hardwareLabel.trim();
   const hardwareLabel = hw.unknown ? null : trimmedHardware || hw.label || null;
 
   return {
     peakBytes,
-    recommendedGb: peakBytes !== null ? recommendMemoryTierGb(peakBytes) : null,
+    recommendedGb: peakBytes !== null ? recommendMemoryTierGb(peakBytes, memoryKind) : null,
     memoryKind,
     hardwareLabel,
     unknownHardware: hw.unknown,

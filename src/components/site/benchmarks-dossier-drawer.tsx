@@ -122,10 +122,7 @@ export function BenchmarksDossierDrawer({
     >
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-rule-strong px-inset-surface py-inset-nested">
         <div className="min-w-0">
-          <p className="token-label text-seal">
-            {row.provenance === "official" ? t.kickerOfficial : t.kickerCommunity}
-          </p>
-          <h2 className="mt-1 flex flex-wrap items-center gap-2 text-xl font-normal tracking-[-0.02em] text-ink">
+          <h2 className="flex flex-wrap items-center gap-2 text-xl font-normal tracking-[-0.02em] text-ink">
             <span className="truncate">{title}</span>
             {row.meta?.quantization && (
               <span className="inline-flex h-5 shrink-0 items-center border border-rule bg-surface-subtle px-inset-micro-x py-0 font-mono text-xs leading-4 text-ink-2">
@@ -134,8 +131,11 @@ export function BenchmarksDossierDrawer({
             )}
           </h2>
           <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-ink-3">
+            <span className="text-seal">
+              {row.provenance === "official" ? t.kickerOfficial : t.kickerCommunity}
+            </span>
             <span>
-              {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+              · {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
               <span className="text-seal">{row.engine}</span> · {row.backend}
             </span>
             <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />

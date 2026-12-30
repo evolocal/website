@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { buildAgentSkillsBundle } from "../src/modules/agent-ready/skills";
 import {
   INFERYARD_RELEASE_MANIFEST_URL,
   parseInferYardReleaseManifest,
@@ -112,6 +113,30 @@ export function verifyStudioReportSchema(raw: unknown): { id: string } {
   if (!id || !id.includes("studio_report")) throw new Error(`Unexpected studio_report $id: ${String(doc.$id)}`);
   if (!doc.properties || typeof doc.properties !== "object") throw new Error("studio_report schema missing properties");
   return { id };
+}
+
+export function verifySkillConfigBindEndpoint(skillMarkdown: string): void {
+  const matches = [...skillMarkdown.matchAll(/config\s+bind\b[^\n]*?--endpoint\s+(\S+)/g)];
+  if (matches.length === 0) {
+    throw new Error("benchmark-and-submit-model SKILL.md missing config bind --endpoint example");
+  }
+  for (const match of matches) {
+    const rawEndpoint = (match[1] ?? "").replace(/[`'",;]+$/g, "");
+    if (/\/v1\/?$/i.test(rawEndpoint)) {
+      throw new Error(
+        `benchmark-and-submit-model SKILL.md config bind --endpoint must not include /v1 suffix: ${rawEndpoint}`,
+      );
+    }
+  }
+}
+
+export function verifyAgentSkillEndpointContract(siteUrl = LIVE_SITE_ORIGIN): void {
+  const bundle = buildAgentSkillsBundle(siteUrl);
+  const skill = bundle.artifacts.find((item) => item.name === "benchmark-and-submit-model");
+  if (!skill) {
+    throw new Error("missing benchmark-and-submit-model skill artifact");
+  }
+  verifySkillConfigBindEndpoint(skill.content);
 }
 
 export function verifyLiveBenchmarksHtml(html: string, locale: "en" | "zh"): void {
@@ -267,11 +292,13 @@ async function verifyInferyardRepo(inferyardDir: string): Promise<string[]> {
     const families = asObject(asObject(JSON.parse(engineOut), "engine verify-catalog").details, "engine details").families;
     if (typeof families !== "number" || families <= 0) throw new Error(`Invalid engine families: ${String(families)}`);
     const roundtrip = await verifyCrossRepoRoundtrip(WEBSITE_ROOT, resolved);
+    verifyAgentSkillEndpointContract(LIVE_SITE_ORIGIN);
     return [
       `local topology: schema parity OK, ${topology.contractCount} cross-repo contracts verified`,
       `local catalog: ${cat.artifactCount} artifacts, ${cat.benchmarkCount} benchmarks, ${cat.familyCount} families (sha256=${cat.sha256.slice(0, 12)})`,
       `local cli: tool_version=${versions.toolVersion}, studio_report=${schema.id}, engine_families=${families}`,
       `local roundtrip: ${roundtrip.emittedCount} payloads (${roundtrip.suites.join(",")}), ${roundtrip.aggregateCount} aggregates (.5 verified), ${roundtrip.deepLinkCount} deep links`,
+      "local skill contract: benchmark-and-submit-model config bind --endpoint verified (no /v1)",
     ];
   } finally {
     await rm(tempDir, { recursive: true, force: true });

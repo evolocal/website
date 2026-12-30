@@ -88,6 +88,7 @@ export const tools = pgTable(
     starsFetchedAt: timestamp("stars_fetched_at", { withTimezone: true }),
     featured: boolean("featured").notNull().default(false),
     published: boolean("published").notNull().default(true),
+    seedManaged: boolean("seed_managed").notNull().default(false),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     searchTitle: text("search_title").notNull().default(""),
     searchBody: text("search_body").notNull().default(""),
@@ -254,6 +255,7 @@ export const userProfiles = pgTable(
     uniqueIndex("user_profiles_github_id_idx").on(t.githubId),
     uniqueIndex("user_profiles_github_login_idx").on(t.githubLogin),
     check("user_profiles_trust_level_check", sql`${t.trustLevel} in ('standard', 'trusted', 'blocked')`),
+    check("user_profiles_display_name_len_check", sql`char_length(${t.displayName}) <= 80`),
     check("user_profiles_bio_len_check", sql`char_length(${t.bio}) <= 280`),
   ],
 ).enableRLS();
@@ -308,78 +310,40 @@ export const benchmarkSubmissions = pgTable(
     updatedAt,
   },
   (t) => [
-    uniqueIndex("benchmark_submissions_idempotency_idx").on(
-      t.userId,
-      t.sourceManifestSha256,
-      t.artifactId,
-    ),
+    uniqueIndex("benchmark_submissions_idempotency_idx").on(t.userId, t.sourceManifestSha256, t.artifactId),
     index("benchmark_submissions_user_created_idx").on(t.userId, t.createdAt.desc(), t.id.desc()),
     index("benchmark_submissions_approved_artifact_idx")
       .on(t.artifactId, t.hardwareClass, t.createdAt.desc())
       .where(sql`${t.status} = 'approved'`),
-    index("benchmark_submissions_pending_idx")
-      .on(t.createdAt.desc(), t.id.desc())
-      .where(sql`${t.status} = 'pending'`),
+    index("benchmark_submissions_pending_idx").on(t.createdAt.desc(), t.id.desc()).where(sql`${t.status} = 'pending'`),
     index("benchmark_submissions_public_verified_idx")
       .on(sql`(coalesce(${t.reviewedAt}, ${t.createdAt})) DESC`, t.id.desc().nullsFirst())
+      .where(sql`${t.status} = 'approved' and ${t.suite} <> 'zh-svg-pelican'`),
+    index("benchmark_submissions_public_suite_verified_idx")
+      .on(t.suite, sql`(coalesce(${t.reviewedAt}, ${t.createdAt})) DESC`, t.id.desc().nullsFirst())
       .where(sql`${t.status} = 'approved' and ${t.suite} <> 'zh-svg-pelican'`),
     index("benchmark_submissions_pelican_verified_idx")
       .on(sql`(coalesce(${t.reviewedAt}, ${t.createdAt})) DESC`, t.id.desc().nullsFirst())
       .where(sql`${t.status} = 'approved' and ${t.suite} = 'zh-svg-pelican'`),
     index("benchmark_submissions_agg_bucket_idx")
-      .on(
-        t.artifactId,
-        t.hardwareClass,
-        t.engine,
-        t.backend,
-        t.suite,
-        t.bundleVersion,
-        t.scorerVersion,
-        t.reasoningMode,
-        t.speedMetric,
-        t.agentId,
-      )
+      .on(t.artifactId, t.hardwareClass, t.engine, t.backend, t.suite, t.bundleVersion, t.scorerVersion, t.reasoningMode, t.speedMetric, t.agentId)
       .where(
         sql`${t.status} = 'approved' and ${t.bindingConfidence} = 'catalog_matched' and ${t.speedTps} is not null and lower(btrim(${t.hardwareClass})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware') and lower(btrim(${t.hardwareLabel})) not in ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')`,
       ),
-    check(
-      "benchmark_submissions_binding_check",
-      sql`${t.bindingConfidence} in ('catalog_matched', 'unmatched_local')`,
-    ),
+    check("benchmark_submissions_binding_check", sql`${t.bindingConfidence} in ('catalog_matched', 'unmatched_local')`),
     check("benchmark_submissions_reasoning_check", sql`${t.reasoningMode} in ('off', 'on')`),
-    check(
-      "benchmark_submissions_speed_metric_check",
-      sql`${t.speedMetric} in ('decode_tps', 'output_tps')`,
-    ),
-    check(
-      "benchmark_submissions_visibility_check",
-      sql`${t.visibility} in ('public', 'anonymous')`,
-    ),
-    check(
-      "benchmark_submissions_status_check",
-      sql`${t.status} in ('pending', 'approved', 'rejected', 'withdrawn')`,
-    ),
+    check("benchmark_submissions_speed_metric_check", sql`${t.speedMetric} in ('decode_tps', 'output_tps')`),
+    check("benchmark_submissions_visibility_check", sql`${t.visibility} in ('public', 'anonymous')`),
+    check("benchmark_submissions_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'withdrawn')`),
     check("benchmark_submissions_note_len_check", sql`char_length(${t.note}) <= 280`),
     check(
       "benchmark_submissions_metrics_nonneg_check",
       sql`coalesce(${t.peakGpuMemBytes}, 0) >= 0 and coalesce(${t.decodeTps}, 0) >= 0 and coalesce(${t.outputTps}, 0) >= 0 and coalesce(${t.latencyP50Ms}, 0) >= 0 and coalesce(${t.latencyP95Ms}, 0) >= 0 and coalesce(${t.contextSize}, 1) >= 1`,
     ),
-    check(
-      "benchmark_submissions_category_scores_object_check",
-      sql`${t.categoryScores} is null or jsonb_typeof(${t.categoryScores}) = 'object'`,
-    ),
-    check(
-      "benchmark_submissions_launch_config_object_check",
-      sql`${t.launchConfig} is null or jsonb_typeof(${t.launchConfig}) = 'object'`,
-    ),
-    check(
-      "benchmark_submissions_agent_id_check",
-      sql`${t.agentId} is null or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`,
-    ),
-    check(
-      "benchmark_submissions_agent_metrics_object_check",
-      sql`${t.agentMetrics} is null or jsonb_typeof(${t.agentMetrics}) = 'object'`,
-    ),
+    check("benchmark_submissions_category_scores_object_check", sql`${t.categoryScores} is null or jsonb_typeof(${t.categoryScores}) = 'object'`),
+    check("benchmark_submissions_launch_config_object_check", sql`${t.launchConfig} is null or jsonb_typeof(${t.launchConfig}) = 'object'`),
+    check("benchmark_submissions_agent_id_check", sql`${t.agentId} is null or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`),
+    check("benchmark_submissions_agent_metrics_object_check", sql`${t.agentMetrics} is null or jsonb_typeof(${t.agentMetrics}) = 'object'`),
   ],
 ).enableRLS();
 
@@ -439,20 +403,19 @@ export const communityAggregatesCache = pgTable(
       t.reasoningMode,
       t.speedMetric,
       t.agentId,
-      t.contextTier, t.scorerVersion,
+      t.contextTier,
+      t.scorerVersion,
     ),
-    check(
-      "community_aggregates_cache_agent_id_check",
-      sql`${t.agentId} = '' or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`,
+    index("community_aggregates_cache_suite_hw_idx").on(
+      t.suite,
+      t.hardwareClass,
+      t.medianPassRate.desc().nullsLast(),
+      t.medianTps.desc().nullsLast(),
     ),
-    check(
-      "community_aggregates_cache_context_tier_check",
-      sql`${t.contextTier} >= 0 and (${t.suite} = 'agent-interaction' or ${t.contextTier} = 0)`,
-    ),
-    check(
-      "community_aggregates_cache_median_agent_metrics_check",
-      sql`${t.medianAgentMetrics} is null or jsonb_typeof(${t.medianAgentMetrics}) = 'object'`,
-    ),
+    check("community_aggregates_cache_recommended_launch_config_check", sql`${t.recommendedLaunchConfig} is null or jsonb_typeof(${t.recommendedLaunchConfig}) = 'object'`),
+    check("community_aggregates_cache_agent_id_check", sql`${t.agentId} = '' or ${t.agentId} ~ '^[a-z0-9][a-z0-9._-]{0,31}$'`),
+    check("community_aggregates_cache_context_tier_check", sql`${t.contextTier} >= 0 and (${t.suite} = 'agent-interaction' or ${t.contextTier} = 0)`),
+    check("community_aggregates_cache_median_agent_metrics_check", sql`${t.medianAgentMetrics} is null or jsonb_typeof(${t.medianAgentMetrics}) = 'object'`),
   ],
 ).enableRLS();
 
@@ -515,6 +478,36 @@ export const feedbackTickets = pgTable(
       "feedback_tickets_attachments_array_check",
       sql`jsonb_typeof(${t.attachments}) = 'array' and jsonb_array_length(${t.attachments}) <= 3`,
     ),
+  ],
+).enableRLS();
+
+export const benchmarkSubmissionRateEvents = pgTable(
+  "benchmark_submission_rate_events",
+  {
+    id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.userId, { onDelete: "cascade" }),
+    createdAt,
+  },
+  (t) => [index("benchmark_submission_rate_events_user_created_idx").on(t.userId, t.createdAt.desc())],
+).enableRLS();
+
+export const withdrawnSubmissionTombstones = pgTable(
+  "withdrawn_submission_tombstones",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.userId, { onDelete: "cascade" }),
+    sourceManifestSha256: text("source_manifest_sha256").notNull(),
+    artifactId: text("artifact_id").notNull(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "withdrawn_submission_tombstones_pkey",
+      columns: [t.userId, t.sourceManifestSha256, t.artifactId],
+    }),
   ],
 ).enableRLS();
 

@@ -117,13 +117,13 @@ export function renderSeedApplySql(
           `${pgJsonb(tool.highlights)}, ${pgText(tool.category)}, ${pgJsonb(tool.platforms)}, ${pgText(tool.license)}, ` +
           `${pgBool(tool.isOpenSource)}, ${pgText(tool.pricing)}, ${pgText(tool.hardware)}, ${pgText(tool.hardwareNote)}, ` +
           `${pgText(tool.websiteUrl)}, ${pgText(tool.repoUrl)}, ${pgText(tool.repoFullName)}, ${pgText(tool.docsUrl)}, ` +
-          `${pgBool(tool.featured)}, ${pgBool(tool.published, true)}, ` +
+          `${pgBool(tool.featured)}, ${pgBool(tool.published, true)}, ${pgBool(tool.seedManaged, true)}, ` +
           `${pgTimestamptz(tool.verifiedAt)}, ${pgText(tool.searchTitle)}, ${pgText(tool.searchBody)}, ${pgTimestamptz(tool.updatedAt, "NOW()")})`,
       )
       .join(",\n");
 
     lines.push(
-      'INSERT INTO "tools" ("slug", "name", "tagline", "summary", "best_for", "highlights", "category", "platforms", "license", "is_open_source", "pricing", "hardware", "hardware_note", "website_url", "repo_url", "repo_full_name", "docs_url", "featured", "published", "verified_at", "search_title", "search_body", "updated_at")',
+      'INSERT INTO "tools" ("slug", "name", "tagline", "summary", "best_for", "highlights", "category", "platforms", "license", "is_open_source", "pricing", "hardware", "hardware_note", "website_url", "repo_url", "repo_full_name", "docs_url", "featured", "published", "seed_managed", "verified_at", "search_title", "search_body", "updated_at")',
       "VALUES",
       toolRows,
       options.update
@@ -147,6 +147,7 @@ export function renderSeedApplySql(
             '  "docs_url" = EXCLUDED."docs_url",',
             '  "featured" = EXCLUDED."featured",',
             '  "published" = EXCLUDED."published",',
+            '  "seed_managed" = EXCLUDED."seed_managed",',
             '  "verified_at" = EXCLUDED."verified_at",',
             '  "search_title" = EXCLUDED."search_title",',
             '  "search_body" = EXCLUDED."search_body",',

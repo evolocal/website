@@ -43,6 +43,7 @@ describe("public-benchmarks server-side query filters and hardware_spec parity",
       pageSize: null,
       scope: "aggregates",
       excludeSmoke: false,
+      unsupportedSuite: false,
       rowCapOverride: 150,
       offset: 25,
     });
@@ -52,9 +53,59 @@ describe("public-benchmarks server-side query filters and hardware_spec parity",
       5000,
     );
     expect(blocked.suite).toBeNull();
+    expect(blocked.unsupportedSuite).toBe(true);
     expect(blocked.excludeSmoke).toBe(true);
     expect(blocked.engine).toBeNull();
     expect(blocked.offset).toBe(0);
+  });
+
+  it("rejects ?suite=zh-svg-pelican with 400 unsupported_suite and omits model_title.ilike on legacy fallback", async () => {
+    let fetchCount = 0;
+    const rejected = await handlePublicBenchmarksRequest(
+      new Request("https://supabase.example.test/functions/v1/public-benchmarks?suite=zh-svg-pelican"),
+      {
+        supabaseUrl: "https://supabase.example.test",
+        supabaseAnonKey: "sb_publishable_test",
+        fetchImpl: async () => {
+          fetchCount += 1;
+          return Response.json([]);
+        },
+      },
+    );
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: "unsupported_suite" });
+    expect(fetchCount).toBe(0);
+
+    const seenOrFilters: string[] = [];
+    const fallbackFetch: typeof fetch = async (input) => {
+      const url = new URL(typeof input === "string" ? input : input.toString());
+      const select = url.searchParams.get("select") ?? "";
+      const orFilter = url.searchParams.get("or") ?? "";
+      seenOrFilters.push(orFilter);
+      if (select.includes("model_title") || orFilter.includes("model_title")) {
+        return new Response(
+          JSON.stringify({ code: "42703", message: "column public_benchmark_submissions.model_title does not exist" }),
+          { status: 400 },
+        );
+      }
+      return new Response(JSON.stringify([{ id: 1, artifact_id: "qwen3-8b" }]), {
+        status: 200,
+        headers: { "content-range": "0-0/1" },
+      });
+    };
+    const res = await handlePublicBenchmarksRequest(
+      new Request("https://supabase.example.test/functions/v1/public-benchmarks?scope=submissions&q=qwen"),
+      {
+        supabaseUrl: "https://supabase.example.test",
+        supabaseAnonKey: "sb_publishable_test",
+        fetchImpl: fallbackFetch,
+      },
+    );
+    expect(res.status).toBe(200);
+    expect(seenOrFilters.length).toBeGreaterThanOrEqual(2);
+    expect(seenOrFilters[0]).toContain("model_title.ilike.");
+    expect(seenOrFilters.at(-1)).not.toContain("model_title.ilike.");
+    expect(seenOrFilters.at(-1)).toContain("artifact_id.ilike.");
   });
 
   it("forwards suite, hardware, engine, offset, and scope=aggregates filters to PostgREST without querying submissions", async () => {
@@ -184,5 +235,18 @@ describe("public-benchmarks server-side query filters and hardware_spec parity",
     };
     expect(communitySubmissionInputSchema.safeParse(invalid).success).toBe(false);
     expect(() => parseCommunitySubmission(invalid)).toThrow("invalid_hardware_spec");
+
+    for (const [rawChip, expectedChip] of [
+      ["Apple M4 MAX", "Apple M4 Max"],
+      ["apple m5 pro", "Apple M5 Pro"],
+      ["Apple M3-ULTRA", "Apple M3 Ultra"],
+      ["m4", "Apple M4"],
+    ] as const) {
+      const parsed = parseCommunitySubmission({
+        ...VALID_SUBMISSION_BASE,
+        hardware_spec: { vendor: "apple", accelerator: "unified", chip_family: rawChip, ram_gb: 64 },
+      });
+      expect(parsed.hardware_spec?.chip_family).toBe(expectedChip);
+    }
   });
 });

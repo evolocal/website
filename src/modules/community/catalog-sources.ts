@@ -4,6 +4,7 @@ export interface ModelHostLink {
   platform: ModelHostPlatform;
   repo: string;
   url: string;
+  revision?: string;
 }
 
 export interface ArtifactAuthorDisplay {
@@ -72,6 +73,12 @@ export function buildModelHomepageUrl(platform: ModelHostPlatform, repo: string)
   }
 }
 
+function parseOptionalRevision(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 export function extractModelSources(rawSources: unknown): ModelHostLink[] {
   const sourcesObj = asRecord(rawSources);
   if (!sourcesObj) return [];
@@ -83,17 +90,21 @@ export function extractModelSources(rawSources: unknown): ModelHostLink[] {
 
   const hfRepo = parseRepoSlug(hfObj?.repo) ?? parseRepoSlug(polyGguf?.huggingface_repo);
   const msRepo = parseRepoSlug(msObj?.repo) ?? parseRepoSlug(polyGguf?.modelscope_repo);
+  const hfRev =
+    parseOptionalRevision(hfObj?.revision) ?? parseOptionalRevision(polyGguf?.huggingface_revision);
+  const msRev =
+    parseOptionalRevision(msObj?.revision) ?? parseOptionalRevision(polyGguf?.modelscope_revision);
 
   const links: ModelHostLink[] = [];
   if (hfRepo) {
     const repo = `${hfRepo[0]}/${hfRepo[1]}`;
     const url = buildModelHomepageUrl("huggingface", repo);
-    if (url) links.push({ platform: "huggingface", repo, url });
+    if (url) links.push({ platform: "huggingface", repo, url, ...(hfRev ? { revision: hfRev } : {}) });
   }
   if (msRepo) {
     const repo = `${msRepo[0]}/${msRepo[1]}`;
     const url = buildModelHomepageUrl("modelscope", repo);
-    if (url) links.push({ platform: "modelscope", repo, url });
+    if (url) links.push({ platform: "modelscope", repo, url, ...(msRev ? { revision: msRev } : {}) });
   }
   return links;
 }

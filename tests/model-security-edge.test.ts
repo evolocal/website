@@ -163,6 +163,8 @@ describe("ModelGuard R1 regression guards", () => {
         { adminClient: malClient, fetchImpl: malformedFetch, catalogBundleUrl: "https://example.invalid/mal.json" },
       );
       expect(malRes.status).toBe(503);
+      expect(malRes.headers.get("Retry-After")).toBe("30");
+      expect(await malRes.json()).toEqual({ error: "security_policy_unavailable", retryable: true });
       expect(malRpc).toEqual([]);
     }
     expect(fetches).toBe(2);
@@ -292,5 +294,119 @@ describe("ModelGuard R1 regression guards", () => {
     expect((await res2.json()).error).toBe("blocked_model_security");
     expect(r1).toEqual([]);
     expect(r2).toEqual([]);
+  });
+
+  it("enforces platform, catalog revision, and template_sha256 advisories without matching source_manifest_sha256 as file_sha256", async () => {
+    const revBad = "1".repeat(40);
+    const revGood = "2".repeat(40);
+    const fileSha = "c".repeat(64);
+    const tmplSha = "d".repeat(64);
+    const extendedPolicy = {
+      schema_version: 1,
+      definition: "model-security-policy.v1",
+      advisories: [
+        {
+          id: "EVO-SEC-2026-0101",
+          status: "active",
+          severity: "block",
+          scope: "repo",
+          platform: "huggingface",
+          repo: "DualHost/ScopedModel",
+          summary: "Blocked only on HuggingFace.",
+        },
+        {
+          id: "EVO-SEC-2026-0102",
+          status: "active",
+          severity: "block",
+          scope: "revision",
+          platform: "huggingface",
+          repo: "MixedOrg/PinnedModel",
+          revision: revBad,
+          summary: "Bad revision.",
+        },
+        {
+          id: "EVO-SEC-2026-0103",
+          status: "active",
+          severity: "block",
+          scope: "sha256",
+          sha256: [fileSha],
+          summary: "Bad weight hash.",
+        },
+        {
+          id: "EVO-SEC-2026-0104",
+          status: "active",
+          severity: "block",
+          scope: "template_sha256",
+          template_sha256: [tmplSha],
+          summary: "Poisoned template hash.",
+        },
+      ],
+    };
+    const fetchBundle = vi.fn(async () =>
+      Response.json({
+        catalog: {
+          models: [
+            {
+              title: "Pinned Model",
+              publisher: "MixedOrg",
+              artifacts: [
+                { id: "pinned-bad-rev", sources: { hf: { repo: "MixedOrg/PinnedModel", revision: revBad } } },
+                { id: "pinned-good-rev", sources: { hf: { repo: "MixedOrg/PinnedModel", revision: revGood } } },
+                { id: "dual-ms-only", sources: { modelscope: { repo: "DualHost/ScopedModel" } } },
+              ],
+            },
+          ],
+        },
+        security: extendedPolicy,
+      }),
+    ) as unknown as typeof fetch;
+
+    const send = (patch: Record<string, unknown>) => {
+      const { client, rpcCalls } = makeClient();
+      return handleSubmitRequest(
+        new Request("https://example.invalid/functions/v1/inferyard-submit", {
+          method: "POST",
+          headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...BASE_SUBMIT,
+            artifact_id: "clean-artifact",
+            model_source_ref: "",
+            model_title: "Clean Model",
+            model_publisher: "CleanOrg",
+            ...patch,
+          }),
+        }),
+        { adminClient: client, fetchImpl: fetchBundle, catalogBundleUrl: "https://example.invalid/ext.json" },
+      ).then(async (res) => ({ status: res.status, body: await res.json(), rpcCalls }));
+    };
+
+    expect(await send({ model_source_ref: "https://huggingface.co/DualHost/ScopedModel" })).toMatchObject({
+      status: 400,
+      body: { error: "blocked_model_security", advisory_id: "EVO-SEC-2026-0101" },
+      rpcCalls: [],
+    });
+    expect(await send({ model_source_ref: "https://modelscope.cn/models/DualHost/ScopedModel" })).toMatchObject({
+      status: 201,
+    });
+    expect(await send({ artifact_id: "dual-ms-only" })).toMatchObject({ status: 201 });
+
+    expect(await send({ artifact_id: "pinned-bad-rev" })).toMatchObject({
+      status: 400,
+      body: { error: "blocked_model_security", advisory_id: "EVO-SEC-2026-0102" },
+      rpcCalls: [],
+    });
+    expect(await send({ artifact_id: "pinned-good-rev" })).toMatchObject({ status: 201 });
+
+    expect(await send({ source_manifest_sha256: fileSha })).toMatchObject({ status: 201 });
+    expect(await send({ file_sha256: fileSha })).toMatchObject({
+      status: 400,
+      body: { error: "blocked_model_security", advisory_id: "EVO-SEC-2026-0103" },
+      rpcCalls: [],
+    });
+    expect(await send({ template_sha256: tmplSha, platform: "modelscope" })).toMatchObject({
+      status: 400,
+      body: { error: "blocked_model_security", advisory_id: "EVO-SEC-2026-0104" },
+      rpcCalls: [],
+    });
   });
 });

@@ -16,6 +16,7 @@ import {
   type SecurityAdvisoryMatch,
   type SecurityAdvisoryScope,
   type SecurityAdvisoryStatus,
+  type SecurityMatchSourceItem,
   type SecurityMatchTarget,
 } from "../../../supabase/functions/_shared/contracts/model-security.ts";
 
@@ -44,7 +45,7 @@ interface RowSecurityMetaIdentity {
 }
 
 interface RowSecurityMetaSources {
-  sources?: ReadonlyArray<{ repo: string; url?: string }>;
+  sources?: ReadonlyArray<SecurityMatchSourceItem>;
   securityAdvisory?: SecurityAdvisory | null;
 }
 
@@ -56,20 +57,20 @@ export interface RowSecurityCandidate {
 
 const logger = createLogger("community:model-security");
 
-function logMalformedEvent(event: MalformedSecurityEvent): void {
+function logMalformedSecurity(event: MalformedSecurityEvent): void {
   if (event.kind === "policy") {
     logger.warn("model_security_policy_malformed", { reason: event.reason });
     return;
   }
   logger.warn("model_security_advisory_malformed", {
     index: event.index,
-    advisory_id: event.advisory_id,
+    ...(event.advisory_id !== undefined ? { advisory_id: event.advisory_id } : {}),
     reason: event.reason,
   });
 }
 
 export function parseModelSecurityPolicy(raw: unknown): ModelSecurityPolicy | null {
-  return parseSharedModelSecurityPolicy(raw, logMalformedEvent);
+  return parseSharedModelSecurityPolicy(raw, logMalformedSecurity);
 }
 
 export function matchBlockedRowAdvisory(

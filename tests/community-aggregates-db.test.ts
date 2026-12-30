@@ -270,6 +270,7 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
         math: 0.8,
         classification: 0.8,
         structured: 0.5,
+        ignored_custom: 0.1,
       });
       expect(backfilled.rows[1]).toMatchObject({
         suite: "zh-os-ops",
@@ -637,21 +638,22 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.peak_mem_bytes) FILTER (WHERE s.peak_mem_bytes IS NOT NULL) AS median_peak_mem_bytes,
           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.peak_gpu_mem_bytes) FILTER (WHERE s.peak_gpu_mem_bytes IS NOT NULL) AS median_peak_gpu_mem_bytes,
           percentile_cont(0.5) WITHIN GROUP (ORDER BY s.latency_p50_ms) FILTER (WHERE s.latency_p50_ms IS NOT NULL) AS median_latency_p50_ms,
-          NULLIF(
-            jsonb_strip_nulls(
-              jsonb_build_object(
-                'os_windows', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'os_windows'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'os_windows'->'pass_rate') = 'number'),
-                'os_linux', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'os_linux'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'os_linux'->'pass_rate') = 'number'),
-                'os_macos', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'os_macos'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'os_macos'->'pass_rate') = 'number'),
-                'instruction', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'instruction'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'instruction'->'pass_rate') = 'number'),
-                'extraction', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'extraction'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'extraction'->'pass_rate') = 'number'),
-                'qa', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'qa'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'qa'->'pass_rate') = 'number'),
-                'math', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'math'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'math'->'pass_rate') = 'number'),
-                'classification', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'classification'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'classification'->'pass_rate') = 'number'),
-                'structured', percentile_cont(0.5) WITHIN GROUP (ORDER BY (s.category_scores->'structured'->>'pass_rate')::double precision) FILTER (WHERE jsonb_typeof(s.category_scores->'structured'->'pass_rate') = 'number')
-              )
-            ),
-            '{}'::jsonb
+          (
+            SELECT NULLIF(jsonb_object_agg(c.cat_key, to_jsonb(c.median_pass_rate)), '{}'::jsonb)
+            FROM (
+              SELECT kv.key AS cat_key, percentile_cont(0.5) WITHIN GROUP (ORDER BY (kv.value->>'pass_rate')::double precision) AS median_pass_rate
+              FROM public.benchmark_submissions cs
+              JOIN public.user_profiles cp ON cp.user_id = cs.user_id
+              CROSS JOIN LATERAL jsonb_each(CASE WHEN jsonb_typeof(cs.category_scores) = 'object' THEN cs.category_scores ELSE '{}'::jsonb END) AS kv(key, value)
+              WHERE cs.status = 'approved' AND cs.binding_confidence = 'catalog_matched' AND cp.trust_level <> 'blocked' AND cs.speed_tps IS NOT NULL
+                AND lower(btrim(cs.hardware_class)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+                AND lower(btrim(cs.hardware_label)) NOT IN ('', 'unknown', 'unknown-hardware', 'unknown_hardware', 'unknown hardware')
+                AND cs.artifact_id = s.artifact_id AND cs.hardware_class = s.hardware_class AND cs.engine = s.engine AND cs.backend = s.backend
+                AND cs.suite = s.suite AND cs.bundle_version = s.bundle_version AND cs.scorer_version = s.scorer_version
+                AND cs.reasoning_mode = s.reasoning_mode AND cs.speed_metric = s.speed_metric AND COALESCE(cs.agent_id, '') = s.agent_id
+                AND jsonb_typeof(kv.value) = 'object' AND jsonb_typeof(kv.value->'pass_rate') = 'number'
+              GROUP BY kv.key
+            ) c
           ) AS median_category_pass_rates,
           (
             SELECT best.launch_config

@@ -43,6 +43,7 @@ export interface LaunchTuningParseDeps {
   reqParamKeyRe: RegExp;
   forbiddenCredentialFlags: ReadonlySet<string>;
   forbiddenStartupFlags: ReadonlySet<string>;
+  safeTokenCountFlags: ReadonlySet<string>;
   isSecretKey: (key: string) => boolean;
   isBlockedLoaderKey: (key: string) => boolean;
 }
@@ -183,7 +184,12 @@ export function parseLaunchTuningRecord(
     (trimmed) => {
       if (!LAUNCH_CHANGED_ARG_RE.test(trimmed)) return "invalid";
       const lower = trimmed.toLowerCase();
-      if (deps.forbiddenCredentialFlags.has(lower) || deps.isSecretKey(trimmed)) return "cred";
+      if (
+        deps.forbiddenCredentialFlags.has(lower) ||
+        (!deps.safeTokenCountFlags.has(lower) && deps.isSecretKey(trimmed))
+      ) {
+        return "cred";
+      }
       if (deps.forbiddenStartupFlags.has(lower)) return "invalid";
       return "ok";
     },

@@ -6,9 +6,8 @@ const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, "src");
 const GLOBALS_CSS_PATH = path.join(SRC_DIR, "app", "globals.css");
 
-const ALLOWED_FLOATING_SHADOW_CSS_FILES = new Set([
-  "src/app/scrollbars.css",
-  "src/components/site/site-chrome.css",
+const ALLOWED_CIRCULAR_CSS_FILES = new Set([
+  "src/components/site/benchmarks-frontier-nodes.css",
 ]);
 
 const ALLOWED_CIRCULAR_DOT_FILES = new Set([
@@ -83,16 +82,28 @@ function parseBlockVars(css: string, selectorRe: RegExp): Set<string> {
 
 describe("editorial design system invariants", () => {
   const uiTsxFiles = collectUiTsxFiles();
+  const cssFiles = walkFiles(SRC_DIR, new Set([".css"]));
 
-  it("contains zero hardcoded black or white hex literals in UI components, views, and app pages", () => {
-    const literalBwRe = /(?:#000000|#000|#ffffff|#fff)(?![0-9a-fA-F])/i;
+  it("contains zero hardcoded black or white hex/rgba literals in UI TSX and CSS files", () => {
+    const literalBwHexRe = /(?:#000000|#000|#ffffff|#fff)(?![0-9a-fA-F])/i;
+    const literalBwRgbRe = /rgba?\(\s*(?:0\s*,\s*0\s*,\s*0|255\s*,\s*255\s*,\s*255)(?:\s*,|\s*\))/i;
     const violations: string[] = [];
 
     for (const filePath of uiTsxFiles) {
       const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
       const lines = readFileSync(filePath, "utf8").split("\n");
       lines.forEach((line, idx) => {
-        if (literalBwRe.test(line)) {
+        if (literalBwHexRe.test(line)) {
+          violations.push(`${rel}:${idx + 1}`);
+        }
+      });
+    }
+
+    for (const filePath of cssFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const lines = readFileSync(filePath, "utf8").split("\n");
+      lines.forEach((line, idx) => {
+        if (literalBwHexRe.test(line) || literalBwRgbRe.test(line)) {
           violations.push(`${rel}:${idx + 1}`);
         }
       });
@@ -101,7 +112,7 @@ describe("editorial design system invariants", () => {
     expect(violations).toEqual([]);
   });
 
-  it("contains zero box-shadow utilities in UI TSX and restricts CSS box-shadow to floating chrome tokens", () => {
+  it("contains zero box-shadow or backdrop-filter in UI TSX and CSS", () => {
     const shadowUtilityRe = /(?:^|[\s"'`{,(])(?:[a-z0-9[\]@:_-]+:)*shadow(?:-|[[\]])/;
     const tsxViolations: string[] = [];
 
@@ -116,9 +127,7 @@ describe("editorial design system invariants", () => {
     }
     expect(tsxViolations).toEqual([]);
 
-    const cssFiles = walkFiles(SRC_DIR, new Set([".css"]));
     const cssViolations: string[] = [];
-    let floatingShadowCount = 0;
 
     for (const filePath of cssFiles) {
       const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
@@ -126,16 +135,33 @@ describe("editorial design system invariants", () => {
       for (const match of css.matchAll(/box-shadow\s*:\s*([^;{}]+);/gi)) {
         const value = match[1]!.trim();
         if (value === "none") continue;
-        if (value === "var(--floating-shadow)" && ALLOWED_FLOATING_SHADOW_CSS_FILES.has(rel)) {
-          floatingShadowCount += 1;
-          continue;
-        }
         cssViolations.push(`${rel} -> box-shadow: ${value}`);
+      }
+      for (const match of css.matchAll(/(?:-webkit-)?backdrop-filter\s*:\s*([^;{}]+);/gi)) {
+        const value = match[1]!.trim();
+        if (value === "none") continue;
+        cssViolations.push(`${rel} -> backdrop-filter: ${value}`);
       }
     }
 
     expect(cssViolations).toEqual([]);
-    expect(floatingShadowCount).toBeLessThanOrEqual(2);
+  });
+
+  it("contains zero decorative non-seal @keyframes in CSS", () => {
+    const violations: string[] = [];
+
+    for (const filePath of cssFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const css = readFileSync(filePath, "utf8");
+      for (const match of css.matchAll(/@keyframes\s+([a-zA-Z0-9_-]+)/g)) {
+        const name = match[1]!;
+        if (name !== "stamp-turn") {
+          violations.push(`${rel} -> @keyframes ${name}`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
   });
 
   it("contains zero italic utilities in UI TSX and forces upright font-style in globals.css", () => {
@@ -159,7 +185,6 @@ describe("editorial design system invariants", () => {
       /em,\s*i,\s*cite,\s*var,\s*address,\s*dfn\s*\{\s*font-style:\s*normal;\s*\}/,
     );
 
-    const cssFiles = walkFiles(SRC_DIR, new Set([".css"]));
     const cssItalicViolations: string[] = [];
     for (const filePath of cssFiles) {
       const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
@@ -171,7 +196,7 @@ describe("editorial design system invariants", () => {
     expect(cssItalicViolations).toEqual([]);
   });
 
-  it("enforces square corners across src/ except explicitly allowlisted circular markers", () => {
+  it("enforces square corners across src/ TSX and CSS except explicitly allowlisted circular markers", () => {
     const allSrcFiles = walkFiles(SRC_DIR, new Set([".ts", ".tsx"]));
     const roundedTokenRe = /(?:^|[\s"'`{,(])((?:[a-z0-9[\]@:_-]+:)*rounded-[a-z0-9[\]-]+)/g;
     const violations: string[] = [];
@@ -192,13 +217,47 @@ describe("editorial design system invariants", () => {
       });
     }
 
+    const cssRadiusViolations: string[] = [];
+    for (const filePath of cssFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const css = readFileSync(filePath, "utf8");
+      for (const match of css.matchAll(/border-radius\s*:\s*([^;{}]+);/gi)) {
+        const value = match[1]!.trim();
+        if (value === "0" || value === "0px" || value === "inherit") continue;
+        if (
+          (value === "9999px" || value === "999px" || value === "50%") &&
+          ALLOWED_CIRCULAR_CSS_FILES.has(rel)
+        ) {
+          continue;
+        }
+        cssRadiusViolations.push(`${rel} -> border-radius: ${value}`);
+      }
+    }
+
     expect(violations).toEqual([]);
+    expect(cssRadiusViolations).toEqual([]);
 
     const stampSource = readFileSync(
       path.join(SRC_DIR, "components", "ui", "stamp.tsx"),
       "utf8",
     );
     expect(stampSource).toContain("<circle");
+  });
+
+  it("forbids decorative stacked eyebrow .token-label paragraphs directly above headings", () => {
+    const eyebrowRe = /<p\s+className="[^"]*\btoken-label\b[^"]*"[^>]*>[\s\S]*?<\/p>\s*<h[123]\b/g;
+    const violations: string[] = [];
+
+    for (const filePath of uiTsxFiles) {
+      const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+      const source = readFileSync(filePath, "utf8");
+      if (eyebrowRe.test(source)) {
+        violations.push(rel);
+      }
+      eyebrowRe.lastIndex = 0;
+    }
+
+    expect(violations).toEqual([]);
   });
 
   it("keeps public copy free of prohibited manual sign-off claims", () => {
