@@ -267,6 +267,8 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
       speed: "推理速度",
       tuningGain: "调优提速",
       memory: "峰值占用",
+      memoryLimit: "内存限制",
+      memoryLimitStandard: "标准",
       latency: "延迟 P50",
       reasoning: "推理模式",
       context: "上下文窗口",

@@ -26,6 +26,7 @@ import {
   type SubmissionStatus,
   type UserTrustLevel,
 } from "@/modules/community/contracts";
+import { parseLaunchConfig } from "@/modules/community/launch-config";
 import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 import { errorToActionState, formatDateTime, okActionState } from "./admin-view-helpers";
@@ -67,6 +68,7 @@ export function BenchmarkCard({
   const [busy, setBusy] = useState(false);
   const [trustSaving, setTrustSaving] = useState(false);
   const unknownHardware = isUnknownHardware(item.hardware_class, item.hardware_label);
+  const memoryOverride = parseLaunchConfig(item.launch_config)?.memory_override === true;
 
   const run = async (fn: () => Promise<{ message: string }>): Promise<boolean> => {
     setBusy(true);
@@ -112,6 +114,16 @@ export function BenchmarkCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-rel-tight">
+          {memoryOverride && (
+            <Tag
+              tone="amber"
+              data-memory-override="true"
+              title="强制覆盖内存限制运行并提交"
+              className="bg-amber/12 px-inset-micro-x py-inset-micro-y"
+            >
+              内存覆写
+            </Tag>
+          )}
           {item.binding_confidence === "unmatched_local" && (
             <Tag tone="amber" className="bg-amber/12 px-inset-micro-x py-inset-micro-y">
               unmatched_local

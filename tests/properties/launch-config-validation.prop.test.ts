@@ -193,6 +193,7 @@ const arbValidLaunchConfig = fc
     gpu_layers: fc.option(fc.integer({ min: -1, max: 9999 }), { nil: undefined }),
     threads: fc.option(fc.integer({ min: 1, max: 4096 }), { nil: undefined }),
     formal: fc.option(fc.boolean(), { nil: undefined }),
+    memory_override: fc.option(fc.boolean(), { nil: undefined }),
     env: fc.option(arbValidEnv, { nil: undefined }),
     request_params: fc.option(arbValidReqParams, { nil: undefined }),
     tuning: fc.option(arbValidTuning, { nil: undefined }),
@@ -204,6 +205,7 @@ const arbValidLaunchConfig = fc
       gpu_layers: cfg.gpu_layers,
       threads: cfg.threads,
       formal: cfg.formal,
+      memory_override: cfg.memory_override,
       env: cfg.env,
       request_params: cfg.request_params,
       tuning: cfg.tuning,
@@ -361,6 +363,12 @@ describe("launch_config Web/Edge validation parity properties", () => {
         kind: "invalid" as const,
         patch: { tuning: { source: "strata_auto", changed_env: ["LD_PRELOAD"] } },
       }),
+      fc
+        .constantFrom("true", "false", 1, 0, {}, [])
+        .map((bad) => ({
+          kind: "invalid" as const,
+          patch: { memory_override: bad },
+        })),
     );
 
     await fc.assert(

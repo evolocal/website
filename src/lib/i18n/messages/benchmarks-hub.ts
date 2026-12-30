@@ -298,6 +298,8 @@ const EN_HUB_MESSAGES = {
       speed: "Speed",
       tuningGain: "Tuning Gain",
       memory: "Peak Memory",
+      memoryLimit: "Memory Limit",
+      memoryLimitStandard: "Standard",
       latency: "Latency P50",
       reasoning: "Reasoning",
       context: "Context",

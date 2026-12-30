@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Check, Copy, Download, Play, ShieldAlert, X } from "lucide-react";
 
+import {
+  BenchmarksLaunchHardwareHint,
+  buildQuickLaunchTitle,
+} from "@/components/site/benchmarks-launch-hardware-hint";
 import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
 import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -56,22 +60,33 @@ function sortEntriesChangedFirst<T>(
     });
 }
 
+interface QuickLaunchContextProps {
+  row: BenchmarkRow;
+  kind?: BenchmarkTab;
+  locale?: Locale;
+}
+
+interface QuickLaunchActionProps {
+  onFallbackOpen?: () => void;
+  securityPolicy?: ModelSecurityPolicy | null;
+}
+
+type BenchmarkQuickLaunchActionsProps = QuickLaunchContextProps & QuickLaunchActionProps;
+
 export function BenchmarkQuickLaunchActions({
   row,
+  kind,
   locale = DEFAULT_LOCALE,
   onFallbackOpen,
   securityPolicy,
-}: {
-  row: BenchmarkRow;
-  locale?: Locale;
-  onFallbackOpen?: () => void;
-  securityPolicy?: ModelSecurityPolicy | null;
-}) {
+}: BenchmarkQuickLaunchActionsProps) {
   const [copied, setCopied] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
   const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
   if (blockedAdvisory) return null;
+  const effectiveKind: BenchmarkTab = kind ?? (row.sampleCount !== null ? "aggregates" : "submissions");
+  const launchTitle = buildQuickLaunchTitle(row, locale, t.launchInInferYard, effectiveKind);
 
   const cmdText = formatLaunchCommand(row.launchConfig, {
     engine: row.engine,
@@ -129,7 +144,7 @@ export function BenchmarkQuickLaunchActions({
             triggerLaunch(deepLink);
             onFallbackOpen?.();
           }}
-          title={t.launchInInferYard}
+          title={launchTitle}
           aria-label={`${t.launchInInferYard}: ${modelLabel(row)}`}
           className="inline-flex size-8 items-center justify-center text-ink-3 no-underline transition-colors hover:bg-seal-tint hover:text-seal"
         >
@@ -331,6 +346,15 @@ export function BenchmarkLaunchBar({
           )}
         </div>
       </div>
+
+      {!blockedAdvisory && (
+        <BenchmarksLaunchHardwareHint
+          row={row}
+          kind={kind}
+          locale={locale}
+          showMemoryOverride={false}
+        />
+      )}
 
       {blockedAdvisory && showSecurityBanner && (
         <ModelSecurityBanner advisory={blockedAdvisory} locale={locale} />

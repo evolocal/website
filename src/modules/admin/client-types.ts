@@ -2,6 +2,7 @@ import type {
   AgentMetricsRecord,
   BindingConfidence,
   CategoryScoresRecord,
+  LaunchConfigRecord,
   ReasoningMode,
   SpeedMetric,
   SubmissionStatus,
@@ -102,11 +103,16 @@ interface AdminBenchmarkAgentExtras {
   agent_metrics?: AgentMetricsRecord | null;
 }
 
+interface AdminBenchmarkLaunchExtras {
+  launch_config?: LaunchConfigRecord | null;
+}
+
 export interface AdminBenchmarkRow
   extends AdminBenchmarkSpeed,
     AdminBenchmarkCounts,
     AdminBenchmarkReview,
-    AdminBenchmarkAgentExtras {
+    AdminBenchmarkAgentExtras,
+    AdminBenchmarkLaunchExtras {
   id: number;
   user_id: string;
   github_login: string;

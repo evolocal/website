@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { Input } from "@/components/ui/forms";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
@@ -262,8 +263,13 @@ export function BenchmarksSubmissionsList({
                   )}
                 </td>
                 <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
-                  {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                  <span className="text-seal">{row.engine}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>
+                      {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+                      <span className="text-seal">{row.engine}</span>
+                    </span>
+                    <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                  </div>
                 </td>
                 <td className="py-3 pe-4 text-end align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink">
                   <span>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</span>
@@ -321,10 +327,13 @@ export function BenchmarksSubmissionsList({
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
-              <span className="truncate">
-                {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                <span className="text-seal">{row.engine}</span>
-              </span>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate">
+                  {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+                  <span className="text-seal">{row.engine}</span>
+                </span>
+                <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+              </div>
               {row.submitter ? (
                 <Link
                   href={asRoute(

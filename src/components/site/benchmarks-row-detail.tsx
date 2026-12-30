@@ -1,6 +1,10 @@
 import { AgentRowDetailSection } from "@/components/site/agent-interaction-detail";
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import {
+  hasMemoryOverride,
+  MemoryOverrideBadge,
+} from "@/components/site/benchmarks-memory-override-badge";
+import {
   BaseModelOriginInline,
   ModelOrgLogo,
 } from "@/components/site/benchmarks-model-cells";
@@ -233,6 +237,17 @@ export function BenchmarkRowDetail({
         mono: true,
       });
     }
+  }
+
+  if (hasMemoryOverride(row.launchConfig)) {
+    conditions.push({
+      key: "memory_override",
+      label: messages.memoryOverride.detailLabel,
+      value: <MemoryOverrideBadge launchConfig={row.launchConfig} locale={locale} />,
+      hint: messages.memoryOverride.tooltip,
+      tone: "amber",
+      mono: true,
+    });
   }
 
   const unknownHardware = isUnknownHardware(row.hardwareKey, row.hardwareLabel);

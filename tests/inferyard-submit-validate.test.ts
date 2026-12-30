@@ -395,9 +395,12 @@ describe("launch_config env, request_params, and tuning validation parity", () =
     expect(
       parseBothAccept({
         ...basePayload,
-        launch_config: { env: {}, request_params: {} },
+        launch_config: { env: {}, request_params: {}, memory_override: false },
       }).launch_config,
     ).toBeNull();
+    expect(
+      parseBothAccept({ ...basePayload, launch_config: { memory_override: true } }).launch_config,
+    ).toEqual({ memory_override: true });
 
     for (const source of [
       "strata_auto",
@@ -721,6 +724,8 @@ describe("launch_config env, request_params, and tuning validation parity", () =
       { tuning: { source: "strata_auto", changed_args: ["kv-grow"] } },
       { tuning: { source: "strata_auto", changed_env: ["bad_env"] } },
       { tuning: { source: "strata_auto", changed_request_params: ["BAD_REQ"] } },
+      { memory_override: "true" },
+      { memory_override: 1 },
     ];
 
     for (const launch_config of invalidConfigs) {

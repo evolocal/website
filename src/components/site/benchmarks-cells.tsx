@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import {
   formatTuningGainPct,
   TuningBadge,
@@ -252,6 +253,7 @@ export function HardwareBlock({
             locale={locale}
           />
         )}
+        <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
         {showNonCoreSuite && (
           <span className="inline-flex items-center gap-rel-atomic text-[11px] text-ink-3">
             <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-3/60" />
