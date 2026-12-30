@@ -10,6 +10,8 @@ import {
 } from "@/modules/ascii-dither/renderer";
 import type { EffectSettings, FilterMode, PaletteId } from "@/modules/ascii-dither/types";
 
+import "./effect-layer.css";
+
 interface EffectLayerFrameProps {
   objectPosition?: string;
   className?: string;

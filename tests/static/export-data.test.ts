@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -117,7 +118,7 @@ describe("static SEO & headers renderers", () => {
     expect(headers).toContain("/.well-known/ai-catalog.json");
     expect(headers).toContain("/.well-known/agent-skills/*/SKILL.md");
     expect(headers).not.toContain("/.well-known/agent-skills/*\n");
-    expect(headers).toContain("/mcp/server-card");
+    expect(headers).not.toContain("\n/mcp/server-card\n");
     expect(headers).toContain("/llms.txt");
     expect(headers).toContain("/blog/feed.xml");
     expect(headers).toContain("/zh/feed.xml");
@@ -272,6 +273,9 @@ describe("static SEO & headers renderers", () => {
       );
 
       expect(res.meta.officialCatalogSha256).toBeNull();
+      expect(existsSync(path.join(tempOut, "mcp", "server-card"))).toBe(false);
+      expect(existsSync(path.join(tempOut, "md", "benchmarks", "submissions.md"))).toBe(true);
+      expect(existsSync(path.join(tempOut, "md", "zh", "benchmarks", "submissions.md"))).toBe(true);
       expect(metaJson.officialCatalogSha256).toBeNull();
       expect(benchmarksJson.benchmarks).toEqual([]);
       expect(benchmarksJson.sha256).toBeNull();

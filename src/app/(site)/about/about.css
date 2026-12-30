@@ -1,43 +1,3 @@
-@keyframes ab-line-rise {
-  from {
-    opacity: 0;
-    transform: translateY(105%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes ab-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes ab-rule-draw {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes ab-stroke-draw {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 .ab-page {
   --ab-container: var(--layout-container);
   --ab-gutter: var(--space-inset-page-x);
@@ -84,8 +44,6 @@
   bottom: 0;
   height: 1px;
   background: var(--ink);
-  transform-origin: left center;
-  animation: ab-rule-draw 720ms var(--ab-ease) 120ms both;
 }
 
 .ab-hero__copy {
@@ -111,12 +69,10 @@
 
 .ab-hero__line-inner {
   display: block;
-  animation: ab-line-rise 640ms var(--ab-ease) both;
 }
 
 .ab-hero__line-inner--accent {
   color: var(--seal);
-  animation-delay: 100ms;
 }
 
 .ab-hero__lead {
@@ -126,7 +82,6 @@
   line-height: 1.75;
   color: var(--ink-2);
   text-wrap: pretty;
-  animation: ab-fade-up 580ms var(--ab-ease) 200ms both;
 }
 
 .ab-hero__seal-wrap {
@@ -136,8 +91,6 @@
   justify-content: center;
   padding: var(--space-inset-nested);
   border: 1px solid var(--rule-strong);
-  will-change: transform;
-  animation: ab-fade-up 680ms var(--ab-ease) 240ms both;
 }
 
 .ab-seal {
@@ -150,15 +103,11 @@
 }
 
 .ab-seal__outer {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-  animation: ab-stroke-draw 880ms var(--ab-ease) 160ms both;
+  stroke-dasharray: none;
 }
 
 .ab-seal__ticks line {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-  animation: ab-stroke-draw 420ms var(--ab-ease) 440ms both;
+  stroke-dasharray: none;
 }
 
 .ab-seal__ring {

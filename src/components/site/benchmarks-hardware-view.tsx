@@ -263,8 +263,7 @@ export function BenchmarksHardwareView({
 
       <div className="space-y-5">
         <div>
-          <p className="token-label text-ink-3">HARDWARE MATRIX</p>
-          <h2 className="mt-1 text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
+          <h2 className="text-2xl font-normal tracking-[-0.02em] text-ink">{t.heading}</h2>
           <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{t.subtitle}</p>
         </div>
 

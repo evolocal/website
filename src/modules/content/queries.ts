@@ -66,7 +66,8 @@ const toolDetailColumns = {
   updatedAt: tools.updatedAt,
 };
 
-export type ToolDetail = Omit<ToolRow, "searchTitle" | "searchBody" | "searchVector" | "searchTitleVector">;
+type ToolSearchColumns = "searchTitle" | "searchBody" | "searchVector" | "searchTitleVector";
+export type ToolDetail = Omit<Omit<ToolRow, ToolSearchColumns>, "seedManaged">;
 
 export { PAGE_SIZE };
 

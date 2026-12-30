@@ -160,12 +160,14 @@ function indexArtifacts(
       if (!id) continue;
       const artifactPublisher = asNonEmptyString(art.publisher);
       const sources = extractModelSources(art.sources);
+      const artifactSha256 = asNonEmptyString(art.sha256) || undefined;
       const securityAdvisory = matchBlockedModelAdvisory(securityPolicy, {
         artifactId: id,
         modelName: title || id,
         modelPublisher,
         artifactPublisher,
         sources,
+        artifactSha256,
       });
       meta.set(id, {
         title: title || id,

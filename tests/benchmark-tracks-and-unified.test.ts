@@ -286,4 +286,60 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
     expect(hl.bestPassKey).toBe("official:cmp2");
     expect(hl.bestSpeedKey).toBe("official:cmp1");
   });
+
+  it("preserves alternate community aggregate variants when an official row matches only one bucket variant", () => {
+    const off = official({
+      id: "off-v3",
+      artifact_id: "qwen3-32b",
+      hardware_label: "Apple M5 Pro 64GB",
+      engine: "mlx-lm",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "on",
+      speed_metric: "decode_tps",
+      pass_rate: 0.96,
+      speed_tps: 46.8,
+    });
+    const commExact = aggregate({
+      artifact_id: "qwen3-32b",
+      hardware_class: "apple-m5-pro-64gb",
+      engine: "mlx-lm",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "on",
+      speed_metric: "decode_tps",
+      sample_count: 5,
+    });
+    const commAltBundle = aggregate({
+      artifact_id: "qwen3-32b",
+      hardware_class: "apple-m5-pro-64gb",
+      engine: "mlx-lm",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.0.0",
+      scorer_version: "phase2.v2",
+      reasoning_mode: "on",
+      speed_metric: "output_tps",
+      sample_count: 3,
+    });
+
+    const ds = buildUnifiedDataset({
+      official: [off],
+      aggregates: [commExact, commAltBundle],
+      submissions: [],
+      artifactMeta: {},
+    });
+
+    expect(ds.unifiedByTrack.core).toHaveLength(2);
+    const officialUnified = ds.unifiedByTrack.core.find((r) => r.provenance === "official");
+    const altCommunity = ds.unifiedByTrack.core.find((r) => r.provenance === "community");
+    expect(officialUnified?.companionCommunity?.sampleCount).toBe(5);
+    expect(altCommunity?.bundleVersion).toBe("3.0.0");
+    expect(altCommunity?.speedMetric).toBe("output_tps");
+    expect(altCommunity?.sampleCount).toBe(3);
+  });
 });

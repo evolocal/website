@@ -262,8 +262,7 @@ export function BenchmarksShell({
             <div className="tool-logo-trigger flex min-w-0 items-start gap-3">
               <ToolLogo slug="inferyard" name="InferYard" size="md" eager className="mt-1 shrink-0" />
               <div className="min-w-0">
-                <p className="token-label text-ink-3">INFERYARD</p>
-                <h2 className="mt-1 text-xl font-normal tracking-[-0.02em] text-ink">
+                <h2 className="text-xl font-normal tracking-[-0.02em] text-ink">
                   {t.shell.guideDrawerHeading}
                 </h2>
                 <p className="mt-1 text-xs text-ink-2">{t.shell.guideDrawerSub}</p>

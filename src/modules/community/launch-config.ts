@@ -77,8 +77,17 @@ const ENGINE_COMMAND_FLAGS: Readonly<Record<string, EngineCommandFlagSpec>> = {
     gpuLayersFlag: "--n-gpu-layers",
     threadsFlag: "--threads",
   },
+  "mlx-lm": {
+    contextFlag: "--max-model-len",
+  },
   vllm: {
     contextFlag: "--max-model-len",
+  },
+  strata: {
+    contextFlag: "--max-context",
+  },
+  polystrata: {
+    contextFlag: "--max-context",
   },
   ninfer: {
     contextFlag: "--max-context",
@@ -345,7 +354,7 @@ interface InferYardDeepLinkModelIdentity {
 
 interface InferYardDeepLinkLaunch {
   launchConfig?: LaunchConfigRecord | null;
-  sources?: ReadonlyArray<{ repo: string; url?: string }> | null;
+  sources?: ReadonlyArray<{ platform?: string; repo: string; url?: string; revision?: string }> | null;
 }
 
 interface InferYardDeepLinkPublishers {
@@ -406,6 +415,9 @@ export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | 
   }
   if (cfg?.formal) {
     params.set("formal", "1");
+  }
+  if (cfg?.memory_override === true) {
+    params.set("memory_override", "1");
   }
   if (cfg?.startup_args && cfg.startup_args.length > 0) {
     for (const arg of cfg.startup_args) {

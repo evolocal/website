@@ -165,18 +165,9 @@ describe("filterRows", () => {
     const untuned = officialToRow(official({ id: "t-none", artifact_id: "model-plain" }), hw);
     const list = [tunedExact, tunedLossy, untuned];
 
-    expect(filterRows(list, NO_FILTERS).map((r) => r.artifactId)).toEqual([
-      "model-exact",
-      "model-lossy",
-      "model-plain",
-    ]);
-    expect(filterRows(list, { ...NO_FILTERS, tuning: "tuned" }).map((r) => r.artifactId)).toEqual([
-      "model-exact",
-      "model-lossy",
-    ]);
-    expect(filterRows(list, { ...NO_FILTERS, tuning: "exact" }).map((r) => r.artifactId)).toEqual([
-      "model-exact",
-    ]);
+    expect(filterRows(list, NO_FILTERS).map((r) => r.artifactId)).toEqual(["model-exact", "model-lossy", "model-plain"]);
+    expect(filterRows(list, { ...NO_FILTERS, tuning: "tuned" }).map((r) => r.artifactId)).toEqual(["model-exact", "model-lossy"]);
+    expect(filterRows(list, { ...NO_FILTERS, tuning: "exact" }).map((r) => r.artifactId)).toEqual(["model-exact"]);
   });
 });
 
@@ -300,15 +291,17 @@ describe("dimension grouping, facets and resource metrics", () => {
     ]);
   });
 
-  it("sorts by combined RAM + VRAM footprint ascending with missing values last", () => {
-    const sorted = sortRows(rows, { key: "memory", dir: "asc" });
-    expect(sorted.map((r) => r.key)).toEqual(["official:b", "official:a", "official:c"]);
+  it("sorts by accelerator-aware primary memory footprint ascending with missing values last", () => {
+    expect(sortRows(rows, { key: "memory", dir: "asc" }).map((r) => r.key)).toEqual(["official:b", "official:a", "official:c"]);
     expect(sortRows(rows, { key: "latency", dir: "asc" })[0].key).toBe("official:b");
+    const unified = officialToRow(official({ id: "u", hardware_label: "Apple M4 Max 64GB", peak_mem_bytes: 18 * GB, peak_gpu_mem_bytes: 16 * GB }), hw);
+    expect(memoryFootprint(unified)).toBe(18 * GB);
+    expect(memoryFootprint(rows[1]!)).toBe(3 * GB);
   });
 
   it("summarizes lowest footprint, lowest latency and dimension coverage", () => {
     const summary = summarize(rows, []);
-    expect(summary.lowestMemory).toMatchObject({ bytes: 5 * GB, ram: 2 * GB, vram: 3 * GB });
+    expect(summary.lowestMemory).toMatchObject({ bytes: 3 * GB, ram: 2 * GB, vram: 3 * GB });
     expect(summary.bestLatency).toMatchObject({ ms: 400, hardware: "RTX 4090 24GB" });
     expect(summary.engineCount).toBe(2);
     expect(summary.quantCount).toBe(1);

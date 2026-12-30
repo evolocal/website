@@ -44,8 +44,6 @@
   height: var(--vc-nav-height);
   background: transparent;
   border-bottom: 1px solid transparent;
-  backdrop-filter: none;
-  box-shadow: none;
 }
 
 .v-nav[data-floating="enter-from"],
@@ -55,44 +53,35 @@
   position: fixed;
   top: 0;
   inset-inline: 0;
-  background: var(--floating-bar);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border-bottom-color: color-mix(in oklab, var(--vc-rule) 65%, transparent);
-  box-shadow: var(--floating-shadow);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule-strong);
 }
 
 .v-nav[data-floating="enter-from"] {
   opacity: 0;
   transform: translateY(-24px);
-  filter: blur(8px);
   transition: none;
 }
 
 .v-nav[data-floating="entering"] {
   opacity: 1;
   transform: translateY(0);
-  filter: blur(0px);
   transition:
     transform 320ms ease-out,
-    opacity 320ms ease-out,
-    filter 320ms ease-out;
+    opacity 320ms ease-out;
 }
 
 .v-nav[data-floating="visible"] {
   opacity: 1;
   transform: none;
-  filter: none;
 }
 
 .v-nav[data-floating="exiting"] {
   opacity: 0;
   transform: translateY(-24px);
-  filter: blur(8px);
   transition:
     transform 120ms ease-in,
-    opacity 120ms ease-in,
-    filter 120ms ease-in;
+    opacity 120ms ease-in;
 }
 
 .v-nav__inner {
@@ -163,9 +152,9 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--vc-ink-2);
   text-decoration: none;
-  box-shadow: none;
   transition:
     color 150ms var(--vc-ease),
     background-color 150ms var(--vc-ease);

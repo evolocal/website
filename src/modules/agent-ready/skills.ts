@@ -197,19 +197,21 @@ If not installed:
 
 ## 2. Prepare a Compliant Benchmark Workspace
 
-1. Initialize an isolated workspace, run hardware preflight, and inspect supported suites:
+1. Initialize an isolated workspace, run hardware preflight, and inspect bundle-based suites:
    \`\`\`sh
    inferyard init --out ./ws
    inferyard device-check --out ./ws/device
    inferyard bundles list
    \`\`\`
-   Supported community leaderboard suites:
+   Supported bundle-based community leaderboard suites (from \`inferyard bundles list\`):
    - \`zh-core\` (default, 120 Chinese tasks across 6 categories)
    - \`zh-smoke\` (24 lightweight sanity tasks)
-   - \`agent-interaction\` (128K–256K long-context agent interaction for \`dima\`, \`codex\`, \`pi\`, \`dsh\`, and external agent extensions)
    - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
    - \`zh-vision\` (30 Chinese multimodal vision & spatial reasoning tasks)
    - \`zh-svg-pelican\` (visual reasoning SVG gallery)
+
+   Long-context agent interaction benchmark (dedicated runner, separate from \`inferyard bundles list\`):
+   - \`agent-interaction\`: run via \`inferyard agent-bench run\` (128K–256K long-context agent interaction; built-in drivers: \`dima\`, \`codex\`; example external extensions: \`pi\`, \`dsh\`).
 2. Prepare the serving plan and candidate config directory so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
    \`\`\`sh
    inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve
@@ -217,7 +219,7 @@ If not installed:
    \`\`\`
 3. Start the local model server using \`./ws/serve/serve-plan.json\`, then bind the live loopback endpoint and PID:
    \`\`\`sh
-   inferyard config bind --candidate ./ws/candidate/candidate.toml --pid <server_pid> --endpoint http://127.0.0.1:<port>/v1 --out ./ws/bound
+   inferyard config bind --candidate ./ws/candidate/candidate.toml --pid <server_pid> --endpoint http://127.0.0.1:<port> --out ./ws/bound
    \`\`\`
 
 ## 3. Run a Formal Benchmark (Reproducibility Rules)
