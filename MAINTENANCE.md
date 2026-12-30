@@ -2,7 +2,7 @@
 
 ## 1. System Mandate
 
-This repository delivers the EvoLocal Lab public community website: a curated directory of verified local AI tools, cross-hardware real-world benchmark leaderboards integrated with InferYard, bilingual editorial publishing, and machine-readable discovery endpoints. Every public capability must remain fast, verifiable, accessible, and reproducible across both static edge hosting and self-hosted dynamic deployments.
+This repository delivers the EvoLocal Lab public community website: a curated directory of verified local AI tools, cross-hardware real-world benchmark leaderboards integrated with InferYard, bilingual editorial publishing, and machine-readable discovery endpoints. Every public capability must remain fast, verifiable, accessible, and reproducible on static edge hosting backed by managed database and edge API services.
 
 ## 2. Century-Scale Maintenance Laws
 

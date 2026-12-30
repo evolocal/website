@@ -39,8 +39,7 @@ function buildMeta(params: {
 }
 
 async function loadCatalog() {
-  const strictCatalog =
-    process.env.STATIC_EXPORT === "1" && process.env.STRICT_OFFICIAL_CATALOG === "1";
+  const strictCatalog = process.env.STRICT_OFFICIAL_CATALOG === "1";
   return fetchOfficialCatalogData({ strict: strictCatalog });
 }
 

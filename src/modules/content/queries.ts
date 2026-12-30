@@ -1,5 +1,4 @@
 import { and, asc, count, desc, eq, lte, max, sql } from "drizzle-orm";
-import { cacheLife, cacheTag } from "next/cache";
 
 import { feedItems, getDatabase, sources, tools } from "@/db";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -69,9 +68,6 @@ const toolDetailColumns = {
 
 export type ToolDetail = Omit<ToolRow, "searchTitle" | "searchBody" | "searchVector" | "searchTitleVector">;
 
-export const CONTENT_TAG = "content";
-export const FEED_TAG = "feed";
-
 export { PAGE_SIZE };
 
 export interface ToolFacets {
@@ -102,9 +98,6 @@ export interface SearchResults {
 export async function listTools(
   filters: ToolFilters,
 ): Promise<{ items: ToolListItem[]; total: number; page: number; pageSize: number }> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
   const pageSize = filters.pageSize ?? PAGE_SIZE.tools;
   const query = parseQuery(filters.q);
   if (filters.q?.trim() && !query) return { items: [], total: 0, page: 1, pageSize };
@@ -135,9 +128,6 @@ function isSafeDynamicKey(key: string): boolean {
 }
 
 export async function getToolFacets(): Promise<ToolFacets> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
   const rows = await getDatabase()
     .select({
       category: tools.category,
@@ -181,9 +171,6 @@ export async function getToolFacets(): Promise<ToolFacets> {
 }
 
 export async function getTool(slug: string): Promise<ToolDetail | null> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
   const rows = await getDatabase()
     .select(toolDetailColumns)
     .from(tools)
@@ -193,9 +180,6 @@ export async function getTool(slug: string): Promise<ToolDetail | null> {
 }
 
 export async function getRelatedTools(tool: Pick<ToolRow, "id" | "category">, limit = 6): Promise<ToolListItem[]> {
-  "use cache";
-  cacheLife("days");
-  cacheTag(CONTENT_TAG);
   return getDatabase()
     .select(toolListColumns)
     .from(tools)
@@ -205,9 +189,6 @@ export async function getRelatedTools(tool: Pick<ToolRow, "id" | "category">, li
 }
 
 export async function getToolFeed(tool: Pick<ToolRow, "name">, limit = 5): Promise<FeedItemListItem[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
   const token = tokenize(tool.name).find((part) => part.length >= 4);
   if (!token) return [];
   const query = parseQuery(token);
@@ -222,9 +203,6 @@ export async function listFeedItems(filters: FeedFilters): Promise<{
   pageSize: number;
   snapshotBefore?: number;
 }> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
   const pageSize = filters.pageSize ?? PAGE_SIZE.feed;
   const conditions = [approvedItem];
   if (filters.source) conditions.push(eq(feedItems.sourceId, filters.source));
@@ -257,9 +235,6 @@ export async function listFeedItems(filters: FeedFilters): Promise<{
 }
 
 export async function getFeedFacets(): Promise<FeedFacets> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
   const rows = await getDatabase()
     .select({ itemType: feedItems.itemType, sourceId: sources.id, sourceName: sources.name })
     .from(feedItems)
@@ -285,9 +260,6 @@ export async function searchAll(
   filters: SearchFilters,
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<SearchResults> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(CONTENT_TAG, FEED_TAG);
   const query = parseQuery(filters.q);
   if (!query) {
     return {
@@ -332,9 +304,6 @@ export async function searchAll(
 }
 
 export async function listFeaturedTools(limit = 4): Promise<ToolListItem[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(CONTENT_TAG);
   return getDatabase()
     .select(toolListColumns)
     .from(tools)
@@ -344,9 +313,6 @@ export async function listFeaturedTools(limit = 4): Promise<ToolListItem[]> {
 }
 
 export async function listLatestItems(limit = 6): Promise<FeedItemListItem[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
   return getDatabase()
     .select(feedListColumns)
     .from(feedItems)
@@ -357,9 +323,6 @@ export async function listLatestItems(limit = 6): Promise<FeedItemListItem[]> {
 }
 
 export async function getSiteCounts(): Promise<{ tools: number; items: number }> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(CONTENT_TAG, FEED_TAG);
   const db = getDatabase();
   const [toolCounts, itemCounts] = await Promise.all([
     db.select({ total: count() }).from(tools).where(publishedTool),
@@ -372,9 +335,6 @@ export async function getSiteCounts(): Promise<{ tools: number; items: number }>
 }
 
 export async function listToolSlugs(): Promise<Array<{ slug: string; updatedAt: Date }>> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(CONTENT_TAG);
   return getDatabase()
     .select({ slug: tools.slug, updatedAt: tools.updatedAt })
     .from(tools)
@@ -383,9 +343,6 @@ export async function listToolSlugs(): Promise<Array<{ slug: string; updatedAt: 
 }
 
 export async function getRssItems(limit = RSS_LIMIT): Promise<FeedItemListItem[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(FEED_TAG);
   return getDatabase()
     .select(feedListColumns)
     .from(feedItems)

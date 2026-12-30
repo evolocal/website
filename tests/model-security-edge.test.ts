@@ -6,7 +6,11 @@ import { BenchmarkQuickLaunchActions } from "@/components/site/benchmarks-launch
 import { buildHardwareIndex, submissionToRow } from "@/modules/community/benchmark-rows";
 import { parseModelSecurityPolicy } from "@/modules/community/model-security";
 import { handleSubmitRequest } from "../supabase/functions/inferyard-submit/handler.ts";
-import { resetSecurityPolicyCacheForTests } from "../supabase/functions/inferyard-submit/security.ts";
+import {
+  resetSecurityPolicyCacheForTests,
+  SECURITY_POLICY_CACHE_TTL_MS,
+  SECURITY_POLICY_STALE_TTL_MS,
+} from "../supabase/functions/inferyard-submit/security.ts";
 import { submission } from "./benchmark-test-fixtures";
 
 const POLICY = {
@@ -113,11 +117,13 @@ describe("ModelGuard R1 regression guards", () => {
     expect(renderToStaticMarkup(createElement(BenchmarkQuickLaunchActions, { row: safeRow, securityPolicy: parsed, locale: "en" }))).toContain("inferyard://");
   });
 
-  it("redacts signed URLs from network fetch errors and warns without caching malformed security objects", async () => {
+  it("redacts signed URLs, returns retryable 503 without ingest on cold outage/malformed policy, and enforces bounded stale snapshots during transient failures", async () => {
     const warns: string[] = [];
+    const errors: string[] = [];
     vi.spyOn(console, "warn").mockImplementation((line) => warns.push(String(line)));
+    vi.spyOn(console, "error").mockImplementation((line) => errors.push(String(line)));
 
-    const { client: netClient } = makeClient();
+    const { client: netClient, rpcCalls: netRpc } = makeClient();
     const netRes = await handleSubmitRequest(
       new Request("https://example.invalid/functions/v1/inferyard-submit", {
         method: "POST",
@@ -132,9 +138,13 @@ describe("ModelGuard R1 regression guards", () => {
         }) as unknown as typeof fetch,
       },
     );
-    expect(netRes.status).toBe(201);
+    expect(netRes.status).toBe(503);
+    expect(netRes.headers.get("Retry-After")).toBe("30");
+    expect(await netRes.json()).toEqual({ error: "security_policy_unavailable", retryable: true });
+    expect(netRpc).toEqual([]);
     expect(warns.join("\n")).toContain("inferyard_submit_security_policy_fetch_failed");
     expect(warns.join("\n")).not.toContain("secret_sig_marker");
+    expect(errors.join("\n")).toContain("inferyard_submit_security_policy_unavailable");
 
     warns.length = 0;
     let fetches = 0;
@@ -143,7 +153,7 @@ describe("ModelGuard R1 regression guards", () => {
       return Response.json({ catalog: { models: [] }, evidence: {}, security: { ...POLICY, advisories: {} } });
     }) as unknown as typeof fetch;
     for (let i = 0; i < 2; i += 1) {
-      const { client: malClient } = makeClient();
+      const { client: malClient, rpcCalls: malRpc } = makeClient();
       const malRes = await handleSubmitRequest(
         new Request("https://example.invalid/functions/v1/inferyard-submit", {
           method: "POST",
@@ -152,9 +162,135 @@ describe("ModelGuard R1 regression guards", () => {
         }),
         { adminClient: malClient, fetchImpl: malformedFetch, catalogBundleUrl: "https://example.invalid/mal.json" },
       );
-      expect(malRes.status).toBe(201);
+      expect(malRes.status).toBe(503);
+      expect(malRpc).toEqual([]);
     }
     expect(fetches).toBe(2);
     expect(warns.join("\n")).toContain("inferyard_submit_security_policy_malformed");
+
+    warns.length = 0;
+    let nowMs = 1_700_000_000_000;
+    let phase: "ok" | "timeout" | "malformed" = "ok";
+    const transientFetch = (async () => {
+      if (phase === "ok") {
+        return Response.json({ catalog: { models: [] }, evidence: {}, security: POLICY });
+      }
+      if (phase === "malformed") {
+        return Response.json({ catalog: { models: [] }, evidence: {}, security: { ...POLICY, advisories: {} } });
+      }
+      const err = new Error("aborted");
+      err.name = "AbortError";
+      throw err;
+    }) as unknown as typeof fetch;
+    const staleUrl = "https://example.invalid/stale.json";
+
+    const { client: warmClient } = makeClient();
+    const warmRes = await handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify({ ...BASE_SUBMIT, model_publisher: "AtomicChat" }),
+      }),
+      { adminClient: warmClient, fetchImpl: transientFetch, catalogBundleUrl: staleUrl, now: () => nowMs },
+    );
+    expect(warmRes.status).toBe(201);
+
+    nowMs += SECURITY_POLICY_CACHE_TTL_MS + 1;
+    phase = "timeout";
+    const { client: staleBlockedClient, rpcCalls: staleBlockedRpc } = makeClient();
+    const staleBlockedRes = await handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify(BASE_SUBMIT),
+      }),
+      { adminClient: staleBlockedClient, fetchImpl: transientFetch, catalogBundleUrl: staleUrl, now: () => nowMs },
+    );
+    expect(staleBlockedRes.status).toBe(400);
+    expect((await staleBlockedRes.json()).error).toBe("blocked_model_security");
+    expect(staleBlockedRpc).toEqual([]);
+    expect(warns.join("\n")).toContain("inferyard_submit_security_policy_stale_fallback");
+
+    phase = "malformed";
+    const { client: staleOkClient, rpcCalls: staleOkRpc } = makeClient();
+    const staleOkRes = await handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify({ ...BASE_SUBMIT, model_publisher: "AtomicChat" }),
+      }),
+      { adminClient: staleOkClient, fetchImpl: transientFetch, catalogBundleUrl: staleUrl, now: () => nowMs },
+    );
+    expect(staleOkRes.status).toBe(201);
+    expect(staleOkRpc).toContain("ingest_benchmark_submission");
+
+    nowMs += SECURITY_POLICY_STALE_TTL_MS;
+    phase = "timeout";
+    const { client: expiredClient, rpcCalls: expiredRpc } = makeClient();
+    const expiredRes = await handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify({ ...BASE_SUBMIT, model_publisher: "AtomicChat" }),
+      }),
+      { adminClient: expiredClient, fetchImpl: transientFetch, catalogBundleUrl: staleUrl, now: () => nowMs },
+    );
+    expect(expiredRes.status).toBe(503);
+    expect(expiredRpc).toEqual([]);
+  });
+
+  it("re-reads updated policyCache when a concurrent refresh fails after a sibling succeeds", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    let call = 0;
+    const racingFetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve, reject) => {
+          call += 1;
+          if (call === 1) {
+            releaseFirst = () =>
+              resolve(Response.json({ catalog: { models: [] }, evidence: {}, security: POLICY }));
+          } else {
+            releaseSecond = () => {
+              const err = new Error("aborted");
+              err.name = "AbortError";
+              reject(err);
+            };
+          }
+        }),
+    ) as unknown as typeof fetch;
+
+    const raceUrl = "https://example.invalid/race.json";
+    const { client: c1, rpcCalls: r1 } = makeClient();
+    const { client: c2, rpcCalls: r2 } = makeClient();
+    const p1 = handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify(BASE_SUBMIT),
+      }),
+      { adminClient: c1, fetchImpl: racingFetch, catalogBundleUrl: raceUrl },
+    );
+    const p2 = handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify(BASE_SUBMIT),
+      }),
+      { adminClient: c2, fetchImpl: racingFetch, catalogBundleUrl: raceUrl },
+    );
+
+    await new Promise((r) => setTimeout(r, 10));
+    releaseFirst();
+    const res1 = await p1;
+    releaseSecond();
+    const res2 = await p2;
+
+    expect(res1.status).toBe(400);
+    expect(res2.status).toBe(400);
+    expect((await res2.json()).error).toBe("blocked_model_security");
+    expect(r1).toEqual([]);
+    expect(r2).toEqual([]);
   });
 });

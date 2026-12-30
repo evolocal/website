@@ -145,10 +145,6 @@ describe("queries.ts listTools 与 getToolFacets 边界防护", () => {
       },
     ];
 
-    vi.doMock("next/cache", () => ({
-      cacheLife: () => {},
-      cacheTag: () => {},
-    }));
     vi.doMock("@/db", async () => {
       const actual = await vi.importActual<typeof import("@/db")>("@/db");
       return {

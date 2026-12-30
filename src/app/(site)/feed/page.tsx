@@ -6,6 +6,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildFeedMetadata("en");
 }
 
-export default function FeedPage({ searchParams }: PageProps<"/feed">) {
-  return <FeedPageView searchParams={searchParams} locale="en" />;
+export default function FeedPage() {
+  return <FeedPageView locale="en" />;
 }

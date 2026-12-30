@@ -31,6 +31,10 @@ function expectSvgParity(svg: string, expected: boolean, label: string) {
 }
 
 describe("WS-C1 SVG validator hardening (Edge + Web parity)", () => {
+  it("shares a single canonical implementation across Edge and Web", () => {
+    expect(isAcceptableSvgWeb).toBe(isAcceptableSvgEdge);
+  });
+
   it("rejects <style> tag injection, malformed end tags, unclosed <style>, and unsafe CSS URIs", () => {
     const cases: Array<[string, string]> = [
       ["script-in-style", '<svg xmlns="http://www.w3.org/2000/svg"><style><script>alert(1)</script></style></svg>'],

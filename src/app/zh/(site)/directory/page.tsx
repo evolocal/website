@@ -6,10 +6,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildDirectoryMetadata("zh");
 }
 
-export default function ZhDirectoryPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  return <DirectoryPageView searchParams={searchParams} locale="zh" />;
+export default function ZhDirectoryPage() {
+  return <DirectoryPageView locale="zh" />;
 }

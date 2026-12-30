@@ -4,13 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "tsx scripts/dev.ts",
+    "build": "tsx scripts/build-static.ts",
     "build:static": "tsx scripts/build-static.ts",
     "build:worker": "tsx scripts/build-cf-worker.ts",
     "deploy:static": "cf deploy --prebuilt",
     "content:hash": "tsx scripts/public-hash.ts",
-    "start": "next start",
     "lint": "eslint",
     "lint:arch": "uvx --python 3.13 --from pluvy==0.0.8 pluvy --all",
     "review:probe": "node scripts/review-probe.mjs",
@@ -24,7 +23,6 @@
     "db:reset": "tsx scripts/db-reset.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "admin:create": "tsx scripts/create-admin.ts",
     "ingest": "tsx scripts/ingest.ts",
     "triage": "tsx scripts/triage.ts",
     "feedback:pull": "node scripts/feedback-triage.mjs pull",
@@ -32,7 +30,6 @@
     "feedback:resolve": "node scripts/feedback-triage.mjs resolve",
     "feedback:reply": "node scripts/feedback-triage.mjs reply",
     "seed:import-drafts": "tsx scripts/import-drafts.ts",
-    "preview:standalone": "sh scripts/preview-standalone.sh",
     "check:search": "tsx scripts/check-search.ts"
   },
   "dependencies": {

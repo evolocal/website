@@ -66,50 +66,6 @@
       ]
     },
     {
-      "id": "nextjs-web-server",
-      "kind": "web_server",
-      "runtime": "node-24-nextjs-16-standalone",
-      "exposure": "loopback",
-      "endpoints": [
-        "http://127.0.0.1:3000",
-        "http://app:3000/api/cron/ingest"
-      ],
-      "source_refs": [
-        "Dockerfile",
-        "docker-compose.yml",
-        "next.config.ts",
-        "src/app/api/cron/ingest/route.ts"
-      ]
-    },
-    {
-      "id": "docker-postgres",
-      "kind": "database",
-      "runtime": "postgres-18-alpine",
-      "exposure": "private_network",
-      "endpoints": [
-        "postgres://db:5432/local_ai_hub",
-        "127.0.0.1:5432"
-      ],
-      "source_refs": [
-        "docker-compose.yml",
-        "src/db/client.ts",
-        "src/db/schema.ts"
-      ]
-    },
-    {
-      "id": "docker-cron-ingest",
-      "kind": "cron_job",
-      "runtime": "curlimages-curl-loop",
-      "exposure": "private_network",
-      "endpoints": [
-        "http://app:3000/api/cron/ingest"
-      ],
-      "source_refs": [
-        "docker-compose.yml",
-        "src/app/api/cron/ingest/route.ts"
-      ]
-    },
-    {
       "id": "supabase-postgres",
       "kind": "database",
       "runtime": "supabase-postgres-ipv4-session-pooler",
@@ -410,8 +366,7 @@
       "auth": "bearer_secret",
       "data_contract": "github-workflow-dispatch.v1",
       "source_refs": [
-        "supabase/functions/admin-api/workflows.ts",
-        "src/modules/admin/deploy.ts"
+        "supabase/functions/admin-api/workflows.ts"
       ]
     },
     {
@@ -460,31 +415,6 @@
       "source_refs": [
         "supabase/functions/public-benchmarks/index.ts",
         "supabase/functions/public-benchmarks/handler.ts"
-      ]
-    },
-    {
-      "id": "nextjs-to-docker-postgres",
-      "from": "nextjs-web-server",
-      "to": "docker-postgres",
-      "protocol": "postgres",
-      "auth": "bearer_secret",
-      "data_contract": "drizzle-postgres-schema.v1",
-      "source_refs": [
-        "docker-compose.yml",
-        "src/db/client.ts",
-        "src/db/schema.ts"
-      ]
-    },
-    {
-      "id": "docker-cron-to-nextjs-ingest",
-      "from": "docker-cron-ingest",
-      "to": "nextjs-web-server",
-      "protocol": "http",
-      "auth": "bearer_secret",
-      "data_contract": "cron-ingest-trigger.v1",
-      "source_refs": [
-        "docker-compose.yml",
-        "src/app/api/cron/ingest/route.ts"
       ]
     },
     {
@@ -544,19 +474,6 @@
         "scripts/build-static.ts",
         "scripts/build-cf-worker.ts",
         "next.config.ts"
-      ]
-    },
-    {
-      "id": "dynamic-standalone",
-      "mode": "dynamic_standalone",
-      "trigger": "Self-hosted Docker Compose startup or standalone Next.js build",
-      "target": "Docker Compose standalone server (app:3000, db:5432, cron)",
-      "workflows": [],
-      "source_refs": [
-        "Dockerfile",
-        "docker-compose.yml",
-        "next.config.ts",
-        "scripts/preview-standalone.sh"
       ]
     },
     {
@@ -638,7 +555,7 @@
       "artifact_contract": "github-workflow-dispatch.v1",
       "source_refs": [
         ".github/workflows/deploy-static.yml",
-        "src/modules/admin/deploy.ts"
+        "supabase/functions/admin-api/workflows.ts"
       ]
     },
     {

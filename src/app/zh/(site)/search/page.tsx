@@ -6,10 +6,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildSearchMetadata("zh");
 }
 
-export default function ZhSearchPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  return <SearchPageView searchParams={searchParams} locale="zh" />;
+export default function ZhSearchPage() {
+  return <SearchPageView locale="zh" />;
 }

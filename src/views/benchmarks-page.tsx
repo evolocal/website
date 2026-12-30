@@ -33,8 +33,7 @@ export function buildBenchmarksMetadata(locale: Locale = DEFAULT_LOCALE): Metada
 export async function BenchmarksPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const messages = getBenchmarksMessages(locale);
   const t = messages.page;
-  const strictCatalog =
-    process.env.STATIC_EXPORT === "1" && process.env.STRICT_OFFICIAL_CATALOG === "1";
+  const strictCatalog = process.env.STRICT_OFFICIAL_CATALOG === "1";
   const {
     benchmarks: officialBenchmarks,
     artifactMeta,

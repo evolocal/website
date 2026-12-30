@@ -20,7 +20,6 @@ import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { atRequestTime } from "@/lib/request-time";
 import { asRoute } from "@/lib/routes";
 import { shareCardImages, SITE_URL } from "@/lib/site";
 import {
@@ -84,7 +83,6 @@ async function ToolBody({
   locale: Locale;
 }) {
   const { slug } = await params;
-  await atRequestTime();
   const rawTool = await getTool(slug);
   if (!rawTool) notFound();
 
