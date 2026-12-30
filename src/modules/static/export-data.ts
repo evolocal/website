@@ -172,15 +172,34 @@ function toAgentBlogPostRecords(posts: Awaited<ReturnType<typeof readAllBlogPost
   }));
 }
 
+interface ExportStaticOptions {
+  noindex?: boolean;
+  benchmarks?: AgentBenchmarkRecord[];
+  strictOfficialCatalog?: boolean;
+}
+
+export async function exportStaticDataSnapshots(
+  db: Database,
+  publicDir: string,
+): Promise<ExportStaticResult> {
+  return runStaticExport(db, publicDir, SITE_URL, "data-only", {});
+}
+
 export async function exportStaticArtifacts(
   db: Database,
   publicDir: string,
   siteUrl = SITE_URL,
-  options: {
-    noindex?: boolean;
-    benchmarks?: AgentBenchmarkRecord[];
-    strictOfficialCatalog?: boolean;
-  } = {},
+  options: ExportStaticOptions = {},
+): Promise<ExportStaticResult> {
+  return runStaticExport(db, publicDir, siteUrl, "full", options);
+}
+
+async function runStaticExport(
+  db: Database,
+  publicDir: string,
+  siteUrl: string,
+  mode: "full" | "data-only",
+  options: ExportStaticOptions,
 ): Promise<ExportStaticResult> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
   const [toolRows, blogPostsEn, blogPostsZh, feedRows, officialCatalog] = await Promise.all([
@@ -237,7 +256,7 @@ export async function exportStaticArtifacts(
       .innerJoin(sources, eq(sources.id, feedItems.sourceId))
       .where(approvedItem)
       .orderBy(...newestFirst),
-    options.benchmarks
+    mode === "data-only" || options.benchmarks
       ? Promise.resolve(null)
       : fetchOfficialCatalogData({ strict: options.strictOfficialCatalog }),
   ]);
@@ -351,11 +370,29 @@ export async function exportStaticArtifacts(
   };
 
   const dataDir = path.join(publicDir, "data");
+  await mkdir(dataDir, { recursive: true });
+
+  const dataWrites = [
+    writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
+    writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
+    writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
+    writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
+    writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
+  ];
+
+  if (mode === "data-only") {
+    await Promise.all(dataWrites);
+    return {
+      meta,
+      toolSlugs: staticTools.map((tool) => tool.slug),
+      blogSlugs: staticBlogEn.map((post) => post.slug),
+    };
+  }
+
   const blogPublicDir = path.join(publicDir, "blog");
   const zhPublicDir = path.join(publicDir, "zh");
   const zhBlogPublicDir = path.join(publicDir, "zh", "blog");
   await Promise.all([
-    mkdir(dataDir, { recursive: true }),
     mkdir(blogPublicDir, { recursive: true }),
     mkdir(zhPublicDir, { recursive: true }),
     mkdir(zhBlogPublicDir, { recursive: true }),
@@ -398,11 +435,7 @@ export async function exportStaticArtifacts(
   };
 
   await Promise.all([
-    writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
-    writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
-    writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
-    writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
-    writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
+    ...dataWrites,
     writeFile(path.join(publicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "en"), "utf8"),
     writeFile(path.join(zhPublicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "zh"), "utf8"),
     writeFile(

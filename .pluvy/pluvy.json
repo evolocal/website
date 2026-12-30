@@ -25,12 +25,6 @@
           "name": "agent-ready discovery and MCP",
           "paths": [
             "src/modules/agent-ready/*",
-            "src/app/mcp/*",
-            "src/app/.well-known/*",
-            "src/app/llms.txt/*",
-            "src/app/llms-full.txt/*",
-            "src/app/openapi.json/*",
-            "src/app/api/agent-markdown/*",
             "src/types/*"
           ]
         },
@@ -40,16 +34,14 @@
         },
         {
           "name": "content ingestion pipeline",
-          "paths": ["src/modules/ingest/*", "src/app/api/cron/ingest/*"]
+          "paths": ["src/modules/ingest/*"]
         },
         {
           "name": "blog and docs editorial",
           "paths": [
             "src/modules/blog/*",
             "src/components/blog/*",
-            "src/components/docs/*",
-            "src/app/blog/*",
-            "src/app/zh/blog/*"
+            "src/components/docs/*"
           ]
         },
         {
@@ -87,10 +79,6 @@
           "paths": ["src/modules/admin/*", "src/components/admin/*", "src/app/admin/*"]
         },
         {
-          "name": "admin authentication",
-          "paths": ["src/modules/admin-auth/*"]
-        },
-        {
           "name": "public site presentation",
           "paths": [
             "src/components/site/*",
@@ -111,14 +99,7 @@
             "src/app/layout.tsx",
             "src/app/error.tsx",
             "src/app/not-found.tsx",
-            "src/app/sitemap.ts",
-            "src/app/robots.txt/*",
-            "src/app/feed.xml/*",
-            "src/app/zh/layout.tsx",
-            "src/app/zh/feed.xml/*",
-            "src/instrumentation.ts",
-            "src/instrumentation-node.ts",
-            "src/proxy.ts"
+            "src/app/zh/layout.tsx"
           ]
         },
         {
@@ -377,6 +358,61 @@
             "@/modules/admin-auth/*",
             "src/modules/admin-auth",
             "src/modules/admin-auth/*"
+          ]
+        },
+        {
+          "name": "Shared pure-TS contracts stay free of Deno, Node, Next.js, React, database, and app/edge runtime imports",
+          "sources": ["supabase/functions/_shared/contracts/*"],
+          "forbidden_imports": [
+            "jsr:*",
+            "npm:*",
+            "https:*",
+            "http:*",
+            "deno:*",
+            "pg",
+            "pg/*",
+            "drizzle-orm",
+            "drizzle-orm/*",
+            "server-only",
+            "react",
+            "react/*",
+            "react-dom",
+            "react-dom/*",
+            "next",
+            "next/*",
+            "node:*",
+            "fs",
+            "fs/*",
+            "path",
+            "path/*",
+            "os",
+            "child_process",
+            "crypto",
+            "http",
+            "https",
+            "net",
+            "tls",
+            "dns",
+            "stream",
+            "stream/*",
+            "url",
+            "util",
+            "zlib",
+            "buffer",
+            "worker_threads",
+            "vm",
+            "process",
+            "@/*",
+            "src/*",
+            "worker",
+            "worker/*",
+            "../logger*",
+            "../cors*",
+            "../edge-auth*",
+            "../../admin-api/*",
+            "../../inferyard-submit/*",
+            "../../inferyard-feedback/*",
+            "../../public-benchmarks/*"
           ]
         },
         {

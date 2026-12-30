@@ -61,6 +61,7 @@ export function jsonResponse(
   status = 200,
   requestId?: string,
   allowedOrigin: string | null = null,
+  extraHeaders?: Record<string, string>,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -69,6 +70,7 @@ export function jsonResponse(
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
       ...(requestId ? { "X-Request-Id": requestId } : {}),
+      ...extraHeaders,
     },
   });
 }
@@ -91,8 +93,11 @@ export async function handleSubmitRequest(
     return originNotAllowedResponse(requestId);
   }
   const allowedOrigin = originCheck.origin;
-  const reply = (body: Record<string, unknown>, status = 200) =>
-    jsonResponse(body, status, requestId, allowedOrigin);
+  const reply = (
+    body: Record<string, unknown>,
+    status = 200,
+    extraHeaders?: Record<string, string>,
+  ) => jsonResponse(body, status, requestId, allowedOrigin, extraHeaders);
 
   if (req.method === "OPTIONS") {
     return new Response("ok", {
@@ -173,14 +178,30 @@ export async function handleSubmitRequest(
     return reply({ error: msg }, 400);
   }
 
-  const securitySnapshot = await getCachedSecuritySnapshot({
+  const securityResolution = await getCachedSecuritySnapshot({
     fetchImpl: deps.fetchImpl,
     catalogBundleUrl: deps.catalogBundleUrl,
     timeoutMs: deps.securityPolicyTimeoutMs,
     now: deps.now,
     logger: log,
   });
-  const blockedAdvisory = matchBlockedSubmission(securitySnapshot, submission);
+  if (!securityResolution.ok) {
+    log.error("inferyard_submit_security_policy_unavailable", {
+      userId: auth.userId,
+      status: 503,
+      reason: securityResolution.reason,
+      elapsed_ms: Date.now() - startedAt,
+    });
+    return reply(
+      {
+        error: "security_policy_unavailable",
+        retryable: true,
+      },
+      503,
+      { "Retry-After": "30" },
+    );
+  }
+  const blockedAdvisory = matchBlockedSubmission(securityResolution.snapshot, submission);
   if (blockedAdvisory) {
     log.warn("inferyard_submit_blocked_model_security", {
       userId: auth.userId,

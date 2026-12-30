@@ -459,13 +459,14 @@ describe("Supabase inferyard-submit security guard", () => {
     expect(fetchCount).toBe(2);
   });
 
-  it("fails open on R2 outage/timeout with structured warning while still enforcing local security_override rejection", async () => {
+  it("returns retryable 503 on cold R2 outage with redacted warning while still enforcing local security_override rejection", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const signedUrl = "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json?X-Amz-Signature=secret-xyz";
     const failingFetch = vi.fn(async () => new Response("upstream down", { status: 503 })) as unknown as typeof fetch;
 
     const { client, rpcCalls } = makeSubmitClient();
-    const okRes = await handleSubmitRequest(
+    const res = await handleSubmitRequest(
       new Request("https://example.com/functions/v1/inferyard-submit", {
         method: "POST",
         headers: { Authorization: "Bearer valid-jwt", "Content-Type": "application/json" },
@@ -473,8 +474,9 @@ describe("Supabase inferyard-submit security guard", () => {
       }),
       { adminClient: client, fetchImpl: failingFetch, catalogBundleUrl: signedUrl },
     );
-    expect(okRes.status).toBe(201);
-    expect(rpcCalls).toContain("ingest_benchmark_submission");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "security_policy_unavailable", retryable: true });
+    expect(rpcCalls).toEqual([]);
 
     const warnLogs = warnSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(warnLogs).toContain("inferyard_submit_security_policy_fetch_failed");

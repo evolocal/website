@@ -3,11 +3,6 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import {
-  CACHE_STRIP_TARGET_FILES,
-  stripUseCacheFromSource,
-} from "../../scripts/build-static";
-
 const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, "src");
 const BASELINE_PATH = path.join(ROOT, "tests", "governance", "file-size-baseline.json");
@@ -194,23 +189,22 @@ describe("architecture and security invariants", () => {
     expect(clientSource).toContain("connectionTimeoutMillis:");
   });
 
-  it("strips all cache directives cleanly from every use-cache module during static export", () => {
+  it("keeps src/ free of dynamic use-cache directives and next/cache imports", () => {
     const allSrcTs = walkFiles(SRC_DIR, new Set([".ts", ".tsx"]));
-    const actualUseCacheFiles = allSrcTs
-      .filter((filePath) => /["']use cache["']/.test(readFileSync(filePath, "utf8")))
+    const cacheViolations = allSrcTs
+      .filter((filePath) => {
+        const source = readFileSync(filePath, "utf8");
+        return (
+          /["']use cache["']/.test(source) ||
+          source.includes("cacheLife(") ||
+          source.includes("cacheTag(") ||
+          source.includes('from "next/cache"')
+        );
+      })
       .map((filePath) => path.relative(ROOT, filePath).replaceAll("\\", "/"))
       .sort();
 
-    expect(actualUseCacheFiles).toEqual([...CACHE_STRIP_TARGET_FILES].sort());
-
-    for (const relPath of CACHE_STRIP_TARGET_FILES) {
-      const original = readFileSync(path.join(ROOT, relPath), "utf8");
-      const stripped = stripUseCacheFromSource(original);
-      expect(stripped, `${relPath} still contains use cache`).not.toMatch(/["']use cache["']/);
-      expect(stripped, `${relPath} still contains cacheLife(`).not.toContain("cacheLife(");
-      expect(stripped, `${relPath} still contains cacheTag(`).not.toContain("cacheTag(");
-      expect(stripped, `${relPath} still imports next/cache`).not.toContain("next/cache");
-    }
+    expect(cacheViolations).toEqual([]);
   });
 
   it("maintains 1:1 bilingual route parity between EN and ZH public pages", () => {

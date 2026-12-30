@@ -47,10 +47,6 @@ vi.mock("pg", () => ({
   Client: MockClient,
 }));
 
-vi.mock("next/cache", () => ({
-  revalidateTag: vi.fn(),
-}));
-
 vi.mock("@/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/db")>();
   return { ...actual, getDatabase: () => mockDbRef.current };
@@ -60,6 +56,7 @@ import {
   assertSessionPoolerConnectionString,
   withIngestLock,
 } from "@/modules/ingest/lock";
+import { runIngest } from "@/modules/ingest/run";
 import { refreshStars } from "@/modules/ingest/store";
 import { fetchSupplementExcerpt } from "@/modules/ingest/triage-excerpt";
 
@@ -351,41 +348,11 @@ describe("star refresh & triage excerpt structured failure diagnostics", () => {
   });
 });
 
-describe("POST /api/cron/ingest traceability & structured logs", () => {
-  it("attaches X-Request-Id and logs unauthorized requests without leaking CRON_SECRET", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.stubEnv("CRON_SECRET", "super-cron-secret-value");
-
-    const { POST } = await import("@/app/api/cron/ingest/route");
-    const res = await POST(
-      new Request("https://evolocal.ai/api/cron/ingest", {
-        method: "POST",
-        headers: {
-          "cf-ray": "ray-cron-401",
-          authorization: "Bearer wrong-token",
-        },
-      }),
-    );
-
-    expect(res.status).toBe(401);
-    expect(res.headers.get("X-Request-Id")).toBe("ray-cron-401");
-    expect(await res.json()).toEqual({ ok: false, error: "unauthorized" });
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    const parsed = JSON.parse(String(warnSpy.mock.calls[0]![0]));
-    expect(parsed).toMatchObject({
-      level: "warn",
-      component: "web:cron-ingest",
-      event: "cron_ingest_unauthorized",
-      request_id: "ray-cron-401",
-      status: 401,
-    });
-  });
-
-  it("propagates lock-loss AbortSignal into POST /api/cron/ingest, stops in-flight fetch, and prevents all late DB writes", async () => {
+describe("withIngestLock + runIngest lock-loss abort guarantees", () => {
+  it("propagates lock-loss AbortSignal into runIngest, stops in-flight fetch, and prevents all late DB writes", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubEnv("CRON_SECRET", "super-cron-secret-value");
     vi.stubEnv("DATABASE_URL", "postgres://user:pass@pooler.supabase.com:5432/postgres");
 
     const now = new Date("2026-12-26T00:00:00Z");
@@ -464,10 +431,7 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
       return { db, lateWrites, getRunStatus: () => runStatus };
     };
 
-    const { POST } = await import("@/app/api/cron/ingest/route");
-
     const trackerInFlight = createTrackingDb();
-    mockDbRef.current = trackerInFlight.db;
     let observedSignal: AbortSignal | undefined;
     let fetchStarted!: () => void;
     const fetchStartedPromise = new Promise<void>((resolve) => {
@@ -487,20 +451,21 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
       ),
     );
 
-    const resPromise1 = POST(
-      new Request("https://evolocal.ai/api/cron/ingest", {
-        method: "POST",
-        headers: { authorization: "Bearer super-cron-secret-value" },
-      }),
+    const runPromise1 = withIngestLock((signal) =>
+      runIngest(trackerInFlight.db as never, { trigger: "cron", signal }),
+    );
+    const errPromise1 = runPromise1.then(
+      () => null,
+      (err: unknown) => err,
     );
 
     await fetchStartedPromise;
     mockClientInstances[0]!.emit("error", new Error("connection reset during fetch"));
 
-    const res1 = await resPromise1;
+    const err1 = await errPromise1;
     await new Promise((r) => setTimeout(r, 30));
-    expect(res1.status).toBe(500);
-    expect(await res1.json()).toMatchObject({ ok: false, error: expect.stringMatching(/lock lost/i) });
+    expect(err1).toBeInstanceOf(Error);
+    expect((err1 as Error).message).toMatch(/lock lost/i);
     expect(observedSignal?.aborted).toBe(true);
     expect(trackerInFlight.lateWrites).toEqual({
       feedItemsInsert: 0,
@@ -511,7 +476,6 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
 
     mockClientInstances.length = 0;
     const trackerJustReturned = createTrackingDb();
-    mockDbRef.current = trackerJustReturned.db;
     let releaseFetch!: () => void;
     let fetch2Started!: () => void;
     const fetch2StartedPromise = new Promise<void>((resolve) => {
@@ -529,21 +493,22 @@ describe("POST /api/cron/ingest traceability & structured logs", () => {
       ),
     );
 
-    const resPromise2 = POST(
-      new Request("https://evolocal.ai/api/cron/ingest", {
-        method: "POST",
-        headers: { authorization: "Bearer super-cron-secret-value" },
-      }),
+    const runPromise2 = withIngestLock((signal) =>
+      runIngest(trackerJustReturned.db as never, { trigger: "cron", signal }),
+    );
+    const errPromise2 = runPromise2.then(
+      () => null,
+      (err: unknown) => err,
     );
 
     await fetch2StartedPromise;
     mockClientInstances[0]!.emit("end");
     releaseFetch();
 
-    const res2 = await resPromise2;
+    const err2 = await errPromise2;
     await new Promise((r) => setTimeout(r, 30));
-    expect(res2.status).toBe(500);
-    expect(await res2.json()).toMatchObject({ ok: false, error: expect.stringMatching(/ended unexpectedly/i) });
+    expect(err2).toBeInstanceOf(Error);
+    expect((err2 as Error).message).toMatch(/ended unexpectedly/i);
     expect(trackerJustReturned.lateWrites).toEqual({
       feedItemsInsert: 0,
       sourcesOrToolsExecute: 0,

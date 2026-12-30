@@ -10,7 +10,6 @@ vi.mock("next/server", () => ({
   connection: vi.fn(async () => undefined),
 }));
 
-import { GET as getAgentSkillsIndex } from "@/app/.well-known/agent-skills/index.json/route";
 import { resolveSafeNext } from "@/lib/safe-next";
 import { buildAgentSkillsBundle } from "@/modules/agent-ready/skills";
 import { canonicalizeUrl as canonicalizeUrlApp, sha1 as sha1App } from "@/modules/ingest/normalize";
@@ -387,11 +386,6 @@ describe("WEB-67-02: agent_skills_digest_integrity_and_single_content_type", () 
             expect(entry.url).toBe(`/.well-known/agent-skills/${art.name}/SKILL.md`);
             expect(art.content).toContain(origin);
           }
-
-          const res = await getAgentSkillsIndex(new Request(`${origin}/.well-known/agent-skills/index.json`));
-          expect(res.status).toBe(200);
-          expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
-          expect(await res.json()).toEqual(bundle.index);
         }),
         { numRuns: 100 },
       );

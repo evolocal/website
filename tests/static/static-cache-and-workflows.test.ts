@@ -84,9 +84,9 @@ describe("GitHub Actions workflow contracts", () => {
     const yml = await readWorkflow("ci.yml");
     expect(yml).toContain("npm run lint:arch");
     expect(yml).toContain("uv-pluvy-");
-    expect(yml).toContain(".next/cache");
+    expect(yml).toContain("next-static-");
     expect(yml).toContain("npx next typegen");
-    expect(yml).toContain("npm run build");
+    expect(yml).toContain("npm run test:static-smoke -- --clean");
   });
 
   it("wires STATIC_NEXT_CACHE_DIR caching in deploy-static.yml", async () => {

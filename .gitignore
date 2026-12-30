@@ -17,6 +17,7 @@
 /.next/
 /out/
 /.static-stage/
+/public/data/
 
 # production
 /build

@@ -75,14 +75,6 @@ jobs:
           restore-keys: |
             uv-pluvy-${{ runner.os }}-
 
-      - name: Cache Next.js build cache
-        uses: actions/cache@v6
-        with:
-          path: .next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: |
-            next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-
       - name: Cache static Next.js build cache
         uses: actions/cache@v6
         with:
@@ -132,9 +124,6 @@ jobs:
           done
 
           exit "$failed"
-
-      - name: Build dynamic app (database-free)
-        run: npm run build
 
       - name: Run embedded-postgres static build smoke test
         env:

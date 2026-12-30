@@ -1,13 +1,9 @@
-import { cacheLife } from "next/cache";
-
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 import type { BlogPost, BlogPostSummary } from "./parse";
 import { matchBlogPosts, readAllBlogPosts, toBlogSummary } from "./store";
 
 async function loadCachedBlogPosts(locale: Locale): Promise<BlogPost[]> {
-  "use cache";
-  cacheLife("hours");
   return readAllBlogPosts(locale);
 }
 

@@ -265,10 +265,10 @@ describe("directory search UX & parity", () => {
     expect(staticSearchSrc).toContain("onDebouncedQuery=");
 
     const searchPageSrc = readFileSync(path.resolve(process.cwd(), "src/views/search-page.tsx"), "utf8");
-    expect(searchPageSrc).toContain("<LiveSearchForm");
+    expect(searchPageSrc).toContain("<StaticSearchView");
 
     const directoryPageSrc = readFileSync(path.resolve(process.cwd(), "src/views/directory-page.tsx"), "utf8");
-    expect(directoryPageSrc).toContain("<LiveSearchForm");
+    expect(directoryPageSrc).toContain("<StaticDirectoryView");
 
     const $lg = load(
       renderToStaticMarkup(

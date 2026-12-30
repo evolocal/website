@@ -3,6 +3,7 @@ import { createLogger, redactString, type Logger } from "../_shared/logger.ts";
 export const DEFAULT_CATALOG_BUNDLE_URL =
   "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json";
 export const SECURITY_POLICY_CACHE_TTL_MS = 5 * 60 * 1000;
+export const SECURITY_POLICY_STALE_TTL_MS = 60 * 60 * 1000;
 export const SECURITY_POLICY_TIMEOUT_MS = 2500;
 
 export type EdgeSecurityAdvisoryStatus = "active" | "revoked" | "superseded";
@@ -66,7 +67,21 @@ const REPO_SEG_RE = /^[A-Za-z0-9._-]+$/;
 const HF_HOSTS = new Set(["huggingface.co", "www.huggingface.co", "hf.co", "www.hf.co", "hf-mirror.com", "www.hf-mirror.com"]);
 const MS_HOSTS = new Set(["modelscope.cn", "www.modelscope.cn"]);
 
-const policyCache = new Map<string, { snapshot: EdgeSecurityBundleSnapshot; expiresAt: number }>();
+const policyCache = new Map<
+  string,
+  { snapshot: EdgeSecurityBundleSnapshot; freshUntil: number; staleUntil: number }
+>();
+
+export type SecurityPolicyResolution =
+  | {
+      ok: true;
+      snapshot: EdgeSecurityBundleSnapshot | null;
+      source: "disabled" | "fresh_cache" | "fetched" | "stale_cache";
+    }
+  | {
+      ok: false;
+      reason: "fetch_failed" | "malformed";
+    };
 
 export function resetSecurityPolicyCacheForTests(): void {
   policyCache.clear();
@@ -337,7 +352,11 @@ export function parseEdgeSecurityBundle(
   log: Logger = defaultLogger,
 ): EdgeSecurityBundleSnapshot & { malformed?: boolean } {
   const doc = asObj(raw);
-  if (!doc || doc.security === undefined || doc.security === null) {
+  if (!doc || !isRecord(doc.catalog)) {
+    log.warn("inferyard_submit_security_policy_malformed", { reason: "invalid_bundle_root" });
+    return { policy: null, blockedArtifactIds: new Map(), malformed: true };
+  }
+  if (doc.security === undefined || doc.security === null) {
     return { policy: null, blockedArtifactIds: new Map() };
   }
   const sec = asObj(doc.security);
@@ -395,17 +414,36 @@ export interface SecuritySnapshotOptions extends SecuritySnapshotFetchOptions {
 
 export async function getCachedSecuritySnapshot(
   options?: SecuritySnapshotOptions,
-): Promise<EdgeSecurityBundleSnapshot | null> {
+): Promise<SecurityPolicyResolution> {
   const bundleUrl = resolveCatalogBundleUrl(options?.catalogBundleUrl);
-  if (!bundleUrl) return null;
+  if (!bundleUrl) return { ok: true, snapshot: null, source: "disabled" };
   const nowFn = options?.now ?? Date.now;
   const cached = policyCache.get(bundleUrl);
-  if (cached && nowFn() < cached.expiresAt) return cached.snapshot;
+  const now = nowFn();
+  if (cached && now < cached.freshUntil) {
+    return { ok: true, snapshot: cached.snapshot, source: "fresh_cache" };
+  }
 
   const log = options?.logger ?? defaultLogger;
   const fetchFn = options?.fetchImpl ?? fetch;
   const logUrl = safeUrlForLog(bundleUrl);
-  const startedAt = nowFn();
+  const staleFallback = (reason: "fetch_failed" | "malformed"): SecurityPolicyResolution => {
+    const checkNow = nowFn();
+    const latest = policyCache.get(bundleUrl) ?? cached;
+    if (latest && checkNow < latest.freshUntil) {
+      return { ok: true, snapshot: latest.snapshot, source: "fresh_cache" };
+    }
+    if (latest && checkNow < latest.staleUntil) {
+      log.warn("inferyard_submit_security_policy_stale_fallback", {
+        url: logUrl,
+        reason,
+        stale_remaining_ms: latest.staleUntil - checkNow,
+      });
+      return { ok: true, snapshot: latest.snapshot, source: "stale_cache" };
+    }
+    return { ok: false, reason };
+  };
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? SECURITY_POLICY_TIMEOUT_MS);
   try {
@@ -414,18 +452,24 @@ export async function getCachedSecuritySnapshot(
       signal: controller.signal,
     });
     if (!res.ok) {
-      log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, status: res.status, elapsed_ms: Math.max(0, nowFn() - startedAt) });
-      return null;
+      log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, status: res.status, elapsed_ms: Math.max(0, nowFn() - now) });
+      return staleFallback("fetch_failed");
     }
     const body: unknown = await res.json();
     const parsed = parseEdgeSecurityBundle(body, log);
-    if (!parsed.malformed) {
-      policyCache.set(bundleUrl, { snapshot: parsed, expiresAt: nowFn() + SECURITY_POLICY_CACHE_TTL_MS });
+    if (parsed.malformed) {
+      return staleFallback("malformed");
     }
-    return parsed;
+    const storedAt = nowFn();
+    policyCache.set(bundleUrl, {
+      snapshot: parsed,
+      freshUntil: storedAt + SECURITY_POLICY_CACHE_TTL_MS,
+      staleUntil: storedAt + SECURITY_POLICY_STALE_TTL_MS,
+    });
+    return { ok: true, snapshot: parsed, source: "fetched" };
   } catch (err) {
-    log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, elapsed_ms: Math.max(0, nowFn() - startedAt), ...classifyFetchError(err) });
-    return null;
+    log.warn("inferyard_submit_security_policy_fetch_failed", { url: logUrl, elapsed_ms: Math.max(0, nowFn() - now), ...classifyFetchError(err) });
+    return staleFallback("fetch_failed");
   } finally {
     clearTimeout(timer);
   }

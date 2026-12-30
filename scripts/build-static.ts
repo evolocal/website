@@ -20,27 +20,6 @@ const ROOT = process.cwd();
 const STAGE_DIR = path.join(ROOT, ".static-stage");
 const OUT_DIR = path.join(ROOT, "out");
 
-const EXCLUDED_STAGE_PATHS = [
-  "src/app/api",
-  "src/app/feed.xml",
-  "src/app/blog/feed.xml",
-  "src/app/zh/feed.xml",
-  "src/app/zh/blog/feed.xml",
-  "src/app/sitemap.ts",
-  "src/app/robots.txt",
-  "src/app/llms.txt",
-  "src/app/llms-full.txt",
-  "src/app/openapi.json",
-  "src/app/.well-known",
-  "src/app/mcp",
-  "src/modules/agent-ready/dynamic-provider.ts",
-  "src/proxy.ts",
-  "src/instrumentation.ts",
-  "src/instrumentation-node.ts",
-  "src/modules/admin/queries.ts",
-  "src/modules/admin-auth",
-];
-
 const ROOT_FILES_TO_COPY = ["package.json", "tsconfig.json", "next.config.ts"];
 
 async function exists(target: string): Promise<boolean> {
@@ -49,27 +28,6 @@ async function exists(target: string): Promise<boolean> {
     return true;
   } catch {
     return false;
-  }
-}
-
-export const CACHE_STRIP_TARGET_FILES = [
-  "src/modules/content/queries.ts",
-  "src/modules/blog/posts.ts",
-] as const;
-
-export function stripUseCacheFromSource(source: string): string {
-  return source
-    .replace(/^import\s+\{[^}]*\}\s+from\s+"next\/cache";\r?\n/m, "")
-    .replace(/^\s*"use cache";\r?\n/gm, "")
-    .replace(/^\s*cacheLife\([^)]*\);\r?\n/gm, "")
-    .replace(/^\s*cacheTag\([^)]*\);\r?\n/gm, "");
-}
-
-export async function stripUseCacheDirectives(stageDir: string): Promise<void> {
-  for (const relPath of CACHE_STRIP_TARGET_FILES) {
-    const filePath = path.join(stageDir, relPath);
-    const source = await readFile(filePath, "utf8");
-    await writeFile(filePath, stripUseCacheFromSource(source), "utf8");
   }
 }
 
@@ -180,6 +138,14 @@ async function prepareStageDir(): Promise<void> {
   await mkdir(STAGE_DIR, { recursive: true });
 
   await cp(path.join(ROOT, "src"), path.join(STAGE_DIR, "src"), { recursive: true });
+  const sharedContractsDir = path.join(ROOT, "supabase/functions/_shared/contracts");
+  if (await exists(sharedContractsDir)) {
+    await cp(
+      sharedContractsDir,
+      path.join(STAGE_DIR, "supabase/functions/_shared/contracts"),
+      { recursive: true },
+    );
+  }
   if (await exists(path.join(ROOT, "content/blog"))) {
     await cp(path.join(ROOT, "content/blog"), path.join(STAGE_DIR, "content/blog"), { recursive: true });
   }
@@ -196,12 +162,6 @@ async function prepareStageDir(): Promise<void> {
     }
   }
   await cloneNodeModules(STAGE_DIR);
-
-  await Promise.all(
-    EXCLUDED_STAGE_PATHS.map((rel) => rm(path.join(STAGE_DIR, rel), { recursive: true, force: true })),
-  );
-
-  await stripUseCacheDirectives(STAGE_DIR);
 }
 
 async function main() {

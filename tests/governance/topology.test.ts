@@ -250,21 +250,11 @@ describe("executable network & deployment topology", () => {
     expect(edgeNode!.source_refs).toContain("worker/index.ts");
   });
 
-  it("matches docker-compose.yml standalone services, ports, and cron ingest endpoint", () => {
-    const compose = readFileSync(path.join(ROOT, "docker-compose.yml"), "utf8");
-    expect(compose).toMatch(/^\s{2}db:/m);
-    expect(compose).toMatch(/^\s{2}app:/m);
-    expect(compose).toMatch(/^\s{2}cron:/m);
-    expect(compose).toContain(":5432");
-    expect(compose).toContain(":3000");
-    expect(compose).toContain("/api/cron/ingest");
-
-    const dbNode = topology.nodes.find((n) => n.id === "docker-postgres");
-    const webNode = topology.nodes.find((n) => n.id === "nextjs-web-server");
-    const cronNode = topology.nodes.find((n) => n.id === "docker-cron-ingest");
-    expect(dbNode?.endpoints.some((e) => e.includes("5432"))).toBe(true);
-    expect(webNode?.endpoints.some((e) => e.includes("3000"))).toBe(true);
-    expect(cronNode?.endpoints.some((e) => e.includes("/api/cron/ingest"))).toBe(true);
+  it("declares only active static-edge, supabase-backend, and ci-verification deployments", () => {
+    expect(topology.deployments.some((d) => d.mode === "dynamic_standalone")).toBe(false);
+    expect(topology.nodes.some((n) => n.id === "nextjs-web-server")).toBe(false);
+    expect(topology.nodes.some((n) => n.id === "docker-postgres")).toBe(false);
+    expect(topology.nodes.some((n) => n.id === "docker-cron-ingest")).toBe(false);
   });
 
   it("matches Supabase Edge Function registry and disk directories 1:1", () => {
