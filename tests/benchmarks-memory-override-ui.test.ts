@@ -34,6 +34,7 @@ import { HardwareBlock } from "@/components/site/benchmarks-cells";
 import { BenchmarksCompareView } from "@/components/site/benchmarks-compare-view";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import { BenchmarksHardwareRuns } from "@/components/site/benchmarks-hardware-runs";
+import { BenchmarksMatrixView } from "@/components/site/benchmarks-matrix-view";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { BenchmarksModelRuns } from "@/components/site/benchmarks-model-runs";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
@@ -352,5 +353,22 @@ describe("MemoryOverrideBadge visibility across all leaderboard, detail, compare
       ),
     );
     expect($adminStd('[data-memory-override="true"]').length).toBe(0);
+
+    const matrixScore = { instruction: { passed: 18, total: 20, passRate: 0.9 } };
+    const $matrix = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksMatrixView, {
+          track: "core",
+          entries: [
+            { row: { ...ovrRow, categoryScores: matrixScore }, rank: 1, otherConfigs: [], hardwareCount: 1 },
+            { row: { ...stdRow, categoryScores: matrixScore }, rank: 2, otherConfigs: [], hardwareCount: 1 },
+          ],
+          onSelectEntry: () => {},
+          locale: "zh",
+        }),
+      ),
+    );
+    expect($matrix('tbody tr [data-memory-override="true"]').length).toBe(1);
+    expect($matrix('ul li [data-memory-override="true"]').length).toBe(1);
   });
 });

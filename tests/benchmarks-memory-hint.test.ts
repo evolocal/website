@@ -240,6 +240,9 @@ describe("BenchmarksLaunchHardwareHint, BenchmarkLaunchBar, and BenchmarkQuickLa
     expect($barZh('[data-launch-hardware-hint="measured"]').text().trim()).toBe(
       "实测峰值 18.4 GB · 建议 32 GB+ 统一内存",
     );
+    expect($barZh('a[href^="inferyard://launch?"]').attr("title")).toContain(
+      "实测峰值 18.4 GB · 建议 32 GB+ 统一内存",
+    );
 
     const $quickZh = load(
       renderToStaticMarkup(

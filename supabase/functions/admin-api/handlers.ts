@@ -69,17 +69,22 @@ function readWorkflowEnv() {
 async function enrichBenchmarkLaunchConfigs(
   db: SupabaseClient,
   rawItems: unknown[],
-): Promise<unknown[]> {
+): Promise<{ items: unknown[]; error: string | null }> {
   const ids = rawItems
     .map((item) => (isRecord(item) && typeof item.id === "number" ? item.id : null))
     .filter((id): id is number => id !== null);
-  if (ids.length === 0 || typeof db.from !== "function") return rawItems;
+  if (ids.length === 0 || typeof db.from !== "function") {
+    return { items: rawItems, error: null };
+  }
   const cfgRes = await db
     .from("benchmark_submissions")
     .select("id, launch_config")
     .in("id", ids);
-  if (cfgRes.error || !Array.isArray(cfgRes.data) || cfgRes.data.length === 0) {
-    return rawItems;
+  if (cfgRes.error) {
+    return { items: [], error: cfgRes.error.message || "Failed to load benchmark launch_config" };
+  }
+  if (!Array.isArray(cfgRes.data) || cfgRes.data.length === 0) {
+    return { items: rawItems, error: null };
   }
   const cfgById = new Map<number, unknown>();
   for (const row of cfgRes.data) {
@@ -87,11 +92,14 @@ async function enrichBenchmarkLaunchConfigs(
       cfgById.set(row.id, row.launch_config ?? null);
     }
   }
-  return rawItems.map((item) =>
-    isRecord(item) && typeof item.id === "number" && cfgById.has(item.id)
-      ? { ...item, launch_config: cfgById.get(item.id) }
-      : item,
-  );
+  return {
+    items: rawItems.map((item) =>
+      isRecord(item) && typeof item.id === "number" && cfgById.has(item.id)
+        ? { ...item, launch_config: cfgById.get(item.id) }
+        : item,
+    ),
+    error: null,
+  };
 }
 
 export async function dispatchAdminAction(
@@ -176,7 +184,9 @@ export async function dispatchAdminAction(
 
       const rec = isRecord(pagedRes.data) ? pagedRes.data : {};
       const rawItems = Array.isArray(rec.items) ? rec.items : [];
-      const items = await enrichBenchmarkLaunchConfigs(db, rawItems);
+      const enriched = await enrichBenchmarkLaunchConfigs(db, rawItems);
+      if (enriched.error) return fail(enriched.error, 500);
+      const items = enriched.items;
       const total = Number(rec.total ?? items.length);
       const totalPages = Math.max(1, Math.ceil(total / pageSize));
       const rpcPage = parsePosInt(rec.page);

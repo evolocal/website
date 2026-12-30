@@ -337,7 +337,7 @@ export function BenchmarkLaunchBar({
                   triggerLaunch(deepLink);
                 }}
                 className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
-                title={t.launchInInferYardHint}
+                title={buildQuickLaunchTitle(row, locale, t.launchInInferYardHint, kind)}
               >
                 <Play className="size-3.5 shrink-0" aria-hidden />
                 <span className="optical-trim">{t.launchInInferYard}</span>

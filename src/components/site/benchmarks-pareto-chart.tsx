@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import {
   BaseModelOriginInline,
   ModelOrgLogo,
@@ -380,6 +381,11 @@ export function BenchmarksParetoChart({
               )}
               <span className="text-ink-3">· {hovered.payload.row.hardwareLabel} ·</span>
               <span className="text-seal">{hovered.payload.row.engine}</span>
+              <MemoryOverrideBadge
+                launchConfig={hovered.payload.row.launchConfig}
+                compact
+                locale={locale}
+              />
             </span>
             <span className="tabular-nums">
               {hovered.y.toFixed(1)}% ·{" "}
