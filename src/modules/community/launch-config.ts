@@ -376,6 +376,25 @@ export interface InferYardDeepLinkInput
   artifactId: string;
 }
 
+const DEEPLINK_INT_RE = /^[+-]?\d+$/;
+const DEEPLINK_FLOAT_RE = /^[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?$|^[+-]?\d+[eE][+-]?\d+$/;
+
+function formatDeepLinkScalar(value: string | number | boolean): string {
+  if (typeof value === "string") {
+    if (
+      value === "true" ||
+      value === "false" ||
+      value.startsWith("str:") ||
+      DEEPLINK_INT_RE.test(value) ||
+      DEEPLINK_FLOAT_RE.test(value)
+    ) {
+      return `str:${value}`;
+    }
+    return value;
+  }
+  return String(value);
+}
+
 export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | null {
   const artifactId = input.artifactId.trim();
   if (!artifactId) return null;
@@ -433,7 +452,7 @@ export function buildInferYardDeepLink(input: InferYardDeepLinkInput): string | 
     for (const [key, value] of Object.entries(cfg.request_params).sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
-      params.append("req_param", `${key}=${String(value)}`);
+      params.append("req_param", `${key}=${formatDeepLinkScalar(value)}`);
     }
   }
   if (cfg?.tuning) {
