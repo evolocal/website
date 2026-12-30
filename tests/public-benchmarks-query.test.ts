@@ -197,6 +197,38 @@ describe("public-benchmarks server-side query filters and hardware_spec parity",
       ram_gb: 64,
     });
 
+    const normalizedInput = {
+      ...VALID_SUBMISSION_BASE,
+      hardware_spec: {
+        vendor: "nvidia" as const,
+        accelerator: "gpu" as const,
+        chip_family: "   ",
+        ram_gb: 24.16,
+        vram_gb: 15.94,
+      },
+    };
+    const zodNorm = communitySubmissionInputSchema.safeParse(normalizedInput);
+    expect(zodNorm.success).toBe(true);
+    const edgeNorm = parseCommunitySubmission(normalizedInput);
+    const expectedNorm = {
+      vendor: "nvidia",
+      accelerator: "gpu",
+      chip_family: null,
+      ram_gb: 24.2,
+      vram_gb: 15.9,
+    };
+    expect(edgeNorm.hardware_spec).toEqual(expectedNorm);
+    if (zodNorm.success) {
+      expect(zodNorm.data.hardware_spec).toEqual(expectedNorm);
+    }
+
+    const omittedZod = communitySubmissionInputSchema.safeParse(VALID_SUBMISSION_BASE);
+    expect(omittedZod.success).toBe(true);
+    if (omittedZod.success) {
+      expect(omittedZod.data.hardware_spec).toBeUndefined();
+    }
+    expect(parseCommunitySubmission(VALID_SUBMISSION_BASE).hardware_spec).toBeUndefined();
+
     const invalid = {
       ...VALID_SUBMISSION_BASE,
       hardware_spec: { vendor: "unknown-vendor", accelerator: "gpu" },

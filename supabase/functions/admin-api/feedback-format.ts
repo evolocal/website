@@ -1,16 +1,16 @@
-export const ALLOWED_GITHUB_REPOS = ["evolocal/inferyard", "evolocal/website"] as const;
-export type AllowedGitHubRepo = (typeof ALLOWED_GITHUB_REPOS)[number];
+import {
+  FEEDBACK_GITHUB_REPOS as ALLOWED_GITHUB_REPOS,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+  type FeedbackGitHubRepo as AllowedGitHubRepo,
+} from "../_shared/contracts/feedback.ts";
 
-export type FeedbackAttachmentContentType = "image/png" | "image/jpeg" | "image/webp";
-
-export interface FeedbackAttachment {
-  path: string;
-  filename: string;
-  content_type: FeedbackAttachmentContentType;
-  size_bytes: number;
-  width: number | null;
-  height: number | null;
-}
+export {
+  ALLOWED_GITHUB_REPOS,
+  type AllowedGitHubRepo,
+  type FeedbackAttachment,
+  type FeedbackAttachmentContentType,
+};
 
 export interface ParsedGitHubIssueLink {
   repo: string;

@@ -1,21 +1,29 @@
 import { isUnknownHardware } from "@/modules/community/benchmark-hardware";
+import {
+  HARDWARE_ACCELERATORS,
+  HARDWARE_VENDORS,
+  MAX_HARDWARE_MEM_GB,
+  normalizeHardwareChipFamily,
+  parseHardwareSpec,
+  parseStrictHardwareSpec,
+  type HardwareAccelerator,
+  type HardwareSpec,
+  type HardwareVendor,
+} from "../../../supabase/functions/_shared/contracts/hardware-spec.ts";
 
-export const HARDWARE_VENDORS = ["apple", "nvidia", "amd", "intel", "other"] as const;
-export type HardwareVendor = (typeof HARDWARE_VENDORS)[number];
-
-export const HARDWARE_ACCELERATORS = ["unified", "gpu", "cpu"] as const;
-export type HardwareAccelerator = (typeof HARDWARE_ACCELERATORS)[number];
+export {
+  HARDWARE_ACCELERATORS,
+  HARDWARE_VENDORS,
+  normalizeHardwareChipFamily,
+  parseHardwareSpec,
+  parseStrictHardwareSpec,
+  type HardwareAccelerator,
+  type HardwareSpec,
+  type HardwareVendor,
+};
 
 export const MEMORY_BUCKETS = ["all", "le8", "le16", "le24", "le48", "le64", "gt64"] as const;
 export type HardwareMemoryBucket = (typeof MEMORY_BUCKETS)[number];
-
-export interface HardwareSpec {
-  vendor: HardwareVendor;
-  accelerator: HardwareAccelerator;
-  chip_family?: string | null;
-  ram_gb?: number | null;
-  vram_gb?: number | null;
-}
 
 export interface ClassifiedHardware {
   key: string;
@@ -30,72 +38,7 @@ export interface ClassifiedHardware {
 }
 
 const BYTES_PER_GIB = 1024 ** 3;
-const MAX_MEM_GB = 65536;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function validGb(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > MAX_MEM_GB) {
-    return null;
-  }
-  return Math.round(value * 10) / 10;
-}
-
-function matchVendor(value: unknown): HardwareVendor | null {
-  for (const vendor of HARDWARE_VENDORS) {
-    if (vendor === value) return vendor;
-  }
-  return null;
-}
-
-function matchAccelerator(value: unknown): HardwareAccelerator | null {
-  for (const accelerator of HARDWARE_ACCELERATORS) {
-    if (accelerator === value) return accelerator;
-  }
-  return null;
-}
-
-export function normalizeHardwareChipFamily(
-  raw: string | null | undefined,
-  vendor?: HardwareVendor,
-): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return null;
-  if (vendor === "apple") {
-    const match = /^(?:apple[\s-]+)?(m[1-9](?:[\s-]+(?:pro|max|ultra))?)$/i.exec(trimmed);
-    if (match?.[1]) {
-      const normalized = match[1]
-        .replace(/[\s-]+/g, " ")
-        .toLowerCase()
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-      return `Apple ${normalized}`;
-    }
-  }
-  return trimmed;
-}
-
-export function parseHardwareSpec(raw: unknown): HardwareSpec | null {
-  if (!isRecord(raw)) return null;
-  const vendor = matchVendor(raw.vendor);
-  const accelerator = matchAccelerator(raw.accelerator);
-  if (!vendor || !accelerator) return null;
-  const chipFamily =
-    typeof raw.chip_family === "string"
-      ? normalizeHardwareChipFamily(raw.chip_family.trim().slice(0, 64), vendor)
-      : null;
-  const ramGb = validGb(raw.ram_gb);
-  const vramGb = validGb(raw.vram_gb);
-  return {
-    vendor,
-    accelerator,
-    ...(chipFamily ? { chip_family: chipFamily } : {}),
-    ...(ramGb !== null ? { ram_gb: ramGb } : {}),
-    ...(vramGb !== null ? { vram_gb: vramGb } : {}),
-  };
-}
+const MAX_MEM_GB = MAX_HARDWARE_MEM_GB;
 
 function parseSizeGb(matchNum: string, unit: string): number | null {
   const num = Number(matchNum);

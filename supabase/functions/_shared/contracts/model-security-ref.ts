@@ -11,7 +11,7 @@ const HF_HOSTS = new Set([
 ]);
 const MS_HOSTS = new Set(["modelscope.cn", "www.modelscope.cn"]);
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -54,6 +54,30 @@ export function extractRevisionFromRef(raw: string | null | undefined): string |
   if (atMatch?.[1]) return atMatch[1].toLowerCase();
   const pathMatch = /\/(?:resolve|blob|commit|tree)\/([0-9a-f]{40})(?:[/?#]|$)/i.exec(text);
   return pathMatch?.[1] ? pathMatch[1].toLowerCase() : null;
+}
+
+export function extractPlatformFromRef(raw: string | null | undefined): string | null {
+  const text = asNonEmptyString(raw);
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower.startsWith("ollama:")) return "ollama";
+  if (lower.startsWith("hf://") || lower.startsWith("models--")) return "huggingface";
+  if (lower.startsWith("modelscope://")) return "modelscope";
+  if (lower.startsWith("https://") || lower.startsWith("http://")) {
+    try {
+      const host = new URL(text).hostname.toLowerCase();
+      if (HF_HOSTS.has(host)) return "huggingface";
+      if (MS_HOSTS.has(host)) return "modelscope";
+    } catch {
+      return null;
+    }
+    return null;
+  }
+  const first = (text.split(/[?#]/, 1)[0] ?? "").split("/").filter(Boolean)[0]?.toLowerCase();
+  if (!first) return null;
+  if (HF_HOSTS.has(first)) return "huggingface";
+  if (MS_HOSTS.has(first)) return "modelscope";
+  return null;
 }
 
 function formatRepoPair(ownerRaw: string, repoRaw: string): string | null {
@@ -122,27 +146,27 @@ export function extractPublisherFromRepo(repo: string): string {
   return idx > 0 ? repo.slice(0, idx).toLowerCase() : "";
 }
 
-export function extractPlatformFromRef(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  if (!text) return null;
-  const lower = text.toLowerCase();
-  if (lower.startsWith("ollama:")) return "ollama";
-  if (lower.startsWith("hf://")) return "huggingface";
-  if (lower.startsWith("modelscope://")) return "modelscope";
-  if (lower.startsWith("https://") || lower.startsWith("http://")) {
-    try {
-      const host = new URL(text).hostname.toLowerCase();
-      if (HF_HOSTS.has(host)) return "huggingface";
-      if (MS_HOSTS.has(host)) return "modelscope";
-      return null;
-    } catch {
-      return null;
+export function collectMany(fn: (v: string) => string | null, ...sources: unknown[]): string[] {
+  const out: string[] = [];
+  for (const src of sources) {
+    for (const item of Array.isArray(src) ? src : [src]) {
+      if (typeof item !== "string") continue;
+      const norm = fn(item);
+      if (norm) out.push(norm);
     }
   }
-  const first = (text.split(/[?#]/, 1)[0] ?? "").split("/").filter(Boolean)[0]?.toLowerCase();
-  if (!first) return null;
-  if (HF_HOSTS.has(first)) return "huggingface";
-  if (MS_HOSTS.has(first)) return "modelscope";
-  return null;
+  return [...new Set(out)];
+}
+
+export function hasSecurityOverrideFlag(raw: unknown, depth = 0): boolean {
+  if (depth > 5 || raw === null || raw === undefined || typeof raw !== "object") return false;
+  if (Array.isArray(raw)) return raw.some((item) => hasSecurityOverrideFlag(item, depth + 1));
+  const obj = asPlainObject(raw);
+  if (!obj) return false;
+  if (obj.security_override === true) return true;
+  const nested = asPlainObject(obj.security);
+  if (nested && (nested.override === true || nested.security_override === true)) return true;
+  return Object.values(obj).some((v) =>
+    Boolean(v && typeof v === "object" && hasSecurityOverrideFlag(v, depth + 1)),
+  );
 }
