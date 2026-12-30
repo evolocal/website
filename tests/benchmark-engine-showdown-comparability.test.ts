@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildHardwareProfiles } from "@/modules/community/benchmark-entities";
 import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
-import { official } from "./benchmark-test-fixtures";
+import { aggregate, official } from "./benchmark-test-fixtures";
 
 describe("buildHardwareProfiles engine showdown comparability and quality floor", () => {
   it("excludes sub-floor broken engines and unscored runs from winning fastest in engineShowdown", () => {
@@ -413,5 +413,71 @@ describe("buildHardwareProfiles engine showdown comparability and quality floor"
     expect(profile?.engineShowdown.every((item) => item.row.speedMetric === "decode_tps")).toBe(
       true,
     );
+  });
+
+  it("skips community aggregates without resolved context while keeping community cohorts with matching explicit context", () => {
+    const unknownContextDataset = buildUnifiedDataset({
+      official: [],
+      aggregates: [
+        aggregate({
+          artifact_id: "qwen3-32b",
+          hardware_class: "apple-m4-max-128g",
+          engine: "mlx-lm",
+          suite: "zh-core",
+          median_tps: 52,
+          median_pass_rate: 0.9,
+          recommended_launch_config: null,
+        }),
+        aggregate({
+          artifact_id: "qwen3-32b",
+          hardware_class: "apple-m4-max-128g",
+          engine: "llama-cpp",
+          suite: "zh-core",
+          median_tps: 41,
+          median_pass_rate: 0.9,
+          recommended_launch_config: null,
+        }),
+      ],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const unknownProfile = buildHardwareProfiles(unknownContextDataset).find(
+      (p) => p.key === "apple-m4-max-128g",
+    );
+    expect(unknownProfile?.engineShowdown).toEqual([]);
+    expect(unknownProfile?.engineShowdownModel).toBeNull();
+
+    const matchedContextDataset = buildUnifiedDataset({
+      official: [],
+      aggregates: [
+        aggregate({
+          artifact_id: "qwen3-32b",
+          hardware_class: "apple-m4-max-128g",
+          engine: "mlx-lm",
+          suite: "zh-core",
+          median_tps: 52,
+          median_pass_rate: 0.9,
+          recommended_launch_config: { context_size: 8192 },
+        }),
+        aggregate({
+          artifact_id: "qwen3-32b",
+          hardware_class: "apple-m4-max-128g",
+          engine: "llama-cpp",
+          suite: "zh-core",
+          median_tps: 41,
+          median_pass_rate: 0.9,
+          recommended_launch_config: { context_size: 8192 },
+        }),
+      ],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const matchedProfile = buildHardwareProfiles(matchedContextDataset).find(
+      (p) => p.key === "apple-m4-max-128g",
+    );
+    expect(matchedProfile?.engineShowdown.map((item) => item.engine)).toEqual([
+      "mlx-lm",
+      "llama-cpp",
+    ]);
   });
 });

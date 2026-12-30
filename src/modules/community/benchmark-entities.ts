@@ -123,6 +123,7 @@ export function buildHardwareProfiles(
       const engKey = row.engine.trim().toLowerCase();
       if (!engKey) continue;
       const effectiveContext = row.agentMetrics?.context_tier ?? row.contextSize;
+      if (row.provenance === "community" && effectiveContext === null) continue;
       const cohortKey = [
         row.artifactId,
         row.suite.trim().toLowerCase(),
