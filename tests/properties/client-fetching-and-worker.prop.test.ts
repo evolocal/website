@@ -18,9 +18,7 @@ const ORIGIN = "https://evolocal.ai";
 const REQUEST_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function silenceConsole() {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.spyOn(console, "warn").mockImplementation(() => {});
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  for (const m of ["error", "warn", "log"] as const) vi.spyOn(console, m).mockImplementation(() => {});
 }
 
 const makeTool = (i: number): StaticToolRecord => ({
@@ -56,12 +54,8 @@ const pathnameOf = (input: RequestInfo | URL) =>
   new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url).pathname;
 
 afterEach(() => {
-  resetPublicBenchmarksCacheForTests();
-  resetInferYardReleaseCache();
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
+  resetPublicBenchmarksCacheForTests(); resetInferYardReleaseCache();
+  vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs();
 });
 
 describe("WEB-90-01: official_catalog_strict_mode_fail_closed", () => {
@@ -346,6 +340,40 @@ describe("WEB-92-09: feedback_workspace_url_delete_and_attachment_signing", () =
       }),
       { numRuns: 20 },
     );
+
+    vi.useFakeTimers();
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 5000 }), fc.integer({ min: 20, max: 120 }), fc.constantFrom("hang_body", "ok_200", "ok_204"), async (ticketId, timeoutMs, mode) => {
+        vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://proj.supabase.co");
+        vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+        vi.spyOn(supabaseBrowser, "getSupabaseBrowserClient").mockReturnValue({ auth: { getSession: async () => ({ data: { session: { access_token: "tok" } } }) } } as unknown as ReturnType<typeof supabaseBrowser.getSupabaseBrowserClient>);
+        let seenSignal: AbortSignal | undefined;
+        let textCalled = false;
+        vi.stubGlobal("fetch", async (_input: string, init?: RequestInit) => {
+          seenSignal = init?.signal ?? undefined;
+          return {
+            status: mode === "ok_204" ? 204 : 200, ok: true,
+            text: () => {
+              textCalled = true;
+              if (mode === "ok_200") return Promise.resolve(JSON.stringify({ outcome: "deleted", ticket_id: ticketId }));
+              return new Promise<string>((_res, rej) => { seenSignal?.addEventListener("abort", () => rej(new DOMException("Aborted", "AbortError"))); });
+            },
+          } as unknown as Response;
+        });
+        const req = deleteMyFeedbackTicket(ticketId, "en", { timeoutMs });
+        if (mode === "hang_body") {
+          let outcome = "pending";
+          void req.then(() => { outcome = "ok"; }, () => { outcome = "err"; });
+          await vi.advanceTimersByTimeAsync(timeoutMs + 5);
+          expect(textCalled && seenSignal?.aborted && outcome === "err").toBe(true);
+        } else {
+          await expect(req).resolves.toBeUndefined();
+          expect(textCalled).toBe(mode === "ok_200");
+        }
+      }),
+      { numRuns: 18 },
+    );
+    vi.useRealTimers();
   });
 });
 

@@ -203,24 +203,23 @@ describe("WEB-109-02: svg_style_cdata_acceptance_and_breakout_rejection", () => 
     ),
   );
 
-  it("accepts safe <style><![CDATA[...]]></style> blocks with Web/Edge parity", async () => {
+  it("accepts safe <style><![CDATA[...]]></style> blocks while rejecting CDATA breakouts, split schemes, and unsafe CSS with Web/Edge parity", async () => {
     await fc.assert(
-      fc.property(fc.boolean(), fc.array(arbSafeCssRule, { minLength: 1, maxLength: 3 }), fc.boolean(), arbSafeCssRule, (withDecl, chunks, withPrefix, prefixRule) => {
-        const decl = withDecl ? '<?xml version="1.0" encoding="UTF-8"?>\n' : "";
-        const cdataBlocks = chunks.map((rule) => `\n  <![CDATA[\n    ${rule}\n  ]]>\n`).join("");
-        const svg = `${decl}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>${withPrefix ? `${prefixRule}\n` : ""}${cdataBlocks}</style><g><path d="M0 0 L10 10"/></g></svg>`;
-        expectSvgParity(svg, true);
-      }),
-      { numRuns: 120 },
-    );
-  });
-
-  it("rejects CDATA breakouts, unclosed CDATA, split schemes, and unsafe CSS in <style> with Web/Edge parity", async () => {
-    await fc.assert(
-      fc.property(arbUnsafeCdataStyle, (styleBody) => {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg"><style>${styleBody}</style><rect width="10" height="10"/></svg>`;
-        expectSvgParity(svg, false, styleBody.slice(0, 60));
-      }),
+      fc.property(
+        fc.boolean(),
+        fc.array(arbSafeCssRule, { minLength: 1, maxLength: 3 }),
+        fc.boolean(),
+        arbSafeCssRule,
+        arbUnsafeCdataStyle,
+        (withDecl, chunks, withPrefix, prefixRule, unsafeStyle) => {
+          const decl = withDecl ? '<?xml version="1.0" encoding="UTF-8"?>\n' : "";
+          const cdataBlocks = chunks.map((rule) => `\n  <![CDATA[\n    ${rule}\n  ]]>\n`).join("");
+          const safeSvg = `${decl}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>${withPrefix ? `${prefixRule}\n` : ""}${cdataBlocks}</style><g><path d="M0 0 L10 10"/></g></svg>`;
+          expectSvgParity(safeSvg, true);
+          const unsafeSvg = `<svg xmlns="http://www.w3.org/2000/svg"><style>${unsafeStyle}</style><rect width="10" height="10"/></svg>`;
+          expectSvgParity(unsafeSvg, false, unsafeStyle.slice(0, 60));
+        },
+      ),
       { numRuns: 150 },
     );
   });

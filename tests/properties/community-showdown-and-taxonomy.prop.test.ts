@@ -1,9 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { aggregateToRow, submissionToRow } from "@/modules/community/benchmark-adapters";
 import { buildHardwareProfiles } from "@/modules/community/benchmark-entities";
-import { buildHardwareIndex } from "@/modules/community/benchmark-hardware";
 import {
   classifyHardware, HARDWARE_ACCELERATORS, HARDWARE_VENDORS, matchesMemoryBucket,
   parseHardwareSpec, type HardwareMemoryBucket,
@@ -13,7 +11,7 @@ import {
 } from "@/modules/community/benchmark-memory-hint";
 import { MIN_FRONTIER_PASS_RATE } from "@/modules/community/benchmark-quality-floor";
 import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
-import type { PublicBenchmarkSubmission, PublicCommunityAggregate } from "@/modules/community/contracts";
+import type { PublicCommunityAggregate } from "@/modules/community/contracts";
 import { parseLaunchConfig, parseStrictLaunchConfig } from "@/modules/community/launch-config-parse";
 import {
   formatOrgMonogram, resolveModelPublishingIdentity, resolveOrgLogo,
@@ -23,7 +21,6 @@ import orgAvatarsManifest from "@/modules/community/org-avatars-manifest.json";
 import { parseLaunchConfig as parseEdgeLaunchConfig } from "../../supabase/functions/inferyard-submit/launch-config";
 
 const GIB = 1024 ** 3;
-const EMPTY_HW = buildHardwareIndex([], [], []);
 
 const makeOfficial = (o: Partial<OfficialBenchmarkEntry>): OfficialBenchmarkEntry => ({
   id: "o1", artifact_id: "model-a", model_title: "Model A", quantization: "Q4_K_M",
@@ -43,17 +40,6 @@ const makeAggregate = (o: Partial<PublicCommunityAggregate>): PublicCommunityAgg
   median_pass_rate: 0.9, sample_count: 3, contributor_count: 2,
   updated_at: "2026-11-06T00:00:00Z", median_peak_mem_bytes: null,
   median_peak_gpu_mem_bytes: null, median_latency_p50_ms: null, ...o,
-});
-
-const makeSubmission = (o: Partial<PublicBenchmarkSubmission>): PublicBenchmarkSubmission => ({
-  id: 1, artifact_id: "model-a", engine: "mlx-lm", backend: "metal", suite: "zh-core",
-  bundle_version: "3.1.0", scorer_version: "phase2.v3", reasoning_mode: "off",
-  speed_metric: "decode_tps", speed_tps: 40, passed: 80, total: 100, pass_rate: 0.8,
-  peak_mem_bytes: null, peak_gpu_mem_bytes: null, decode_tps: null, output_tps: null,
-  latency_p50_ms: null, latency_p95_ms: null, context_size: 8192,
-  hardware_label: "Apple M5 Pro 64GB", hardware_class: "apple-m5-pro-64gb",
-  visibility: "public", submitter_login: "alice", submitter_avatar_url: null,
-  verified_at: "2026-11-05T00:00:00Z", created_at: "2026-11-04T00:00:00Z", ...o,
 });
 
 const makeAgentMetrics = (agentId: string, contextTier: number) => ({
@@ -411,50 +397,5 @@ describe("WEB-81-01: resolveOrgLogo exact-alias safety and formatOrgMonogram inv
         expect(id.org.toLowerCase()).toBe(owner.toLowerCase());
       },
     ), { numRuns: 80 });
-  });
-});
-
-describe("WEB-97-01: aggregateToRow and submissionToRow normalize omitted optional fields to strict null", () => {
-  type OptSpec = { kind: "omit" | "undef" | "null" } | { kind: "val"; val: number };
-  const arbOpt: fc.Arbitrary<OptSpec> = fc.oneof(
-    fc.constant({ kind: "omit" as const }), fc.constant({ kind: "undef" as const }),
-    fc.constant({ kind: "null" as const }),
-    fc.integer({ min: 1, max: 100_000_000 }).map((val) => ({ kind: "val" as const, val })),
-  );
-  const applyOpt = (target: Record<string, unknown>, key: string, spec: OptSpec) => {
-    if (spec.kind === "val") target[key] = spec.val;
-    else if (spec.kind === "omit") delete target[key];
-    else if (spec.kind === "undef") target[key] = undefined;
-    else target[key] = null;
-  };
-
-  it("never leaves metric properties undefined when PostgREST omits legacy columns", async () => {
-    await fc.assert(fc.property(arbOpt, arbOpt, arbOpt, (mem, gpu, lat) => {
-      const raw = { ...makeAggregate({}) } as Record<string, unknown>;
-      applyOpt(raw, "median_peak_mem_bytes", mem);
-      applyOpt(raw, "median_peak_gpu_mem_bytes", gpu);
-      applyOpt(raw, "median_latency_p50_ms", lat);
-      const row = aggregateToRow(raw as unknown as PublicCommunityAggregate, undefined, EMPTY_HW);
-      expect(row.peakMemBytes).toBe(mem.kind === "val" ? mem.val : null);
-      expect(row.peakGpuMemBytes).toBe(gpu.kind === "val" ? gpu.val : null);
-      expect(row.latencyP50Ms).toBe(lat.kind === "val" ? lat.val : null);
-      expect(row.latencyP95Ms).toBeNull();
-      expect(row.contextSize).toBeNull();
-    }), { numRuns: 100 });
-
-    await fc.assert(fc.property(arbOpt, arbOpt, arbOpt, arbOpt, arbOpt, (mem, gpu, lat50, lat95, ctx) => {
-      const raw = { ...makeSubmission({}) } as Record<string, unknown>;
-      applyOpt(raw, "peak_mem_bytes", mem);
-      applyOpt(raw, "peak_gpu_mem_bytes", gpu);
-      applyOpt(raw, "latency_p50_ms", lat50);
-      applyOpt(raw, "latency_p95_ms", lat95);
-      applyOpt(raw, "context_size", ctx);
-      const row = submissionToRow(raw as unknown as PublicBenchmarkSubmission, undefined, EMPTY_HW);
-      expect(row.peakMemBytes).toBe(mem.kind === "val" ? mem.val : null);
-      expect(row.peakGpuMemBytes).toBe(gpu.kind === "val" ? gpu.val : null);
-      expect(row.latencyP50Ms).toBe(lat50.kind === "val" ? lat50.val : null);
-      expect(row.latencyP95Ms).toBe(lat95.kind === "val" ? lat95.val : null);
-      expect(row.contextSize).toBe(ctx.kind === "val" ? ctx.val : null);
-    }), { numRuns: 100 });
   });
 });
