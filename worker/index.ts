@@ -391,6 +391,13 @@ async function routeWorkerRequest(
   return env.ASSETS.fetch(request);
 }
 
+function resolveNoindex(env: WorkerEnv): boolean {
+  if (env.STATIC_NOINDEX !== undefined) {
+    return env.STATIC_NOINDEX === "1";
+  }
+  return typeof __EVOLOCAL_STATIC_NOINDEX__ === "string" && __EVOLOCAL_STATIC_NOINDEX__ === "1";
+}
+
 export async function handleWorkerFetch(
   request: Request,
   env: WorkerEnv,
@@ -402,10 +409,7 @@ export async function handleWorkerFetch(
   const url = new URL(request.url);
   const log = logger.child({ request_id: requestId });
 
-  const buildNoindex =
-    typeof __EVOLOCAL_STATIC_NOINDEX__ === "string" && __EVOLOCAL_STATIC_NOINDEX__ === "1";
-  const noindex =
-    env.STATIC_NOINDEX !== undefined ? env.STATIC_NOINDEX === "1" : buildNoindex;
+  const noindex = resolveNoindex(env);
 
   try {
     const response = await routeWorkerRequest(request, env, url, log);
@@ -480,7 +484,7 @@ const worker = {
             "X-Request-Id": requestId,
           },
         }),
-        env.STATIC_NOINDEX === "1",
+        resolveNoindex(env),
       );
     }
   },
