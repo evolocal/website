@@ -220,6 +220,11 @@ export function selectPrimaryMemoryBytes(
   return null;
 }
 
+export interface ArtifactFootprintHints {
+  readonly download_bytes?: number | null;
+  readonly estimated_mem_bytes?: number | null;
+}
+
 export function rowMeasuredFootprintGb(
   peakMemBytes: number | null,
   peakGpuMemBytes: number | null,
@@ -229,30 +234,65 @@ export function rowMeasuredFootprintGb(
   return selected ? selected.bytes / BYTES_PER_GIB : null;
 }
 
+export function effectiveModelFootprintGb(
+  peakMemBytes: number | null,
+  peakGpuMemBytes: number | null,
+  accelerator: HardwareAccelerator = "gpu",
+  hints?: ArtifactFootprintHints | null,
+): number | null {
+  const measuredGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes, accelerator);
+  const dlGb =
+    typeof hints?.download_bytes === "number" &&
+    Number.isFinite(hints.download_bytes) &&
+    hints.download_bytes > 0
+      ? hints.download_bytes / BYTES_PER_GIB
+      : null;
+  const estGb =
+    typeof hints?.estimated_mem_bytes === "number" &&
+    Number.isFinite(hints.estimated_mem_bytes) &&
+    hints.estimated_mem_bytes > 0
+      ? hints.estimated_mem_bytes / BYTES_PER_GIB
+      : null;
+  const floorGb =
+    dlGb !== null && estGb !== null ? Math.max(dlGb, estGb) : (dlGb ?? estGb);
+  if (measuredGb !== null && floorGb !== null) {
+    return Math.max(measuredGb, floorGb);
+  }
+  return measuredGb ?? floorGb;
+}
+
+export function memoryBucketCeilingGb(bucket: HardwareMemoryBucket): number | null {
+  switch (bucket) {
+    case "le8":
+      return 8;
+    case "le16":
+      return 16;
+    case "le24":
+      return 24;
+    case "le48":
+      return 48;
+    case "le64":
+      return 64;
+    default:
+      return null;
+  }
+}
+
 export function matchesMemoryBucket(
   hw: ClassifiedHardware,
   peakMemBytes: number | null,
   peakGpuMemBytes: number | null,
   bucket: HardwareMemoryBucket,
+  hints?: ArtifactFootprintHints | null,
 ): boolean {
   if (bucket === "all") return true;
-  const footprintGb = rowMeasuredFootprintGb(peakMemBytes, peakGpuMemBytes, hw.accelerator);
-  const ceiling =
-    bucket === "le8"
-      ? 8
-      : bucket === "le16"
-        ? 16
-        : bucket === "le24"
-          ? 24
-          : bucket === "le48"
-            ? 48
-            : bucket === "le64"
-              ? 64
-              : null;
+  const footprintGb = effectiveModelFootprintGb(peakMemBytes, peakGpuMemBytes, hw.accelerator, hints);
+  const ceiling = memoryBucketCeilingGb(bucket);
 
   if (ceiling === null) {
+    if (footprintGb !== null && footprintGb > 64) return true;
     if (hw.budgetGb !== null) return hw.budgetGb > 64;
-    return footprintGb !== null && footprintGb > 64;
+    return false;
   }
 
   if (footprintGb !== null) {

@@ -31,7 +31,12 @@ export interface OfficialCatalogData {
   securityPolicy: ModelSecurityPolicy | null;
 }
 
-export interface CatalogArtifactMeta {
+export interface ArtifactFootprintMetadata {
+  download_bytes?: number;
+  estimated_mem_bytes?: number;
+}
+
+export interface CatalogArtifactMeta extends ArtifactFootprintMetadata {
   title: string;
   quantization: string;
   model_publisher: string;
@@ -86,7 +91,8 @@ export interface OfficialBenchmarkEntry
     OfficialBenchmarkMemory,
     OfficialBenchmarkLatency,
     OfficialBenchmarkOptionalMetadata,
-    OfficialBenchmarkAgentExtras {
+    OfficialBenchmarkAgentExtras,
+    ArtifactFootprintMetadata {
   id: string;
   artifact_id: string;
   model_title: string;
@@ -139,6 +145,25 @@ export function asCatalogRecord(value: unknown): Record<string, unknown> | null 
   return isCatalogRecord(value) ? value : null;
 }
 
+function asPositiveBytesOrNull(value: unknown): number | null {
+  const num = asNonNegativeOrNull(value);
+  return num !== null && num > 0 ? num : null;
+}
+
+function minProfileEstimatedMemBytes(profiles: unknown): number | null {
+  if (!Array.isArray(profiles)) return null;
+  let best: number | null = null;
+  for (const rawProf of profiles) {
+    const prof = asCatalogRecord(rawProf);
+    if (!prof) continue;
+    const est = asPositiveBytesOrNull(prof.estimated_mem_bytes);
+    if (est !== null && (best === null || est < best)) {
+      best = est;
+    }
+  }
+  return best;
+}
+
 function indexArtifacts(
   catalogObj: unknown,
   securityPolicy: ModelSecurityPolicy | null = null,
@@ -161,6 +186,10 @@ function indexArtifacts(
       const artifactPublisher = asNonEmptyString(art.publisher);
       const sources = extractModelSources(art.sources);
       const artifactSha256 = asNonEmptyString(art.sha256) || undefined;
+      const downloadBytes = asPositiveBytesOrNull(art.download_bytes);
+      const estimatedMemBytes =
+        asPositiveBytesOrNull(art.estimated_mem_bytes) ??
+        minProfileEstimatedMemBytes(art.profiles);
       const securityAdvisory = matchBlockedModelAdvisory(securityPolicy, {
         artifactId: id,
         modelName: title || id,
@@ -175,6 +204,8 @@ function indexArtifacts(
         model_publisher: modelPublisher,
         artifact_publisher: artifactPublisher,
         ...(baseModel ? { base_model: baseModel } : {}),
+        ...(downloadBytes !== null ? { download_bytes: downloadBytes } : {}),
+        ...(estimatedMemBytes !== null ? { estimated_mem_bytes: estimatedMemBytes } : {}),
         sources,
         ...(securityAdvisory ? { securityAdvisory } : {}),
       });
@@ -266,6 +297,8 @@ function parseCatalogBundleWithPolicy(
         model_publisher: info.model_publisher,
         artifact_publisher: info.artifact_publisher,
         ...(info.base_model ? { base_model: info.base_model } : {}),
+        ...(info.download_bytes ? { download_bytes: info.download_bytes } : {}),
+        ...(info.estimated_mem_bytes ? { estimated_mem_bytes: info.estimated_mem_bytes } : {}),
         sources: info.sources,
         hardware_label: asNonEmptyString(item.hardware_label, "Unknown Hardware"),
         engine,

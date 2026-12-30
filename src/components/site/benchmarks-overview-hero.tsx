@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { HardwareProfileSummary } from "@/modules/community/benchmark-entities";
 import {
   matchesMemoryBucket,
+  memoryBucketCeilingGb,
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
@@ -91,7 +92,13 @@ export function BenchmarksOverviewHero({
       return primaryPool.filter((row) => row.hardwareKey === lens.key);
     }
     return primaryPool.filter((row) =>
-      matchesMemoryBucket(row.hardwareProfile, row.peakMemBytes, row.peakGpuMemBytes, lens.bucket),
+      matchesMemoryBucket(
+        row.hardwareProfile,
+        row.peakMemBytes,
+        row.peakGpuMemBytes,
+        lens.bucket,
+        row.meta,
+      ),
     );
   }, [primaryPool, lens]);
 
@@ -101,7 +108,13 @@ export function BenchmarksOverviewHero({
       return allRows.filter((row) => row.hardwareKey === lens.key);
     }
     return allRows.filter((row) =>
-      matchesMemoryBucket(row.hardwareProfile, row.peakMemBytes, row.peakGpuMemBytes, lens.bucket),
+      matchesMemoryBucket(
+        row.hardwareProfile,
+        row.peakMemBytes,
+        row.peakGpuMemBytes,
+        lens.bucket,
+        row.meta,
+      ),
     );
   }, [allRows, lens]);
 
@@ -111,13 +124,24 @@ export function BenchmarksOverviewHero({
     [filteredAllTracks],
   );
 
+  const targetMemoryGb = useMemo(() => {
+    if (lens.kind === "memory") return memoryBucketCeilingGb(lens.bucket);
+    if (lens.kind === "hardware") {
+      const matched = topHardware.find((hw) => hw.key === lens.key);
+      return matched?.classified.budgetGb ?? qualifiedPool.rows[0]?.hardwareProfile.budgetGb ?? null;
+    }
+    return null;
+  }, [lens, topHardware, qualifiedPool.rows]);
+
   const topPicks = useMemo(
     () =>
       rankTopPicks(qualifiedPool.rows, {
         limit: 3,
-        dedupeByArtifact: lens.kind === "all",
+        dedupeByArtifact: true,
+        dedupeByFamily: true,
+        targetMemoryGb,
       }),
-    [qualifiedPool.rows, lens.kind],
+    [qualifiedPool.rows, targetMemoryGb],
   );
 
   const stats: HeroStatsSummary = useMemo(() => {
