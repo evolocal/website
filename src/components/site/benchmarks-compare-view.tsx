@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  hasMemoryOverride,
+  MemoryOverrideBadge,
+} from "@/components/site/benchmarks-memory-override-badge";
+import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
 } from "@/components/site/benchmarks-shell";
@@ -378,6 +382,20 @@ export function BenchmarksCompareView({
                       );
                     })}
                   </tr>
+                  {rows.some((r) => hasMemoryOverride(r.launchConfig)) && (
+                    <tr data-compare-memory-limit="true">
+                      <td className="py-3 pe-4 text-ink-3">{t.rows.memoryLimit}</td>
+                      {rows.map((r) => (
+                        <td key={r.key} className="px-3 py-3 text-ink-2">
+                          {hasMemoryOverride(r.launchConfig) ? (
+                            <MemoryOverrideBadge launchConfig={r.launchConfig} compact locale={locale} />
+                          ) : (
+                            t.rows.memoryLimitStandard
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  )}
                   <tr>
                     <td className="py-3 pe-4 text-ink-3">{t.rows.latency}</td>
                     {rows.map((r) => {

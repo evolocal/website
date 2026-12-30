@@ -448,6 +448,18 @@ const EN_MESSAGES = {
     advisoryIdLabel: "Advisory",
     viewAdvisory: "View security advisory",
   },
+  memoryOverride: {
+    badge: "Mem override",
+    tooltip: "Memory limit overridden",
+    detailLabel: "Memory Limit",
+  },
+  launchHint: {
+    peakLabel: "Peak",
+    medianPeakLabel: "Median peak",
+    recommended: (gb: number, unit: string) => `Rec. ${gb} GB+ ${unit}`,
+    refHardware: (hw: string) => `Ref. ${hw}`,
+    units: { unified: "unified", vram: "VRAM", ram: "RAM" },
+  },
 };
 
 export type BenchmarksMessages = typeof EN_MESSAGES;

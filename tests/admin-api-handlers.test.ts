@@ -372,4 +372,48 @@ describe("admin-api handlers: bulk IDs, 0-row 404s, dashboard errors, and strict
       data: { platforms: ["macos", "linux"], isOpenSource: true },
     });
   });
+
+  it("enriches benchmarks.list with launch_config and propagates lookup failures as 500", async () => {
+    const makeDb = (lookupError: { message: string } | null) => ({
+      rpc: async (name: string) => {
+        if (name === "admin_benchmark_counts") {
+          return { data: { pending: 1, approved: 0, rejected: 0, withdrawn: 0 }, error: null };
+        }
+        if (name === "admin_list_benchmark_submissions_paged") {
+          return { data: { items: [{ id: 77, artifact_id: "m-ovr" }], total: 1, page: 1 }, error: null };
+        }
+        return { data: null, error: null };
+      },
+      from: (table: string) => {
+        if (table !== "benchmark_submissions") throw new Error(`unexpected table ${table}`);
+        return {
+          select: () => ({
+            in: async () =>
+              lookupError
+                ? { data: null, error: lookupError }
+                : { data: [{ id: 77, launch_config: { memory_override: true } }], error: null },
+          }),
+        };
+      },
+    });
+
+    const okRes = await dispatchAdminAction(makeDb(null) as never, ADMIN, "benchmarks.list", {
+      status: "pending",
+      page: 1,
+      pageSize: 20,
+    });
+    expect(okRes.status).toBe(200);
+    expect((okRes.body.items as Array<Record<string, unknown>>)[0]?.launch_config).toEqual({
+      memory_override: true,
+    });
+
+    const errRes = await dispatchAdminAction(
+      makeDb({ message: "statement timeout" }) as never,
+      ADMIN,
+      "benchmarks.list",
+      { status: "pending", page: 1, pageSize: 20 },
+    );
+    expect(errRes.status).toBe(500);
+    expect(errRes.body.error).toContain("statement timeout");
+  });
 });

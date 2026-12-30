@@ -4,6 +4,7 @@ import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -132,10 +133,13 @@ export function BenchmarksDossierDrawer({
               </span>
             )}
           </h2>
-          <p className="mt-1 font-mono text-xs text-ink-3">
-            {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-            <span className="text-seal">{row.engine}</span> · {row.backend}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-ink-3">
+            <span>
+              {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+              <span className="text-seal">{row.engine}</span> · {row.backend}
+            </span>
+            <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button

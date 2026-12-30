@@ -14,6 +14,7 @@ const ALLOWED_FLOATING_SHADOW_CSS_FILES = new Set([
 const ALLOWED_CIRCULAR_DOT_FILES = new Set([
   "src/components/admin/views/feedback-list-item.tsx",
   "src/components/site/benchmarks-cells.tsx",
+  "src/components/site/benchmarks-memory-override-badge.tsx",
   "src/components/site/benchmarks-summary.tsx",
   "src/components/site/benchmarks-tuning-badge.tsx",
   "src/components/site/community-tool-spotlight.tsx",

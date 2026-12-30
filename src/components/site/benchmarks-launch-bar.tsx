@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { Check, Copy, Download, Play, ShieldAlert, X } from "lucide-react";
 
+import {
+  BenchmarksLaunchHardwareHint,
+  buildQuickLaunchTitle,
+} from "@/components/site/benchmarks-launch-hardware-hint";
 import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
 import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -56,22 +60,33 @@ function sortEntriesChangedFirst<T>(
     });
 }
 
+interface QuickLaunchContextProps {
+  row: BenchmarkRow;
+  kind?: BenchmarkTab;
+  locale?: Locale;
+}
+
+interface QuickLaunchActionProps {
+  onFallbackOpen?: () => void;
+  securityPolicy?: ModelSecurityPolicy | null;
+}
+
+type BenchmarkQuickLaunchActionsProps = QuickLaunchContextProps & QuickLaunchActionProps;
+
 export function BenchmarkQuickLaunchActions({
   row,
+  kind,
   locale = DEFAULT_LOCALE,
   onFallbackOpen,
   securityPolicy,
-}: {
-  row: BenchmarkRow;
-  locale?: Locale;
-  onFallbackOpen?: () => void;
-  securityPolicy?: ModelSecurityPolicy | null;
-}) {
+}: BenchmarkQuickLaunchActionsProps) {
   const [copied, setCopied] = useState(false);
   const { fallbackOpen, triggerLaunch, dismissFallback } = useInferYardLaunch();
   const t = getBenchmarksMessages(locale).rowDetail;
   const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
   if (blockedAdvisory) return null;
+  const effectiveKind: BenchmarkTab = kind ?? (row.sampleCount !== null ? "aggregates" : "submissions");
+  const launchTitle = buildQuickLaunchTitle(row, locale, t.launchInInferYard, effectiveKind);
 
   const cmdText = formatLaunchCommand(row.launchConfig, {
     engine: row.engine,
@@ -129,7 +144,7 @@ export function BenchmarkQuickLaunchActions({
             triggerLaunch(deepLink);
             onFallbackOpen?.();
           }}
-          title={t.launchInInferYard}
+          title={launchTitle}
           aria-label={`${t.launchInInferYard}: ${modelLabel(row)}`}
           className="inline-flex size-8 items-center justify-center text-ink-3 no-underline transition-colors hover:bg-seal-tint hover:text-seal"
         >
@@ -322,7 +337,7 @@ export function BenchmarkLaunchBar({
                   triggerLaunch(deepLink);
                 }}
                 className="inline-flex h-8 items-center gap-2 bg-ink px-3 font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-transparent hover:text-ink hover:outline hover:outline-ink"
-                title={t.launchInInferYardHint}
+                title={buildQuickLaunchTitle(row, locale, t.launchInInferYardHint, kind)}
               >
                 <Play className="size-3.5 shrink-0" aria-hidden />
                 <span className="optical-trim">{t.launchInInferYard}</span>
@@ -331,6 +346,15 @@ export function BenchmarkLaunchBar({
           )}
         </div>
       </div>
+
+      {!blockedAdvisory && (
+        <BenchmarksLaunchHardwareHint
+          row={row}
+          kind={kind}
+          locale={locale}
+          showMemoryOverride={false}
+        />
+      )}
 
       {blockedAdvisory && showSecurityBanner && (
         <ModelSecurityBanner advisory={blockedAdvisory} locale={locale} />

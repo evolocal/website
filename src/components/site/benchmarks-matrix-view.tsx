@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
 import { Pagination } from "@/components/ui/pagination";
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -315,8 +316,13 @@ export function BenchmarksMatrixView({
                     );
                   })}
                   <td className="py-3 pe-1 align-middle font-mono text-xs text-ink-2">
-                    {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                    <span className="text-seal">{row.engine}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>
+                        {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+                        <span className="text-seal">{row.engine}</span>
+                      </span>
+                      <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                    </div>
                   </td>
                 </tr>
               );
@@ -351,10 +357,13 @@ export function BenchmarksMatrixView({
                     </span>
                     <span className="truncate text-sm text-ink">{modelLabel(row)}</span>
                   </div>
-                  <p className="mt-1 truncate font-mono text-[11px] text-ink-3">
-                    {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                    <span className="text-seal">{row.engine}</span>
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
+                    <span className="truncate">
+                      {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+                      <span className="text-seal">{row.engine}</span>
+                    </span>
+                    <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                  </div>
                 </div>
                 <span className="shrink-0 font-mono text-sm tabular-nums text-ink">
                   {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}

@@ -3,6 +3,7 @@
 import type { KeyboardEvent } from "react";
 
 import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { ModelOrgLogo } from "@/components/site/benchmarks-model-cells";
 import {
   formatTuningGainPct,
@@ -61,10 +62,12 @@ export function CoreSparkline({ row }: { row: UnifiedBenchmarkRow }) {
 export function CleanModelCell({
   row,
   showAgentBadge,
+  showMemoryOverrideBadge = false,
   locale,
 }: {
   row: UnifiedBenchmarkRow;
   showAgentBadge: boolean;
+  showMemoryOverrideBadge?: boolean;
   locale: Locale;
 }) {
   const t = getBenchmarksHubMessages(locale).table;
@@ -107,6 +110,9 @@ export function CleanModelCell({
               ? t.provenanceOfficial
               : t.provenanceCommunity(row.sampleCount ?? 1)}
           </span>
+          {showMemoryOverrideBadge && (
+            <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+          )}
         </div>
       </div>
     </div>
@@ -180,6 +186,7 @@ export function CleanEnvCell({
       <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 font-mono text-[11px] leading-4 text-ink-3">
         <span className="text-seal">{row.engine}</span>
         {row.reasoningMode === "on" && <span>R:ON</span>}
+        <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
         {otherConfigs.length > 0 && (
           <span>
             · {hardwareCount > 1 ? t.devicesTested(hardwareCount) : t.moreConfigs(otherConfigs.length)}
@@ -249,11 +256,14 @@ export function TrackMobileCardList({
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
-              <span>
-                {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                <span className="text-seal">{row.engine}</span>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span>
+                  {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
+                  <span className="text-seal">{row.engine}</span>
+                </span>
+                <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
               </span>
-              <div className="flex items-center gap-2">
+              <div className="ms-auto flex shrink-0 items-center gap-2">
                 <span>{row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}</span>
                 <button
                   type="button"

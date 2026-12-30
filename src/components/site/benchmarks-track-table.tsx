@@ -179,7 +179,12 @@ export function BenchmarksTrackTable({
                     {String(rank).padStart(2, "0")}
                   </td>
                   <td className="py-3 pe-4 align-middle">
-                    <CleanModelCell row={row} showAgentBadge={track === "agent"} locale={locale} />
+                    <CleanModelCell
+                      row={row}
+                      showAgentBadge={track === "agent"}
+                      showMemoryOverrideBadge={track === "vision" || track === "agent"}
+                      locale={locale}
+                    />
                   </td>
 
                   {track === "vision" && (

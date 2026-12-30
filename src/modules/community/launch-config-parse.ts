@@ -38,8 +38,12 @@ interface LaunchConfigResourceSpec {
   threads?: number | null;
 }
 
-interface LaunchConfigEnvironmentSpec {
+interface LaunchConfigFlagSpec {
   formal?: boolean;
+  memory_override?: boolean;
+}
+
+interface LaunchConfigEnvironmentSpec {
   env?: Record<string, string>;
   request_params?: Record<string, string | number | boolean>;
 }
@@ -47,6 +51,7 @@ interface LaunchConfigEnvironmentSpec {
 export interface LaunchConfigRecord
   extends LaunchConfigProcessSpec,
     LaunchConfigResourceSpec,
+    LaunchConfigFlagSpec,
     LaunchConfigEnvironmentSpec {
   tuning?: LaunchTuningRecord;
 }
@@ -397,8 +402,12 @@ interface AssembleLaunchConfigResourceFields {
   threads?: number;
 }
 
-interface AssembleLaunchConfigEnvironmentFields {
+interface AssembleLaunchConfigFlagFields {
   formal?: boolean;
+  memoryOverride?: boolean;
+}
+
+interface AssembleLaunchConfigEnvironmentFields {
   env?: Record<string, string>;
   requestParams?: Record<string, string | number | boolean>;
 }
@@ -406,12 +415,13 @@ interface AssembleLaunchConfigEnvironmentFields {
 interface AssembleLaunchConfigFields
   extends AssembleLaunchConfigProcessFields,
     AssembleLaunchConfigResourceFields,
+    AssembleLaunchConfigFlagFields,
     AssembleLaunchConfigEnvironmentFields {
   tuning?: LaunchTuningRecord;
 }
 
 function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigRecord | null {
-  const { command, startupArgs, contextSize, gpuLayers, threads, formal, env, requestParams, tuning } =
+  const { command, startupArgs, contextSize, gpuLayers, threads, formal, memoryOverride, env, requestParams, tuning } =
     fields;
   if (
     !command &&
@@ -420,6 +430,7 @@ function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigR
     gpuLayers === undefined &&
     threads === undefined &&
     formal === undefined &&
+    memoryOverride === undefined &&
     !env &&
     !requestParams &&
     !tuning
@@ -433,6 +444,7 @@ function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigR
   if (gpuLayers !== undefined) out.gpu_layers = gpuLayers;
   if (threads !== undefined) out.threads = threads;
   if (formal !== undefined) out.formal = formal;
+  if (memoryOverride !== undefined) out.memory_override = memoryOverride;
   if (env) out.env = env;
   if (requestParams) out.request_params = requestParams;
   if (tuning) out.tuning = tuning;
@@ -441,6 +453,12 @@ function assembleLaunchConfig(fields: AssembleLaunchConfigFields): LaunchConfigR
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseStrictBool(raw: unknown): boolean | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "boolean") throw new Error("invalid_launch_config");
+  return raw;
 }
 
 export function parseLaunchConfig(raw: unknown): LaunchConfigRecord | null {
@@ -452,6 +470,7 @@ export function parseLaunchConfig(raw: unknown): LaunchConfigRecord | null {
     gpuLayers: parseIntField(raw.gpu_layers, -1, 9999, false),
     threads: parseIntField(raw.threads, 1, 4096, false),
     formal: typeof raw.formal === "boolean" ? raw.formal : undefined,
+    memoryOverride: raw.memory_override === true ? true : undefined,
     env: parseEnvMap(raw.env, false),
     requestParams: parseRequestParamMap(raw.request_params, false),
     tuning: parseLaunchTuningRecord(raw.tuning, false, TUNING_PARSE_DEPS),
@@ -461,11 +480,8 @@ export function parseLaunchConfig(raw: unknown): LaunchConfigRecord | null {
 export function parseStrictLaunchConfig(raw: unknown): LaunchConfigRecord | null {
   if (raw === undefined || raw === null) return null;
   if (!isRecord(raw)) throw new Error("invalid_launch_config");
-  let formal: boolean | undefined;
-  if (raw.formal !== undefined && raw.formal !== null) {
-    if (typeof raw.formal !== "boolean") throw new Error("invalid_launch_config");
-    formal = raw.formal;
-  }
+  const formal = parseStrictBool(raw.formal);
+  const memoryOverride = parseStrictBool(raw.memory_override) ? true : undefined;
   return assembleLaunchConfig({
     command: parseStrictTokenArray(raw.command, MAX_LAUNCH_COMMAND_TOKENS, false),
     startupArgs: parseStrictTokenArray(raw.startup_args, MAX_LAUNCH_STARTUP_ARGS, true),
@@ -473,6 +489,7 @@ export function parseStrictLaunchConfig(raw: unknown): LaunchConfigRecord | null
     gpuLayers: parseIntField(raw.gpu_layers, -1, 9999, true),
     threads: parseIntField(raw.threads, 1, 4096, true),
     formal,
+    memoryOverride,
     env: parseEnvMap(raw.env, true),
     requestParams: parseRequestParamMap(raw.request_params, true),
     tuning: parseLaunchTuningRecord(raw.tuning, true, TUNING_PARSE_DEPS),

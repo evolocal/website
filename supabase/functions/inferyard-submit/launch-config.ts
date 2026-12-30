@@ -38,8 +38,12 @@ interface LaunchConfigResourceSpec {
   threads?: number;
 }
 
-interface LaunchConfigEnvironmentSpec {
+interface LaunchConfigFlagSpec {
   formal?: boolean;
+  memory_override?: boolean;
+}
+
+interface LaunchConfigEnvironmentSpec {
   env?: Record<string, string>;
   request_params?: Record<string, string | number | boolean>;
 }
@@ -47,6 +51,7 @@ interface LaunchConfigEnvironmentSpec {
 export interface LaunchConfig
   extends LaunchConfigProcessSpec,
     LaunchConfigResourceSpec,
+    LaunchConfigFlagSpec,
     LaunchConfigEnvironmentSpec {
   tuning?: LaunchTuning;
 }
@@ -330,6 +335,12 @@ export function parseLaunchConfig(obj: Record<string, unknown>): LaunchConfig | 
     formal = rec.formal;
   }
 
+  let memoryOverride: boolean | undefined;
+  if (rec.memory_override !== undefined && rec.memory_override !== null) {
+    if (typeof rec.memory_override !== "boolean") throw new Error("invalid_launch_config");
+    if (rec.memory_override) memoryOverride = true;
+  }
+
   const env = parseLaunchEnv(rec.env);
   const requestParams = parseLaunchRequestParams(rec.request_params);
   const tuning = parseLaunchTuning(rec.tuning, TUNING_PARSE_DEPS);
@@ -341,6 +352,7 @@ export function parseLaunchConfig(obj: Record<string, unknown>): LaunchConfig | 
     gpuLayers === undefined &&
     threads === undefined &&
     formal === undefined &&
+    memoryOverride === undefined &&
     !env &&
     !requestParams &&
     !tuning
@@ -355,6 +367,7 @@ export function parseLaunchConfig(obj: Record<string, unknown>): LaunchConfig | 
   if (gpuLayers !== undefined) out.gpu_layers = gpuLayers;
   if (threads !== undefined) out.threads = threads;
   if (formal !== undefined) out.formal = formal;
+  if (memoryOverride !== undefined) out.memory_override = memoryOverride;
   if (env) out.env = env;
   if (requestParams) out.request_params = requestParams;
   if (tuning) out.tuning = tuning;

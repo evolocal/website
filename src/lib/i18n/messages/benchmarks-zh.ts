@@ -395,4 +395,16 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     advisoryIdLabel: "通告编号",
     viewAdvisory: "查看安全通告",
   },
+  memoryOverride: {
+    badge: "内存覆写",
+    tooltip: "强制覆盖内存限制运行并提交",
+    detailLabel: "内存限制",
+  },
+  launchHint: {
+    peakLabel: "实测峰值",
+    medianPeakLabel: "中位峰值",
+    recommended: (gb, unit) => `建议 ${gb} GB+ ${unit}`,
+    refHardware: (hw) => `测试硬件 ${hw}`,
+    units: { unified: "统一内存", vram: "显存", ram: "内存" },
+  },
 };

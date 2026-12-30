@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import Link from "next/link";
 
+import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { SortHeader } from "@/components/site/benchmarks-table-parts";
 import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
 import { Input } from "@/components/ui/forms";
@@ -309,7 +310,12 @@ export function BenchmarksModelRuns({
                     {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
                   </td>
                   <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">
-                    {row.engine} / {row.backend}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>
+                        {row.engine} / {row.backend}
+                      </span>
+                      <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                    </div>
                   </td>
                   <td className="py-3 pe-4 text-end align-middle font-mono text-sm tabular-nums text-ink">
                     {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
@@ -373,10 +379,13 @@ export function BenchmarksModelRuns({
                   <p className="truncate text-sm text-ink">
                     {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] text-ink-3">
-                    {hub.scoredTrackNames[row.track]} ·{" "}
-                    <span className="text-seal">{row.engine}</span> / {row.backend}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
+                    <span>
+                      {hub.scoredTrackNames[row.track]} ·{" "}
+                      <span className="text-seal">{row.engine}</span> / {row.backend}
+                    </span>
+                    <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                  </div>
                 </div>
                 <span className="shrink-0 font-mono text-sm tabular-nums text-ink">
                   {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
