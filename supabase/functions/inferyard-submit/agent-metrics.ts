@@ -306,10 +306,7 @@ export function parseAgentMetrics(raw: unknown): AgentMetrics | null {
   const totalToolCalls = reqInt(obj, "total_tool_calls", 0, MAX_TOOL_CALLS);
   const validToolCallRate = nullableNumber(obj, "valid_tool_call_rate", 0, 1, false);
   const protocolErrors = reqInt(obj, "protocol_errors", 0, MAX_TOOL_CALLS);
-  if (
-    totalToolCalls === 0 &&
-    ((validToolCallRate !== null && validToolCallRate > 0) || protocolErrors > 0)
-  ) {
+  if (totalToolCalls === 0 && validToolCallRate !== null && validToolCallRate > 0) {
     throw new Error("invalid_tool_call_metrics");
   }
   const compactionCount = reqInt(obj, "compaction_count", 0, MAX_TURNS);

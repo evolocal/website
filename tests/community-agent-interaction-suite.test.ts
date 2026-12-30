@@ -154,6 +154,18 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
       makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 0 }),
       makeAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: 0, protocol_errors: 0 }),
       makeAgentMetrics({
+        total_tool_calls: 0,
+        valid_tool_call_rate: null,
+        protocol_errors: 5,
+        completion_status: "tool_protocol_error",
+      }),
+      makeAgentMetrics({
+        total_tool_calls: 0,
+        valid_tool_call_rate: 0,
+        protocol_errors: 2,
+        completion_status: "tool_protocol_error",
+      }),
+      makeAgentMetrics({
         actual_context_min_tokens: 4096,
         actual_context_median_tokens: 4096,
         actual_context_max_tokens: 4096,
@@ -276,8 +288,8 @@ describe("agent-interaction submission validation parity (Zod vs Edge)", () => {
         makeAgentSubmission({
           agent_metrics: makeAgentMetrics({
             total_tool_calls: 0,
-            valid_tool_call_rate: null,
-            protocol_errors: 5,
+            valid_tool_call_rate: 0.25,
+            protocol_errors: 2,
           }),
         }),
         "invalid_tool_call_metrics",
