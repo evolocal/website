@@ -80,19 +80,26 @@ describe("GitHub Actions workflow contracts", () => {
     expect(yml).toContain("[Website Daily] AI triage soft failure");
   });
 
-  it("enables lint:arch, caches, and parallel checks in ci.yml", async () => {
+  it("enables lint:arch, bounded daily caches, and parallel checks in ci.yml", async () => {
     const yml = await readWorkflow("ci.yml");
     expect(yml).toContain("npm run lint:arch");
     expect(yml).toContain("uv-pluvy-");
     expect(yml).toContain("next-static-");
+    expect(yml).toContain("actions/cache/restore@v6");
+    expect(yml).toContain("github.ref == 'refs/heads/main'");
+    expect(yml).not.toMatch(/key:\s*next-static-.*\$\{\{\s*github\.sha\s*\}\}/);
     expect(yml).toContain("npx next typegen");
     expect(yml).toContain("npm run test:static-smoke -- --clean");
   });
 
-  it("wires STATIC_NEXT_CACHE_DIR caching in deploy-static.yml", async () => {
-    const yml = await readWorkflow("deploy-static.yml");
-    expect(yml).toContain("STATIC_NEXT_CACHE_DIR:");
-    expect(yml).toContain("next-static-");
+  it("wires bounded daily STATIC_NEXT_CACHE_DIR caching in deploy-static.yml and ingest-and-deploy.yml", async () => {
+    for (const name of ["deploy-static.yml", "ingest-and-deploy.yml"]) {
+      const yml = await readWorkflow(name);
+      expect(yml).toContain("STATIC_NEXT_CACHE_DIR:");
+      expect(yml).toContain("next-static-");
+      expect(yml).toContain("actions/cache/restore@v6");
+      expect(yml).not.toMatch(/key:\s*next-static-.*\$\{\{\s*github\.sha\s*\}\}/);
+    }
   });
 });
 
