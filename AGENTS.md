@@ -14,12 +14,14 @@ Read these authoritative documents before changing the repository:
 
 - [MAINTENANCE.md](MAINTENANCE.md) — Century-scale maintenance laws (zero doc-code intersection, zero source comments, tests as law, executable topology, anti-entropy durability).
 - [DESIGN.md](DESIGN.md) — Editorial design philosophy and non-negotiable aesthetic principles.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution workflow, bilingual parity rules, and mandatory AI disclosure policy.
 - [topology/topology.json](topology/topology.json) — Machine-validated network, deployment, and cross-repository contract manifest (schema: [topology/topology.schema.json](topology/topology.schema.json)).
 
 ## Communication & Scope
 
 - Communicate in Simplified Chinese by default unless the user writes in another language.
 - Treat executable code, schemas, manifests, and automated tests as the single source of truth for technical behavior and engineering rules.
+- For AI-assisted PRs, follow [CONTRIBUTING.md](CONTRIBUTING.md) and keep the required `AI Disclosure` section in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) (exact tool and model version, scope of use, and human line-by-line review confirmation).
 - Keep the Next.js rules block at the top of this file intact.
 
 ## Human-Only Safety Boundaries
