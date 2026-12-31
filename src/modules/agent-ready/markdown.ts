@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import {
   getSiteMeta,
   INFERYARD_DOWNLOAD_URL,
@@ -249,6 +250,7 @@ export function renderPelicanMarkdown(siteUrl: string, locale: Locale): string {
   const base = normalizeSiteUrl(siteUrl);
   const prefix = locale === "zh" ? "/zh" : "";
   const url = `${base}${prefix}/benchmarks/pelican`;
+  const pelicanTrack = getBenchmarksHubMessages(locale).tracks.pelican;
   const title =
     locale === "zh" ? "鹈鹕骑车 SVG 视觉测试画廊 · EvoLocal Lab" : "Pelican SVG Visual Benchmark Gallery · EvoLocal Lab";
   const description =
@@ -261,6 +263,7 @@ export function renderPelicanMarkdown(siteUrl: string, locale: Locale): string {
 
 ${description}
 
+- ${pelicanTrack.predictsWorkload}
 - Full benchmark leaderboard: ${base}${prefix}/benchmarks
 - InferYard repository: ${INFERYARD_REPO_URL}
 `;

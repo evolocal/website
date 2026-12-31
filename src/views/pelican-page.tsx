@@ -4,6 +4,7 @@ import { BenchmarksShell } from "@/components/site/benchmarks-shell";
 import { PelicanGallery } from "@/components/site/pelican-gallery";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
@@ -32,6 +33,7 @@ export function buildPelicanMetadata(locale: Locale = DEFAULT_LOCALE): Metadata 
 
 export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getBenchmarksMessages(locale).pelicanPage;
+  const pelicanTrack = getBenchmarksHubMessages(locale).tracks.pelican;
   const strictCatalog = process.env.STRICT_OFFICIAL_CATALOG === "1";
   const { artifactMeta, sha256: officialCatalogSha256 } = await fetchOfficialCatalogData({
     strict: strictCatalog,
@@ -45,6 +47,12 @@ export async function PelicanPageView({ locale = DEFAULT_LOCALE }: { locale?: Lo
           {t.introBeforePrompt}
           <span className="font-mono text-[13px] text-ink">{t.promptText}</span>
           {t.introAfterPrompt}
+        </p>
+        <p
+          data-track-workload="pelican"
+          className="mt-2 max-w-[68ch] font-mono text-xs text-ink-3"
+        >
+          {pelicanTrack.predictsWorkload}
         </p>
       </div>
       <PelicanGallery

@@ -187,6 +187,12 @@ export function BenchmarksOverviewProof({
             <p className="mt-2 max-w-[60ch] text-sm leading-6 text-ink-2">
               {t.tracks.pelican.tagline}
             </p>
+            <p
+              data-overview-track-workload="pelican"
+              className="mt-2 max-w-[60ch] font-mono text-xs leading-5 text-ink-3"
+            >
+              {t.tracks.pelican.predictsWorkload}
+            </p>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link
