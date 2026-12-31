@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { HardwareProfileSummary } from "@/modules/community/benchmark-entities";
 import {
   matchesMemoryBucket,
+  memoryBucketCeilingGb,
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
@@ -31,7 +32,7 @@ import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified"
 import { formatBytes } from "@/modules/community/metric-format";
 import { resolveModelPublishingIdentity } from "@/modules/community/model-org-logos";
 
-const HERO_BUCKETS: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le64"];
+const HERO_BUCKETS: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le48", "le64"];
 
 type HeroLens =
   | { kind: "all" }
@@ -91,7 +92,13 @@ export function BenchmarksOverviewHero({
       return primaryPool.filter((row) => row.hardwareKey === lens.key);
     }
     return primaryPool.filter((row) =>
-      matchesMemoryBucket(row.hardwareProfile, row.peakMemBytes, row.peakGpuMemBytes, lens.bucket),
+      matchesMemoryBucket(
+        row.hardwareProfile,
+        row.peakMemBytes,
+        row.peakGpuMemBytes,
+        lens.bucket,
+        row.meta,
+      ),
     );
   }, [primaryPool, lens]);
 
@@ -101,7 +108,13 @@ export function BenchmarksOverviewHero({
       return allRows.filter((row) => row.hardwareKey === lens.key);
     }
     return allRows.filter((row) =>
-      matchesMemoryBucket(row.hardwareProfile, row.peakMemBytes, row.peakGpuMemBytes, lens.bucket),
+      matchesMemoryBucket(
+        row.hardwareProfile,
+        row.peakMemBytes,
+        row.peakGpuMemBytes,
+        lens.bucket,
+        row.meta,
+      ),
     );
   }, [allRows, lens]);
 
@@ -111,13 +124,25 @@ export function BenchmarksOverviewHero({
     [filteredAllTracks],
   );
 
+  const targetMemoryGb = useMemo(() => {
+    if (lens.kind === "memory") return memoryBucketCeilingGb(lens.bucket);
+    if (lens.kind === "hardware") {
+      const matched = topHardware.find((hw) => hw.key === lens.key);
+      return matched?.classified.budgetGb ?? qualifiedPool.rows[0]?.hardwareProfile.budgetGb ?? null;
+    }
+    return null;
+  }, [lens, topHardware, qualifiedPool.rows]);
+
   const topPicks = useMemo(
     () =>
       rankTopPicks(qualifiedPool.rows, {
         limit: 3,
-        dedupeByArtifact: lens.kind === "all",
+        dedupeByArtifact: true,
+        dedupeByFamily: true,
+        targetMemoryGb,
+        evidencePool: allRows,
       }),
-    [qualifiedPool.rows, lens.kind],
+    [qualifiedPool.rows, targetMemoryGb, allRows],
   );
 
   const stats: HeroStatsSummary = useMemo(() => {
@@ -171,9 +196,9 @@ export function BenchmarksOverviewHero({
 
   return (
     <section data-overview-hero="true" className="border border-ink bg-paper">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink bg-surface-subtle px-4 py-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
+      <div className="flex flex-col gap-2 border-b border-ink bg-surface-subtle px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">
             {hub.controls.hardwareLensLabel}
           </span>
           <button
@@ -181,7 +206,7 @@ export function BenchmarksOverviewHero({
             aria-pressed={lens.kind === "all"}
             onClick={() => setLens({ kind: "all" })}
             className={cn(
-              "inline-flex h-7 cursor-pointer items-center border px-3 py-0 font-mono text-xs leading-4 transition-colors",
+              "inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap border px-3 py-0 font-mono text-xs leading-4 transition-colors",
               lens.kind === "all"
                 ? "border-ink bg-ink text-paper"
                 : "border-rule-strong bg-paper text-ink hover:border-ink",
@@ -200,7 +225,7 @@ export function BenchmarksOverviewHero({
                 aria-pressed={active}
                 onClick={() => setLens({ kind: "hardware", key: hw.key, label: hw.label })}
                 className={cn(
-                  "inline-flex h-7 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
+                  "inline-flex h-7 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border px-3 py-0 font-mono text-xs leading-4 transition-colors",
                   active
                     ? "border-ink bg-ink text-paper"
                     : "border-rule-strong bg-paper text-ink hover:border-ink",
@@ -222,7 +247,7 @@ export function BenchmarksOverviewHero({
                 aria-pressed={active}
                 onClick={() => setLens({ kind: "memory", bucket })}
                 className={cn(
-                  "inline-flex h-7 cursor-pointer items-center border px-2 py-0 font-mono text-xs leading-4 transition-colors",
+                  "inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap border px-2 py-0 font-mono text-xs leading-4 transition-colors",
                   active
                     ? "border-seal bg-surface-selected text-seal"
                     : "border-rule bg-paper text-ink-2 hover:border-ink hover:text-ink",
@@ -235,7 +260,7 @@ export function BenchmarksOverviewHero({
         </div>
         <Link
           href={asRoute(localizePath("/benchmarks/hardware", locale))}
-          className="shrink-0 font-mono text-xs text-seal no-underline hover:underline"
+          className="shrink-0 self-start font-mono text-xs text-seal no-underline hover:underline sm:self-auto"
         >
           {t.allHardwareButton}
         </Link>
@@ -280,7 +305,10 @@ export function BenchmarksOverviewHero({
                     sources: row.meta?.sources ?? [],
                   });
                   const scorePct = Math.max(0, Math.min(100, Math.round(score.composite)));
-                  const mem = row.peakGpuMemBytes ?? row.peakMemBytes;
+                  const mem =
+                    score.footprintGb !== null
+                      ? Math.round(score.footprintGb * 1024 ** 3)
+                      : (row.peakGpuMemBytes ?? row.peakMemBytes);
                   const isLinkedHover = hoveredRunKey === row.key;
                   return (
                     <li key={row.key}>
@@ -331,18 +359,14 @@ export function BenchmarksOverviewHero({
                                 {row.speed !== null ? ` · ${row.speed.toFixed(1)} tok/s` : ""}
                                 {mem !== null ? ` · ${formatBytes(mem)}` : ""}
                               </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[11px] text-ink-3">
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3">
                                 <span className="text-seal">{row.engine}</span>
-                                <span>·</span>
                                 {identity.derived && (
-                                  <>
-                                    <BaseModelOriginInline
-                                      origin={identity.derived}
-                                      locale={locale}
-                                      compact
-                                    />
-                                    <span>·</span>
-                                  </>
+                                  <BaseModelOriginInline
+                                    origin={identity.derived}
+                                    locale={locale}
+                                    compact
+                                  />
                                 )}
                                 <span className="truncate">
                                   {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}

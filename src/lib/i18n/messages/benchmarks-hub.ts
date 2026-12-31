@@ -112,7 +112,7 @@ const EN_HUB_MESSAGES = {
     topSpeedLabel: "Peak Speed",
     topTuningLabel: "Top Tuning Gain",
     picksHeading: "Verified Top Picks",
-    picksCriteria: "Composite: 55% Pass · 25% Speed · 20% Memory",
+    picksCriteria: "Composite: 40% Pass · 35% Speed · 25% Memory · Test Coverage",
     picksScoreLabel: "Score",
     picksEmpty: "No verified runs match this hardware budget yet.",
     exploreAllCore: (count: number) => `Explore full Chinese Core (${count} runs)`,

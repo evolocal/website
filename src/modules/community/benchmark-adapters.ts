@@ -37,10 +37,16 @@ function isValidSpeedNumber(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): BenchmarkRow {
+export function officialToRow(
+  row: OfficialBenchmarkEntry,
+  hw: HardwareIndex,
+  catalogMeta?: CatalogArtifactMeta,
+): BenchmarkRow {
   const hardwareKey = hw.resolve(row.hardware_label);
   const agentMetrics = parseAgentMetrics(row.agent_metrics);
   const agentId = parseAgentId(row.agent_id) ?? agentMetrics?.agent_id ?? null;
+  const downloadBytes = row.download_bytes ?? catalogMeta?.download_bytes;
+  const estimatedMemBytes = row.estimated_mem_bytes ?? catalogMeta?.estimated_mem_bytes;
   return {
     key: `official:${row.id}`,
     artifactId: row.artifact_id,
@@ -49,7 +55,11 @@ export function officialToRow(row: OfficialBenchmarkEntry, hw: HardwareIndex): B
       quantization: row.quantization,
       model_publisher: row.model_publisher,
       artifact_publisher: row.artifact_publisher,
-      ...(row.base_model ? { base_model: row.base_model } : {}),
+      ...(row.base_model || catalogMeta?.base_model
+        ? { base_model: row.base_model || catalogMeta?.base_model }
+        : {}),
+      ...(downloadBytes ? { download_bytes: downloadBytes } : {}),
+      ...(estimatedMemBytes ? { estimated_mem_bytes: estimatedMemBytes } : {}),
       sources: row.sources ?? [],
     },
     hardwareKey,

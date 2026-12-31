@@ -143,7 +143,39 @@ export function BenchmarksOverviewFrontier({
   const sweetLeftPct = toLeftPct(Math.min(maxX * 0.45, 100));
   const sweetTopPct = toTopPct(100);
   const sweetBottomPct = toTopPct(Math.max(minY, 95));
-  const showSweetSpot = maxY - minY >= 15 && maxX >= 100;
+  const showSweetSpot = maxY - minY >= 15 && maxX >= 100 && pareto.points.length >= 5;
+  const isSweetLabelBoxClear = (leftStartPct: number, rightEndPct: number): boolean => {
+    const yMin = sweetBottomPct - 2;
+    const yMax = sweetBottomPct + 14;
+    for (const dot of nonFeaturedDots) {
+      if (
+        dot.leftPct >= leftStartPct - 4 &&
+        dot.leftPct <= rightEndPct + 4 &&
+        dot.topPct >= yMin &&
+        dot.topPct <= yMax
+      ) {
+        return false;
+      }
+    }
+    for (const item of featuredMarkers) {
+      const belowCallout = item.isCallout && item.calloutPlacement === "below";
+      const boxTop = belowCallout ? item.topPct : item.topPct - 6;
+      const boxBottom = belowCallout ? item.topPct + 26 : item.topPct + 6;
+      const boxLeft = item.isCallout ? item.leftPct - 24 : item.leftPct - 5;
+      const boxRight = item.leftPct + 5;
+      if (boxRight >= leftStartPct && boxLeft <= rightEndPct && boxBottom >= yMin && boxTop <= yMax) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const sweetLabelAlign: "right" | "left" | "hidden" = !showSweetSpot
+    ? "hidden"
+    : isSweetLabelBoxClear(100 - RIGHT_PAD_PCT - 20, 100 - RIGHT_PAD_PCT)
+      ? "right"
+      : isSweetLabelBoxClear(sweetLeftPct, sweetLeftPct + 20)
+        ? "left"
+        : "hidden";
 
   return (
     <div className="flex flex-col justify-between bg-paper p-6 text-ink lg:col-span-7">
@@ -281,9 +313,13 @@ export function BenchmarksOverviewFrontier({
                   />
                 )}
 
-                {showSweetSpot && (
+                {sweetLabelAlign !== "hidden" && (
                   <span
-                    style={{ top: `${sweetBottomPct}%`, right: `${RIGHT_PAD_PCT}%` }}
+                    style={
+                      sweetLabelAlign === "left"
+                        ? { top: `${sweetBottomPct}%`, left: `${sweetLeftPct}%` }
+                        : { top: `${sweetBottomPct}%`, right: `${RIGHT_PAD_PCT}%` }
+                    }
                     className={
                       hoveredId !== null
                         ? "pointer-events-none absolute pt-1 font-mono text-[10px] text-seal opacity-25 transition-opacity"

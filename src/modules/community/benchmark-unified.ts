@@ -161,7 +161,7 @@ export function buildUnifiedDataset(params: {
   const smokeSubmissions: BenchmarkRow[] = [];
 
   for (const entry of official) {
-    const row = officialToRow(entry, hwIndex);
+    const row = officialToRow(entry, hwIndex, artifactMeta[entry.artifact_id]);
     const advisory = matchBlockedRowAdvisory(row, securityPolicy);
     if (advisory) {
       blocked.push({ row, advisory });
@@ -275,6 +275,7 @@ export function selectTrackEntries(
       row.peakMemBytes,
       row.peakGpuMemBytes,
       state.memoryBucket,
+      row.meta,
     ),
   );
 
