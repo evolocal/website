@@ -238,6 +238,7 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
           dedupeByArtifact: true,
           dedupeByFamily: true,
           targetMemoryGb: ceiling,
+          evidencePool: ds.allUnified,
         });
         expect(picks.length).toBeGreaterThan(0);
         for (let i = 1; i < picks.length; i += 1) {
@@ -250,6 +251,18 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
           expect(fams.size).toBe(3);
         }
       }
+
+      const globalPicks = rankTopPicks(core, {
+        limit: 3,
+        dedupeByArtifact: true,
+        dedupeByFamily: true,
+        evidencePool: ds.allUnified,
+      });
+      expect(globalPicks).toHaveLength(3);
+      expect(globalPicks[0]!.row.artifactId).toMatch(/^model-qwen4-35b-a3b/);
+      expect(globalPicks[0]!.row.artifactId).not.toContain("neutrino");
+      expect(globalPicks[0]!.score.confidence).toBeGreaterThan(0.95);
+      expect(topByBucket.get("le8")).toContain("neutrino");
 
       expect(new Set(topByBucket.values()).size).toBeGreaterThanOrEqual(3);
       expect(new Set(setsByBucket.values()).size).toBeGreaterThanOrEqual(4);

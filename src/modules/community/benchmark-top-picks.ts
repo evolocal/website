@@ -3,20 +3,24 @@ import { MIN_FRONTIER_PASS_RATE } from "@/modules/community/benchmark-quality-fl
 import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified";
 
 export const TOP_PICKS_WEIGHTS = {
-  passRate: 0.55,
-  speed: 0.25,
-  memory: 0.2,
+  passRate: 0.4,
+  speed: 0.35,
+  memory: 0.25,
 } as const;
 
 const MISSING_SPEED_SCORE = 0;
 const MISSING_MEMORY_SCORE = 0.35;
 const NEUTRAL_SCORE = 0.5;
+const MAINSTREAM_LOW_GB = 14;
+const MAINSTREAM_PEAK_GB = 22;
+const MAINSTREAM_HIGH_GB = 34;
 
 export interface TopPickScoreBreakdown {
   readonly composite: number;
   readonly passRateScore: number;
   readonly speedScore: number;
   readonly memoryScore: number;
+  readonly confidence: number;
   readonly footprintGb: number | null;
 }
 
@@ -30,10 +34,21 @@ export interface RankTopPicksDedupeOptions {
   readonly dedupeByFamily?: boolean;
 }
 
-export interface RankTopPicksOptions extends RankTopPicksDedupeOptions {
+export interface RankTopPicksContextOptions extends RankTopPicksDedupeOptions {
+  readonly evidencePool?: readonly UnifiedBenchmarkRow[];
+  readonly minPassRate?: number;
+}
+
+export interface RankTopPicksOptions extends RankTopPicksContextOptions {
   readonly limit?: number;
   readonly targetMemoryGb?: number | null;
-  readonly minPassRate?: number;
+}
+
+interface ModelEvidenceCoverage {
+  readonly engines: Set<string>;
+  readonly hardwares: Set<string>;
+  runs: number;
+  readonly otherTrackPass: Map<string, number>;
 }
 
 function clamp01(value: number): number {
@@ -59,18 +74,17 @@ function normalizeLogSpeed(
   return clamp01((Math.log1p(speed) - minLog) / span);
 }
 
-function normalizeInverseLogMemory(
-  footprintGb: number | null,
-  minLog: number | null,
-  maxLog: number | null,
-): number {
-  if (minLog === null || maxLog === null) return NEUTRAL_SCORE;
+function scoreMainstreamMemory(footprintGb: number | null): number {
   if (footprintGb === null || !Number.isFinite(footprintGb) || footprintGb <= 0) {
     return MISSING_MEMORY_SCORE;
   }
-  const span = maxLog - minLog;
-  if (span <= 1e-6) return 1;
-  return clamp01((maxLog - Math.log(footprintGb)) / span);
+  if (footprintGb >= MAINSTREAM_LOW_GB && footprintGb <= MAINSTREAM_HIGH_GB) {
+    return clamp01(1.0 - Math.abs(Math.log(footprintGb / MAINSTREAM_PEAK_GB)) * 0.12);
+  }
+  if (footprintGb < MAINSTREAM_LOW_GB) {
+    return clamp01(0.2 + 0.75 * (footprintGb / MAINSTREAM_LOW_GB));
+  }
+  return clamp01(Math.max(0.18, 0.95 - Math.log(footprintGb / MAINSTREAM_HIGH_GB) * 0.85));
 }
 
 function scoreTargetMemoryUtilization(
@@ -91,6 +105,68 @@ function scoreTargetMemoryUtilization(
     return clamp01(1.0 - Math.abs(u - 0.72) * 0.25);
   }
   return clamp01(0.15 + 0.77 * Math.pow(u / 0.42, 1.35));
+}
+
+function normalizeModelCoverageKey(row: UnifiedBenchmarkRow): string {
+  const raw = (row.meta?.title || row.artifactId).trim().toLowerCase();
+  const slug = raw.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return slug || row.artifactId;
+}
+
+function buildEvidenceCoverage(
+  evidencePool: readonly UnifiedBenchmarkRow[],
+): Map<string, ModelEvidenceCoverage> {
+  const map = new Map<string, ModelEvidenceCoverage>();
+  for (const row of evidencePool) {
+    const key = normalizeModelCoverageKey(row);
+    let cov = map.get(key);
+    if (!cov) {
+      cov = {
+        engines: new Set<string>(),
+        hardwares: new Set<string>(),
+        runs: 0,
+        otherTrackPass: new Map<string, number>(),
+      };
+      map.set(key, cov);
+    }
+    if (row.engine) cov.engines.add(row.engine.trim().toLowerCase());
+    if (row.hardwareKey) cov.hardwares.add(row.hardwareKey);
+    const samples =
+      typeof row.sampleCount === "number" && Number.isFinite(row.sampleCount) && row.sampleCount > 0
+        ? row.sampleCount
+        : 1;
+    cov.runs += samples;
+    if (row.track !== "core" && row.passRate !== null && Number.isFinite(row.passRate)) {
+      const prev = cov.otherTrackPass.get(row.track) ?? -1;
+      if (row.passRate > prev) cov.otherTrackPass.set(row.track, row.passRate);
+    }
+  }
+  return map;
+}
+
+function computeEvidenceConfidence(
+  row: UnifiedBenchmarkRow,
+  coverage: Map<string, ModelEvidenceCoverage>,
+  hasMultiTrackContext: boolean,
+): number {
+  const cov = coverage.get(normalizeModelCoverageKey(row));
+  if (!cov) return 0.84;
+  const eng = cov.engines.size;
+  const hw = cov.hardwares.size;
+  const runs = cov.runs;
+  const breadth =
+    eng >= 2
+      ? clamp01(0.95 + 0.025 * Math.min(eng - 2, 1) + 0.025 * Math.min(hw - 1, 1))
+      : clamp01(0.84 + 0.015 * Math.min(Math.max(0, runs - 1), 4) + 0.03 * Math.min(Math.max(0, hw - 1), 1));
+  if (!hasMultiTrackContext) return breadth;
+  let crossFactor = 0.94;
+  if (cov.otherTrackPass.size > 0) {
+    let sum = 0;
+    for (const rate of cov.otherTrackPass.values()) sum += rate;
+    const avg = sum / cov.otherTrackPass.size;
+    crossFactor = clamp01(0.8 + 0.2 * clamp01((avg - 0.5) / 0.45));
+  }
+  return clamp01(breadth * crossFactor);
 }
 
 export function normalizeTopPickFamilyKey(row: UnifiedBenchmarkRow): string {
@@ -129,12 +205,14 @@ export function rankTopPicks(
       ? options.targetMemoryGb
       : null;
   const floor = options.minPassRate ?? MIN_FRONTIER_PASS_RATE;
+  const evidencePool = options.evidencePool && options.evidencePool.length > 0 ? options.evidencePool : rows;
 
   if (rows.length === 0 || limit <= 0) return [];
 
+  const coverage = buildEvidenceCoverage(evidencePool);
+  const hasMultiTrackContext = evidencePool.some((row) => row.track !== "core");
   const speedLogs: number[] = [];
   const rawSpeeds: number[] = [];
-  const memoryLogs: number[] = [];
   const footprints = new Map<string, number | null>();
 
   for (const row of rows) {
@@ -149,9 +227,6 @@ export function rankTopPicks(
       row.meta,
     );
     footprints.set(row.key, gb);
-    if (gb !== null && gb > 0) {
-      memoryLogs.push(Math.log(gb));
-    }
   }
 
   const rawMinSpeedLog = speedLogs.length > 0 ? Math.min(...speedLogs) : null;
@@ -161,8 +236,6 @@ export function rankTopPicks(
     targetMemoryGb !== null && rawMinSpeedLog !== null && maxSpeed !== null
       ? Math.min(rawMinSpeedLog, Math.log1p(Math.min(15, maxSpeed * 0.35)))
       : rawMinSpeedLog;
-  const minMemLog = memoryLogs.length > 0 ? Math.min(...memoryLogs) : null;
-  const maxMemLog = memoryLogs.length > 0 ? Math.max(...memoryLogs) : null;
 
   const scored: RankedTopPick[] = rows.map((row) => {
     const footprintGb = footprints.get(row.key) ?? null;
@@ -171,12 +244,14 @@ export function rankTopPicks(
     const memoryScore =
       targetMemoryGb !== null
         ? scoreTargetMemoryUtilization(footprintGb, targetMemoryGb)
-        : normalizeInverseLogMemory(footprintGb, minMemLog, maxMemLog);
-    const composite =
+        : scoreMainstreamMemory(footprintGb);
+    const confidence = computeEvidenceConfidence(row, coverage, hasMultiTrackContext);
+    const rawComposite =
       (passRateScore * TOP_PICKS_WEIGHTS.passRate +
         speedScore * TOP_PICKS_WEIGHTS.speed +
         memoryScore * TOP_PICKS_WEIGHTS.memory) *
       100;
+    const composite = rawComposite * confidence;
     return {
       row,
       score: {
@@ -184,6 +259,7 @@ export function rankTopPicks(
         passRateScore,
         speedScore,
         memoryScore,
+        confidence,
         footprintGb,
       },
     };
@@ -194,9 +270,8 @@ export function rankTopPicks(
       compareDescNullsLast(a.score.composite, b.score.composite) ||
       compareDescNullsLast(a.row.passRate, b.row.passRate) ||
       compareDescNullsLast(a.row.speed, b.row.speed) ||
-      (targetMemoryGb !== null
-        ? compareDescNullsLast(a.score.memoryScore, b.score.memoryScore)
-        : compareAscNullsLast(a.score.footprintGb, b.score.footprintGb)) ||
+      compareDescNullsLast(a.score.memoryScore, b.score.memoryScore) ||
+      compareAscNullsLast(a.score.footprintGb, b.score.footprintGb) ||
       a.row.key.localeCompare(b.row.key),
   );
 

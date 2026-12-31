@@ -84,7 +84,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     topSpeedLabel: "最高实测速度",
     topTuningLabel: "最高调优提速",
     picksHeading: "当前设备推荐 Top 3",
-    picksCriteria: "综合评价：通过率 55% · 速度 25% · 内存 20%",
+    picksCriteria: "综合评价：通过率 40% · 速度 35% · 内存 25% · 实测充分度",
     picksScoreLabel: "综合",
     picksEmpty: "当前硬件或内存档位下暂无核实实测记录。",
     exploreAllCore: (count) => `进入中文综合完整榜（${count} 实测）`,

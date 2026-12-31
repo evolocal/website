@@ -140,8 +140,9 @@ export function BenchmarksOverviewHero({
         dedupeByArtifact: true,
         dedupeByFamily: true,
         targetMemoryGb,
+        evidencePool: allRows,
       }),
-    [qualifiedPool.rows, targetMemoryGb],
+    [qualifiedPool.rows, targetMemoryGb, allRows],
   );
 
   const stats: HeroStatsSummary = useMemo(() => {

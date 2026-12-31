@@ -457,12 +457,12 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
       createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "zh" }),
     );
     expect(zhHtml).toContain('data-picks-criteria="true"');
-    expect(zhHtml).toContain("通过率 55% · 速度 25% · 内存 20%");
+    expect(zhHtml).toContain("通过率 40% · 速度 35% · 内存 25%");
 
     const enHtml = renderToStaticMarkup(
       createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "en" }),
     );
-    expect(enHtml).toContain("55% Pass · 25% Speed · 20% Memory");
+    expect(enHtml).toContain("40% Pass · 35% Speed · 25% Memory");
     expect(CJK_RE.test(enHtml)).toBe(false);
   });
 

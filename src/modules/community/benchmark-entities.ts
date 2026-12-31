@@ -207,6 +207,7 @@ export function buildHardwareProfiles(
       dedupeByArtifact: true,
       dedupeByFamily: true,
       targetMemoryGb: sample.hardwareProfile.budgetGb,
+      evidencePool: dataset.allUnified,
     });
 
     profiles.push({
