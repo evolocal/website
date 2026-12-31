@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import {
   BaseModelOriginInline,
   ModelOrgLogo,
@@ -353,7 +354,7 @@ export function BenchmarksOverviewHero({
                                 </div>
                               )}
                               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3">
-                                <span className="text-seal">{row.engine}</span>
+                                <EngineInline engine={row.engine} />
                                 {identity.derived && (
                                   <BaseModelOriginInline
                                     origin={identity.derived}

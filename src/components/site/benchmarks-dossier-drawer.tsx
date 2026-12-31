@@ -4,6 +4,7 @@ import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
@@ -130,14 +131,16 @@ export function BenchmarksDossierDrawer({
               </span>
             )}
           </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-ink-3">
+          <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-xs text-ink-3">
             <span className="text-seal">
               {row.provenance === "official" ? t.kickerOfficial : t.kickerCommunity}
             </span>
-            <span>
-              · {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-              <span className="text-seal">{row.engine}</span> · {row.backend}
-            </span>
+            <span aria-hidden="true">·</span>
+            <span>{formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}</span>
+            <span aria-hidden="true">·</span>
+            <EngineInline engine={row.engine} />
+            <span aria-hidden="true">·</span>
+            <span>{row.backend}</span>
             <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
           </div>
         </div>
@@ -216,9 +219,12 @@ export function BenchmarksDossierDrawer({
                     onClick={() => onSelectOther?.(alt)}
                     className="flex min-h-9 max-sm:min-h-11 w-full cursor-pointer items-center justify-between gap-2 border border-rule px-3 py-2 text-start font-mono text-xs transition-colors hover:border-ink hover:bg-surface-hover"
                   >
-                    <span className="truncate text-ink">
-                      {formatHardwareDisplay(alt.hardwareKey, alt.hardwareLabel, locale)} ·{" "}
-                      <span className="text-seal">{alt.engine}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-ink">
+                      <span className="truncate">
+                        {formatHardwareDisplay(alt.hardwareKey, alt.hardwareLabel, locale)}
+                      </span>
+                      <span className="shrink-0">·</span>
+                      <EngineInline engine={alt.engine} className="shrink-0" />
                     </span>
                     <span className="shrink-0 tabular-nums text-ink-2">
                       {alt.passRate !== null ? `${(alt.passRate * 100).toFixed(1)}%` : "—"} ·{" "}

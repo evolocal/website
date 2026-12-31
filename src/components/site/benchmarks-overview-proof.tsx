@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { ModelOrgLogo } from "@/components/site/benchmarks-model-cells";
 import { TuningGainBadge } from "@/components/site/benchmarks-tuning-badge";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -69,11 +70,13 @@ export function BenchmarksOverviewProof({
                         href={asRoute(
                           `${localizePath(`/benchmarks/${item.row.track}`, locale)}?run=${encodeURIComponent(item.row.key)}`,
                         )}
-                        className="grid grid-cols-[96px_minmax(0,1fr)_96px] items-center gap-3 py-1 font-mono text-xs no-underline transition-colors hover:bg-surface-hover"
+                        className="grid grid-cols-[116px_minmax(0,1fr)_96px] items-center gap-3 py-1 font-mono text-xs no-underline transition-colors hover:bg-surface-hover"
                       >
-                        <span className={cn("truncate", item.isFastest ? "text-seal" : "text-ink")}>
-                          {item.engine}
-                        </span>
+                        <EngineInline
+                          engine={item.engine}
+                          tone={item.isFastest ? "seal" : "ink"}
+                          truncate
+                        />
                         <span className="block h-4 border border-rule-strong bg-surface-subtle">
                           <span
                             className={cn(
@@ -152,14 +155,17 @@ export function BenchmarksOverviewProof({
                           <ModelOrgLogo org={identity.org} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate text-sm text-ink">{title}</div>
-                            <p className="truncate font-mono text-[11px] text-ink-3">
-                              <span className="text-seal">{row.engine}</span>
-                              {hasPair &&
-                              tuning?.base_tps !== undefined &&
-                              tuning?.tuned_tps !== undefined
-                                ? ` · ${tuning.base_tps.toFixed(1)} → ${tuning.tuned_tps.toFixed(1)} tok/s`
-                                : ` · ${row.hardwareLabel}`}
-                            </p>
+                            <div className="flex min-w-0 items-center gap-1 font-mono text-[11px] text-ink-3">
+                              <EngineInline engine={row.engine} className="shrink-0" />
+                              <span aria-hidden="true" className="shrink-0">·</span>
+                              <span className="truncate">
+                                {hasPair &&
+                                tuning?.base_tps !== undefined &&
+                                tuning?.tuned_tps !== undefined
+                                  ? `${tuning.base_tps.toFixed(1)} → ${tuning.tuned_tps.toFixed(1)} tok/s`
+                                  : row.hardwareLabel}
+                              </span>
+                            </div>
                           </div>
                         </div>
                         {tuning && <TuningGainBadge tuning={tuning} locale={locale} />}
@@ -247,8 +253,10 @@ export function BenchmarksOverviewProof({
                     <span className="optical-trim">{row.suite}</span>
                   </span>
                   <span className="truncate font-sans text-sm text-ink">{modelLabel(row)}</span>
-                  <span className="truncate text-ink-3">
-                    {row.hardwareLabel} · {row.engine}
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <span className="truncate text-ink-3">{row.hardwareLabel}</span>
+                    <span aria-hidden="true" className="shrink-0 text-ink-3">·</span>
+                    <EngineInline engine={row.engine} className="shrink-0" />
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-3 tabular-nums">

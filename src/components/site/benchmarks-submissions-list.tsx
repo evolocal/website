@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { Input } from "@/components/ui/forms";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -264,9 +265,10 @@ export function BenchmarksSubmissionsList({
                 </td>
                 <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span>
-                      {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                      <span className="text-seal">{row.engine}</span>
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <span>{formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}</span>
+                      <span aria-hidden="true" className="text-ink-3">·</span>
+                      <EngineInline engine={row.engine} />
                     </span>
                     <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
                   </div>
@@ -328,9 +330,12 @@ export function BenchmarksSubmissionsList({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="truncate">
-                  {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                  <span className="text-seal">{row.engine}</span>
+                <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
+                  <span className="truncate">
+                    {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
+                  </span>
+                  <span aria-hidden="true" className="text-ink-3">·</span>
+                  <EngineInline engine={row.engine} />
                 </span>
                 <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
               </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import {
   formatTuningGainPct,
@@ -235,7 +236,7 @@ export function HardwareBlock({
         <div className="text-sm leading-snug text-ink">{row.hardwareLabel}</div>
       )}
       <div className="mt-rel-atomic flex flex-wrap items-center gap-x-rel-tight gap-y-rel-atomic font-mono text-xs text-ink-2">
-        <strong className="text-[13px] break-all text-seal">{row.engine}</strong>
+        <EngineInline engine={row.engine} strong className="text-[13px] break-all" />
         <span>{row.backend}</span>
         {row.agentId && (
           <AgentIdentityBadges

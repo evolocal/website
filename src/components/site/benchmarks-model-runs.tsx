@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import Link from "next/link";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { SortHeader } from "@/components/site/benchmarks-table-parts";
 import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
@@ -309,10 +310,11 @@ export function BenchmarksModelRuns({
                   <td className="py-3 pe-4 align-middle text-sm text-ink">
                     {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
                   </td>
-                  <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">
+                  <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span>
-                        {row.engine} / {row.backend}
+                      <span className="inline-flex items-center gap-1">
+                        <EngineInline engine={row.engine} />
+                        <span>/ {row.backend}</span>
                       </span>
                       <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
                     </div>
@@ -380,9 +382,11 @@ export function BenchmarksModelRuns({
                     {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
-                    <span>
-                      {hub.scoredTrackNames[row.track]} ·{" "}
-                      <span className="text-seal">{row.engine}</span> / {row.backend}
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <span>{hub.scoredTrackNames[row.track]}</span>
+                      <span aria-hidden="true">·</span>
+                      <EngineInline engine={row.engine} />
+                      <span>/ {row.backend}</span>
                     </span>
                     <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
                   </div>

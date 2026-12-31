@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { ModelOrgLogo } from "@/components/site/benchmarks-model-cells";
 import { BenchmarksOverviewHero } from "@/components/site/benchmarks-overview-hero";
 import { BenchmarksOverviewProof } from "@/components/site/benchmarks-overview-proof";
@@ -46,7 +47,7 @@ function formatPodiumSummary(row: UnifiedBenchmarkRow, track: ScoredTrackSlug): 
     const decode = row.agentMetrics.decode_tps_median ?? row.speed;
     return {
       primary: decode !== null ? `${decode.toFixed(1)} tok/s` : "—",
-      meta: warm || row.engine,
+      meta: warm,
       barPct: passPct,
     };
   }
@@ -60,7 +61,7 @@ function formatPodiumSummary(row: UnifiedBenchmarkRow, track: ScoredTrackSlug): 
     if (mac !== undefined) parts.push(`M ${Math.round(mac * 100)}%`);
     return {
       primary: row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—",
-      meta: parts.length > 0 ? parts.join(" · ") : row.engine,
+      meta: parts.join(" · "),
       barPct: passPct,
     };
   }
@@ -68,13 +69,13 @@ function formatPodiumSummary(row: UnifiedBenchmarkRow, track: ScoredTrackSlug): 
     const ocr = row.categoryScores?.vision_ocr?.passRate;
     return {
       primary: row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—",
-      meta: ocr !== undefined ? `OCR ${Math.round(ocr * 100)}%` : row.engine,
+      meta: ocr !== undefined ? `OCR ${Math.round(ocr * 100)}%` : "",
       barPct: passPct,
     };
   }
   return {
     primary: row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—",
-    meta: row.speed !== null ? `${row.speed.toFixed(1)} tok/s · ${row.engine}` : row.engine,
+    meta: row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "",
     barPct: passPct,
   };
 }
@@ -255,9 +256,15 @@ export function BenchmarksOverviewView({
                                           </span>
                                         )}
                                       </div>
-                                      <p className="truncate font-mono text-[11px] text-ink-3">
-                                        {metric.meta}
-                                      </p>
+                                      <div className="mt-1 flex min-w-0 items-center gap-1 font-mono text-[11px] text-ink-3">
+                                        <EngineInline engine={row.engine} className="shrink-0" />
+                                        {metric.meta && (
+                                          <>
+                                            <span aria-hidden="true" className="shrink-0">·</span>
+                                            <span className="truncate">{metric.meta}</span>
+                                          </>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
                                   <div className="flex shrink-0 items-center gap-3">

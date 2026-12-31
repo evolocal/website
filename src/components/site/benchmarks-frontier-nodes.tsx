@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 
 import "./benchmarks-frontier-nodes.css";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import type {
   FrontierDotItem,
   FrontierMarkerItem,
@@ -163,7 +164,7 @@ function FrontierHoverCard({
         </span>
       </div>
       <div className="mt-1 flex items-center gap-2 text-[10px] text-ink-3">
-        <span className="shrink-0 text-seal">{item.row.engine}</span>
+        <EngineInline engine={item.row.engine} className="shrink-0" />
         <span>·</span>
         <span className="truncate">{hw}</span>
       </div>
@@ -338,7 +339,7 @@ export function FrontierInspectorBar({
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-3 tabular-nums">
-          <span className="text-seal">{row.engine}</span>
+          <EngineInline engine={row.engine} />
           <span className="text-ink">{passPct.toFixed(1)}%</span>
           <span className="text-ink-2">{speedTps.toFixed(1)} tok/s</span>
         </div>
