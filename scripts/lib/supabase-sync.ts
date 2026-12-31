@@ -72,6 +72,9 @@ export interface SupabaseDeployScope {
 
 const REGISTERED_SLUGS = new Set<string>(EDGE_FUNCTION_REGISTRY.map((entry) => entry.slug));
 
+const normalizeRepoPath = (filePath: string): string =>
+  filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+
 export function isRegisteredEdgeFunctionSlug(value: string): value is EdgeFunctionSlug {
   return REGISTERED_SLUGS.has(value);
 }
@@ -205,6 +208,47 @@ export function verifyEdgeFunctionManifest(functionsDir: string): EdgeFunctionMa
   return { functions: [...expected], checkedFiles, checkedImports };
 }
 
+export function resolveEdgeFunctionSourcePaths(
+  repoRoot: string,
+): Record<EdgeFunctionSlug, string[]> {
+  const functionsDir = path.join(repoRoot, "supabase", "functions");
+  const pathsBySlug: Record<string, string[]> = {};
+
+  for (const entry of EDGE_FUNCTION_REGISTRY) {
+    const fnDir = path.join(functionsDir, entry.slug);
+    if (!existsSync(fnDir) || !statSync(fnDir).isDirectory()) {
+      throw new Error(`Edge Function directory not found: supabase/functions/${entry.slug}`);
+    }
+
+    const visited = new Set<string>();
+    const pending = collectTsFiles(fnDir).map((filePath) => path.resolve(filePath));
+
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (current === undefined || visited.has(current)) continue;
+      visited.add(current);
+      if (!current.endsWith(".ts")) continue;
+
+      for (const spec of extractRelativeImportSpecifiers(readFileSync(current, "utf8"))) {
+        const resolvedTarget = path.resolve(path.dirname(current), spec);
+        if (!existsSync(resolvedTarget) || !statSync(resolvedTarget).isFile()) {
+          const relFile = normalizeRepoPath(path.relative(repoRoot, current));
+          throw new Error(
+            `Broken relative import "${spec}" in ${relFile} (resolved to ${resolvedTarget})`,
+          );
+        }
+        pending.push(resolvedTarget);
+      }
+    }
+
+    pathsBySlug[entry.slug] = [...visited]
+      .map((filePath) => normalizeRepoPath(path.relative(repoRoot, filePath)))
+      .sort();
+  }
+
+  return pathsBySlug;
+}
+
 export function readDrizzleJournalMigrations(drizzleDir: string): DrizzleMigrationRecord[] {
   const journalPath = path.join(drizzleDir, "meta", "_journal.json");
   if (!existsSync(journalPath)) {
@@ -271,9 +315,6 @@ export function verifyDrizzleJournalParity(drizzleDir: string): {
   }
   return { migrations };
 }
-
-const normalizeRepoPath = (filePath: string): string =>
-  filePath.replaceAll("\\", "/").replace(/^\.\//, "");
 
 export function selectChangedEdgeFunctions(changedFiles: readonly string[]): EdgeFunctionSlug[] {
   const normalized = changedFiles.map(normalizeRepoPath);
