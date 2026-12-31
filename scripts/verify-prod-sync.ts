@@ -18,6 +18,7 @@ import {
   evaluateSeedDrift,
   extractSupabaseProjectRef,
   parseProjectionColumns,
+  resolveEdgeFunctionSourcePaths,
   verifyDrizzleJournalParity,
   verifyEdgeFunctionManifest,
   type DrizzleMigrationRecord,
@@ -78,7 +79,7 @@ function fetchWithTimeout(
   });
 }
 
-function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | undefined {
+export function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | undefined {
   let isShallow = "true";
   try {
     isShallow = execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
@@ -101,19 +102,13 @@ function getLatestCommitMsBySlug(rootDir: string): Record<string, number> | unde
     return undefined;
   }
 
+  const sourcePathsBySlug = resolveEdgeFunctionSourcePaths(rootDir);
   const timestamps: Record<string, number> = {};
   for (const entry of EDGE_FUNCTION_REGISTRY) {
     try {
       const stdout = execFileSync(
         "git",
-        [
-          "log",
-          "-1",
-          "--format=%ct",
-          "--",
-          `supabase/functions/${entry.slug}`,
-          "supabase/functions/_shared",
-        ],
+        ["log", "-1", "--format=%ct", "--", ...sourcePathsBySlug[entry.slug]],
         { cwd: rootDir, encoding: "utf8" },
       ).trim();
       const seconds = Number.parseInt(stdout, 10);
