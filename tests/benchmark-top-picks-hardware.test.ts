@@ -14,7 +14,11 @@ import {
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
-import { normalizeTopPickFamilyKey, rankTopPicks } from "@/modules/community/benchmark-top-picks";
+import {
+  normalizeModelFamilyKey,
+  selectParetoRecommendations,
+  type ParetoRecommendation,
+} from "@/modules/community/benchmark-recommendations";
 import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
 import {
   parseOfficialCatalogData,
@@ -43,7 +47,29 @@ function loadSiblingCatalogBundle(): Record<string, unknown> {
   return { catalog, evidence };
 }
 
-describe("hardware-adaptive memory bucketing and top picks", () => {
+function assertValid3DFrontier(frontier: readonly ParetoRecommendation[], floor: number) {
+  for (const pt of frontier) {
+    expect(pt.passRate).toBeGreaterThanOrEqual(floor - 1e-9);
+    expect(pt.speed).toBeGreaterThan(0);
+  }
+  for (let i = 0; i < frontier.length; i += 1) {
+    const a = frontier[i]!;
+    for (let j = 0; j < frontier.length; j += 1) {
+      if (i === j) continue;
+      const b = frontier[j]!;
+      const memA = a.footprintGb ?? Infinity;
+      const memB = b.footprintGb ?? Infinity;
+      const aDominatesB =
+        a.passRate >= b.passRate - 1e-9 &&
+        a.speed >= b.speed - 1e-9 &&
+        memA <= memB + 1e-9 &&
+        (a.passRate > b.passRate + 1e-9 || a.speed > b.speed + 1e-9 || memA < memB - 1e-9);
+      expect(aDominatesB).toBe(false);
+    }
+  }
+}
+
+describe("hardware-adaptive memory bucketing and 3D Pareto frontier recommendations", () => {
   it("guards against under-reported Metal/Splash RSS using catalog download_bytes", () => {
     const mac = classifyHardware("apple-m5-pro-64gb", "Apple M5 Pro 64GB");
     const qwen35bMeta = { download_bytes: 30 * GIB, estimated_mem_bytes: 33 * GIB };
@@ -98,8 +124,18 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
     expect(meta["model-minimal-meta"]).not.toHaveProperty("estimated_mem_bytes");
   });
 
-  it("differentiates top picks across memory tiers and deduplicates base model families", () => {
+  it("returns exact 3D Pareto frontier above quality floor across memory tiers and stays permutation-invariant", () => {
     const entries = [
+      official({
+        id: "r-below-floor",
+        artifact_id: "tiny-broken-1b",
+        model_title: "TinyBroken-1B",
+        hardware_label: "Apple M5 Pro 64GB",
+        pass_rate: 0.62,
+        speed_tps: 400,
+        peak_mem_bytes: 2 * GIB,
+        download_bytes: 2 * GIB,
+      }),
       official({
         id: "r-9b",
         artifact_id: "qwen35-9b",
@@ -178,18 +214,13 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
       submissions: [],
       artifactMeta: {},
     });
-    const core = filterQualityFloorRows(ds.unifiedByTrack.core).rows;
+    const core = ds.unifiedByTrack.core;
 
     const pickFor = (bucket: HardwareMemoryBucket) => {
       const pool = core.filter((r) =>
         matchesMemoryBucket(r.hardwareProfile, r.peakMemBytes, r.peakGpuMemBytes, bucket, r.meta),
       );
-      return rankTopPicks(pool, {
-        limit: 3,
-        dedupeByArtifact: true,
-        dedupeByFamily: true,
-        targetMemoryGb: memoryBucketCeilingGb(bucket),
-      });
+      return selectParetoRecommendations(pool);
     };
 
     const p8 = pickFor("le8");
@@ -197,17 +228,35 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
     const p24 = pickFor("le24");
     const p64 = pickFor("le64");
 
-    expect(p8.map((p) => p.row.artifactId)).toEqual(["qwen35-9b"]);
-    expect(p16[0]?.row.artifactId).toBe("inkling-2-mini");
-    expect(p24[0]?.row.artifactId).toBe("muse-glimmer-30b");
-    expect(p64[0]?.row.artifactId).toMatch(/^qwen4-35b-/);
+    expect(p8.belowFloorCount).toBe(1);
+    expect(p8.frontier.map((p) => p.row.artifactId)).toEqual(["qwen35-9b"]);
+    expect(p16.frontier.map((p) => p.row.artifactId)).toEqual(["inkling-2-mini", "qwen35-9b"]);
+    expect(p24.frontier.map((p) => p.row.artifactId)).toEqual([
+      "muse-glimmer-30b",
+      "inkling-2-mini",
+      "qwen35-9b",
+    ]);
+    expect(p64.frontier.map((p) => p.row.artifactId)).toEqual([
+      "qwen4-35b-uncensored",
+      "qwen4-35b-iq4xs",
+      "muse-glimmer-30b",
+      "inkling-2-mini",
+      "qwen35-9b",
+    ]);
+    expect(p64.frontier.map((p) => p.row.artifactId)).not.toContain("qwen4-35b-q6kxl");
+    expect(p64.frontier.map((p) => p.row.artifactId)).not.toContain("nemochonk-95b");
+    expect(p64.frontier.map((p) => p.row.artifactId)).not.toContain("tiny-broken-1b");
 
-    const p64Families = p64.map((p) => p.row.meta?.base_model || p.row.meta?.title || p.row.artifactId);
-    expect(new Set(p64Families).size).toBe(3);
+    assertValid3DFrontier(p64.frontier, 0.7);
+
+    const reversed = selectParetoRecommendations([...core].reverse());
+    expect(reversed.frontier.map((p) => p.row.artifactId)).toEqual(
+      p64.frontier.map((p) => p.row.artifactId),
+    );
   });
 
   it.skipIf(!existsSync(SIBLING_MODELS_DIR))(
-    "produces physically accurate and distinct top picks across memory buckets on the live inferyard catalog",
+    "produces non-dominated 3D Pareto frontiers across memory buckets on the live inferyard catalog",
     () => {
       const data = parseOfficialCatalogData(loadSiblingCatalogBundle());
       const ds = buildUnifiedDataset({
@@ -219,7 +268,6 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
       const core = filterQualityFloorRows(ds.unifiedByTrack.core).rows;
 
       const buckets: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le48", "le64"];
-      const topByBucket = new Map<HardwareMemoryBucket, string>();
       const setsByBucket = new Map<HardwareMemoryBucket, string>();
 
       for (const bucket of buckets) {
@@ -233,45 +281,25 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
             expect(r.meta.download_bytes / GIB).toBeLessThanOrEqual(ceiling + 1e-6);
           }
         }
-        const picks = rankTopPicks(pool, {
-          limit: 3,
-          dedupeByArtifact: true,
-          dedupeByFamily: true,
-          targetMemoryGb: ceiling,
-          evidencePool: ds.allUnified,
-        });
-        expect(picks.length).toBeGreaterThan(0);
-        for (let i = 1; i < picks.length; i += 1) {
-          expect(picks[i - 1]!.score.composite).toBeGreaterThanOrEqual(picks[i]!.score.composite - 1e-9);
-        }
-        topByBucket.set(bucket, picks[0]!.row.artifactId);
-        setsByBucket.set(bucket, picks.map((p) => p.row.artifactId).join(","));
-        if ((bucket === "le48" || bucket === "le64") && picks.length === 3) {
-          const fams = new Set(picks.map((p) => normalizeTopPickFamilyKey(p.row)));
-          expect(fams.size).toBe(3);
-        }
+        const rec = selectParetoRecommendations(pool);
+        expect(rec.frontier.length).toBeGreaterThan(0);
+        assertValid3DFrontier(rec.frontier, rec.qualityFloor);
+        setsByBucket.set(bucket, rec.frontier.map((p) => p.row.artifactId).join(","));
       }
 
-      const globalPicks = rankTopPicks(core, {
-        limit: 3,
-        dedupeByArtifact: true,
-        dedupeByFamily: true,
-        evidencePool: ds.allUnified,
-      });
-      expect(globalPicks).toHaveLength(3);
-      expect(globalPicks[0]!.row.artifactId).toMatch(/^model-qwen4-35b-a3b/);
-      expect(globalPicks[0]!.row.artifactId).not.toContain("neutrino");
-      expect(globalPicks[0]!.score.confidence).toBeGreaterThan(0.95);
-      expect(topByBucket.get("le8")).toContain("neutrino");
-
-      expect(new Set(topByBucket.values()).size).toBeGreaterThanOrEqual(3);
-      expect(new Set(setsByBucket.values()).size).toBeGreaterThanOrEqual(4);
+      const globalRec = selectParetoRecommendations(core);
+      expect(globalRec.frontier.length).toBeGreaterThanOrEqual(2);
+      assertValid3DFrontier(globalRec.frontier, 0.7);
+      expect(globalRec.frontier.some((p) => p.roles.includes("best_quality"))).toBe(true);
+      expect(globalRec.frontier.some((p) => p.roles.includes("fastest"))).toBe(true);
+      expect(globalRec.frontier.some((p) => p.roles.includes("lowest_memory"))).toBe(true);
+      expect(new Set(setsByBucket.values()).size).toBeGreaterThanOrEqual(3);
 
       const overview = buildBenchmarkOverview(ds);
       const corePodium = overview.podiums.find((p) => p.track === "core");
       expect(corePodium?.topRows).toHaveLength(3);
       const podiumFamilies = new Set(
-        (corePodium?.topRows ?? []).map((row) => normalizeTopPickFamilyKey(row)),
+        (corePodium?.topRows ?? []).map((row) => normalizeModelFamilyKey(row)),
       );
       expect(podiumFamilies.size).toBe(3);
       for (const podium of overview.podiums) {
@@ -283,12 +311,11 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
       }
 
       const hwProfiles = buildHardwareProfiles(ds);
-      const hwLeads = new Set(
-        hwProfiles
-          .filter((p) => p.topPicks.length > 0)
-          .map((p) => p.topPicks[0]!.row.artifactId),
-      );
-      expect(hwLeads.size).toBeGreaterThanOrEqual(3);
+      const withFrontier = hwProfiles.filter((p) => p.paretoFrontier.length > 0);
+      expect(withFrontier.length).toBeGreaterThanOrEqual(3);
+      for (const prof of withFrontier) {
+        assertValid3DFrontier(prof.paretoFrontier, 0.7);
+      }
     },
   );
 });

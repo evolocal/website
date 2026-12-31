@@ -33,7 +33,7 @@ import { BenchmarksOverviewFrontier } from "@/components/site/benchmarks-overvie
 import { BenchmarksParetoChart } from "@/components/site/benchmarks-pareto-chart";
 import { BenchmarksSubmissionsView } from "@/components/site/benchmarks-submissions-view";
 import { BenchmarksTrackWorkspace } from "@/components/site/benchmarks-track-workspace";
-import { rankTopPicks } from "@/modules/community/benchmark-top-picks";
+import { selectParetoRecommendations } from "@/modules/community/benchmark-recommendations";
 import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
 import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 
@@ -442,27 +442,27 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
       artifactMeta: {},
     });
 
-    const ranked = rankTopPicks(ds.unifiedByTrack.core, { limit: 5, dedupeByArtifact: true });
-    expect(ranked[0]?.row.artifactId).toBe("fast-balanced");
-    expect(ranked[1]?.row.artifactId).toBe("light-sweet");
-    expect(ranked.findIndex((r) => r.row.artifactId === "light-sweet")).toBeLessThan(
-      ranked.findIndex((r) => r.row.artifactId === "missing-mem"),
-    );
-    expect(ranked.findIndex((r) => r.row.artifactId === "light-sweet")).toBeLessThan(
-      ranked.findIndex((r) => r.row.artifactId === "slow-heavy"),
-    );
-    expect(ranked[ranked.length - 1]?.row.artifactId).toBe("low-pass-tiny");
+    const result = selectParetoRecommendations(ds.unifiedByTrack.core);
+    expect(result.qualityFloor).toBe(0.7);
+    expect(result.belowFloorCount).toBe(0);
+    expect(result.frontier.map((item) => item.row.artifactId)).toEqual(["fast-balanced", "light-sweet", "low-pass-tiny"]);
+    expect(result.frontier[0]?.roles).toContain("best_quality");
+    expect(result.frontier[2]?.roles).toEqual(expect.arrayContaining(["fastest", "lowest_memory"]));
+    const strict = selectParetoRecommendations(ds.unifiedByTrack.core, { minPassRate: 0.95 });
+    expect(strict.belowFloorCount).toBe(1);
+    expect(strict.frontier.map((item) => item.row.artifactId)).toEqual(["fast-balanced", "light-sweet"]);
 
     const zhHtml = renderToStaticMarkup(
       createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "zh" }),
     );
     expect(zhHtml).toContain('data-picks-criteria="true"');
-    expect(zhHtml).toContain("通过率 40% · 速度 35% · 内存 25%");
+    expect(zhHtml).toContain("通过率 ≥ 70% · 质量↑ × 速度↑ × 内存↓ 非支配解");
+    expect(zhHtml).toContain('data-pareto-pick="true"');
 
     const enHtml = renderToStaticMarkup(
       createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "en" }),
     );
-    expect(enHtml).toContain("40% Pass · 35% Speed · 25% Memory");
+    expect(enHtml).toContain("Pass ≥ 70% · Non-dominated across Quality↑ · Speed↑ · Memory↓");
     expect(CJK_RE.test(enHtml)).toBe(false);
   });
 
