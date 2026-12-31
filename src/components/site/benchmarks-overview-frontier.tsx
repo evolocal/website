@@ -420,15 +420,18 @@ export function BenchmarksOverviewFrontier({
               : "—"}
             <span className="ms-1 text-[10px] text-ink-3 sm:text-xs">tok/s</span>
           </p>
-          <div className="mt-1 flex min-w-0 items-center gap-1 font-mono text-[11px] text-ink-2">
+          <div className="mt-1 flex min-w-0 flex-col items-start gap-1 font-mono text-[11px] text-ink-2 sm:flex-row sm:items-center">
             {stats.bestSpeed ? (
               <>
-                <span className="truncate">{modelLabel(stats.bestSpeed)}</span>
-                <span className="shrink-0">·</span>
+                <span className="max-w-full truncate">{modelLabel(stats.bestSpeed)}</span>
+                <span aria-hidden="true" className="hidden shrink-0 sm:inline">
+                  ·
+                </span>
                 <EngineInline
                   engine={stats.bestSpeed.engine}
                   tone="ink-2"
-                  className="shrink-0"
+                  className="max-w-full shrink-0"
+                  truncate
                 />
               </>
             ) : (
