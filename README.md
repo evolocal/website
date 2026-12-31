@@ -80,4 +80,5 @@ Signing in to `/admin` or enabling community accounts and feedback requires `NEX
 | Century maintenance charter | [MAINTENANCE.md](MAINTENANCE.md) |
 | Network & deployment topology | [topology/topology.json](topology/topology.json) |
 | Editorial design philosophy | [DESIGN.md](DESIGN.md) |
+| Contributing & AI policy | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Coding-agent charter & safety boundaries | [AGENTS.md](AGENTS.md) |

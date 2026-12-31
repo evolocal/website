@@ -8,6 +8,8 @@ const REQUIRED_DOCS = [
   "MAINTENANCE.md",
   "AGENTS.md",
   "DESIGN.md",
+  "CONTRIBUTING.md",
+  ".github/PULL_REQUEST_TEMPLATE.md",
   "topology/topology.json",
   "topology/topology.schema.json",
 ] as const;
@@ -16,6 +18,7 @@ const LINK_CHECK_DOCS = [
   "MAINTENANCE.md",
   "AGENTS.md",
   "DESIGN.md",
+  "CONTRIBUTING.md",
   "README.md",
   "README.zh-CN.md",
 ] as const;
@@ -84,11 +87,12 @@ describe("documentation zero-intersection and link contract", () => {
     expect(blockBody.length).toBeGreaterThan(0);
   });
 
-  it("enforces zero doc-code intersection and compact line budgets on MAINTENANCE.md, AGENTS.md, and DESIGN.md", () => {
+  it("enforces zero doc-code intersection and compact line budgets on MAINTENANCE.md, AGENTS.md, DESIGN.md, and CONTRIBUTING.md", () => {
     const specs: ReadonlyArray<{ file: string; maxLines: number; stripManaged?: boolean }> = [
       { file: "MAINTENANCE.md", maxLines: 80 },
       { file: "AGENTS.md", maxLines: 50, stripManaged: true },
       { file: "DESIGN.md", maxLines: 80 },
+      { file: "CONTRIBUTING.md", maxLines: 45 },
     ];
 
     const violations: string[] = [];
@@ -131,5 +135,30 @@ describe("documentation zero-intersection and link contract", () => {
     }
 
     expect(broken).toEqual([]);
+  });
+
+  it("enforces the AI contribution and PR disclosure contract", () => {
+    const contributing = readFileSync(path.join(ROOT, "CONTRIBUTING.md"), "utf8");
+    for (const marker of [
+      "## AI-Assisted Contributions",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+      "AI Disclosure",
+    ]) {
+      expect(contributing, `CONTRIBUTING.md missing ${marker}`).toContain(marker);
+    }
+
+    const prTemplate = readFileSync(
+      path.join(ROOT, ".github", "PULL_REQUEST_TEMPLATE.md"),
+      "utf8",
+    );
+    for (const marker of [
+      "Never remove the AI disclosure",
+      "## AI Disclosure",
+      "- Tool and model:",
+      "- Used for:",
+      "- [ ] A human read every line of this change and can explain it.",
+    ]) {
+      expect(prTemplate, `.github/PULL_REQUEST_TEMPLATE.md missing ${marker}`).toContain(marker);
+    }
   });
 });

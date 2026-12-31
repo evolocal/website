@@ -80,4 +80,5 @@ npm run typecheck && npm run lint && npm run lint:arch && npm run test
 | 百年维护宪章 | [MAINTENANCE.md](MAINTENANCE.md) |
 | 网络与部署拓扑清单 | [topology/topology.json](topology/topology.json) |
 | 视觉设计哲学与美学原则 | [DESIGN.md](DESIGN.md) |
+| 参与贡献与 AI 规范 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Agent 协作宪章与安全边界 | [AGENTS.md](AGENTS.md) |
