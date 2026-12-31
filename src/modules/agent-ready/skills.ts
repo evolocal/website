@@ -101,6 +101,7 @@ Use this skill when comparing real-world local LLM performance (pass rate, decod
 
 ## Interpretation Notes
 
+- Treat \`zh-core\` pass rate as a proxy for Chinese instruction reliability (instruction following, extraction, grounded Q&A, math, classification, and structured output), not a catch-all "model quality" score. Check workload-specific suites (\`zh-vision\`, \`zh-os-ops\`, \`agent-interaction\`) for multimodal, OS operations, and long-context coding-agent workloads.
 - Compare results under matching \`suite\`, \`quantization\`, \`reasoning_mode\`, and \`speed_metric\` (\`decode_tps\` vs \`output_tps\`).
 - Check \`peak_mem_bytes\` and \`peak_gpu_mem_bytes\` alongside throughput when recommending models for a user's hardware.
 `;
@@ -203,15 +204,15 @@ If not installed:
    inferyard device-check --out ./ws/device
    inferyard bundles list
    \`\`\`
-   Supported bundle-based community leaderboard suites (from \`inferyard bundles list\`):
-   - \`zh-core\` (default, 120 Chinese tasks across 6 categories)
-   - \`zh-smoke\` (24 lightweight sanity tasks)
-   - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks)
-   - \`zh-vision\` (30 Chinese multimodal vision & spatial reasoning tasks)
-   - \`zh-svg-pelican\` (visual reasoning SVG gallery)
+   Supported bundle-based community leaderboard suites (from \`inferyard bundles list\` — each suite declares \`predicts_workload\` for the real workload it targets):
+   - \`zh-core\` (default, 120 deterministic tasks — proxy for Chinese instruction reliability, not overall model quality; predicts everyday Chinese instruction execution, extraction, grounded Q&A, and schema-bound JSON pipelines)
+   - \`zh-smoke\` (24 lightweight tasks — predicts basic runtime, chat-template, and scorer plumbing health only)
+   - \`zh-os-ops\` (30 cross-platform tool-calling & safety tasks — predicts local DevOps/sysadmin terminal troubleshooting and safety defense)
+   - \`zh-vision\` (30 Chinese multimodal tasks — predicts local multimodal document OCR, chart reading, layout parsing, spatial grounding, and dev screenshot comparison)
+   - \`zh-svg-pelican\` (unscored SVG gallery — qualitative preview of one-shot SVG generation, not a quantitative predictor)
 
    Long-context agent interaction benchmark (dedicated runner, separate from \`inferyard bundles list\`):
-   - \`agent-interaction\`: run via \`inferyard agent-bench run\` (128K–256K long-context agent interaction; built-in drivers: \`dima\`, \`codex\`; example external extensions: \`pi\`, \`dsh\`).
+   - \`agent-interaction\`: run via \`inferyard agent-bench run\` (128K–256K long-context agent interaction; built-in drivers: \`dima\`, \`codex\`; example external extensions: \`pi\`, \`dsh\` — predicts real local coding-agent multi-turn repo debugging and KV cache reuse).
 2. Prepare the serving plan and candidate config directory so exact launch parameters (\`engine.startup_args\`, \`context_size\`) are frozen into evidence:
    \`\`\`sh
    inferyard serve prepare --model <model_path> --engine <engine_path> --context-size 8192 --out ./ws/serve

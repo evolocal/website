@@ -209,6 +209,12 @@ export function BenchmarksOverviewView({
                             </span>
                           </div>
                           <p className="mt-2 text-xs leading-5 text-ink-2">{trackCopy.tagline}</p>
+                          <p
+                            data-overview-track-workload={podium.track}
+                            className="mt-1 font-mono text-[11px] leading-4 text-ink-3"
+                          >
+                            {trackCopy.predictsWorkload}
+                          </p>
                         </div>
 
                         <ol className="divide-y divide-rule px-5">
@@ -335,6 +341,12 @@ export function BenchmarksOverviewView({
                           </span>
                         </div>
                         <p className="mt-1 truncate text-xs text-ink-2">{trackCopy.tagline}</p>
+                        <p
+                          data-overview-track-workload={podium.track}
+                          className="mt-1 truncate font-mono text-[11px] text-ink-3"
+                        >
+                          {trackCopy.predictsWorkload}
+                        </p>
                       </div>
                       <Link
                         href={asRoute(localizePath(`/benchmarks/${podium.track}`, locale))}

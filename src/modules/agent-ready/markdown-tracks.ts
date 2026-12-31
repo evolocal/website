@@ -67,6 +67,7 @@ export function renderBenchmarkTrackMarkdown(
 
 ${copy.tagline}
 
+- ${copy.predictsWorkload}
 - Track code: \`${copy.code}\`
 - Overview: ${base}${prefix}/benchmarks
 - Hardware matrix: ${base}${prefix}/benchmarks/hardware
