@@ -261,6 +261,13 @@ describe("hardware-adaptive memory bucketing and top picks", () => {
         (corePodium?.topRows ?? []).map((row) => normalizeTopPickFamilyKey(row)),
       );
       expect(podiumFamilies.size).toBe(3);
+      for (const podium of overview.podiums) {
+        for (let i = 1; i < podium.topRows.length; i += 1) {
+          const prev = podium.topRows[i - 1]?.passRate ?? -1;
+          const cur = podium.topRows[i]?.passRate ?? -1;
+          expect(prev).toBeGreaterThanOrEqual(cur - 1e-9);
+        }
+      }
 
       const hwProfiles = buildHardwareProfiles(ds);
       const hwLeads = new Set(

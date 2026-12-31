@@ -286,6 +286,7 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
         if (topRows.length >= 3) break;
       }
     }
+    const orderedTopRows = sortRows(topRows, { key: "pass_rate", dir: "desc" });
     const allModels = new Set(unified.map((r) => r.artifactId));
     return {
       track,
@@ -293,7 +294,7 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
       officialCount: dataset.officialByTrack[track].length,
       communityCount: dataset.communityByTrack[track].length,
       modelCount: allModels.size,
-      topRows,
+      topRows: orderedTopRows,
     };
   });
 

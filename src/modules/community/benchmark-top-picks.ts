@@ -87,10 +87,10 @@ function scoreTargetMemoryUtilization(
   if (u > 0.96) {
     return clamp01(0.92 - ((u - 0.96) / 0.04) * 0.14);
   }
-  if (u >= 0.55) {
-    return clamp01(1.0 - Math.abs(u - 0.78) * 0.35);
+  if (u >= 0.42) {
+    return clamp01(1.0 - Math.abs(u - 0.72) * 0.25);
   }
-  return clamp01(0.15 + 0.77 * Math.pow(u / 0.55, 1.35));
+  return clamp01(0.15 + 0.77 * Math.pow(u / 0.42, 1.35));
 }
 
 export function normalizeTopPickFamilyKey(row: UnifiedBenchmarkRow): string {
