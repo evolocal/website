@@ -1,10 +1,11 @@
-import { OS_OPS_SUITE } from "@/modules/community/suites";
+import {
+  CATEGORY_SCORE_KEY_RE,
+  MAX_CATEGORY_SCORES,
+  MAX_CATEGORY_TOTAL,
+  OS_OPS_SUITE,
+} from "../../../supabase/functions/_shared/contracts/submission-rules.ts";
 
-export { OS_OPS_SUITE };
-
-export const CATEGORY_SCORE_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
-export const MAX_CATEGORY_SCORES = 16;
-export const MAX_CATEGORY_TOTAL = 100_000;
+export { CATEGORY_SCORE_KEY_RE, MAX_CATEGORY_SCORES, MAX_CATEGORY_TOTAL, OS_OPS_SUITE };
 
 export const OS_OPS_PLATFORMS = [
   { key: "os_windows", label: "Windows", shortLabel: "Win" },

@@ -1,3 +1,10 @@
+import {
+  ENGINE_RE,
+  HARDWARE_CLASS_RE,
+  SMOKE_SUITE,
+  SVG_SUITE,
+} from "../_shared/contracts/submission-rules.ts";
+
 export type PublicBenchmarksScope = "all" | "aggregates" | "submissions";
 
 interface PublicBenchmarksEntityFilters {
@@ -33,15 +40,11 @@ export interface PublicBenchmarksQuery
 }
 
 const SAFE_SUITE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const SAFE_HARDWARE_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 const SAFE_ARTIFACT_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
-const SAFE_ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SAFE_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const MAX_QUERY_OFFSET = 100_000;
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGE_NUMBER = 10_000;
-const SVG_SUITE = "zh-svg-pelican";
-const SMOKE_SUITE = "zh-smoke";
 
 function escapeIlike(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
@@ -79,13 +82,13 @@ export function parsePublicBenchmarksQuery(rawUrl: string, defaultCap: number): 
     rawSuite && !unsupportedSuite && SAFE_SUITE_RE.test(rawSuite) ? rawSuite : null;
 
   const rawHw = params.get("hardware")?.trim().toLowerCase() ?? "";
-  const hardwareClass = rawHw && SAFE_HARDWARE_RE.test(rawHw) ? rawHw : null;
+  const hardwareClass = rawHw && HARDWARE_CLASS_RE.test(rawHw) ? rawHw : null;
 
   const rawArtifact = params.get("artifact")?.trim() ?? "";
   const artifactId = rawArtifact && SAFE_ARTIFACT_RE.test(rawArtifact) ? rawArtifact : null;
 
   const rawEngine = params.get("engine")?.trim().toLowerCase() ?? "";
-  const engine = rawEngine && SAFE_ENGINE_RE.test(rawEngine) ? rawEngine : null;
+  const engine = rawEngine && ENGINE_RE.test(rawEngine) ? rawEngine : null;
 
   const rawBefore = params.get("before")?.trim() ?? "";
   const before =

@@ -31,12 +31,31 @@ import {
   type ValidHardwareSpec,
 } from "./hardware-spec.ts";
 import { hasSecurityOverride } from "./security.ts";
+import {
+  BACKEND_RE,
+  CATEGORY_SCORE_KEY_RE,
+  COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+  ENGINE_RE,
+  HARDWARE_CLASS_RE,
+  isConsistentSpeed,
+  MAX_CATEGORY_SCORES,
+  MAX_CATEGORY_TOTAL,
+  MAX_SVG_OUTPUTS,
+  normalizeBackendInput,
+  PASS_RATE_TOLERANCE,
+  SHA256_RE,
+  SUPPORTED_SCORER_VERSION_SET,
+  SUPPORTED_SUITE_MAJORS,
+  SVG_CASE_ID_RE,
+  SVG_SUITE,
+} from "../_shared/contracts/submission-rules.ts";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "./svg.ts";
 
 export {
   AGENT_ID_RE,
   AGENT_INTERACTION_SUITE,
   isAcceptableSvg,
+  MAX_CATEGORY_SCORES,
   MAX_LAUNCH_CHANGED_ARGS,
   MAX_LAUNCH_CHANGED_ENV,
   MAX_LAUNCH_CHANGED_REQ_PARAMS,
@@ -48,6 +67,8 @@ export {
   MAX_LAUNCH_STARTUP_ARGS,
   MAX_LAUNCH_TOKEN_LEN,
   MAX_SVG_BYTES,
+  MAX_SVG_OUTPUTS,
+  SVG_SUITE,
   type AgentCompletionStatus,
   type AgentDecodeCurvePoint,
   type AgentMetrics,
@@ -60,30 +81,8 @@ export {
   type LaunchTuningSource,
 };
 
-export const MAX_SVG_OUTPUTS = 4;
 export const MAX_BODY_BYTES = 64 * 1024 + MAX_SVG_OUTPUTS * MAX_SVG_BYTES * 2;
 export const MAX_SUBMISSIONS_PER_HOUR = 20;
-export const MAX_CATEGORY_SCORES = 16;
-export const SVG_SUITE = "zh-svg-pelican";
-
-const SHA256_RE = /^[a-f0-9]{64}$/;
-const SVG_CASE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const CATEGORY_SCORE_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
-const ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const BACKEND_RE = /^[a-z0-9][a-z0-9._-]{0,31}(?:(?:, |[/+|])[a-z0-9][a-z0-9._-]{0,31}){0,5}$/;
-const HARDWARE_CLASS_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
-const PASS_RATE_TOLERANCE = 1e-4 + 1e-12;
-const SPEED_ABS_TOLERANCE = 1e-3;
-const SPEED_REL_TOLERANCE = 1e-4;
-const SUPPORTED_SUITE_MAJORS: Record<string, string> = {
-  "zh-core": "3",
-  "zh-svg-pelican": "1",
-  [AGENT_INTERACTION_SUITE]: "1",
-  "zh-smoke": "3",
-  "zh-os-ops": "1",
-  "zh-vision": "1",
-};
-const SUPPORTED_SCORERS = new Set(["phase2.v3", "phase2.v2", "phase2.v1"]);
 
 export interface ValidSubmissionScoreMetrics {
   speed_tps: number | null;
@@ -203,11 +202,11 @@ function parseCategoryScores(obj: Record<string, unknown>): CategoryScores | nul
       typeof passed !== "number" ||
       !Number.isInteger(passed) ||
       passed < 0 ||
-      passed > 100000 ||
+      passed > MAX_CATEGORY_TOTAL ||
       typeof total !== "number" ||
       !Number.isInteger(total) ||
       total < 1 ||
-      total > 100000 ||
+      total > MAX_CATEGORY_TOTAL ||
       passed > total ||
       typeof passRate !== "number" ||
       !Number.isFinite(passRate) ||
@@ -275,11 +274,7 @@ function normalizeEngine(obj: Record<string, unknown>): string {
 function normalizeBackend(obj: Record<string, unknown>): string {
   const raw = obj.backend;
   if (typeof raw !== "string") throw new Error("invalid_backend");
-  const normalized = raw
-    .trim()
-    .toLowerCase()
-    .replace(/\s*,\s*/g, ", ")
-    .replace(/\s*([/+|])\s*/g, "$1");
+  const normalized = normalizeBackendInput(raw);
   if (!normalized || normalized.length > 64 || !BACKEND_RE.test(normalized)) {
     throw new Error("invalid_backend");
   }
@@ -292,11 +287,6 @@ function normalizeHardwareClass(obj: Record<string, unknown>): string {
   return normalized;
 }
 
-function isConsistentSpeed(speedTps: number, metricTps: number): boolean {
-  const tolerance = Math.max(SPEED_ABS_TOLERANCE, Math.abs(speedTps) * SPEED_REL_TOLERANCE);
-  return Math.abs(speedTps - metricTps) <= tolerance;
-}
-
 export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   if (!isRecord(raw)) {
     throw new Error("invalid_json_object");
@@ -305,7 +295,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   if (hasSecurityOverride(obj)) {
     throw new Error("security_override_not_allowed");
   }
-  if (obj.schema_version !== "community-submission.v1") {
+  if (obj.schema_version !== COMMUNITY_SUBMISSION_SCHEMA_VERSION) {
     throw new Error("unsupported_schema_version");
   }
   const rawSha = obj.source_manifest_sha256;
@@ -326,7 +316,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   if (!wantMajor || bundleVersion.split(".")[0] !== wantMajor) {
     throw new Error("unsupported_suite_or_bundle_version");
   }
-  if (!SUPPORTED_SCORERS.has(scorerVersion)) {
+  if (!SUPPORTED_SCORER_VERSION_SET.has(scorerVersion)) {
     throw new Error("unsupported_scorer_version");
   }
 

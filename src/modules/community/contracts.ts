@@ -31,18 +31,30 @@ import type {
   CommunityAggregateTpsDistribution, PublicBenchmarkSvgSubmission, ReportLatencyMetrics,
   ReportMemoryMetrics, ReportThroughputMetrics,
 } from "@/modules/community/submission-record-parts";
+import {
+  BACKEND_RE,
+  COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+  ENGINE_RE,
+  HARDWARE_CLASS_RE,
+  isConsistentSpeed,
+  MAX_SVG_OUTPUTS,
+  normalizeBackendInput,
+  PASS_RATE_TOLERANCE,
+  SHA256_RE,
+  SUPPORTED_SCORER_VERSIONS,
+  SVG_CASE_ID_RE,
+} from "../../../supabase/functions/_shared/contracts/submission-rules.ts";
 import { SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE } from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
-  AGENT_ID_RE, AGENT_INTERACTION_SUITE, CATEGORY_SCORE_KEY_RE, isAcceptableSvg, MAX_CATEGORY_SCORES,
-  MAX_SVG_BYTES, OS_OPS_SUITE, SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE,
+  AGENT_ID_RE, AGENT_INTERACTION_SUITE, CATEGORY_SCORE_KEY_RE, COMMUNITY_SUBMISSION_SCHEMA_VERSION,
+  isAcceptableSvg, MAX_CATEGORY_SCORES, MAX_SVG_BYTES, MAX_SVG_OUTPUTS, OS_OPS_SUITE,
+  SUPPORTED_SCORER_VERSIONS, SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE,
   type AgentCompletionStatus, type AgentDecodeCurvePoint, type AgentMetricsRecord, type AgentPrefillSource,
   type AgentProtocolMode, type CategoryScoreRecord, type CategoryScoresRecord, type LaunchConfigRecord,
   type LaunchTuningAnswerClass, type LaunchTuningMode, type LaunchTuningRecord, type LaunchTuningSource,
 };
-
-export const COMMUNITY_SUBMISSION_SCHEMA_VERSION = "community-submission.v1" as const;
 
 export const USER_TRUST_LEVELS = ["standard", "trusted", "blocked"] as const;
 export type UserTrustLevel = (typeof USER_TRUST_LEVELS)[number];
@@ -62,32 +74,8 @@ export type ReasoningMode = (typeof REASONING_MODES)[number];
 export const SPEED_METRICS = ["decode_tps", "output_tps"] as const;
 export type SpeedMetric = (typeof SPEED_METRICS)[number];
 
-export const SUPPORTED_SCORER_VERSIONS = ["phase2.v3", "phase2.v2", "phase2.v1"] as const;
-
-export const MAX_SVG_OUTPUTS = 4;
-
-const ENGINE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const BACKEND_RE = /^[a-z0-9][a-z0-9._-]{0,31}(?:(?:, |[/+|])[a-z0-9][a-z0-9._-]{0,31}){0,5}$/;
-const HARDWARE_CLASS_RE = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
-const PASS_RATE_TOLERANCE = 1e-4 + 1e-12;
-const SPEED_ABS_TOLERANCE = 1e-3;
-const SPEED_REL_TOLERANCE = 1e-4;
-
-function normalizeBackendInput(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/\s*,\s*/g, ", ")
-    .replace(/\s*([/+|])\s*/g, "$1");
-}
-
-function isConsistentSpeed(speedTps: number, metricTps: number): boolean {
-  const tolerance = Math.max(SPEED_ABS_TOLERANCE, Math.abs(speedTps) * SPEED_REL_TOLERANCE);
-  return Math.abs(speedTps - metricTps) <= tolerance;
-}
-
 const svgOutputSchema = z.object({
-  case_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/),
+  case_id: z.string().regex(SVG_CASE_ID_RE),
   svg: z.string().refine(isAcceptableSvg),
 });
 
@@ -148,7 +136,7 @@ function trimmedNoNul(max: number, min = 0) {
 const communitySubmissionObjectSchema = z
   .object({
     schema_version: z.literal(COMMUNITY_SUBMISSION_SCHEMA_VERSION),
-    source_manifest_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    source_manifest_sha256: z.string().regex(SHA256_RE),
     artifact_id: trimmedNoNul(160, 1),
     model_source_ref: trimmedNoNul(320).optional().default(""),
     model_title: trimmedNoNul(160).optional().default(""),
