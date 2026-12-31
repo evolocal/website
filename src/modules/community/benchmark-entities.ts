@@ -2,10 +2,10 @@ import type { ClassifiedHardware } from "@/modules/community/benchmark-hardware-
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
 import { modelLabel, sortRows, type BenchmarkRow } from "@/modules/community/benchmark-rows";
 import {
-  normalizeTopPickFamilyKey,
-  rankTopPicks,
-  type RankedTopPick,
-} from "@/modules/community/benchmark-top-picks";
+  normalizeModelFamilyKey,
+  selectParetoRecommendations,
+  type ParetoRecommendation,
+} from "@/modules/community/benchmark-recommendations";
 import {
   SCORED_TRACK_SLUGS,
   type ProvenanceScope,
@@ -46,7 +46,7 @@ export interface HardwareProfileSummary extends HardwareProfileLeaders, Hardware
   modelCount: number;
   tracks: ScoredTrackSlug[];
   rows: UnifiedBenchmarkRow[];
-  topPicks: RankedTopPick[];
+  paretoFrontier: readonly ParetoRecommendation[];
 }
 
 export interface ModelCrossTrackProfile {
@@ -202,13 +202,9 @@ export function buildHardwareProfiles(
         : [];
 
     const coreQualified = qualifiedHwRows.filter((r) => r.track === "core");
-    const topPicks = rankTopPicks(coreQualified.length > 0 ? coreQualified : qualifiedHwRows, {
-      limit: 3,
-      dedupeByArtifact: true,
-      dedupeByFamily: true,
-      targetMemoryGb: sample.hardwareProfile.budgetGb,
-      evidencePool: dataset.allUnified,
-    });
+    const paretoFrontier = selectParetoRecommendations(
+      coreQualified.length > 0 ? coreQualified : qualifiedHwRows,
+    ).frontier;
 
     profiles.push({
       key,
@@ -221,7 +217,7 @@ export function buildHardwareProfiles(
       bestSpeed,
       bestTuning,
       rows: sortedQuality,
-      topPicks,
+      paretoFrontier,
       engineShowdownModel: engineShowdown.length >= 2 ? showdownModel : null,
       engineShowdown,
     });
@@ -272,7 +268,7 @@ export function buildBenchmarkOverview(dataset: UnifiedBenchmarkDataset): Benchm
     const seenFamilies = new Set<string>();
     const topRows: UnifiedBenchmarkRow[] = [];
     for (const row of sorted) {
-      const famKey = normalizeTopPickFamilyKey(row);
+      const famKey = normalizeModelFamilyKey(row);
       if (seenModels.has(row.artifactId) || seenFamilies.has(famKey)) continue;
       seenModels.add(row.artifactId);
       seenFamilies.add(famKey);

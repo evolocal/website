@@ -21,12 +21,11 @@ import { cn } from "@/lib/utils";
 import type { HardwareProfileSummary } from "@/modules/community/benchmark-entities";
 import {
   matchesMemoryBucket,
-  memoryBucketCeilingGb,
   type HardwareMemoryBucket,
 } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
+import { selectParetoRecommendations } from "@/modules/community/benchmark-recommendations";
 import { modelLabel } from "@/modules/community/benchmark-rows";
-import { rankTopPicks } from "@/modules/community/benchmark-top-picks";
 import { CORE_CATEGORY_KEYS } from "@/modules/community/benchmark-tracks";
 import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified";
 import { formatBytes } from "@/modules/community/metric-format";
@@ -124,26 +123,11 @@ export function BenchmarksOverviewHero({
     [filteredAllTracks],
   );
 
-  const targetMemoryGb = useMemo(() => {
-    if (lens.kind === "memory") return memoryBucketCeilingGb(lens.bucket);
-    if (lens.kind === "hardware") {
-      const matched = topHardware.find((hw) => hw.key === lens.key);
-      return matched?.classified.budgetGb ?? qualifiedPool.rows[0]?.hardwareProfile.budgetGb ?? null;
-    }
-    return null;
-  }, [lens, topHardware, qualifiedPool.rows]);
-
-  const topPicks = useMemo(
-    () =>
-      rankTopPicks(qualifiedPool.rows, {
-        limit: 3,
-        dedupeByArtifact: true,
-        dedupeByFamily: true,
-        targetMemoryGb,
-        evidencePool: allRows,
-      }),
-    [qualifiedPool.rows, targetMemoryGb, allRows],
+  const paretoResult = useMemo(
+    () => selectParetoRecommendations(qualifiedPool.rows),
+    [qualifiedPool.rows],
   );
+  const paretoPicks = paretoResult.frontier;
 
   const stats: HeroStatsSummary = useMemo(() => {
     let bestPass: UnifiedBenchmarkRow | null = null;
@@ -283,7 +267,7 @@ export function BenchmarksOverviewHero({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-ink">{t.picksHeading}</span>
                 <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                  {topPicks.length} / {stats.modelCount}
+                  {paretoPicks.length} / {paretoResult.qualifiedCount}
                 </span>
               </div>
               <p className="mt-1 font-mono text-[10px] text-ink-3" data-picks-criteria="true">
@@ -291,11 +275,11 @@ export function BenchmarksOverviewHero({
               </p>
             </div>
 
-            {topPicks.length === 0 ? (
+            {paretoPicks.length === 0 ? (
               <div className="px-5 py-10 font-mono text-xs text-ink-3">{t.picksEmpty}</div>
             ) : (
-              <ol className="divide-y divide-rule">
-                {topPicks.map(({ row, score }, idx) => {
+              <ol className="max-h-[468px] divide-y divide-rule overflow-y-auto">
+                {paretoPicks.map(({ row, passRate, speed, footprintGb, roles }, idx) => {
                   const title = modelLabel(row);
                   const identity = resolveModelPublishingIdentity({
                     title,
@@ -304,10 +288,9 @@ export function BenchmarksOverviewHero({
                     baseModel: row.meta?.base_model,
                     sources: row.meta?.sources ?? [],
                   });
-                  const scorePct = Math.max(0, Math.min(100, Math.round(score.composite)));
                   const mem =
-                    score.footprintGb !== null
-                      ? Math.round(score.footprintGb * 1024 ** 3)
+                    footprintGb !== null
+                      ? Math.round(footprintGb * 1024 ** 3)
                       : (row.peakGpuMemBytes ?? row.peakMemBytes);
                   const isLinkedHover = hoveredRunKey === row.key;
                   return (
@@ -322,9 +305,10 @@ export function BenchmarksOverviewHero({
                           setHoveredRunKey((cur) => (cur === row.key ? null : cur))
                         }
                         onBlur={() => setHoveredRunKey((cur) => (cur === row.key ? null : cur))}
+                        data-pareto-pick="true"
                         data-top-pick-active={isLinkedHover ? "true" : "false"}
                         className={cn(
-                          "block border-s-2 px-5 py-5 no-underline transition-colors duration-150",
+                          "block border-s-2 px-5 py-4 no-underline transition-colors duration-150",
                           isLinkedHover
                             ? "border-s-seal bg-surface-selected"
                             : "border-s-transparent hover:bg-surface-hover",
@@ -335,7 +319,7 @@ export function BenchmarksOverviewHero({
                             <span
                               className={cn(
                                 "mt-1 w-5 shrink-0 font-mono text-xs tabular-nums",
-                                idx === 0 ? "text-seal" : "text-ink-3",
+                                roles.includes("best_quality") ? "text-seal" : "text-ink-3",
                               )}
                             >
                               {String(idx + 1).padStart(2, "0")}
@@ -350,15 +334,24 @@ export function BenchmarksOverviewHero({
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-1 truncate font-mono text-[11px] text-ink-2 tabular-nums">
-                                <span>
-                                  {row.passRate !== null
-                                    ? `${(row.passRate * 100).toFixed(1)}%`
-                                    : "—"}
-                                </span>
-                                {row.speed !== null ? ` · ${row.speed.toFixed(1)} tok/s` : ""}
-                                {mem !== null ? ` · ${formatBytes(mem)}` : ""}
-                              </p>
+                              {roles.length > 0 && (
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  {roles.map((role) => (
+                                    <span
+                                      key={role}
+                                      data-frontier-role={role}
+                                      className={cn(
+                                        "inline-flex h-5 items-center border px-inset-micro-tight-x font-mono text-[10px] leading-4",
+                                        role === "best_quality"
+                                          ? "border-seal bg-surface-selected text-seal"
+                                          : "border-rule-strong bg-surface-subtle text-ink-2",
+                                      )}
+                                    >
+                                      <span className="optical-trim">{t.frontierRoles[role]}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-3">
                                 <span className="text-seal">{row.engine}</span>
                                 {identity.derived && (
@@ -377,30 +370,22 @@ export function BenchmarksOverviewHero({
                           <div className="shrink-0 text-end">
                             <div
                               className={cn(
-                                "font-mono text-lg leading-none tabular-nums",
-                                idx === 0 ? "text-seal" : "text-ink",
+                                "font-mono text-base leading-none tabular-nums",
+                                roles.includes("best_quality") ? "text-seal" : "text-ink",
                               )}
                             >
-                              {score.composite.toFixed(1)}
+                              {(passRate * 100).toFixed(1)}%
                             </div>
-                            <p className="mt-1 font-mono text-[10px] leading-none text-ink-3">
-                              {t.picksScoreLabel}
+                            <p className="mt-1 font-mono text-[11px] leading-none tabular-nums text-ink-2">
+                              {speed.toFixed(1)} tok/s
+                            </p>
+                            <p className="mt-1 font-mono text-[10px] leading-none tabular-nums text-ink-3">
+                              {mem !== null ? formatBytes(mem) : "—"}
                             </p>
                             <div className="mt-2 flex justify-end">
                               <HeroMiniSparkline row={row} />
                             </div>
                           </div>
-                        </div>
-
-                        <div className="mt-3 h-1 w-full bg-rule">
-                          <div
-                            key={`${activeLensLabel}-${row.key}`}
-                            className={cn(
-                              "frontier-bar-grow h-full transition-[width,background-color] duration-300 ease-out",
-                              idx === 0 || isLinkedHover ? "bg-seal" : "bg-ink",
-                            )}
-                            style={{ width: `${scorePct}%`, animationDelay: `${idx * 60}ms` }}
-                          />
                         </div>
                       </Link>
                     </li>
