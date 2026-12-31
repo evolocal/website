@@ -33,13 +33,19 @@ jobs:
           restore-keys: |
             npm-${{ runner.os }}-
 
-      - name: Cache static Next.js build cache
-        uses: actions/cache@v6
+      - name: Compute UTC daily cache bucket
+        id: bucket
+        shell: bash
+        run: echo "slot=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore static Next.js build cache
+        id: next_cache
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/next-static-cache
-          key: next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: next-static-${{ runner.os }}-v2-${{ hashFiles('package-lock.json') }}-${{ steps.bucket.outputs.slot }}
           restore-keys: |
-            next-static-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            next-static-${{ runner.os }}-v2-${{ hashFiles('package-lock.json') }}-
 
       - name: Install dependencies
         run: npm ci
@@ -52,6 +58,13 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build:static
+
+      - name: Save static Next.js build cache (daily bucket)
+        if: steps.next_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/next-static-cache
+          key: next-static-${{ runner.os }}-v2-${{ hashFiles('package-lock.json') }}-${{ steps.bucket.outputs.slot }}
 
       - name: Deploy Worker and static assets to Cloudflare
         env:
