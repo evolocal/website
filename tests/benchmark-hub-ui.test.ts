@@ -136,17 +136,16 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     );
     const $zh = load(zhHtml);
     expect($zh('[data-benchmarks-track-nav="true"]').length).toBe(1);
-    expect(zhHtml).toContain("中文综合能力");
-    expect(zhHtml).toContain("中文视觉与多模态");
-    expect(zhHtml).toContain("跨平台系统运维");
-    expect(zhHtml).toContain("长上下文 Agent 交互");
-    expect(zhHtml).toContain("鹈鹕画廊");
+    for (const text of ["中文指令可靠性", "代理指标", "预测真实工作负载", "中文视觉与多模态", "跨平台系统运维", "长上下文 Agent 交互", "鹈鹕画廊"]) {
+      expect(zhHtml).toContain(text);
+    }
 
     const enHtml = renderToStaticMarkup(
       createElement(BenchmarksOverviewView, { officialBenchmarks: SAMPLE_OFFICIAL, locale: "en" }),
     );
-    expect(enHtml).toContain("Chinese Core");
-    expect(enHtml).toContain("Chinese Vision &amp; Multimodal");
+    for (const text of ["Chinese Instruction Reliability", "Proxy for Chinese instruction reliability", "Predicts:", "Chinese Vision &amp; Multimodal"]) {
+      expect(enHtml).toContain(text);
+    }
     expect(CJK_RE.test(enHtml)).toBe(false);
   });
 

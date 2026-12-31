@@ -20,6 +20,7 @@ export interface TrackMetaCopy {
   title: string;
   code: string;
   tagline: string;
+  predictsWorkload: string;
   footerHint: string;
   empty: string;
 }
@@ -48,18 +49,20 @@ const EN_HUB_MESSAGES = {
   },
   tracks: record<TrackSlug, TrackMetaCopy>({
     core: {
-      navLabel: "Chinese Core",
-      title: "Chinese Core",
-      code: "ZH-CORE · v3 · 6 Categories",
-      tagline: "Instruction following, extraction, grounded Q&A, math, classification, and structured output.",
-      footerHint: "6-category matrix · Quality × Speed Pareto",
-      empty: "No Chinese Core benchmark records match the current filters.",
+      navLabel: "ZH Instruction",
+      title: "Chinese Instruction Reliability",
+      code: "ZH-CORE · v3 · Instruction Reliability Proxy",
+      tagline: "Proxy for Chinese instruction reliability (not overall model quality): 6 deterministic categories covering instruction following, extraction, grounded Q&A, math, classification, and structured output.",
+      predictsWorkload: "Predicts: everyday Chinese instruction execution, structured field extraction, grounded Q&A, and schema-bound JSON pipelines.",
+      footerHint: "6-category deterministic matrix · Pass Rate × Speed Pareto",
+      empty: "No Chinese Instruction Reliability benchmark records match the current filters.",
     },
     vision: {
       navLabel: "Vision",
       title: "Chinese Vision & Multimodal",
       code: "ZH-VISION · v1 · 5 Visual Tasks",
       tagline: "Document OCR, chart reading, structural understanding, spatial reasoning, and dev multi-image analysis.",
+      predictsWorkload: "Predicts: local multimodal assistants handling Chinese document OCR, chart reading, layout parsing, spatial grounding, and dev screenshot comparison.",
       footerHint: "5 dedicated vision columns · Sub-score matrix",
       empty: "No Vision benchmark records match the current filters.",
     },
@@ -68,6 +71,7 @@ const EN_HUB_MESSAGES = {
       title: "Cross-OS Operations",
       code: "ZH-OS-OPS · v1 · Win / Linux / macOS",
       tagline: "Multi-turn tool-calling system troubleshooting and safety guardrails across simulated Windows, Linux, and macOS.",
+      predictsWorkload: "Predicts: local DevOps and sysadmin agents performing multi-turn shell troubleshooting, config fixes, and destructive-command safety defense.",
       footerHint: "Dedicated Windows / Linux / macOS columns",
       empty: "No Cross-OS Operations records match the current filters.",
     },
@@ -76,6 +80,7 @@ const EN_HUB_MESSAGES = {
       title: "Agent Interaction",
       code: "AGENT-INTERACTION · v1 · 128K–256K",
       tagline: "Real coding-agent sessions: cold prefill, warm TTFT, KV cache hit rate, tool validity, and long-context decode decay.",
+      predictsWorkload: "Predicts: real local coding agents running multi-turn debugging in 128K–256K repositories while sustaining KV cache hits and low warm TTFT.",
       footerHint: "Agent & context-tier controls · Decode decay curve",
       empty: "No Agent Interaction records match the current filters.",
     },
@@ -84,13 +89,14 @@ const EN_HUB_MESSAGES = {
       title: "Pelican SVG Gallery",
       code: "ZH-SVG-PELICAN · Visual Preview · Unscored",
       tagline: "Animated SVG outputs for \"Generate an animated SVG of a pelican riding a bicycle\" across local models.",
+      predictsWorkload: "Scope: qualitative visual preview of one-shot SVG vector/animation code generation (unscored, not a quantitative workload predictor).",
       footerHint: "Visual preview · Side-by-side inspection",
       empty: "No verified Pelican SVG artworks yet.",
     },
   }),
   overview: {
     metaTitle: "Benchmarks Overview",
-    metaDescription: "Explore local AI benchmark tracks across Chinese Core, Vision, Cross-OS Operations, Agent Interaction, Pelican SVG Gallery, and hardware matrices.",
+    metaDescription: "Explore local AI benchmark tracks across Chinese Instruction Reliability (zh-core proxy), Vision, Cross-OS Operations, Agent Interaction, Pelican SVG Gallery, and hardware matrices.",
     hardwareFinderKicker: "HARDWARE LENS · PICK BY YOUR MACHINE",
     hardwareFinderHint: "Jump straight to models verified on your GPU or unified memory budget.",
     allHardwareButton: "All Hardware Matrix →",
@@ -106,7 +112,7 @@ const EN_HUB_MESSAGES = {
     recentViewAll: "All submissions →",
     loadingCommunity: "Loading community medians and recent submissions...",
     lensAll: "All hardware",
-    frontierKicker: "LIVE FRONTIER · QUALITY VS SPEED",
+    frontierKicker: "LIVE FRONTIER · RELIABILITY VS SPEED",
     openPareto: "Full Pareto chart →",
     topPassLabel: "Top Pass Rate",
     topSpeedLabel: "Peak Speed",
@@ -114,13 +120,13 @@ const EN_HUB_MESSAGES = {
     picksHeading: "Pareto Frontier Recommendations",
     picksCriteria: "Pass ≥ 70% · Non-dominated across Quality↑ · Speed↑ · Memory↓",
     frontierRoles: {
-      best_quality: "Top Quality",
+      best_quality: "Top Pass Rate",
       fastest: "Fastest",
       lowest_memory: "Lowest Memory",
       balanced: "Balanced",
     },
     picksEmpty: "No verified runs with ≥ 70% pass rate and measured speed match this hardware lens yet.",
-    exploreAllCore: (count: number) => `Explore full Chinese Core (${count} runs)`,
+    exploreAllCore: (count: number) => `Explore full Chinese Instruction Reliability (${count} runs)`,
     exploreHardware: (label: string) => `Open ${label} leaderboard`,
     exploreMemory: (label: string) => `Filter ${label} runnable models`,
     activeTracksHeading: "Live Benchmark Leaderboards",
@@ -135,7 +141,7 @@ const EN_HUB_MESSAGES = {
     hoverHint: "Hover or click any point on the frontier to inspect its recipe.",
     qualityFloorBadge: (hidden: number) =>
       hidden > 0 ? `Pass ≥ 70% (${hidden} low-score hidden)` : "Pass ≥ 70%",
-    sweetSpotLabel: "HIGH QUALITY · FAST",
+    sweetSpotLabel: "RELIABLE · FAST",
     dualLogoLegend: "Circle: Base model · Corner badge: Publisher org",
     orgBadgeLabel: "Org",
   },
@@ -243,7 +249,7 @@ const EN_HUB_MESSAGES = {
     },
   },
   pareto: {
-    kicker: "PARETO FRONTIER · QUALITY VS SPEED",
+    kicker: "PARETO FRONTIER · PASS RATE VS SPEED",
     subtitle: "Periwinkle line marks non-dominated optimal configs. Click any point to inspect its Run Dossier and launch recipe.",
     legendFrontier: "Frontier optimal",
     legendOther: "Other configs",
@@ -255,7 +261,7 @@ const EN_HUB_MESSAGES = {
     axisToggleWarm: "X: Warm TTFT",
     qualityFloorOnly: "Pass ≥ 70%",
     showAllPoints: "All runs",
-    empty: "Not enough numeric quality + speed points under current filters to plot a Pareto frontier.",
+    empty: "Not enough numeric pass-rate + speed points under current filters to plot a Pareto frontier.",
   },
   matrix: {
     kicker: "SUB-SCORE MATRIX · CATEGORY BREAKDOWN",
@@ -288,7 +294,7 @@ const EN_HUB_MESSAGES = {
     copiedShareLink: "Link copied",
     emptyTitle: "Select 2 to 4 benchmark rows to compare",
     emptyHint: "Use the \"+ Compare\" button on any track leaderboard to build a side-by-side comparison.",
-    browseCore: "Browse Chinese Core →",
+    browseCore: "Browse Chinese Instruction Reliability →",
     loadingRows: "Loading selected benchmark configurations...",
     unresolvedWarning: (count: number) =>
       `${count} selected configuration${count === 1 ? "" : "s"} could not be found.`,
@@ -315,7 +321,7 @@ const EN_HUB_MESSAGES = {
     metaTitle: "Hardware Selection Matrix",
     metaDescription: "Pick local AI models and inference engines verified on your exact GPU, Apple Silicon, or CPU hardware.",
     heading: "Hardware Selection Matrix",
-    subtitle: "Choose a hardware profile to inspect top-performing models, cross-track results, and same-hardware engine showdowns.",
+    subtitle: "Choose a hardware profile to inspect top pass-rate models, cross-track results, and same-hardware engine showdowns.",
     vendorAll: "All families",
     vendors: record<HardwareVendor, string>({
       apple: "Apple Silicon",
@@ -325,7 +331,7 @@ const EN_HUB_MESSAGES = {
       other: "Other",
     }),
     deviceSpecLabel: "Hardware Profile",
-    topQualityLabel: "Top Quality",
+    topQualityLabel: "Top Pass Rate",
     topSpeedLabel: "Top Speed",
     topTuningLabel: "Best Tuned Gain",
     showdownHeading: "Same-Hardware Engine Showdown",
@@ -339,7 +345,7 @@ const EN_HUB_MESSAGES = {
   },
   modelPage: {
     metaTitle: "Model Cross-Track Profile",
-    metaDescription: "Inspect a local AI model's verified results across Chinese Core, Vision, OS Ops, Agent Interaction, and every tested hardware & engine.",
+    metaDescription: "Inspect a local AI model's verified results across Chinese Instruction Reliability (zh-core), Vision, OS Ops, Agent Interaction, and every tested hardware & engine.",
     headingFallback: "Model Cross-Track Profile",
     missingTitle: "Select a model to inspect its cross-track dossier",
     missingHint: "Click \"Open full cross-track model profile\" inside any benchmark row dossier, or pick a featured model below.",
@@ -376,7 +382,7 @@ const EN_HUB_MESSAGES = {
     loading: "Loading verified community submissions...",
   },
   scoredTrackNames: record<ScoredTrackSlug, string>({
-    core: "Chinese Core",
+    core: "ZH Instruction",
     vision: "Vision",
     "os-ops": "OS Ops",
     agent: "Agent",

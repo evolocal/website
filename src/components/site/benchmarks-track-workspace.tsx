@@ -324,6 +324,12 @@ export function BenchmarksTrackWorkspace({
               {trackCopy.title}
             </h2>
             <p className="mt-1 max-w-[72ch] text-sm text-ink-2">{trackCopy.tagline}</p>
+            <p
+              data-track-workload={track}
+              className="mt-1 max-w-[72ch] font-mono text-xs text-ink-3"
+            >
+              {trackCopy.predictsWorkload}
+            </p>
           </div>
           <span className="font-mono text-xs tabular-nums text-ink-3">
             {t.controls.countSummary(entries.length, scopeRows.length, isCapabilityMode)}

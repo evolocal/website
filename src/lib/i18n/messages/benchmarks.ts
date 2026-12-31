@@ -94,7 +94,7 @@ const EN_MESSAGES = {
     starTitle: "Star InferYard on GitHub",
     starPrefixSr: "GitHub ",
     starLabel: "Star",
-    descriptionMain: "Open-source tool to measure local model speed and answer quality.",
+    descriptionMain: "Open-source tool to measure local inference speed and deterministic task pass rates.",
     descriptionExtra: " Share results to help peers on matching hardware choose models.",
     downloadPrefix: "Download ",
     downloadProductSr: "InferYard ",
@@ -115,7 +115,7 @@ const EN_MESSAGES = {
     step2Nav: "Models → Recommended",
     step2Between: ". Click ",
     step2Action: "New Benchmark",
-    step2AfterAction: " and run the default suite.",
+    step2AfterAction: " and run the default zh-core suite.",
     step3Title: "Upload summary",
     step3BeforeAction:
       "Sign in with GitHub on the report page, choose public or anonymous attribution, then click ",
