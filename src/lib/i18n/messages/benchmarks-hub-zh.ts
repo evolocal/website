@@ -91,7 +91,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
       lowest_memory: "最低内存",
       balanced: "综合均衡",
     },
-    picksEmpty: "当前硬件或内存档位下暂无达到 70% 质量下限的核实实测记录。",
+    picksEmpty: "当前硬件或内存档位下暂无通过率 ≥ 70% 且含有效速度的核实实测记录。",
     exploreAllCore: (count) => `进入中文综合完整榜（${count} 实测）`,
     exploreHardware: (label) => `进入 ${label} 专属实测榜`,
     exploreMemory: (label) => `查看 ${label} 全部可跑模型`,

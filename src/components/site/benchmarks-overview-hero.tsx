@@ -267,7 +267,7 @@ export function BenchmarksOverviewHero({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-ink">{t.picksHeading}</span>
                 <span className="font-mono text-[11px] tabular-nums text-ink-3">
-                  {paretoPicks.length} / {stats.modelCount}
+                  {paretoPicks.length} / {paretoResult.qualifiedCount}
                 </span>
               </div>
               <p className="mt-1 font-mono text-[10px] text-ink-3" data-picks-criteria="true">

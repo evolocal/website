@@ -119,7 +119,7 @@ const EN_HUB_MESSAGES = {
       lowest_memory: "Lowest Memory",
       balanced: "Balanced",
     },
-    picksEmpty: "No verified runs above the 70% quality floor match this hardware lens yet.",
+    picksEmpty: "No verified runs with ≥ 70% pass rate and measured speed match this hardware lens yet.",
     exploreAllCore: (count: number) => `Explore full Chinese Core (${count} runs)`,
     exploreHardware: (label: string) => `Open ${label} leaderboard`,
     exploreMemory: (label: string) => `Filter ${label} runnable models`,

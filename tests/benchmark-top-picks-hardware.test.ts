@@ -1,7 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BenchmarksOverviewHero } from "@/components/site/benchmarks-overview-hero";
 import {
   buildBenchmarkOverview,
   buildHardwareProfiles,
@@ -318,4 +321,75 @@ describe("hardware-adaptive memory bucketing and 3D Pareto frontier recommendati
       }
     },
   );
+
+  it("renders matching qualified-run denominator for multi-engine frontier and states speed requirement when empty", () => {
+    const sameModelTwoEngines = buildUnifiedDataset({
+      official: [
+        official({
+          id: "run-llama",
+          artifact_id: "qwen4-35b",
+          model_title: "Qwen4-35B",
+          engine: "llama-cpp",
+          pass_rate: 0.96,
+          speed_tps: 60,
+          peak_mem_bytes: 20 * GIB,
+        }),
+        official({
+          id: "run-splash",
+          artifact_id: "qwen4-35b",
+          model_title: "Qwen4-35B",
+          engine: "splash",
+          pass_rate: 0.94,
+          speed_tps: 140,
+          peak_mem_bytes: 22 * GIB,
+        }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const ratioHtml = renderToStaticMarkup(
+      createElement(BenchmarksOverviewHero, {
+        coreRows: sameModelTwoEngines.unifiedByTrack.core,
+        allRows: sameModelTwoEngines.unifiedByTrack.core,
+        topHardware: [],
+        locale: "en",
+      }),
+    );
+    expect(ratioHtml).toContain("2 / 2");
+    expect(ratioHtml).not.toContain("2 / 1");
+
+    const missingSpeed = buildUnifiedDataset({
+      official: [
+        official({
+          id: "run-no-speed",
+          artifact_id: "high-pass-no-speed",
+          model_title: "HighPass-NoSpeed",
+          pass_rate: 0.9,
+          speed_tps: null,
+        }),
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const enEmpty = renderToStaticMarkup(
+      createElement(BenchmarksOverviewHero, {
+        coreRows: missingSpeed.unifiedByTrack.core,
+        allRows: missingSpeed.unifiedByTrack.core,
+        topHardware: [],
+        locale: "en",
+      }),
+    );
+    const zhEmpty = renderToStaticMarkup(
+      createElement(BenchmarksOverviewHero, {
+        coreRows: missingSpeed.unifiedByTrack.core,
+        allRows: missingSpeed.unifiedByTrack.core,
+        topHardware: [],
+        locale: "zh",
+      }),
+    );
+    expect(enEmpty).toContain("≥ 70% pass rate and measured speed");
+    expect(zhEmpty).toContain("通过率 ≥ 70% 且含有效速度");
+  });
 });
