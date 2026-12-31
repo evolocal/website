@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { useState } from "react";
 
 import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -175,10 +176,13 @@ export function SubmissionCard({
           <h3 className="font-mono text-sm leading-6 font-semibold break-words text-ink">
             {item.artifact_id}
           </h3>
-          <p className="mt-rel-atomic font-mono text-xs leading-5 text-ink-3">
-            {item.engine} / {item.backend} · {item.suite}@{item.bundle_version} ·{" "}
-            {t.reasoningTag(item.reasoning_mode)}
-          </p>
+          <div className="mt-rel-atomic flex flex-wrap items-center gap-1 font-mono text-xs leading-5 text-ink-3">
+            <EngineInline engine={item.engine} tone="ink-2" />
+            <span>
+              / {item.backend} · {item.suite}@{item.bundle_version} ·{" "}
+              {t.reasoningTag(item.reasoning_mode)}
+            </span>
+          </div>
         </div>
         <Tag tone={submissionStatusTone(item.status)} className="shrink-0">
           {getSubmissionStatusLabel(item.status, locale)}

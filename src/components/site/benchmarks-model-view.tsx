@@ -5,6 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import {
   BenchmarksModelPicker,
@@ -343,10 +344,11 @@ export function BenchmarksModelView({
                         <div className="font-mono text-2xl tabular-nums text-seal">
                           {lead.passRate !== null ? `${(lead.passRate * 100).toFixed(1)}%` : "—"}
                         </div>
-                        <p className="mt-1 font-mono text-xs text-ink-2">
-                          {lead.speed !== null ? `${lead.speed.toFixed(1)} tok/s` : "—"} ·{" "}
-                          {lead.engine}
-                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-xs text-ink-2">
+                          <span>{lead.speed !== null ? `${lead.speed.toFixed(1)} tok/s` : "—"}</span>
+                          <span>·</span>
+                          <EngineInline engine={lead.engine} tone="ink-2" />
+                        </div>
                         <p className="mt-1 truncate font-mono text-[11px] text-ink-3">
                           {formatHardwareDisplay(lead.hardwareKey, lead.hardwareLabel, locale)}
                         </p>

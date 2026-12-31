@@ -775,7 +775,7 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($table("tbody").text()).toContain("ext-agent");
     expect($table('tbody img[src="/images/agents/pi.svg"]').length).toBe(1);
     expect($table('tbody img[src="/images/agents/dsh.svg"]').length).toBe(1);
-    expect($table("tbody img").length).toBe(2);
+    expect([$table('tbody img[src^="/images/agents/"]').length, $table("tbody .engine-logo__img").length]).toEqual([2, 4]);
 
     const presentOnly = agentFacetOptions([...dynRows, { agentId: null }, { agentId: "   " }], false);
     expect(presentOnly).toEqual([

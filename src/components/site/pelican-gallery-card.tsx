@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import type { LightboxImageItem } from "@/components/ui/lightbox-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -212,13 +213,15 @@ export function GalleryCard({
           locale={locale}
         />
       </div>
-      <p className="flex-1 px-inset-nested-sm pb-rel-tight font-mono text-[11px] leading-relaxed text-ink-3">
-        {row.hardware_label}
-        <br />
-        {row.engine} · {row.backend}
-        {row.reasoning_mode === "on" && <span className="text-seal"> · {t.reasoningOn}</span>}
-        {row.speed_tps !== null && <> · {row.speed_tps.toFixed(1)} tok/s</>}
-      </p>
+      <div className="flex-1 px-inset-nested-sm pb-rel-tight font-mono text-[11px] leading-relaxed text-ink-3">
+        <p>{row.hardware_label}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <EngineInline engine={row.engine} tone="ink-2" />
+          <span>· {row.backend}</span>
+          {row.reasoning_mode === "on" && <span className="text-seal">· {t.reasoningOn}</span>}
+          {row.speed_tps !== null && <span>· {row.speed_tps.toFixed(1)} tok/s</span>}
+        </div>
+      </div>
       <p className="mt-auto flex items-center justify-between gap-rel-tight px-inset-nested-sm pt-rel-atomic pb-inset-nested-sm font-mono text-[11px] leading-4 text-ink-3">
         {row.submitter_login ? (
           <Link

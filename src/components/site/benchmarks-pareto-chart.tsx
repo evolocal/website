@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import {
   BaseModelOriginInline,
@@ -379,8 +380,12 @@ export function BenchmarksParetoChart({
               {identity.derived && (
                 <BaseModelOriginInline origin={identity.derived} locale={locale} compact />
               )}
-              <span className="text-ink-3">· {hovered.payload.row.hardwareLabel} ·</span>
-              <span className="text-seal">{hovered.payload.row.engine}</span>
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <span aria-hidden="true" className="text-ink-3">·</span>
+                <span className="text-ink-3">{hovered.payload.row.hardwareLabel}</span>
+                <span aria-hidden="true" className="text-ink-3">·</span>
+                <EngineInline engine={hovered.payload.row.engine} />
+              </span>
               <MemoryOverrideBadge
                 launchConfig={hovered.payload.row.launchConfig}
                 compact

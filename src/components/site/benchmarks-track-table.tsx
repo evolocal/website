@@ -182,6 +182,7 @@ export function BenchmarksTrackTable({
                     <CleanModelCell
                       row={row}
                       showAgentBadge={track === "agent"}
+                      showEngine={track === "vision" || track === "agent"}
                       showMemoryOverrideBadge={track === "vision" || track === "agent"}
                       locale={locale}
                     />

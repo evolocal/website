@@ -3,6 +3,7 @@
 import type { KeyboardEvent } from "react";
 
 import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { ModelOrgLogo } from "@/components/site/benchmarks-model-cells";
 import {
@@ -62,11 +63,13 @@ export function CoreSparkline({ row }: { row: UnifiedBenchmarkRow }) {
 export function CleanModelCell({
   row,
   showAgentBadge,
+  showEngine = false,
   showMemoryOverrideBadge = false,
   locale,
 }: {
   row: UnifiedBenchmarkRow;
   showAgentBadge: boolean;
+  showEngine?: boolean;
   showMemoryOverrideBadge?: boolean;
   locale: Locale;
 }) {
@@ -110,6 +113,7 @@ export function CleanModelCell({
               ? t.provenanceOfficial
               : t.provenanceCommunity(row.sampleCount ?? 1)}
           </span>
+          {showEngine && row.engine && <EngineInline engine={row.engine} />}
           {showMemoryOverrideBadge && (
             <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
           )}
@@ -184,7 +188,7 @@ export function CleanEnvCell({
         {hwText}
       </div>
       <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 font-mono text-[11px] leading-4 text-ink-3">
-        <span className="text-seal">{row.engine}</span>
+        <EngineInline engine={row.engine} />
         {row.reasoningMode === "on" && <span>R:ON</span>}
         <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
         {otherConfigs.length > 0 && (
@@ -257,9 +261,10 @@ export function TrackMobileCardList({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
               <span className="inline-flex flex-wrap items-center gap-2">
-                <span>
-                  {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)} ·{" "}
-                  <span className="text-seal">{row.engine}</span>
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  <span>{formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}</span>
+                  <span>·</span>
+                  <EngineInline engine={row.engine} />
                 </span>
                 <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
               </span>

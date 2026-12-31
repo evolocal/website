@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import {
   DualLogoNodePin,
   FrontierCrosshair,
@@ -419,9 +420,21 @@ export function BenchmarksOverviewFrontier({
               : "—"}
             <span className="ms-1 text-[10px] text-ink-3 sm:text-xs">tok/s</span>
           </p>
-          <p className="mt-1 truncate font-mono text-[11px] text-ink-2">
-            {stats.bestSpeed ? `${modelLabel(stats.bestSpeed)} · ${stats.bestSpeed.engine}` : "—"}
-          </p>
+          <div className="mt-1 flex min-w-0 items-center gap-1 font-mono text-[11px] text-ink-2">
+            {stats.bestSpeed ? (
+              <>
+                <span className="truncate">{modelLabel(stats.bestSpeed)}</span>
+                <span className="shrink-0">·</span>
+                <EngineInline
+                  engine={stats.bestSpeed.engine}
+                  tone="ink-2"
+                  className="shrink-0"
+                />
+              </>
+            ) : (
+              <span>—</span>
+            )}
+          </div>
         </div>
         <div className="min-w-0">
           <p className="font-mono text-[11px] text-ink-3">{t.topTuningLabel}</p>

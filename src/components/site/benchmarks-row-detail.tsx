@@ -1,4 +1,5 @@
 import { AgentRowDetailSection } from "@/components/site/agent-interaction-detail";
+import { EngineLogo } from "@/components/site/benchmarks-engine-logo";
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import {
   hasMemoryOverride,
@@ -164,7 +165,12 @@ export function BenchmarkRowDetail({
       conditions.push({
         key: "engine",
         label: t.engineBackendLabel,
-        value: engineBackend,
+        value: (
+          <span className="inline-flex items-center gap-rel-atomic">
+            <EngineLogo engine={row.engine} size="xs" />
+            <span>{engineBackend}</span>
+          </span>
+        ),
         mono: true,
       });
     }

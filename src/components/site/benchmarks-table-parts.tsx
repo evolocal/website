@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 
+import { EngineLogo } from "@/components/site/benchmarks-engine-logo";
 import { ModelIdentity } from "@/components/site/benchmarks-model-cells";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import {
@@ -178,9 +179,16 @@ export function GroupHeading({
   return (
     <div className="flex flex-wrap items-baseline gap-x-rel-group gap-y-rel-atomic">
       <span className="font-mono text-[11px] tracking-[0.12em] text-ink-3">{prefix}</span>
-      <span className={`text-[15px] ${unknownHardwareGroup ? "text-ink-2" : "text-ink"}`}>
-        {label}
-      </span>
+      {groupBy === "engine" ? (
+        <span className="inline-flex items-center gap-rel-atomic text-[15px] text-ink">
+          <EngineLogo engine={group.key} size="sm" />
+          <span>{label}</span>
+        </span>
+      ) : (
+        <span className={`text-[15px] ${unknownHardwareGroup ? "text-ink-2" : "text-ink"}`}>
+          {label}
+        </span>
+      )}
       <span className="font-mono text-[11px] text-ink-3">
         {t.table.groupHeadingCount(group.rest.length + 1)}
       </span>

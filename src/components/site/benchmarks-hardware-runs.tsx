@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { SortHeader } from "@/components/site/benchmarks-table-parts";
 import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
@@ -64,11 +65,9 @@ export function HardwareShowdownCard({
               key={`${item.engine}-${item.backend}`}
               type="button"
               onClick={() => onSelectRun(item.row.key)}
-              className="grid w-full max-sm:min-h-11 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2 text-start font-mono text-xs hover:bg-surface-hover sm:grid-cols-[120px_minmax(0,1fr)_120px] sm:py-1"
+              className="grid w-full max-sm:min-h-11 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2 text-start font-mono text-xs hover:bg-surface-hover sm:grid-cols-[136px_minmax(0,1fr)_120px] sm:py-1"
             >
-              <span className={cn("truncate sm:order-1", item.isFastest ? "text-seal" : "text-ink")}>
-                {item.engine}
-              </span>
+              <EngineInline engine={item.engine} tone={item.isFastest ? "seal" : "ink"} truncate className="sm:order-1" />
               <span className="text-end tabular-nums text-ink sm:order-3">
                 {item.speed.toFixed(1)} tok/s
               </span>
@@ -268,7 +267,7 @@ export function BenchmarksHardwareRuns({
                   </td>
                   <td className="py-3 pe-4 align-middle font-mono text-xs text-seal">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span>{row.engine}</span>
+                      <EngineInline engine={row.engine} />
                       <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
                     </div>
                   </td>
@@ -333,10 +332,16 @@ export function BenchmarksHardwareRuns({
                     <span className="truncate text-sm text-ink">{modelLabel(row)}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
-                    <span>
-                      {hub.scoredTrackNames[row.track]} ·{" "}
-                      <span className="text-seal">{row.engine}</span>
-                      {row.date ? ` · ${row.date.slice(0, 10)}` : ""}
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <span>{hub.scoredTrackNames[row.track]}</span>
+                      <span aria-hidden="true">·</span>
+                      <EngineInline engine={row.engine} />
+                      {row.date ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{row.date.slice(0, 10)}</span>
+                        </>
+                      ) : null}
                     </span>
                     <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
                   </div>
@@ -391,6 +396,17 @@ export function defaultDirForHardwareSort(key: HardwareSortKey): SortDir {
   return ASCENDING_FIRST.has(key) ? "asc" : "desc";
 }
 
+function HardwareKpiRowMeta({ row }: { row: UnifiedBenchmarkRow | null }) {
+  if (!row) return <p className="mt-1 text-xs text-ink-2">—</p>;
+  return (
+    <div className="mt-1 flex min-w-0 items-center gap-1 text-xs text-ink-2">
+      <span className="min-w-0 truncate">{modelLabel(row)}</span>
+      <span className="shrink-0">·</span>
+      <EngineInline engine={row.engine} tone="ink-2" className="shrink-0" />
+    </div>
+  );
+}
+
 export function HardwareProfileKpiGrid({
   profile,
   locale,
@@ -429,11 +445,7 @@ export function HardwareProfileKpiGrid({
             ? `${(profile.bestQuality.passRate * 100).toFixed(1)}%`
             : "—"}
         </dd>
-        <p className="mt-1 truncate text-xs text-ink-2">
-          {profile.bestQuality
-            ? `${modelLabel(profile.bestQuality)} · ${profile.bestQuality.engine}`
-            : "—"}
-        </p>
+        <HardwareKpiRowMeta row={profile.bestQuality} />
       </div>
       <div className="min-w-0 bg-paper px-4 py-3">
         <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
@@ -450,11 +462,7 @@ export function HardwareProfileKpiGrid({
             "—"
           )}
         </dd>
-        <p className="mt-1 truncate text-xs text-ink-2">
-          {profile.bestSpeed
-            ? `${modelLabel(profile.bestSpeed)} · ${profile.bestSpeed.engine}`
-            : "—"}
-        </p>
+        <HardwareKpiRowMeta row={profile.bestSpeed} />
       </div>
       <div className="min-w-0 bg-paper px-4 py-3">
         <dt className="truncate font-mono text-[11px] tracking-[0.1em] text-ink-3">
@@ -465,11 +473,7 @@ export function HardwareProfileKpiGrid({
             ? `+${profile.bestTuning.launchConfig.tuning.gain_pct.toFixed(1)}%`
             : "—"}
         </dd>
-        <p className="mt-1 truncate text-xs text-ink-2">
-          {profile.bestTuning
-            ? `${modelLabel(profile.bestTuning)} · ${profile.bestTuning.engine}`
-            : "—"}
-        </p>
+        <HardwareKpiRowMeta row={profile.bestTuning} />
       </div>
     </dl>
   );

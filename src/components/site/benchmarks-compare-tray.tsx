@@ -3,6 +3,7 @@
 import { ArrowRight, X } from "lucide-react";
 import Link from "next/link";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
@@ -45,9 +46,17 @@ export function BenchmarksCompareTray({
             return (
               <span
                 key={key}
-                className="inline-flex h-8 max-sm:h-auto max-sm:min-h-11 max-w-56 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle ps-inset-micro-x pe-1 py-0 font-mono text-xs leading-4 text-ink"
+                className="inline-flex h-8 max-sm:h-auto max-sm:min-h-11 max-w-72 items-center gap-rel-atomic border border-rule-strong bg-surface-subtle ps-inset-micro-x pe-1 py-0 font-mono text-xs leading-4 text-ink"
               >
-                <span className="truncate">{label}</span>
+                {row ? (
+                  <>
+                    <span className="truncate">{modelLabel(row)}</span>
+                    <span aria-hidden="true" className="shrink-0 text-ink-3">·</span>
+                    <EngineInline engine={row.engine} size="xs" className="shrink-0" />
+                  </>
+                ) : (
+                  <span className="truncate">{key}</span>
+                )}
                 <button
                   type="button"
                   aria-label={`${t.removeCol}: ${label}`}

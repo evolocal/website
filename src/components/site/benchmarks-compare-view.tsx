@@ -4,6 +4,7 @@ import { Check, Copy, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import {
   hasMemoryOverride,
   MemoryOverrideBadge,
@@ -314,7 +315,10 @@ export function BenchmarksCompareView({
                     <td className="py-3 pe-4 text-ink-3">{t.rows.engine}</td>
                     {rows.map((r) => (
                       <td key={r.key} className="px-3 py-3 text-ink">
-                        <span className="text-seal">{r.engine}</span> / {r.backend}
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          <EngineInline engine={r.engine} />
+                          <span>/ {r.backend}</span>
+                        </span>
                       </td>
                     ))}
                   </tr>

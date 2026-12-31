@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
+import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { ButtonAnchor } from "@/components/ui/button";
 import { FactGrid } from "@/components/ui/fact-grid";
@@ -330,7 +331,10 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink">{row.artifact_id}</td>
                       <td className="py-inset-row-y pe-4 align-top text-ink-2">{row.hardware_label}</td>
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-2">
-                        {row.engine} / {row.backend}
+                        <span className="inline-flex items-center gap-1">
+                          <EngineInline engine={row.engine} tone="ink-2" />
+                          <span>/ {row.backend}</span>
+                        </span>
                       </td>
                       <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-3">
                         <div>{row.suite}@{row.bundle_version} ({row.reasoning_mode})</div>
@@ -379,10 +383,12 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                         {row.artifact_id}
                       </div>
                       <p className="mt-rel-atomic text-xs text-ink-2">{row.hardware_label}</p>
-                      <p className="mt-rel-atomic font-mono text-[11px] text-ink-3">
-                        {row.engine} / {row.backend} · {row.suite}@{row.bundle_version} (
-                        {row.reasoning_mode})
-                      </p>
+                      <div className="mt-rel-atomic flex flex-wrap items-center gap-1 font-mono text-[11px] text-ink-3">
+                        <EngineInline engine={row.engine} tone="ink-2" />
+                        <span>
+                          / {row.backend} · {row.suite}@{row.bundle_version} ({row.reasoning_mode})
+                        </span>
+                      </div>
                     </div>
                     <div className="shrink-0 text-end">
                       <MetricBar
