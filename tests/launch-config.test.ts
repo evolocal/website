@@ -5,7 +5,6 @@ import {
   countTuningChanges,
   extractStartupArgFlag,
   formatLaunchCommand,
-  formatStartupArgChips,
   formatStartupArgChipsWithDiff,
   isCoreParamChanged,
   isStartupArgChipChanged,
@@ -541,38 +540,30 @@ describe("launch-config helpers & submission validation", () => {
 
   it("pairs startup_args flags and values into scannable capped chips", () => {
     expect(
-      formatStartupArgChips(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"]),
+      formatStartupArgChipsWithDiff(["--kv-resident", "65536", "--kv-grow", "--gpu-layers", "-1", "--fa=on"], undefined),
     ).toEqual({
-      visible: ["--kv-resident 65536", "--kv-grow", "--gpu-layers -1", "--fa=on"],
+      visible: [
+        { text: "--kv-resident 65536", changed: false },
+        { text: "--kv-grow", changed: false },
+        { text: "--gpu-layers -1", changed: false },
+        { text: "--fa=on", changed: false },
+      ],
       hiddenCount: 0,
       hiddenSummary: "",
+      changedCount: 0,
     });
 
     expect(
-      formatStartupArgChips(
-        [
-          "--a",
-          "1",
-          "--b",
-          "2",
-          "--c",
-          "3",
-          "--d",
-          "4",
-          "--e",
-          "5",
-          "--f",
-          "6",
-          "--g",
-          "7",
-          "--h",
-        ],
+      formatStartupArgChipsWithDiff(
+        ["--a", "1", "--b", "2", "--c", "3", "--d", "4", "--e", "5", "--f", "6", "--g", "7", "--h"],
+        undefined,
         6,
       ),
     ).toEqual({
-      visible: ["--a 1", "--b 2", "--c 3", "--d 4", "--e 5", "--f 6"],
+      visible: ["--a 1", "--b 2", "--c 3", "--d 4", "--e 5", "--f 6"].map((text) => ({ text, changed: false })),
       hiddenCount: 2,
       hiddenSummary: "--g 7 · --h",
+      changedCount: 0,
     });
   });
 

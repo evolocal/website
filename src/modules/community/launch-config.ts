@@ -218,12 +218,6 @@ export function formatLaunchCommand(
   return envPrefix.length > 0 ? `${envPrefix.join(" ")} ${cmdText}` : cmdText;
 }
 
-export interface StartupArgChipsSummary {
-  visible: string[];
-  hiddenCount: number;
-  hiddenSummary: string;
-}
-
 export interface StartupArgChipItem {
   text: string;
   changed: boolean;
@@ -296,24 +290,6 @@ function pairStartupArgs(args: readonly string[] | undefined): string[] {
     paired.push(token);
   }
   return paired;
-}
-
-export function formatStartupArgChips(
-  args: readonly string[] | undefined,
-  maxChips = 6,
-): StartupArgChipsSummary {
-  const paired = pairStartupArgs(args);
-  if (paired.length === 0) {
-    return { visible: [], hiddenCount: 0, hiddenSummary: "" };
-  }
-  const cap = Math.max(0, Math.floor(maxChips));
-  const visible = paired.slice(0, cap);
-  const hidden = paired.slice(cap);
-  return {
-    visible,
-    hiddenCount: hidden.length,
-    hiddenSummary: hidden.join(" · "),
-  };
 }
 
 export function formatStartupArgChipsWithDiff(

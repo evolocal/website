@@ -13,7 +13,7 @@ import {
   discoverEdgeFunctionDirs,
   EDGE_FUNCTION_REGISTRY,
 } from "../../scripts/lib/supabase-sync";
-import { FEEDBACK_SCHEMA_VERSION } from "../../supabase/functions/inferyard-feedback/validate";
+import { FEEDBACK_TICKET_SCHEMA_VERSION } from "../../supabase/functions/_shared/contracts/feedback";
 
 const ROOT = process.cwd();
 const TOPOLOGY_PATH = path.join(ROOT, "topology", "topology.json");
@@ -299,7 +299,7 @@ describe("executable network & deployment topology", () => {
       producer: "evolocal/website",
       consumer: "evolocal/inferyard",
       endpoint: "/functions/v1/inferyard-feedback",
-      artifact_contract: FEEDBACK_SCHEMA_VERSION,
+      artifact_contract: FEEDBACK_TICKET_SCHEMA_VERSION,
     });
     expect(byId.get("supabase-public-benchmarks")).toMatchObject({
       producer: "evolocal/website",
@@ -313,9 +313,9 @@ describe("executable network & deployment topology", () => {
       "community-submission.v1",
     );
     expect(edgesById.get("inferyard-to-feedback-submit")?.data_contract).toBe(
-      FEEDBACK_SCHEMA_VERSION,
+      FEEDBACK_TICKET_SCHEMA_VERSION,
     );
-    expect(edgesById.get("browser-to-feedback-api")?.data_contract).toBe(FEEDBACK_SCHEMA_VERSION);
+    expect(edgesById.get("browser-to-feedback-api")?.data_contract).toBe(FEEDBACK_TICKET_SCHEMA_VERSION);
   });
 
   it("covers every .github/workflows/*.yml file 1:1 in deployments[*].workflows", () => {

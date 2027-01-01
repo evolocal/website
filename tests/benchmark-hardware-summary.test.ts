@@ -4,11 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BenchmarkCard as AdminBenchmarkCard } from "@/components/admin/views/benchmarks-view";
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
-import { GroupHeading } from "@/components/site/benchmarks-table-parts";
-import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
 import type { AdminBenchmarkRow } from "@/modules/admin/client-types";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
@@ -17,20 +14,15 @@ import {
   isUnknownHardware,
   officialToRow,
   submissionToRow,
-  summarize,
 } from "@/modules/community/benchmark-rows";
-import { DEFAULT_VIEW_STATE } from "@/modules/community/benchmark-url-state";
 
 import { aggregate, official, submission } from "./benchmark-test-fixtures";
 
-describe("summarize & hardwareOptions", () => {
-  it("reports best results with their hardware and counts aggregate-only hardware", () => {
+describe("hardwareOptions & unknown hardware isolation", () => {
+  it("counts primary and aggregate-only hardware in hardwareOptions", () => {
     const hw = buildHardwareIndex([official({})], [submission({})], [aggregate({ hardware_class: "rtx-3060-12g" })]);
     const officialRows = [officialToRow(official({}), hw)];
     const subRows = [submissionToRow(submission({ speed_tps: 120 }), undefined, hw)];
-    const summary = summarize(officialRows, subRows);
-    expect(summary.totalRuns).toBe(2);
-    expect(summary.bestSpeed).toMatchObject({ tps: 120, hardware: "Apple M4 Max 64GB" });
     const aggRows = [aggregateToRow(aggregate({ hardware_class: "rtx-3060-12g" }), undefined, hw)];
     const options = hardwareOptions([...officialRows, ...subRows], hw, aggRows);
     expect(options).toEqual([
@@ -39,7 +31,7 @@ describe("summarize & hardwareOptions", () => {
     ]);
   });
 
-  it("detects unknown hardware variants, excludes them from hardwareCount & aggregates, and sinks them to the bottom of hardwareOptions", () => {
+  it("detects unknown hardware variants, excludes them from aggregates, and sinks them to the bottom of hardwareOptions", () => {
     expect(isUnknownHardware("")).toBe(true);
     expect(isUnknownHardware("   ")).toBe(true);
     expect(isUnknownHardware("unknown")).toBe(true);
@@ -117,15 +109,6 @@ describe("summarize & hardwareOptions", () => {
     expect(aggRows).toHaveLength(1);
     expect(aggRows[0].hardwareKey).toBe(officialRows[0].hardwareKey);
 
-    const summary = summarize(officialRows, subRows);
-    expect(summary.totalRuns).toBe(3);
-    expect(summary.hardwareCount).toBe(2);
-    expect(summary.bestSpeed).toMatchObject({
-      tps: 180,
-      hardware: "Unknown Hardware",
-      hardwareKey: "unknown-hardware",
-    });
-
     const options = hardwareOptions([...officialRows, ...subRows], hw, aggRows);
     expect(options.map((opt) => opt.key)).toEqual([
       "apple-m4-max-64gb",
@@ -133,81 +116,12 @@ describe("summarize & hardwareOptions", () => {
       "unknown-hardware",
     ]);
 
-    const $summaryZh = load(
-      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "zh" })),
+    expect(formatHardwareDisplay(subRows[0].hardwareKey, subRows[0].hardwareLabel, "zh")).toBe(
+      "未识别硬件",
     );
-    expect($summaryZh.root().text()).toContain("未识别硬件");
-    expect($summaryZh.root().text()).not.toContain("Unknown Hardware");
-    expect($summaryZh.root().text()).toContain("2 种硬件");
-
-    const $summaryEn = load(
-      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "en" })),
+    expect(formatHardwareDisplay(subRows[0].hardwareKey, subRows[0].hardwareLabel, "en")).toBe(
+      "Unidentified hardware",
     );
-    expect($summaryEn.root().text()).toContain("Unidentified hardware");
-    expect($summaryEn.root().text()).not.toContain("Unknown Hardware");
-
-    const $toolbarZh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, hardware: "unknown-hardware" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: options,
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "zh",
-        }),
-      ),
-    );
-    const hwTriggerZh = $toolbarZh('button[aria-label="按硬件筛选"]');
-    expect(hwTriggerZh.attr("aria-haspopup")).toBe("listbox");
-    expect(hwTriggerZh.attr("data-active")).toBe("true");
-    expect(hwTriggerZh.attr("title")).toBe("未识别硬件 (1)");
-    expect(hwTriggerZh.text()).toContain("未识别硬件");
-    expect(hwTriggerZh.text()).not.toContain("Unknown Hardware");
-
-    const $toolbarEn = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, hardware: "unknown-hardware" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: options,
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "en",
-        }),
-      ),
-    );
-    const hwTriggerEn = $toolbarEn('button[aria-label="Filter by hardware"]');
-    expect(hwTriggerEn.attr("aria-haspopup")).toBe("listbox");
-    expect(hwTriggerEn.attr("data-active")).toBe("true");
-    expect(hwTriggerEn.attr("title")).toBe("Unidentified hardware (1)");
-    expect(hwTriggerEn.text()).toContain("Unidentified hardware");
-    expect(hwTriggerEn.text()).not.toContain("Unknown Hardware");
-
-    const hwGroups = groupRows(subRows, "hardware");
-    const $headingZh = load(
-      renderToStaticMarkup(
-        createElement(GroupHeading, { group: hwGroups[0], groupBy: "hardware", locale: "zh" }),
-      ),
-    );
-    expect($headingZh.root().text()).toContain("未识别硬件");
-    expect($headingZh.root().text()).not.toContain("Unknown Hardware");
-
-    const $headingEn = load(
-      renderToStaticMarkup(
-        createElement(GroupHeading, { group: hwGroups[0], groupBy: "hardware", locale: "en" }),
-      ),
-    );
-    expect($headingEn.root().text()).toContain("Unidentified hardware");
-    expect($headingEn.root().text()).not.toContain("Unknown Hardware");
 
     const adminItem: AdminBenchmarkRow = {
       id: 77,
@@ -289,7 +203,6 @@ describe("summarize & hardwareOptions", () => {
 
       const unknownRow = submissionToRow(unknownLabel, undefined, hw);
       expect(isUnknownHardware(unknownRow.hardwareKey, unknownRow.hardwareLabel)).toBe(true);
-      expect(summarize([], [unknownRow]).hardwareCount).toBe(0);
     }
 
     const unlabeledOnlyHw = buildHardwareIndex([], [unknownLabel], [agg]);
@@ -301,7 +214,6 @@ describe("summarize & hardwareOptions", () => {
     const unlabeledRow = submissionToRow(unknownLabel, undefined, unlabeledOnlyHw);
     expect(unlabeledRow.hardwareKey).toBe("unknown-hardware");
     expect(unlabeledRow.hardwareLabel).toBe("Unknown Hardware");
-    expect(summarize([], [unlabeledRow]).hardwareCount).toBe(0);
 
     const poisonedRtxSub = submission({
       id: 204,
@@ -319,71 +231,5 @@ describe("summarize & hardwareOptions", () => {
     const yRow = submissionToRow(unknownClass, undefined, singleFieldHw);
     expect(isUnknownHardware(yRow.hardwareKey, yRow.hardwareLabel)).toBe(true);
     expect(yRow.hardwareKey).toBe("unknown-hardware");
-    expect(summarize([], [yRow]).hardwareCount).toBe(0);
-  });
-
-  it("ignores NaN, Infinity, negative, and out-of-range metrics in summarize()", () => {
-    const hw = buildHardwareIndex([], [], []);
-    const poisoned = {
-      ...officialToRow(
-        official({
-          id: "poisoned",
-          artifact_id: "corrupt-model",
-          model_title: "Corrupt",
-          pass_rate: Number.NaN,
-          speed_tps: Number.NaN,
-          latency_p50_ms: Number.NaN,
-          peak_mem_bytes: Number.NaN,
-          peak_gpu_mem_bytes: Number.POSITIVE_INFINITY,
-        }),
-        hw,
-      ),
-      sampleCount: Number.NaN,
-    };
-    const negative = {
-      ...officialToRow(
-        official({
-          id: "neg",
-          artifact_id: "neg-model",
-          model_title: "Bogus",
-          pass_rate: 1.5,
-          speed_tps: -20,
-          latency_p50_ms: -50,
-          peak_mem_bytes: -5_000_000_000,
-          peak_gpu_mem_bytes: 5_000_000_100,
-        }),
-        hw,
-      ),
-      sampleCount: -3,
-    };
-    const valid = {
-      ...officialToRow(
-        official({
-          id: "good",
-          artifact_id: "good-model",
-          model_title: "Good Model",
-          pass_rate: 0.92,
-          speed_tps: 145,
-          latency_p50_ms: 150,
-          peak_mem_bytes: 4_000_000_000,
-          peak_gpu_mem_bytes: null,
-        }),
-        hw,
-      ),
-      sampleCount: 10,
-    };
-
-    const summary = summarize([poisoned, negative, valid], null);
-    expect(summary.officialCount).toBe(10);
-    expect(summary.totalRuns).toBe(10);
-    expect(summary.bestPass).toMatchObject({ rate: 0.92, label: "Good Model" });
-    expect(summary.bestSpeed).toMatchObject({ tps: 145, label: "Good Model" });
-    expect(summary.bestLatency).toMatchObject({ ms: 150, label: "Good Model" });
-    expect(summary.lowestMemory).toMatchObject({
-      bytes: 4_000_000_000,
-      ram: 4_000_000_000,
-      vram: null,
-      label: "Good Model",
-    });
   });
 });

@@ -15,7 +15,7 @@ import {
 } from "../../supabase/functions/admin-api/handlers-feedback";
 import {
   detectImageFormatAndDimensions, extractOwnedAttachmentPaths, MAX_FEEDBACK_ATTACHMENT_BYTES,
-  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN, MAX_FEEDBACK_ATTACHMENTS, parseStoredAttachments,
+  MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
   sanitizeAttachmentFilename, validateScreenshotFiles, type ScreenshotFileLike,
 } from "../../supabase/functions/inferyard-feedback/attachments";
 import { handleFeedbackRequest, type FeedbackAdminClient } from "../../supabase/functions/inferyard-feedback/handler";
@@ -359,7 +359,6 @@ describe("WEB-55-02: feedback_attachment_ownership_filename_and_magic_byte_safet
             path: sp.k === "foreign" ? `${other}/${sp.s}` : `${owner}/${sp.s}`,
             filename: "a.png", content_type: "image/png", size_bytes: 100, width: 10, height: 10,
           }));
-          expect(parseStoredAttachments(raw).length).toBeLessThanOrEqual(MAX_FEEDBACK_ATTACHMENTS);
           const owned = extractOwnedAttachmentPaths(raw, owner);
           expect(owned.length).toBeLessThanOrEqual(raw.length);
           expect(new Set(owned).size).toBe(owned.length);

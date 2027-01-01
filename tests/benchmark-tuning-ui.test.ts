@@ -3,12 +3,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HardwareBlock, SpeedBlock } from "@/components/site/benchmarks-cells";
 import { BenchmarkLaunchBar } from "@/components/site/benchmarks-launch-bar";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
+import { BenchmarksTrackTable } from "@/components/site/benchmarks-track-table";
 import {
   TuningBadge,
   TuningGainBadge,
@@ -16,14 +13,13 @@ import {
 } from "@/components/site/benchmarks-tuning-badge";
 import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
   submissionToRow,
-  summarize,
 } from "@/modules/community/benchmark-rows";
-import { DEFAULT_VIEW_STATE } from "@/modules/community/benchmark-url-state";
+import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import type {
   PublicBenchmarkSubmission,
   PublicCommunityAggregate,
@@ -75,7 +71,7 @@ function makeStrataSubmission(
 describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
   it("renders distinct tuning badges and accessible plain-language tooltips for all answer classes in EN and ZH", () => {
     const cases: Array<{
-      tuning: LaunchConfigRecord["tuning"];
+      tuning: NonNullable<LaunchConfigRecord["tuning"]>;
       enLabel: string;
       zhLabel: string;
       toneClass: string;
@@ -137,18 +133,19 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     ];
 
     for (const c of cases) {
-      const sub = makeStrataSubmission({ tuning: c.tuning });
-      const hw = buildHardwareIndex([], [sub], []);
-      const row = submissionToRow(sub, undefined, hw);
-
-      const $en = load(renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "en" })));
+      const compact = c.tuning.answer_class !== "nonrepeatable";
+      const $en = load(
+        renderToStaticMarkup(createElement(TuningBadge, { tuning: c.tuning, compact, locale: "en" })),
+      );
       const badgeEn = $en("[data-tuning-class]");
       expect(badgeEn).toHaveLength(1);
       expect(badgeEn.text().trim()).toBe(c.enLabel);
       expect(badgeEn.attr("class")).toContain(c.toneClass);
       expect(badgeEn.attr("title")).toMatch(/\S/);
 
-      const $zh = load(renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "zh" })));
+      const $zh = load(
+        renderToStaticMarkup(createElement(TuningBadge, { tuning: c.tuning, compact, locale: "zh" })),
+      );
       const badgeZh = $zh("[data-tuning-class]");
       expect(badgeZh).toHaveLength(1);
       expect(badgeZh.text().trim()).toBe(c.zhLabel);
@@ -228,34 +225,58 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     expect(zhText).toContain("请求参数");
   });
 
-  it("renders tuning badges in both desktop table rows and mobile cards via BenchmarkTable", () => {
-    const sub = makeStrataSubmission({
-      startup_args: ["--kv-grow"],
-      tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
+  it("renders tuning gain badge in BenchmarksTrackTable desktop rows", () => {
+    const agg: PublicCommunityAggregate = {
+      artifact_id: "qwen3-32b-strata",
+      hardware_class: "apple-m4-max-64gb",
+      engine: "strata",
+      backend: "metal",
+      suite: "zh-core",
+      bundle_version: "3.1.0",
+      scorer_version: "phase2.v3",
+      reasoning_mode: "off",
+      speed_metric: "decode_tps",
+      median_tps: 51.2,
+      p25_tps: 49.0,
+      p75_tps: 53.0,
+      median_pass_rate: 0.9,
+      sample_count: 3,
+      contributor_count: 2,
+      updated_at: "2026-12-23T00:00:00Z",
+      median_peak_mem_bytes: 22 * GB,
+      median_peak_gpu_mem_bytes: null,
+      median_latency_p50_ms: 920,
+      recommended_launch_config: {
+        startup_args: ["--kv-grow"],
+        tuning: { source: "strata_auto", answer_class: "exact", gain_pct: 8.4 },
+      },
+    };
+    const dataset = buildUnifiedDataset({
+      official: [],
+      aggregates: [agg],
+      submissions: [],
+      artifactMeta: {},
     });
-    const hw = buildHardwareIndex([], [sub], []);
-    const row = submissionToRow(sub, undefined, hw);
+    const { entries } = selectTrackEntries(dataset, "core", defaultTrackViewState("core"));
 
     const $ = load(
       renderToStaticMarkup(
-        createElement(BenchmarkTable, {
-          kind: "submissions",
-          groups: groupRows([row], "none"),
-          groupBy: "none",
-          showRank: false,
+        createElement(BenchmarksTrackTable, {
+          track: "core",
+          entries,
           sort: { key: "speed", dir: "desc" },
           onSort: () => {},
+          activeRunKey: null,
+          onSelectEntry: () => {},
+          comparedKeys: [],
+          onToggleCompare: () => {},
           locale: "en",
         }),
       ),
     );
 
-    expect($("tbody [data-tuning-class='exact']")).toHaveLength(1);
-    expect($("ul [data-tuning-class='exact']")).toHaveLength(1);
-    expect($("tbody [data-tuning-class='exact']").text().trim()).toBe("Exact");
-    expect($("ul [data-tuning-class='exact']").text().trim()).toBe("Exact");
+    expect($("tbody [data-tuning-gain='exact']")).toHaveLength(1);
     expect($("tbody [data-tuning-gain='exact']").text().trim()).toBe("+8.4%");
-    expect($("ul [data-tuning-gain='exact']").text().trim()).toBe("+8.4%");
   });
 
   it("renders Splash command preview, <model> hint, and inferyard://launch deep link in EN & ZH", () => {
@@ -692,7 +713,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     }
   });
 
-  it("renders TuningGainBadge tones, 7px TuningBadge dot, and SpeedBlock base -> tuned comparison", () => {
+  it("renders TuningGainBadge tones and 7px TuningBadge dot", () => {
     const exactGain = load(
       renderToStaticMarkup(
         createElement(TuningGainBadge, {
@@ -740,36 +761,6 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
       "h-[7px] w-[7px] shrink-0 rounded-full",
     );
     expect(badgeDot("[data-tuning-class='exact']").text().trim()).toBe("无损");
-
-    const sub = makeStrataSubmission(
-      {
-        tuning: {
-          source: "strata_auto",
-          answer_class: "exact",
-          mode: "thorough",
-          gain_pct: 24.6,
-          base_tps: 38.7,
-          tuned_tps: 48.2,
-        },
-      },
-      { speed_tps: 48.2, decode_tps: 48.2 },
-    );
-    const hw = buildHardwareIndex([], [sub], []);
-    const row = submissionToRow(sub, undefined, hw);
-
-    const $speedDesktop = load(
-      renderToStaticMarkup(createElement(SpeedBlock, { row, align: "end", locale: "zh" })),
-    );
-    expect($speedDesktop("[data-tuning-gain='exact']").text().trim()).toBe("+24.6%");
-    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("38.7");
-    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("48.2");
-    expect($speedDesktop("[data-tuning-speed-compare='true']").text()).toContain("decode");
-
-    const $speedMobile = load(
-      renderToStaticMarkup(createElement(SpeedBlock, { row, align: "start", locale: "en" })),
-    );
-    expect($speedMobile("[data-tuning-gain='exact']").text().trim()).toBe("+24.6%");
-    expect($speedMobile("[data-tuning-speed-compare='true']").text()).toContain("38.7");
   });
 
   it("renders BenchmarkTuningPanel bars vs legacy fallback, aggregate scope note, and delta diff chips in BenchmarkLaunchBar", () => {
@@ -884,102 +875,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     );
   });
 
-  it("renders summary tuning strip, toolbar tuning filter chips, active facet chip, and clean EN/ZH i18n copy", () => {
-    const sub = makeStrataSubmission(
-      {
-        tuning: {
-          source: "strata_auto",
-          answer_class: "exact",
-          gain_pct: 24.6,
-          base_tps: 38.7,
-          tuned_tps: 48.2,
-        },
-      },
-      { speed_tps: 48.2 },
-    );
-    const hw = buildHardwareIndex([], [sub], []);
-    const row = submissionToRow(sub, undefined, hw);
-    const summaryWithTuning = summarize([], [row]);
-    const summaryPlain = summarize([], []);
-
-    const $plain = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, { summary: summaryPlain, locale: "zh" }),
-      ),
-    );
-    expect($plain("[data-tuning-summary='true']")).toHaveLength(0);
-
-    const $sumZh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, {
-          summary: summaryWithTuning,
-          tuningFilter: "all",
-          onSelectTuningFilter: () => {},
-          locale: "zh",
-        }),
-      ),
-    );
-    expect($sumZh("dl").first().children("div")).toHaveLength(6);
-    expect($sumZh("[data-tuning-summary='true']")).toHaveLength(1);
-    expect($sumZh("[data-tuning-summary='true']").text()).toContain("已调优 1 项（无损 1）");
-    expect($sumZh("[data-tuning-summary-gain='true']").text().trim()).toBe("+24.6%");
-    expect($sumZh("[data-tuning-summary='true']").text()).toContain("38.7 → 48.2 tok/s");
-    expect($sumZh("[data-tuning-quick-filter='true']").text().trim()).toBe("只看已调优");
-
-    const $sumEnActive = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, {
-          summary: summaryWithTuning,
-          tuningFilter: "tuned",
-          onSelectTuningFilter: () => {},
-          locale: "en",
-        }),
-      ),
-    );
-    expect($sumEnActive("[data-tuning-summary='true']").text()).toContain("1 tuned (1 exact)");
-    expect($sumEnActive("[data-tuning-quick-filter='true']").text().trim()).toBe("Show all");
-
-    const $toolbarZh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, tuning: "exact", sort: "tuning_gain" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: [],
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "zh",
-        }),
-      ),
-    );
-    expect($toolbarZh("[data-tuning-filter='all']").text().trim()).toBe("全部");
-    expect($toolbarZh("[data-tuning-filter='tuned']").text().trim()).toBe("已调优");
-    expect($toolbarZh("[data-tuning-filter='exact']").attr("aria-pressed")).toBe("true");
-    expect($toolbarZh.root().text()).toContain("调优: 仅无损");
-    expect($toolbarZh.root().text()).toContain("提速幅度");
-
-    const $toolbarEn = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, tuning: "tuned", sort: "tuning_gain" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: [],
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "en",
-        }),
-      ),
-    );
-    expect($toolbarEn.root().text()).toContain("Tuning: Tuned");
-    expect($toolbarEn.root().text()).toContain("Tuning gain");
-
+  it("keeps EN tuning i18n copy free of CJK leakage", () => {
     const enMsg = getBenchmarksMessages("en");
     const cjkRe = /[\u4e00-\u9fff]/;
     const enStrings = [
@@ -1008,7 +904,7 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     }
   });
 
-  it("renders tuning gain badge and baseline comparison when row speed is null", () => {
+  it("renders tuning comparison panel and gain badge when row speed is null", () => {
     const sub: PublicBenchmarkSubmission = {
       ...makeStrataSubmission({
         startup_args: ["-b", "512"],
@@ -1028,24 +924,20 @@ describe("Strata auto-tuned benchmark badges & launch bar UI", () => {
     const hw = buildHardwareIndex([], [sub], []);
     const row = submissionToRow(sub, undefined, hw);
     for (const locale of ["en", "zh"] as const) {
-      const $ = load(
+      const $panel = load(
         renderToStaticMarkup(
-          createElement(BenchmarkTable, {
-            kind: "submissions",
-            groups: groupRows([row], "none"),
-            groupBy: "none",
-            showRank: false,
-            sort: { key: "tuning_gain", dir: "desc" },
-            onSort: () => {},
-            locale,
-          }),
+          createElement(BenchmarkTuningPanel, { row, kind: "submissions", locale }),
         ),
       );
-      expect($("tbody [data-tuning-gain='exact']").text().trim()).toBe("+20%");
-      expect($("ul [data-tuning-gain='exact']").text().trim()).toBe("+20%");
-      expect($("tbody [data-tuning-speed-compare='true']")).toHaveLength(1);
-      expect($("ul [data-tuning-speed-compare='true']")).toHaveLength(1);
-      expect($("tbody [data-tuning-class='exact']").text().trim()).toBe(
+      expect($panel("[data-tuning-panel='true']").text()).toContain("+20%");
+      expect($panel("[data-tuning-bars='true']").text()).toContain("40.0");
+      expect($panel("[data-tuning-bars='true']").text()).toContain("48.0");
+      const $badge = load(
+        renderToStaticMarkup(
+          createElement(TuningBadge, { tuning: row.launchConfig!.tuning!, compact: true, locale }),
+        ),
+      );
+      expect($badge("[data-tuning-class='exact']").text().trim()).toBe(
         locale === "zh" ? "无损" : "Exact",
       );
     }

@@ -3,7 +3,6 @@ import {
   FEEDBACK_MAX_BODY_BYTES,
   FEEDBACK_MAX_TICKETS_PER_HOUR,
   FEEDBACK_SOURCES as FEEDBACK_SOURCE_LIST,
-  FEEDBACK_TICKET_SCHEMA_VERSION,
   parseFeedbackTicket,
   redactSecretString,
   sanitizeDiagnostics,
@@ -17,7 +16,6 @@ import {
 export {
   FEEDBACK_MAX_BODY_BYTES as MAX_BODY_BYTES,
   FEEDBACK_MAX_TICKETS_PER_HOUR as MAX_TICKETS_PER_HOUR,
-  FEEDBACK_TICKET_SCHEMA_VERSION as FEEDBACK_SCHEMA_VERSION,
   parseFeedbackTicket,
   redactSecretString,
   sanitizeDiagnostics,

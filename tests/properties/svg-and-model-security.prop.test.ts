@@ -7,7 +7,7 @@ import {
 import { svgDataUri } from "@/modules/community/svg-thumb";
 import { isAcceptableSvg as isAcceptableSvgWeb } from "@/modules/community/svg-validate";
 import {
-  getCachedSecuritySnapshot, hasSecurityOverride, matchBlockedSubmission, normalizeEdgeRepoRef,
+  getCachedSecuritySnapshot, matchBlockedSubmission,
   parseEdgeSecurityBundle, resetSecurityPolicyCacheForTests,
 } from "../../supabase/functions/inferyard-submit/security";
 import { isAcceptableSvg as isAcceptableSvgEdge } from "../../supabase/functions/inferyard-submit/svg";
@@ -235,7 +235,7 @@ describe("WEB-94-01: model_security_ref_parity_split_identity_and_overrides", ()
     .stringMatching(/^[A-Za-z0-9][A-Za-z0-9._-]{1,12}[A-Za-z0-9]$/)
     .filter((s) => !s.includes("--") && !s.includes("..") && !s.toLowerCase().endsWith(".git"));
 
-  it("maintains Web and Edge repo-reference normalization parity across all canonical and invalid forms", async () => {
+  it("normalizes canonical repo references and rejects invalid forms", async () => {
     const kinds = [
       "bare", "git", "tag", "query", "hf_scheme", "ms_scheme", "ms_scheme_models",
       "hf_url", "hf_co_blob", "hf_mirror", "ms_url", "models_cache", "ollama", "hf_hostless", "ms_hostless",
@@ -263,7 +263,6 @@ describe("WEB-94-01: model_security_ref_parity_split_identity_and_overrides", ()
         };
         const raw = refByKind[kind];
         expect(normalizeSecurityRepoRef(raw)).toBe(expected);
-        expect(normalizeEdgeRepoRef(raw)).toBe(expected);
       }),
       { numRuns: 180 },
     );
@@ -276,7 +275,6 @@ describe("WEB-94-01: model_security_ref_parity_split_identity_and_overrides", ()
         ),
         (invalid) => {
           expect(normalizeSecurityRepoRef(invalid)).toBeNull();
-          expect(normalizeEdgeRepoRef(invalid)).toBeNull();
         },
       ),
       { numRuns: 100 },
@@ -337,7 +335,7 @@ describe("WEB-94-01: model_security_ref_parity_split_identity_and_overrides", ()
     );
   });
 
-  it("matches override flag detection parity up to depth 5 and never caches malformed policies or leaks signed URLs", async () => {
+  it("detects override flags up to depth 5 and never caches malformed policies or leaks signed URLs", async () => {
     await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 7 }),
@@ -352,7 +350,6 @@ describe("WEB-94-01: model_security_ref_parity_split_identity_and_overrides", ()
           for (let i = 0; i < depth; i += 1) node = useArray && i % 2 === 1 ? [node] : { wrap: node };
           const expected = flagVal === true && depth <= 5;
           expect(hasSecurityOverrideFlag(node)).toBe(expected);
-          expect(hasSecurityOverride(node)).toBe(expected);
         },
       ),
       { numRuns: 150 },

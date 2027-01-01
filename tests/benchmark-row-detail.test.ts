@@ -3,21 +3,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HardwareBlock } from "@/components/site/benchmarks-cells";
 import { InferYardGuide } from "@/components/site/benchmarks-inferyard";
 import {
   BenchmarkRowDetail,
   formatDetailContext,
   formatDetailDate,
 } from "@/components/site/benchmarks-row-detail";
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
   officialToRow,
   submissionToRow,
-  type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
 import type {
   PublicBenchmarkSubmission,
@@ -276,36 +272,13 @@ describe("BenchmarkRowDetail", () => {
     expect(formatDetailDate("  ")).toBeNull();
   });
 
-  it("renders localized label and explanatory note for unknown hardware in HardwareBlock and BenchmarkRowDetail (zh & en)", () => {
+  it("renders localized label and explanatory note for unknown hardware in BenchmarkRowDetail (zh & en)", () => {
     const unknownSub = makeSubmission({
       hardware_label: "Unknown Hardware",
       hardware_class: "unknown-hardware",
     });
     const unknownHw = buildHardwareIndex([], [unknownSub], []);
     const row = submissionToRow(unknownSub, undefined, unknownHw);
-
-    const $cellZh = load(
-      renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "zh" })),
-    );
-    expect($cellZh.root().text()).toContain("未识别硬件");
-    expect($cellZh.root().text()).toContain("未采集到设备型号，仅供参考且不参与同硬件聚合");
-    expect($cellZh.root().text()).not.toContain("Unknown Hardware");
-    expect($cellZh('[title="未采集到设备型号，仅供参考且不参与同硬件聚合"]')).toHaveLength(1);
-    expect($cellZh.root().text()).not.toMatch(/人工|签审|审核人|签字/);
-
-    const $cellEn = load(
-      renderToStaticMarkup(createElement(HardwareBlock, { row, locale: "en" })),
-    );
-    expect($cellEn.root().text()).toContain("Unidentified hardware");
-    expect($cellEn.root().text()).toContain(
-      "Hardware model not captured; reference only, excluded from hardware aggregates",
-    );
-    expect($cellEn.root().text()).not.toContain("Unknown Hardware");
-    expect(
-      $cellEn(
-        '[title="Hardware model not captured; reference only, excluded from hardware aggregates"]',
-      ),
-    ).toHaveLength(1);
 
     const $detailZh = load(
       renderToStaticMarkup(
@@ -315,6 +288,7 @@ describe("BenchmarkRowDetail", () => {
     expect($detailZh.root().text()).toContain("未识别硬件");
     expect($detailZh.root().text()).toContain("未采集到设备型号，仅供参考且不参与同硬件聚合");
     expect($detailZh.root().text()).not.toContain("Unknown Hardware");
+    expect($detailZh.root().text()).not.toMatch(/人工|签审|审核人|签字/);
 
     const $detailEn = load(
       renderToStaticMarkup(
@@ -329,78 +303,7 @@ describe("BenchmarkRowDetail", () => {
   });
 });
 
-describe("BenchmarkTable row detail expansion & InferYardGuide project details link", () => {
-  const hw = buildHardwareIndex([makeOfficial()], [makeSubmission()], [makeAggregate()]);
-
-  it("renders accessible toggle controls collapsed by default and expands desktop + mobile detail panels across all tabs", () => {
-    const cases: Array<{ kind: BenchmarkTab; row: ReturnType<typeof officialToRow> }> = [
-      { kind: "official", row: officialToRow(makeOfficial(), hw) },
-      { kind: "aggregates", row: aggregateToRow(makeAggregate(), undefined, hw) },
-      { kind: "submissions", row: submissionToRow(makeSubmission(), undefined, hw) },
-    ];
-
-    for (const { kind, row } of cases) {
-      const $collapsed = load(
-        renderToStaticMarkup(
-          createElement(BenchmarkTable, {
-            kind,
-            groups: groupRows([row], "none"),
-            groupBy: "none",
-            showRank: false,
-            sort: { key: "pass_rate", dir: "desc" },
-            onSort: () => {},
-            locale: "zh",
-          }),
-        ),
-      );
-      expect($collapsed("tbody tr")).toHaveLength(1);
-      expect($collapsed("tbody tr").first().attr("class")).toContain("cursor-pointer");
-      expect($collapsed('tbody button[aria-expanded="false"]')).toHaveLength(1);
-      expect($collapsed('tbody button[aria-expanded="false"]').attr("aria-controls")).toBeUndefined();
-      expect($collapsed('ul button[aria-expanded="false"]')).toHaveLength(1);
-      expect($collapsed('ul button[aria-expanded="false"]').attr("aria-controls")).toBeUndefined();
-      expect($collapsed.root().text()).not.toContain("测试条件与口径摘要");
-
-      const $expanded = load(
-        renderToStaticMarkup(
-          createElement(BenchmarkTable, {
-            kind,
-            groups: groupRows([row], "none"),
-            groupBy: "none",
-            showRank: false,
-            sort: { key: "pass_rate", dir: "desc" },
-            onSort: () => {},
-            locale: "zh",
-            initialOpenDetails: [row.key],
-          }),
-        ),
-      );
-      expect($expanded("tbody tr")).toHaveLength(2);
-      expect($expanded("tbody tr[data-sb-match-row]")).toHaveLength(1);
-      const desktopBtn = $expanded('tbody button[aria-expanded="true"]');
-      const mobileBtn = $expanded('ul button[aria-expanded="true"]');
-      expect(desktopBtn).toHaveLength(1);
-      expect(mobileBtn).toHaveLength(1);
-
-      const desktopId = desktopBtn.attr("aria-controls");
-      const mobileId = mobileBtn.attr("aria-controls");
-      expect(desktopId).toMatch(/-d-\d+-\d+$/);
-      expect(mobileId).toMatch(/-m-\d+-\d+$/);
-      expect(desktopId).not.toBe(mobileId);
-
-      const desktopDetailRow = $expanded(`tr[id="${desktopId}"]`);
-      expect(desktopDetailRow).toHaveLength(1);
-      expect(desktopDetailRow.find("td").attr("colspan")).toBe("8");
-      expect(desktopDetailRow.text()).toContain("测试条件与口径摘要");
-      expect(desktopDetailRow.text()).toContain("指令遵循");
-
-      const mobileDetailBox = $expanded(`div[id="${mobileId}"]`);
-      expect(mobileDetailBox).toHaveLength(1);
-      expect(mobileDetailBox.text()).toContain("测试条件与口径摘要");
-      expect(mobileDetailBox.text()).toContain("结构化输出");
-    }
-  });
-
+describe("InferYardGuide project details link", () => {
   it("links to the localized InferYard project details page from InferYardGuide", () => {
     const $en = load(renderToStaticMarkup(createElement(InferYardGuide, { locale: "en" })));
     const enLink = $en('a[href="/tools/inferyard"]').not("details a");

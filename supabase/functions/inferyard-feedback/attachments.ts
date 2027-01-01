@@ -54,10 +54,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isAttachmentContentType(value: unknown): value is FeedbackAttachmentContentType {
-  return value === "image/png" || value === "image/jpeg" || value === "image/webp";
-}
-
 function byteAt(bytes: Uint8Array, offset: number): number {
   const value = bytes[offset];
   if (value === undefined) {
@@ -332,49 +328,6 @@ export async function validateScreenshotFiles(
   }
 
   return { ok: true, screenshots };
-}
-
-function parseNullableDimension(value: unknown): number | null | undefined {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
-    return value;
-  }
-  return undefined;
-}
-
-export function parseStoredAttachments(raw: unknown): FeedbackAttachment[] {
-  if (!Array.isArray(raw)) return [];
-  const out: FeedbackAttachment[] = [];
-  for (const item of raw) {
-    if (!isRecord(item)) continue;
-    const path = typeof item.path === "string" ? item.path.trim() : "";
-    const filename = typeof item.filename === "string" ? item.filename.trim() : "";
-    const contentType = item.content_type;
-    const sizeBytes = typeof item.size_bytes === "number" ? item.size_bytes : NaN;
-    const width = parseNullableDimension(item.width);
-    const height = parseNullableDimension(item.height);
-    if (
-      !path ||
-      !filename ||
-      !isAttachmentContentType(contentType) ||
-      !Number.isSafeInteger(sizeBytes) ||
-      sizeBytes <= 0 ||
-      width === undefined ||
-      height === undefined
-    ) {
-      continue;
-    }
-    out.push({
-      path,
-      filename,
-      content_type: contentType,
-      size_bytes: sizeBytes,
-      width,
-      height,
-    });
-    if (out.length >= MAX_FEEDBACK_ATTACHMENTS) break;
-  }
-  return out;
 }
 
 export function extractOwnedAttachmentPaths(attachments: unknown, userId: string): string[] {

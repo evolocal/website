@@ -7,7 +7,6 @@ import {
   formatDateTime,
   formatFullDate,
   formatIsoDate,
-  formatRelativeTime,
   formatShortDate,
 } from "@/lib/format";
 import { htmlLang, ogLocale, rssLanguage } from "@/lib/i18n/config";
@@ -95,21 +94,15 @@ describe("i18n routing & config helpers", () => {
     });
   });
 
-  it("formats dates and relative times per locale", () => {
+  it("formats dates per locale and returns empty strings for invalid dates", () => {
     const base = new Date("2026-12-01T10:00:00Z");
-    const later = new Date("2026-12-01T12:00:00Z");
 
     expect(formatShortDate(base, "en")).toBe("Dec 1");
     expect(formatShortDate(base, "zh")).toBe("12-01");
     expect(formatFullDate(base, "en")).toContain("2026");
     expect(formatFullDate(base, "zh")).toContain("2026年");
-    expect(formatRelativeTime(base, later, "en")).toBe("2h ago");
-    expect(formatRelativeTime(base, later, "zh")).toBe("2 小时前");
 
     const invalid = new Date("not-a-valid-date");
-    expect(formatRelativeTime(invalid, later, "en")).toBe("");
-    expect(formatRelativeTime(invalid, later, "zh")).toBe("");
-    expect(formatRelativeTime(base, invalid, "en")).toContain("2026");
     expect(formatShortDate(invalid, "en")).toBe("");
     expect(formatFullDate(invalid, "en")).toBe("");
     expect(formatDateTime(invalid, "en")).toBe("");

@@ -390,7 +390,7 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
     expect(html).toContain("frontier-coin--md");
   });
 
-  it("ranks Top 3 by balancing pass rate, speed, and memory footprint while surfacing criteria copy", () => {
+  it("selects 3D Pareto frontier balancing pass rate, speed, and memory footprint while enforcing quality floor", () => {
     const giB = 1024 ** 3;
     const ds = buildUnifiedDataset({
       official: [

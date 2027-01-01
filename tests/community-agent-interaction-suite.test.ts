@@ -3,21 +3,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
+import { BenchmarksTrackKpiStrip } from "@/components/site/benchmarks-track-kpi";
 import {
   AGENT_INTERACTION_SUITE,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
-import {
-  buildHardwareIndex,
-  officialToRow,
-  summarize,
-} from "@/modules/community/benchmark-rows";
+import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { parseOfficialCatalogBundle } from "@/modules/community/official-catalog";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
-
-const CJK_RE = /[\u4e00-\u9fff]/;
 
 function makeAgentMetrics(overrides: Partial<AgentMetricsRecord> = {}): AgentMetricsRecord {
   return {
@@ -424,59 +418,41 @@ describe("agent-interaction official catalog parsing & summary bar", () => {
     expect(parsed[1]?.agent_id).toBe("codex");
     expect(parsed[1]?.agent_metrics).toBeNull();
 
-    const hw = buildHardwareIndex(parsed, [], []);
-    const rows = parsed.map((entry) => officialToRow(entry, hw));
-    const summary = summarize(rows, []);
+    const dataset = buildUnifiedDataset({
+      official: parsed,
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    expect(dataset.unifiedByTrack.agent).toHaveLength(2);
 
     const enHtml = renderToStaticMarkup(
-      createElement(BenchmarksSummaryBar, {
-        summary,
-        suite: AGENT_INTERACTION_SUITE,
+      createElement(BenchmarksTrackKpiStrip, {
+        track: "agent",
+        rows: dataset.unifiedByTrack.agent,
         locale: "en",
       }),
     );
-    expect(CJK_RE.test(enHtml)).toBe(false);
+    expect(/[\u4e00-\u9fff]/.test(enHtml)).toBe(false);
     const $en = load(enHtml);
-    expect($en("dl").length).toBe(1);
-    expect($en("[data-agent-summary='true']").length).toBe(1);
-    expect($en("dt").length).toBe(6);
-    const enLabels = $en("dt")
-      .map((_, el) => $en(el).text().trim())
-      .get();
-    expect(enLabels).toEqual([
-      "Total Runs",
-      "Models",
-      "Top Cold Prefill",
-      "Lowest Warm TTFT",
-      "Top Long-Ctx Decode",
-      "Top KV Cache Hit",
-    ]);
-    expect($en.text()).toContain("485");
-    expect($en.text()).toContain("820");
-    expect($en.text()).toContain("42.3");
-    expect($en.text()).toContain("92.4%");
+    const enValues = $en("dd").map((_, el) => $en(el).text().trim()).get();
+    expect(enValues).toEqual(["485tok/s", "820 ms", "42.3tok/s", "92.4%"]);
 
-    const $zh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, {
-          summary,
-          suite: AGENT_INTERACTION_SUITE,
-          locale: "zh",
-        }),
-      ),
+    const zhHtml = renderToStaticMarkup(
+      createElement(BenchmarksTrackKpiStrip, {
+        track: "agent",
+        rows: dataset.unifiedByTrack.agent,
+        locale: "zh",
+      }),
     );
-    expect($zh("dl").length).toBe(1);
-    expect($zh("dt").length).toBe(6);
-    const zhLabels = $zh("dt")
-      .map((_, el) => $zh(el).text().trim())
-      .get();
-    expect(zhLabels).toEqual([
-      "收录实测",
-      "覆盖模型",
-      "最高冷预填充",
-      "最低热首字延迟",
-      "最高长上下文解码",
-      "最高 KV 缓存命中",
+    const $zh = load(zhHtml);
+    expect($zh.text()).toContain("820 ms");
+    expect($zh.text()).toContain("92.4%");
+    expect($zh("dd").map((_, el) => $zh(el).text().trim()).get()).toEqual([
+      "485tok/s",
+      "820 ms",
+      "42.3tok/s",
+      "92.4%",
     ]);
   });
 });

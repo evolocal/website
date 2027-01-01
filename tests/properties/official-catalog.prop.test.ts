@@ -10,9 +10,9 @@ import {
 } from "@/modules/community/catalog-sources";
 import {
   fetchPublicBenchmarks,
-  fetchPublicUserSubmissions,
   resetPublicBenchmarksCacheForTests,
 } from "@/modules/community/client-api";
+import { fetchPublicUserSubmissionsPaged } from "@/modules/community/client-paging-api";
 import {
   fetchOfficialCatalogBrowser,
   fetchOfficialCatalogData,
@@ -330,7 +330,7 @@ describe("WEB-29-01: pelican_suite_excluded_from_public_benchmarks", () => {
           });
 
           const publicBench = await fetchPublicBenchmarks();
-          const userSubs = await fetchPublicUserSubmissions("alice");
+          const userSubs = (await fetchPublicUserSubmissionsPaged({ login: "alice" })).items;
 
           expect(clientUrls.length).toBeGreaterThanOrEqual(3);
           for (const url of clientUrls) expect(url.searchParams.get("suite")).toBe(`neq.${SVG_SUITE}`);

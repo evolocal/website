@@ -10,7 +10,6 @@ import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type {
   MyBenchmarkSubmission,
   PublicBenchmarkSubmission,
-  PublicBenchmarkSvg,
   PublicCommunityAggregate,
   PublicUserProfile,
   SubmissionVisibility,
@@ -21,9 +20,7 @@ import { SVG_SUITE } from "@/modules/community/suites";
 
 import {
   AGGREGATE_PROJECTIONS,
-  MY_SUBMISSION_PROJECTIONS,
   PUBLIC_SUBMISSION_PROJECTIONS,
-  SVG_GALLERY_PROJECTIONS,
   isPlainObject,
   isRowArray,
   withColumnFallbacks,
@@ -123,22 +120,6 @@ export async function updateMyProfile(
   return data;
 }
 
-export async function fetchMySubmissions(
-  locale: Locale = DEFAULT_LOCALE,
-): Promise<MyBenchmarkSubmission[]> {
-  const client = requireClient(locale);
-  return withColumnFallbacks("benchmark_submissions", MY_SUBMISSION_PROJECTIONS, async (columns) => {
-    const { data, error } = await client
-      .from("benchmark_submissions")
-      .select(columns)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(200);
-    if (error) throw new Error(error.message);
-    return isRowArray<MyBenchmarkSubmission>(data) ? data : [];
-  });
-}
-
 export async function updateMySubmission(
   id: number,
   patch: { visibility: SubmissionVisibility; note: string },
@@ -188,27 +169,6 @@ export async function fetchPublicUserProfile(login: string): Promise<PublicUserP
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data ?? null;
-}
-
-export async function fetchPublicUserSubmissions(login: string): Promise<PublicBenchmarkSubmission[]> {
-  const client = getSupabaseBrowserClient();
-  if (!client || !login.trim()) return [];
-  return withColumnFallbacks(
-    "public_benchmark_submissions",
-    PUBLIC_SUBMISSION_PROJECTIONS,
-    async (columns) => {
-    const { data, error } = await client
-      .from("public_benchmark_submissions")
-      .select(columns)
-      .neq("suite", SVG_SUITE)
-      .eq("visibility", "public")
-      .eq("submitter_login", login.trim())
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(200);
-    if (error) throw new Error(error.message);
-    return isRowArray<PublicBenchmarkSubmission>(data) ? data : [];
-  });
 }
 
 export interface PublicBenchmarksResult {
@@ -435,23 +395,4 @@ export async function fetchPublicBenchmarks(options?: {
     aggregateTotal: aggregates.total,
     submissionTotal: submissions.total,
   };
-}
-
-export async function fetchPublicBenchmarkSvgs(
-  from: number,
-  to: number,
-): Promise<{ rows: PublicBenchmarkSvg[]; total: number | null }> {
-  const client = getSupabaseBrowserClient();
-  if (!client) return { rows: [], total: 0 };
-  return withColumnFallbacks("public_benchmark_svgs", SVG_GALLERY_PROJECTIONS, async (columns) => {
-    const { data, error, count } = await client
-      .from("public_benchmark_svgs")
-      .select(columns, from === 0 ? { count: "exact" } : undefined)
-      .order("verified_at", { ascending: false })
-      .order("submission_id", { ascending: false })
-      .order("case_id")
-      .range(from, to);
-    if (error) throw new Error(error.message);
-    return { rows: isRowArray<PublicBenchmarkSvg>(data) ? data : [], total: count };
-  });
 }

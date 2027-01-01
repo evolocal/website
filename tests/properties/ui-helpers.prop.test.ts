@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { shortLicense } from "@/components/site/tool-row";
 import {
-  computeDropdownMenuMaxHeight,
-  findNextDropdownIndex,
-  findTypeaheadOptionIndex,
-} from "@/components/ui/dropdown-select";
-import {
   clamp,
   computeDockTickWidth,
   computeScrollFromThumbPos,
@@ -212,92 +207,6 @@ describe("WEB-57-01: short_license_delimiter_truncation_and_idempotence", () => 
           expect(shortened).toBe(raw);
         }
       }),
-      { numRuns: 200 },
-    );
-  });
-});
-
-describe("WEB-59-01: dropdown_select_height_clamping_navigation_and_typeahead", () => {
-  it("clamps menu max height monotonically to [72, 272] integers", async () => {
-    const fin = fc.double({ min: -500, max: 2000, noNaN: true, noDefaultInfinity: true });
-
-    await fc.assert(
-      fc.property(fin, fin, (x, y) => {
-        const a = Math.min(x, y);
-        const b = Math.max(x, y);
-        const ha = computeDropdownMenuMaxHeight(a);
-        const hb = computeDropdownMenuMaxHeight(b);
-
-        expect(Number.isInteger(ha)).toBe(true);
-        expect(Number.isInteger(hb)).toBe(true);
-        expect(ha).toBeGreaterThanOrEqual(72);
-        expect(ha).toBeLessThanOrEqual(272);
-        expect(ha).toBeLessThanOrEqual(hb);
-        if (a <= 78) expect(ha).toBe(72);
-        if (b >= 278) expect(hb).toBe(272);
-      }),
-      { numRuns: 200 },
-    );
-  });
-
-  it("wraps keyboard indices cleanly and prioritizes prefix matches in typeahead", async () => {
-    await fc.assert(
-      fc.property(
-        fc.integer({ min: -5, max: 50 }),
-        fc.integer({ min: -5, max: 55 }),
-        fc.constantFrom("ArrowDown" as const, "ArrowUp" as const, "Home" as const, "End" as const),
-        (count, currentIndex, key) => {
-          const next = findNextDropdownIndex(currentIndex, key, count);
-          if (count <= 0) {
-            expect(next).toBe(-1);
-          } else {
-            expect(next).toBeGreaterThanOrEqual(0);
-            expect(next).toBeLessThan(count);
-            if (key === "Home") expect(next).toBe(0);
-            if (key === "End") expect(next).toBe(count - 1);
-            if (currentIndex >= 0 && currentIndex < count) {
-              const downThenUp = findNextDropdownIndex(
-                findNextDropdownIndex(currentIndex, "ArrowDown", count),
-                "ArrowUp",
-                count,
-              );
-              expect(downThenUp).toBe(currentIndex);
-            }
-          }
-        },
-      ),
-      { numRuns: 200 },
-    );
-
-    const arbOptionLabel = fc.oneof(
-      fc.constantFrom("Apple M4 Max", "NVIDIA RTX 4090", "AMD RX 7900", "Max Speed", "rtx-5090", "CUDA + CPU"),
-      fc.stringMatching(/^[A-Za-z0-9 -]{1,20}$/),
-    );
-    await fc.assert(
-      fc.property(
-        fc.array(arbOptionLabel.map((label) => ({ label })), { minLength: 0, maxLength: 15 }),
-        fc.oneof(fc.constantFrom("", "   ", "a", "m4", "max", "rtx", "90", "zzz"), fc.string({ maxLength: 8 })),
-        fc.integer({ min: -3, max: 20 }),
-        (options, query, startIndex) => {
-          const idx = findTypeaheadOptionIndex(options, query, startIndex);
-          const norm = query.trim().toLowerCase();
-          const hasPrefix = norm.length > 0 && options.some((o) => o.label.toLowerCase().startsWith(norm));
-          const hasSubstr = norm.length > 0 && options.some((o) => o.label.toLowerCase().includes(norm));
-
-          if (!norm || !hasSubstr) {
-            expect(idx).toBe(-1);
-          } else {
-            expect(idx).toBeGreaterThanOrEqual(0);
-            expect(idx).toBeLessThan(options.length);
-            const matchedLabel = options[idx]!.label.toLowerCase();
-            if (hasPrefix) {
-              expect(matchedLabel.startsWith(norm)).toBe(true);
-            } else {
-              expect(matchedLabel.includes(norm)).toBe(true);
-            }
-          }
-        },
-      ),
       { numRuns: 200 },
     );
   });

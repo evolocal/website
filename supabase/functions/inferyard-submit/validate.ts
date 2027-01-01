@@ -1,13 +1,13 @@
 import {
   AGENT_ID_RE,
   AGENT_INTERACTION_SUITE,
-  parseAgentMetrics,
+  parseStrictAgentMetrics,
   type AgentCompletionStatus,
   type AgentDecodeCurvePoint,
   type AgentMetrics,
   type AgentPrefillSource,
   type AgentProtocolMode,
-} from "./agent-metrics.ts";
+} from "../_shared/contracts/agent-metrics.ts";
 import {
   MAX_LAUNCH_CHANGED_ARGS,
   MAX_LAUNCH_CHANGED_ENV,
@@ -30,7 +30,7 @@ import {
   parseStrictHardwareSpec,
   type ValidHardwareSpec,
 } from "./hardware-spec.ts";
-import { hasSecurityOverride } from "./security.ts";
+import { hasSecurityOverrideFlag } from "../_shared/contracts/model-security.ts";
 import {
   BACKEND_RE,
   CATEGORY_SCORE_KEY_RE,
@@ -292,7 +292,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     throw new Error("invalid_json_object");
   }
   const obj = raw;
-  if (hasSecurityOverride(obj)) {
+  if (hasSecurityOverrideFlag(obj)) {
     throw new Error("security_override_not_allowed");
   }
   if (obj.schema_version !== COMMUNITY_SUBMISSION_SCHEMA_VERSION) {
@@ -377,7 +377,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     if (obj.agent_metrics === undefined || obj.agent_metrics === null) {
       throw new Error("missing_agent_metrics");
     }
-    agentMetrics = parseAgentMetrics(obj.agent_metrics);
+    agentMetrics = parseStrictAgentMetrics(obj.agent_metrics);
     if (!agentMetrics) {
       throw new Error("missing_agent_metrics");
     }
