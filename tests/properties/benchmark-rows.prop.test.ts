@@ -10,7 +10,7 @@ import {
 import {
   aggregateToRow, buildHardwareIndex, compareRows, filterAggregateRows, hardwareOptions,
   isUnknownHardware, memoryFootprint, normalizeHardwareKey, officialToRow, resolveSubmissionMeta,
-  sortRows, submissionToRow, summarize, type BenchmarkRow, type BenchmarkSort, type SortDir,
+  sortRows, submissionToRow, type BenchmarkRow, type BenchmarkSort, type SortDir,
   type SortKey, type SubmittedModelIdentity,
 } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgsCursor } from "@/modules/community/client-paging-api";
@@ -516,77 +516,12 @@ describe("WEB-56-01: unknown_hardware_isolation_across_index_aggregates_and_summ
           }
 
           const knownRows = validSubs.map((s) => submissionToRow(s, undefined, hw));
-          expect(summarize([], [...knownRows, ...unknownRows]).hardwareCount).toBe(knownProfiles.length);
+          const options = hardwareOptions([...knownRows, ...unknownRows], hw);
+          expect(options.filter((opt) => !isUnknownHardware(opt.key, opt.label))).toHaveLength(
+            knownProfiles.length,
+          );
         },
       ),
-    );
-  });
-});
-
-describe("WEB-63-04: summarize_null_tab_counts_and_aggregate_sample_summing", () => {
-  it("preserves null counts for unloaded tabs, sums aggregate sampleCounts, and picks exact extrema", () => {
-    const arbOfficialList = fc.option(arbRowList("off", 16, fc.constant(null)), { nil: null });
-    const arbCommunityList = fc.option(
-      arbRowList("com", 16, fc.option(fc.integer({ min: 1, max: 50 }), { nil: null })),
-      { nil: null },
-    );
-    const arbCommunityKind = fc.option(fc.constantFrom("submissions" as const, "aggregates" as const), { nil: undefined });
-
-    fc.assert(
-      fc.property(arbOfficialList, arbCommunityList, arbCommunityKind, (offRows, comRows, communityKind) => {
-        const summary = summarize(offRows, comRows, communityKind ? { communityKind } : undefined);
-        const expectedOfficialCount = offRows === null ? null : offRows.reduce((s, r) => s + (r.sampleCount ?? 1), 0);
-        const expectedCommunityCount = comRows === null ? null : comRows.reduce((s, r) => s + (r.sampleCount ?? 1), 0);
-        const expectedTotalRuns =
-          offRows === null && comRows === null ? null : (expectedOfficialCount ?? 0) + (expectedCommunityCount ?? 0);
-
-        expect(summary.officialCount).toBe(expectedOfficialCount);
-        expect(summary.communityCount).toBe(expectedCommunityCount);
-        expect(summary.totalRuns).toBe(expectedTotalRuns);
-
-        if (communityKind === "aggregates") {
-          expect(summary.communityGroupCount).toBe(comRows === null ? null : comRows.length);
-        } else if (communityKind === "submissions") {
-          expect(summary.communityGroupCount).toBeNull();
-        } else {
-          const inferredAggs = comRows !== null && comRows.length > 0 && comRows.every((r) => r.sampleCount !== null);
-          expect(summary.communityGroupCount).toBe(inferredAggs ? comRows.length : null);
-        }
-
-        const all = [...(offRows ?? []), ...(comRows ?? [])];
-        const passRates = all.map((r) => r.passRate).filter((v): v is number => v !== null);
-        const speeds = all.map((r) => r.speed).filter((v): v is number => v !== null);
-        const footprints = all.map((r) => memoryFootprint(r)).filter((v): v is number => v !== null && v > 0);
-        const latencies = all.map((r) => r.latencyP50Ms).filter((v): v is number => v !== null);
-
-        expect(summary.bestPass?.rate).toBe(passRates.length > 0 ? Math.max(...passRates) : undefined);
-        expect(summary.bestSpeed?.tps).toBe(speeds.length > 0 ? Math.max(...speeds) : undefined);
-        expect(summary.lowestMemory?.bytes).toBe(footprints.length > 0 ? Math.min(...footprints) : undefined);
-        expect(summary.bestLatency?.ms).toBe(latencies.length > 0 ? Math.min(...latencies) : undefined);
-
-        for (const osKey of OS_OPS_KEYS) {
-          const osRates = all.map((r) => osOpsPassRate(r.categoryScores, osKey)).filter((v): v is number => v !== null);
-          expect(summary.bestOsPass[osKey]?.rate).toBe(osRates.length > 0 ? Math.max(...osRates) : undefined);
-        }
-
-        const tunedRows = all.filter((r) => Boolean(r.launchConfig?.tuning));
-        const exactRows = tunedRows.filter((r) => r.launchConfig?.tuning?.answer_class === "exact");
-        expect(summary.tunedCount).toBe(tunedRows.length);
-        expect(summary.exactTunedCount).toBe(exactRows.length);
-        const exactGains = exactRows
-          .map((r) => r.launchConfig?.tuning?.gain_pct)
-          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-        const anyGains = tunedRows
-          .map((r) => r.launchConfig?.tuning?.gain_pct)
-          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-        const expectedBestGain =
-          exactGains.length > 0
-            ? Math.max(...exactGains)
-            : anyGains.length > 0
-              ? Math.max(...anyGains)
-              : null;
-        expect(summary.bestTunedGain?.gainPct).toBe(expectedBestGain ?? undefined);
-      }),
     );
   });
 });

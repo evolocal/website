@@ -8,7 +8,6 @@ import {
 import { aggregateToRow, officialToRow, submissionToRow } from "@/modules/community/benchmark-adapters";
 import { compareRows, memoryFootprint, sortRows } from "@/modules/community/benchmark-filter-sort";
 import { buildHardwareIndex } from "@/modules/community/benchmark-hardware";
-import { summarize } from "@/modules/community/benchmark-summary";
 import type { BenchmarkRow, SortDir } from "@/modules/community/benchmark-types";
 import {
   communitySubmissionInputSchema, type PublicBenchmarkSubmission, type PublicCommunityAggregate,
@@ -235,7 +234,7 @@ describe("WEB-92-12: os-ops consistency, metric-format, sort/summary NaN safety,
     expect(formatContext(0)).toBeNull();
   });
 
-  it("handles NaN/Infinity/negative values in memoryFootprint, sortRows, summarize, and adapters", async () => {
+  it("handles NaN/Infinity/negative values in memoryFootprint, sortRows, and adapters", async () => {
     const arbMaybeBad = fc.oneof(
       fc.constant(null), fc.constant(Number.NaN),
       fc.constant(Number.POSITIVE_INFINITY), fc.constant(Number.NEGATIVE_INFINITY),
@@ -271,17 +270,6 @@ describe("WEB-92-12: os-ops consistency, metric-format, sort/summary NaN safety,
             if (typeof v !== "number" || !Number.isFinite(v)) seenInvalid = true;
             else expect(seenInvalid).toBe(false);
           }
-
-          const summary = summarize(null, rows);
-          if (summary.bestPass) {
-            expect(summary.bestPass.rate).toBeGreaterThanOrEqual(0);
-            expect(summary.bestPass.rate).toBeLessThanOrEqual(1);
-          }
-          if (summary.bestSpeed) expect(summary.bestSpeed.tps).toBeGreaterThanOrEqual(0);
-          if (summary.bestLatency) expect(summary.bestLatency.ms).toBeGreaterThanOrEqual(0);
-          if (summary.lowestMemory) expect(summary.lowestMemory.bytes).toBeGreaterThan(0);
-          expect(Number.isInteger(summary.totalRuns)).toBe(true);
-          expect(summary.totalRuns!).toBeGreaterThanOrEqual(0);
         },
       ),
       { numRuns: 100 },

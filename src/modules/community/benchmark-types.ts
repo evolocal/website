@@ -2,10 +2,7 @@ import type { AgentMetricsRecord, AgentSortKey } from "@/modules/community/agent
 import type { HardwareSpec } from "@/modules/community/benchmark-hardware-taxonomy";
 import type { VisionCategoryKey } from "@/modules/community/benchmark-tracks";
 import type { ModelHostPlatform } from "@/modules/community/catalog-sources";
-import type {
-  LaunchConfigRecord,
-  LaunchTuningAnswerClass,
-} from "@/modules/community/launch-config";
+import type { LaunchConfigRecord } from "@/modules/community/launch-config";
 import type { SecurityAdvisory } from "@/modules/community/model-security";
 import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 import type { CategoryScoresDisplayMap, OsOpsKey } from "@/modules/community/os-ops";
@@ -109,13 +106,6 @@ export interface BenchmarkRow
   date: string;
 }
 
-export interface BenchmarkGroup {
-  key: string;
-  label?: string;
-  lead: BenchmarkRow;
-  rest: BenchmarkRow[];
-}
-
 export interface HardwareIndex {
   resolve: (raw: string) => string;
   label: (key: string) => string;
@@ -132,75 +122,4 @@ export interface SubmittedModelIdentity {
   model_title?: string | null;
   model_quantization?: string | null;
   model_publisher?: string | null;
-}
-
-export type OsBestPass = Record<
-  OsOpsKey,
-  { rate: number; label: string; hardware: string; hardwareKey?: string } | null
->;
-
-interface AgentBestPrefillMetrics {
-  coldPrefill: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
-  warmTtft: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
-  longCtxDecode: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
-}
-
-interface AgentBestEfficiencyMetrics {
-  cacheHit: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
-  toolValid: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
-}
-
-export interface AgentBestMetrics extends AgentBestPrefillMetrics, AgentBestEfficiencyMetrics {}
-
-export interface BenchmarkTuningGainLeader {
-  gainPct: number;
-  baseTps: number | null;
-  tunedTps: number | null;
-  answerClass?: LaunchTuningAnswerClass;
-  label: string;
-  hardware: string;
-  hardwareKey: string;
-}
-
-interface BenchmarkSummaryCounts {
-  officialCount: number | null;
-  communityCount: number | null;
-  communityGroupCount: number | null;
-}
-
-interface BenchmarkSummaryLeaders {
-  totalRuns: number | null;
-  bestPass: { rate: number; label: string; hardware: string; hardwareKey?: string } | null;
-  bestSpeed: { tps: number; label: string; hardware: string; hardwareKey?: string } | null;
-}
-
-interface BenchmarkSummaryResourceLeaders {
-  lowestMemory: {
-    bytes: number;
-    ram: number | null;
-    vram: number | null;
-    label: string;
-    hardware: string;
-    hardwareKey?: string;
-  } | null;
-  bestLatency: { ms: number; label: string; hardware: string; hardwareKey?: string } | null;
-  bestTunedGain: BenchmarkTuningGainLeader | null;
-}
-
-export interface BenchmarkSummary
-  extends BenchmarkSummaryCounts,
-    BenchmarkSummaryLeaders,
-    BenchmarkSummaryResourceLeaders {
-  modelCount: number;
-  hardwareCount: number;
-  bestOsPass: OsBestPass;
-  bestAgentMetrics: AgentBestMetrics;
-  engineCount: number;
-  quantCount: number;
-  tunedCount: number;
-  exactTunedCount: number;
-}
-
-export interface SummarizeOptions {
-  communityKind?: "submissions" | "aggregates";
 }

@@ -3,13 +3,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BenchmarksTrackKpiStrip } from "@/components/site/benchmarks-track-kpi";
 import { OsInlineBreakdown, OsMobileGrid } from "@/components/site/os-ops-scores";
 import {
   aggregateToRow,
   buildHardwareIndex,
-  officialToRow,
-  summarize,
 } from "@/modules/community/benchmark-rows";
+import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
 
@@ -152,46 +152,57 @@ describe("zh-os-ops display invariants and summary stats", () => {
     ]);
     expect(grid$("dd").eq(2).text()).toBe("—");
 
-    const officialRow = officialToRow(
-      {
-        id: "o-os",
-        artifact_id: "qwen3-8b",
-        model_title: "Qwen3 8B",
-        quantization: "Q4_K_M",
-        model_publisher: "Qwen",
-        artifact_publisher: "",
-        sources: [],
-        hardware_label: "M4 Max",
-        engine: "llama-cpp",
-        backend: "metal",
-        suite: "zh-os-ops",
-        bundle_version: "1.0.0",
-        scorer_version: "phase2.v3",
-        reasoning_mode: "off",
-        speed_metric: "decode_tps",
-        speed_tps: 60,
-        passed: 23,
-        total: 30,
-        pass_rate: 23 / 30,
-        peak_mem_bytes: null,
-        peak_gpu_mem_bytes: null,
-        decode_tps: 60,
-        output_tps: null,
-        latency_p50_ms: null,
-        latency_p95_ms: null,
-        context_size: null,
-        measured_at: "2026-12-17T00:00:00Z",
-        category_scores: {
-          os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
-          os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+    const dataset = buildUnifiedDataset({
+      official: [
+        {
+          id: "o-os",
+          artifact_id: "qwen3-8b",
+          model_title: "Qwen3 8B",
+          quantization: "Q4_K_M",
+          model_publisher: "Qwen",
+          artifact_publisher: "",
+          sources: [],
+          hardware_label: "M4 Max",
+          engine: "llama-cpp",
+          backend: "metal",
+          suite: "zh-os-ops",
+          bundle_version: "1.0.0",
+          scorer_version: "phase2.v3",
+          reasoning_mode: "off",
+          speed_metric: "decode_tps",
+          speed_tps: 60,
+          passed: 23,
+          total: 30,
+          pass_rate: 23 / 30,
+          peak_mem_bytes: null,
+          peak_gpu_mem_bytes: null,
+          decode_tps: 60,
+          output_tps: null,
+          latency_p50_ms: null,
+          latency_p95_ms: null,
+          context_size: null,
+          measured_at: "2026-12-17T00:00:00Z",
+          category_scores: {
+            os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
+            os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+          },
         },
-      },
-      hw,
-    );
+      ],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
 
-    const summary = summarize([officialRow], []);
-    expect(summary.bestOsPass.os_windows?.rate).toBeCloseTo(0.6, 5);
-    expect(summary.bestOsPass.os_linux?.rate).toBeCloseTo(0.8, 5);
-    expect(summary.bestOsPass.os_macos).toBeNull();
+    const $kpi = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksTrackKpiStrip, {
+          track: "os-ops",
+          rows: dataset.unifiedByTrack["os-ops"],
+          locale: "en",
+        }),
+      ),
+    );
+    const kpiValues = $kpi("dd").map((_, el) => $kpi(el).text().trim()).get();
+    expect(kpiValues).toEqual(["76.7%", "60.0%", "80.0%", "—"]);
   });
 });

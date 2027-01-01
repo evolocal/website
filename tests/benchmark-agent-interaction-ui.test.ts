@@ -27,20 +27,24 @@ import {
   filterRows,
   officialToRow,
   sortRows,
+  type BenchmarkFilters,
 } from "@/modules/community/benchmark-rows";
-import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
-import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import {
-  applyViewStatePatch,
-  clearedFilters,
-  hasActiveFilters,
-  parseViewState,
-  serializeViewState,
-} from "@/modules/community/benchmark-url-state";
+  defaultTrackViewState,
+  hasActiveTrackFilters,
+  parseTrackViewState,
+  serializeTrackViewState,
+} from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import type { MyBenchmarkSubmission } from "@/modules/community/contracts";
 import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
 
 const CJK_RE = /[\u4e00-\u9fff]/;
+
+const NO_FILTERS: BenchmarkFilters = {
+  query: "", hardware: "all", platform: "all", reasoning: "all", tuning: "all",
+  engine: "all", quant: "all", suite: "all", agent: "all", contextTier: "all",
+};
 
 function makeMetrics(overrides: Partial<AgentMetricsRecord> = {}): AgentMetricsRecord {
   return {
@@ -347,14 +351,14 @@ describe("agent-interaction track table, detail curve, filters & logos", () => {
     expect($zh("[data-agent-decode-curve='true']").text()).toContain("96K");
   });
 
-  it("filters by agent and contextTier, sorts by all agent sort keys with nulls last, and roundtrips URL state", () => {
+  it("filters by agent and contextTier, sorts by all agent sort keys with nulls last, and roundtrips track URL state", () => {
     const all = [dimaRow, codexRow, missingRow];
 
     expect(
-      filterRows(all, { ...clearedFilters(), agent: "codex" }).map((r) => r.artifactId),
+      filterRows(all, { ...NO_FILTERS, agent: "codex" }).map((r) => r.artifactId),
     ).toEqual(["model-codex"]);
     expect(
-      filterRows(all, { ...clearedFilters(), contextTier: "204800" }).map((r) => r.artifactId),
+      filterRows(all, { ...NO_FILTERS, contextTier: "204800" }).map((r) => r.artifactId),
     ).toEqual(["model-dima", "model-missing"]);
 
     expect(
@@ -370,27 +374,19 @@ describe("agent-interaction track table, detail curve, filters & logos", () => {
       sortRows(all, { key: "tool_valid", dir: "desc" }).map((r) => r.artifactId),
     ).toEqual(["model-dima", "model-codex", "model-missing"]);
 
-    const parsed = parseViewState(
-      "suite=agent-interaction&agent=codex&ctx=204800&sort=warm_ttft&dir=asc",
-    );
+    const parsed = parseTrackViewState("agent", "agent=codex&ctx=204800&sort=warm_ttft&dir=asc");
     expect(parsed).toMatchObject({
-      suite: AGENT_INTERACTION_SUITE,
       agent: "codex",
       contextTier: "204800",
       sort: "warm_ttft",
       dir: "asc",
     });
-    expect(serializeViewState(parsed)).toBe(
-      "suite=agent-interaction&agent=codex&ctx=204800&sort=warm_ttft&dir=asc",
+    expect(serializeTrackViewState("agent", parsed)).toBe(
+      "agent=codex&ctx=204800&sort=warm_ttft&dir=asc",
     );
-    expect(hasActiveFilters(parsed)).toBe(true);
+    expect(hasActiveTrackFilters("agent", parsed)).toBe(true);
 
-    expect(parseViewState("sort=cold_prefill")).toMatchObject({
-      suite: "all",
-      sort: "pass_rate",
-    });
-    expect(applyViewStatePatch(parsed, { suite: "zh-core" })).toMatchObject({
-      suite: "zh-core",
+    expect(parseTrackViewState("core", "sort=cold_prefill")).toMatchObject({
       sort: "pass_rate",
       dir: "desc",
     });
@@ -691,17 +687,17 @@ describe("agent-interaction track table, detail curve, filters & logos", () => {
       { key: "dima", label: "Dima", count: 0 },
     ]);
 
-    expect(filterRows(dynRows, { ...clearedFilters(), agent: "pi" }).map((r) => r.artifactId)).toEqual([
+    expect(filterRows(dynRows, { ...NO_FILTERS, agent: "pi" }).map((r) => r.artifactId)).toEqual([
       "model-pi",
     ]);
-    expect(filterRows(dynRows, { ...clearedFilters(), agent: "dsh" }).map((r) => r.artifactId)).toEqual([
+    expect(filterRows(dynRows, { ...NO_FILTERS, agent: "dsh" }).map((r) => r.artifactId)).toEqual([
       "model-dsh",
     ]);
     expect(
-      filterRows(dynRows, { ...clearedFilters(), agent: "ext-agent" }).map((r) => r.artifactId),
+      filterRows(dynRows, { ...NO_FILTERS, agent: "ext-agent" }).map((r) => r.artifactId),
     ).toEqual(["model-ext-1", "model-ext-2"]);
-    expect(filterRows(dynRows, { ...clearedFilters(), query: "ext-agent" }).length).toBe(2);
-    expect(filterRows(dynRows, { ...clearedFilters(), query: "DSH" }).map((r) => r.artifactId)).toEqual([
+    expect(filterRows(dynRows, { ...NO_FILTERS, query: "ext-agent" }).length).toBe(2);
+    expect(filterRows(dynRows, { ...NO_FILTERS, query: "DSH" }).map((r) => r.artifactId)).toEqual([
       "model-dsh",
     ]);
 
@@ -710,9 +706,9 @@ describe("agent-interaction track table, detail curve, filters & logos", () => {
       ["DSH", "dsh"],
       ["ext-agent", "ext-agent"],
     ] as const) {
-      const parsed = parseViewState(`suite=agent-interaction&agent=${raw}`);
+      const parsed = parseTrackViewState("agent", `agent=${raw}`);
       expect(parsed.agent).toBe(normalized);
-      expect(serializeViewState(parsed)).toBe(`suite=agent-interaction&agent=${normalized}`);
+      expect(serializeTrackViewState("agent", parsed)).toBe(`agent=${normalized}`);
     }
   });
 });

@@ -9,13 +9,12 @@ import {
   officialToRow,
   sortRows,
 } from "@/modules/community/benchmark-rows";
-import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
-import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import {
-  applyViewStatePatch,
-  parseViewState,
-  serializeViewState,
-} from "@/modules/community/benchmark-url-state";
+  defaultTrackViewState,
+  parseTrackViewState,
+  serializeTrackViewState,
+} from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
 
 function official(overrides: Partial<OfficialBenchmarkEntry> = {}): OfficialBenchmarkEntry {
@@ -120,13 +119,11 @@ describe("zh-os-ops track table, sorting & URL state", () => {
     ]);
   });
 
-  it("supports OS sort keys in URL state and resets them when leaving zh-os-ops", () => {
-    const osState = parseViewState("suite=zh-os-ops&sort=os_linux&dir=desc");
-    expect(osState).toMatchObject({ suite: "zh-os-ops", sort: "os_linux", dir: "desc" });
-    expect(serializeViewState(osState)).toBe("suite=zh-os-ops&sort=os_linux");
-    expect(parseViewState("sort=os_linux")).toMatchObject({ suite: "all", sort: "pass_rate" });
-    expect(applyViewStatePatch(osState, { suite: "zh-core" })).toMatchObject({
-      suite: "zh-core",
+  it("supports OS sort keys in track URL state and ignores them on non-os-ops tracks", () => {
+    const osState = parseTrackViewState("os-ops", "sort=os_linux&dir=desc");
+    expect(osState).toMatchObject({ sort: "os_linux", dir: "desc" });
+    expect(serializeTrackViewState("os-ops", osState)).toBe("sort=os_linux");
+    expect(parseTrackViewState("core", "sort=os_linux")).toMatchObject({
       sort: "pass_rate",
       dir: "desc",
     });

@@ -5,7 +5,7 @@ import {
   formatCompactTokens,
   formatContextDepthRange,
 } from "@/modules/community/agent-interaction";
-import { facetOptions, groupRows, resolveGroupBy } from "@/modules/community/benchmark-dimensions";
+import { facetOptions } from "@/modules/community/benchmark-dimensions";
 import {
   aggregateToRow,
   buildHardwareIndex,
@@ -15,16 +15,8 @@ import {
   resolveSubmissionMeta,
   sortRows,
   submissionToRow,
-  summarize,
   type BenchmarkFilters,
 } from "@/modules/community/benchmark-rows";
-import {
-  DEFAULT_VIEW_STATE,
-  clearedFilters,
-  hasActiveFilters,
-  parseViewState,
-  serializeViewState,
-} from "@/modules/community/benchmark-url-state";
 import {
   formatBytes,
   formatContext,
@@ -168,25 +160,7 @@ describe("sortRows", () => {
   });
 });
 
-describe("groupRows", () => {
-  it("keeps one group per model led by its best configuration", () => {
-    const hw = buildHardwareIndex([], [], []);
-    const sorted = sortRows(
-      [
-        officialToRow(official({ id: "1", pass_rate: 0.7 }), hw),
-        officialToRow(official({ id: "2", artifact_id: "model-z", pass_rate: 0.8 }), hw),
-        officialToRow(official({ id: "3", pass_rate: 0.95 }), hw),
-      ],
-      { key: "pass_rate", dir: "desc" },
-    );
-    const groups = groupRows(sorted, "model");
-    expect(groups.map((g) => g.key)).toEqual(["model-a", "model-z"]);
-    expect(groups[0].lead.key).toBe("official:3");
-    expect(groups[0].rest.map((r) => r.key)).toEqual(["official:1"]);
-  });
-});
-
-describe("dimension grouping, facets and resource metrics", () => {
+describe("facets, resource metrics, and row adapters", () => {
   const GB = 1024 ** 3;
   const hw = buildHardwareIndex([], [], []);
   const rows = [
@@ -205,20 +179,6 @@ describe("dimension grouping, facets and resource metrics", () => {
     officialToRow(official({ id: "c", artifact_id: "model-z", quantization: "" }), hw),
   ];
 
-  it("groups by hardware and engine with readable labels", () => {
-    const byHw = groupRows(rows, "hardware");
-    expect(byHw.map((g) => g.label)).toEqual(["Apple M4 Max 64GB", "RTX 4090 24GB"]);
-    expect(byHw[0].rest).toHaveLength(1);
-    expect(groupRows(rows, "engine").map((g) => g.key)).toEqual(["llama.cpp", "vllm"]);
-    expect(groupRows(rows, "none")).toHaveLength(3);
-  });
-
-  it("defaults to model grouping except on the submissions tab", () => {
-    expect(resolveGroupBy("auto", "official")).toBe("model");
-    expect(resolveGroupBy("auto", "submissions")).toBe("none");
-    expect(resolveGroupBy("engine", "submissions")).toBe("engine");
-  });
-
   it("filters by engine and quantization facets", () => {
     expect(filterRows(rows, { ...NO_FILTERS, engine: "vllm" }).map((r) => r.key)).toEqual(["official:b"]);
     expect(filterRows(rows, { ...NO_FILTERS, quant: "unlabeled" }).map((r) => r.key)).toEqual(["official:c"]);
@@ -234,77 +194,6 @@ describe("dimension grouping, facets and resource metrics", () => {
     const unified = officialToRow(official({ id: "u", hardware_label: "Apple M4 Max 64GB", peak_mem_bytes: 18 * GB, peak_gpu_mem_bytes: 16 * GB }), hw);
     expect(memoryFootprint(unified)).toBe(18 * GB);
     expect(memoryFootprint(rows[1]!)).toBe(3 * GB);
-  });
-
-  it("summarizes lowest footprint, lowest latency and dimension coverage", () => {
-    const summary = summarize(rows, []);
-    expect(summary.lowestMemory).toMatchObject({ bytes: 3 * GB, ram: 2 * GB, vram: 3 * GB });
-    expect(summary.bestLatency).toMatchObject({ ms: 400, hardware: "RTX 4090 24GB" });
-    expect(summary.engineCount).toBe(2);
-    expect(summary.quantCount).toBe(1);
-    expect(summary.tunedCount).toBe(0);
-    expect(summary.exactTunedCount).toBe(0);
-    expect(summary.bestTunedGain).toBeNull();
-  });
-
-  it("summarizes tuning counts and prefers highest exact gain before falling back to any tuned gain", () => {
-    const exactRow = officialToRow(
-      official({
-        id: "exact-1",
-        model_title: "Qwen3 32B",
-        hardware_label: "Apple M4 Max 128GB",
-        speed_tps: 48.2,
-        launch_config: {
-          tuning: {
-            source: "strata_auto",
-            answer_class: "exact",
-            gain_pct: 24.6,
-            base_tps: 38.7,
-            tuned_tps: 48.2,
-          },
-        },
-      }),
-      hw,
-    );
-    const lossyHigherRow = officialToRow(
-      official({
-        id: "lossy-1",
-        model_title: "DeepSeek 14B",
-        hardware_label: "RTX 3090 24GB",
-        speed_tps: 91.4,
-        launch_config: {
-          tuning: {
-            source: "llama_cpp_auto",
-            answer_class: "quality",
-            gain_pct: 31.2,
-            base_tps: 69.7,
-            tuned_tps: 91.4,
-          },
-        },
-      }),
-      hw,
-    );
-    const exactPreferred = summarize([exactRow, lossyHigherRow], []);
-    expect(exactPreferred.tunedCount).toBe(2);
-    expect(exactPreferred.exactTunedCount).toBe(1);
-    expect(exactPreferred.bestTunedGain).toEqual({
-      gainPct: 24.6,
-      baseTps: 38.7,
-      tunedTps: 48.2,
-      answerClass: "exact",
-      label: "Qwen3 32B",
-      hardware: "Apple M4 Max 128GB",
-      hardwareKey: "apple-m4-max-128gb",
-    });
-
-    const fallbackToLossy = summarize([lossyHigherRow], []);
-    expect(fallbackToLossy.tunedCount).toBe(1);
-    expect(fallbackToLossy.exactTunedCount).toBe(0);
-    expect(fallbackToLossy.bestTunedGain).toMatchObject({
-      gainPct: 31.2,
-      answerClass: "quality",
-      label: "DeepSeek 14B",
-    });
   });
 
   it("derives decode/output throughput for legacy submissions", () => {
@@ -409,47 +298,6 @@ describe("dimension grouping, facets and resource metrics", () => {
       artifact_publisher: "",
       sources: [],
     });
-  });
-});
-
-describe("benchmark URL state", () => {
-  it("round-trips non-default values and omits defaults", () => {
-    expect(serializeViewState(DEFAULT_VIEW_STATE)).toBe("");
-    const state = {
-      ...DEFAULT_VIEW_STATE,
-      tab: "aggregates" as const,
-      query: "qwen",
-      hardware: "apple-m4-max-64gb",
-      engine: "vllm",
-      quant: "q4_k_m",
-      suite: "zh-core",
-      group: "hardware" as const,
-      sort: "memory" as const,
-      dir: "asc" as const,
-    };
-    expect(parseViewState(serializeViewState(state))).toEqual(state);
-    expect(hasActiveFilters(state)).toBe(true);
-  });
-
-  it("round-trips tuning filter and tuning_gain sort and includes tuning in active/cleared filters", () => {
-    const state = {
-      ...DEFAULT_VIEW_STATE,
-      tuning: "exact" as const,
-      sort: "tuning_gain" as const,
-      dir: "asc" as const,
-    };
-    const qs = serializeViewState(state);
-    expect(qs).toContain("tuning=exact");
-    expect(qs).toContain("sort=tuning_gain");
-    expect(parseViewState(qs)).toEqual(state);
-    expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, tuning: "tuned" })).toBe(true);
-    expect(clearedFilters().tuning).toBe("all");
-  });
-
-  it("ignores unknown enum values", () => {
-    expect(parseViewState("tab=nope&sort=x&dir=up&platform=github&tuning=weird&group=chip")).toEqual(
-      DEFAULT_VIEW_STATE,
-    );
   });
 });
 

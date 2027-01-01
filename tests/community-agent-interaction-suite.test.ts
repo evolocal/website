@@ -1,14 +1,14 @@
+import { load } from "cheerio";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BenchmarksTrackKpiStrip } from "@/components/site/benchmarks-track-kpi";
 import {
   AGENT_INTERACTION_SUITE,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
-import {
-  buildHardwareIndex,
-  officialToRow,
-  summarize,
-} from "@/modules/community/benchmark-rows";
+import { buildUnifiedDataset } from "@/modules/community/benchmark-unified";
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { parseOfficialCatalogBundle } from "@/modules/community/official-catalog";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
@@ -418,14 +418,41 @@ describe("agent-interaction official catalog parsing & summary bar", () => {
     expect(parsed[1]?.agent_id).toBe("codex");
     expect(parsed[1]?.agent_metrics).toBeNull();
 
-    const hw = buildHardwareIndex(parsed, [], []);
-    const rows = parsed.map((entry) => officialToRow(entry, hw));
-    const summary = summarize(rows, []);
+    const dataset = buildUnifiedDataset({
+      official: parsed,
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    expect(dataset.unifiedByTrack.agent).toHaveLength(2);
 
-    expect(summary.totalRuns).toBe(2);
-    expect(summary.bestAgentMetrics.coldPrefill?.tps).toBeCloseTo(485.4, 1);
-    expect(summary.bestAgentMetrics.warmTtft?.ms).toBe(820);
-    expect(summary.bestAgentMetrics.longCtxDecode?.tps).toBeCloseTo(42.3, 1);
-    expect(summary.bestAgentMetrics.cacheHit?.rate).toBeCloseTo(0.924, 3);
+    const enHtml = renderToStaticMarkup(
+      createElement(BenchmarksTrackKpiStrip, {
+        track: "agent",
+        rows: dataset.unifiedByTrack.agent,
+        locale: "en",
+      }),
+    );
+    expect(/[\u4e00-\u9fff]/.test(enHtml)).toBe(false);
+    const $en = load(enHtml);
+    const enValues = $en("dd").map((_, el) => $en(el).text().trim()).get();
+    expect(enValues).toEqual(["485tok/s", "820 ms", "42.3tok/s", "92.4%"]);
+
+    const zhHtml = renderToStaticMarkup(
+      createElement(BenchmarksTrackKpiStrip, {
+        track: "agent",
+        rows: dataset.unifiedByTrack.agent,
+        locale: "zh",
+      }),
+    );
+    const $zh = load(zhHtml);
+    expect($zh.text()).toContain("820 ms");
+    expect($zh.text()).toContain("92.4%");
+    expect($zh("dd").map((_, el) => $zh(el).text().trim()).get()).toEqual([
+      "485tok/s",
+      "820 ms",
+      "42.3tok/s",
+      "92.4%",
+    ]);
   });
 });

@@ -2,13 +2,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 import { resolveCommunityStatus } from "@/components/site/use-benchmark-data";
-import {
-  DEFAULT_VIEW_STATE,
-  applyViewStatePatch,
-  buildViewStateUrl,
-  parseHashTab,
-  parseViewState,
-} from "@/modules/community/benchmark-url-state";
+import { resolveLegacyBenchmarksRedirect } from "@/modules/community/benchmark-legacy-redirect";
+import { parseHashTab } from "@/modules/community/benchmark-url-state";
 import {
   DEFAULT_CATALOG_BUNDLE_URL,
   DEFAULT_CATALOG_META_URL,
@@ -172,43 +167,15 @@ describe("lazy community tab status and hash direct-link routing", () => {
     expect(parseHashTab("#benchmarks-tab-submissions")).toBe("submissions");
     expect(parseHashTab("#top")).toBeNull();
 
-    expect(parseViewState("", "#aggregates")).toEqual({ ...DEFAULT_VIEW_STATE, tab: "aggregates" });
-    expect(parseViewState("", "#benchmarks-panel-submissions")).toEqual({
-      ...DEFAULT_VIEW_STATE,
-      tab: "submissions",
-    });
-    expect(parseViewState("tab=official", "#aggregates")).toEqual(DEFAULT_VIEW_STATE);
-    expect(parseViewState("tab=submissions", "#aggregates")).toEqual({
-      ...DEFAULT_VIEW_STATE,
-      tab: "submissions",
-    });
-  });
-
-  it("clears conflicting tab hashes when serializing back to official or another tab while preserving unrelated anchors", () => {
-    const fromHash = parseViewState("", "#benchmarks-tab-submissions");
-    expect(fromHash.tab).toBe("submissions");
-
-    const backToOfficial = applyViewStatePatch(fromHash, { tab: "official" });
-    const officialUrl = buildViewStateUrl("/benchmarks", backToOfficial, "#benchmarks-tab-submissions");
-    expect(officialUrl).toBe("/benchmarks");
-    const parsedOfficialUrl = new URL(officialUrl, "https://evolocal.dev");
-    expect(parseViewState(parsedOfficialUrl.search, parsedOfficialUrl.hash).tab).toBe("official");
-
-    const switchedTab = applyViewStatePatch(parseViewState("", "#aggregates"), { tab: "submissions" });
-    const switchedUrl = buildViewStateUrl("/benchmarks", switchedTab, "#aggregates");
-    expect(switchedUrl).toBe("/benchmarks?tab=submissions");
-    const parsedSwitchedUrl = new URL(switchedUrl, "https://evolocal.dev");
-    expect(parseViewState(parsedSwitchedUrl.search, parsedSwitchedUrl.hash).tab).toBe("submissions");
-
-    const sameTabFiltered = applyViewStatePatch(fromHash, { suite: "zh-core" });
-    expect(buildViewStateUrl("/benchmarks", sameTabFiltered, "#benchmarks-tab-submissions")).toBe(
-      "/benchmarks?tab=submissions&suite=zh-core#benchmarks-tab-submissions",
+    expect(resolveLegacyBenchmarksRedirect("", "#aggregates")).toBe("/benchmarks/core?source=community");
+    expect(resolveLegacyBenchmarksRedirect("", "#benchmarks-panel-submissions")).toBe(
+      "/benchmarks/submissions",
     );
-
-    const unrelatedAnchor = parseViewState("", "#notes");
-    expect(buildViewStateUrl("/benchmarks", applyViewStatePatch(unrelatedAnchor, { tab: "aggregates" }), "#notes")).toBe(
-      "/benchmarks?tab=aggregates#notes",
+    expect(resolveLegacyBenchmarksRedirect("tab=official", "#aggregates")).toBe(
+      "/benchmarks/core?source=official",
     );
-    expect(buildViewStateUrl("/benchmarks", unrelatedAnchor, "#notes")).toBe("/benchmarks#notes");
+    expect(resolveLegacyBenchmarksRedirect("tab=submissions", "#aggregates")).toBe(
+      "/benchmarks/submissions",
+    );
   });
 });

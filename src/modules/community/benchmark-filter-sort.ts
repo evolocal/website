@@ -86,7 +86,7 @@ export function memoryFootprint(row: BenchmarkRow): number | null {
   );
 }
 
-export function tuningGainValue(row: BenchmarkRow): number | null {
+function tuningGainValue(row: BenchmarkRow): number | null {
   const gain = row.launchConfig?.tuning?.gain_pct;
   return typeof gain === "number" && Number.isFinite(gain) ? gain : null;
 }
