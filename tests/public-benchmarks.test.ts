@@ -1,14 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { checkAmIAdmin } from "@/modules/admin/client-api";
-import {
-  ensureAndFetchMyProfile,
-  fetchMySubmissions,
-  fetchPublicBenchmarks,
-  fetchPublicBenchmarkSvgs,
-  fetchPublicUserSubmissions,
-  resetPublicBenchmarksCacheForTests,
-} from "@/modules/community/client-api";
+import { ensureAndFetchMyProfile, fetchPublicBenchmarks, resetPublicBenchmarksCacheForTests } from "@/modules/community/client-api";
+import { fetchMySubmissionsPaged, fetchPublicBenchmarkSvgsCursor, fetchPublicUserSubmissionsPaged } from "@/modules/community/client-paging-api";
 import {
   deleteMyFeedbackTicket,
   fetchMyFeedbackAttachmentUrls,
@@ -43,9 +37,9 @@ it("keeps pelican submissions in the gallery and owner history, outside public b
     aggregates: [core],
     aggregateTotal: 1,
   });
-  expect(await fetchPublicUserSubmissions("alice")).toEqual([core]);
-  expect(await fetchPublicBenchmarkSvgs(0, 23)).toEqual({ rows: [artwork], total: 1 });
-  expect(await fetchMySubmissions()).toEqual([core, pelican]);
+  expect((await fetchPublicUserSubmissionsPaged({ login: "alice" })).items).toEqual([core]);
+  expect(await fetchPublicBenchmarkSvgsCursor({ pageSize: 24 })).toEqual({ rows: [artwork], total: 1, snapshotBefore: null });
+  expect((await fetchMySubmissionsPaged()).items).toEqual([core, pelican]);
 });
 
 it("falls back to legacy SVG gallery columns when model identity columns are not yet migrated", async () => {
@@ -66,7 +60,7 @@ it("falls back to legacy SVG gallery columns when model identity columns are not
     return Response.json([artwork], { headers: { "Content-Range": "0-0/1" } });
   });
 
-  expect(await fetchPublicBenchmarkSvgs(0, 23)).toEqual({ rows: [artwork], total: 1 });
+  expect(await fetchPublicBenchmarkSvgsCursor({ pageSize: 24 })).toEqual({ rows: [artwork], total: 1, snapshotBefore: null });
   expect(selects).toHaveLength(2);
   expect(selects[0]).toContain("model_title");
   expect(selects[1]).not.toContain("model_title");
@@ -106,8 +100,8 @@ it("falls back cleanly when migration 0011 category score columns are not yet de
     submissions: [sub],
     submissionTotal: 1,
   });
-  expect(await fetchPublicUserSubmissions("alice")).toEqual([sub]);
-  expect(await fetchMySubmissions()).toEqual([sub]);
+  expect((await fetchPublicUserSubmissionsPaged({ login: "alice" })).items).toEqual([sub]);
+  expect((await fetchMySubmissionsPaged()).items).toEqual([sub]);
 
   expect(selectsByPath.get("public_community_aggregates")?.[0]).toContain("recommended_launch_config");
   expect(selectsByPath.get("public_community_aggregates")?.at(-1)).not.toContain("median_category_pass_rates");

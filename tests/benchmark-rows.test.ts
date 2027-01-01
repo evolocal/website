@@ -1,9 +1,5 @@
-import { load } from "cheerio";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import {
   computeDecodeDecay,
   formatCompactTokens,
@@ -21,8 +17,6 @@ import {
   submissionToRow,
   summarize,
   type BenchmarkFilters,
-  type BenchmarkRow,
-  type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
 import {
   DEFAULT_VIEW_STATE,
@@ -35,7 +29,6 @@ import {
   formatBytes,
   formatContext,
   formatLatency,
-  formatResourceSummary,
 } from "@/modules/community/metric-format";
 import { parseCategoryScores } from "@/modules/community/os-ops";
 import { fetchAllPages } from "@/modules/community/paged-fetch";
@@ -54,62 +47,6 @@ const NO_FILTERS: BenchmarkFilters = {
   agent: "all",
   contextTier: "all",
 };
-
-describe("榜单的桌面表格与手机列表", () => {
-  const hw = buildHardwareIndex([], [], []);
-
-  function renderTable(kind: BenchmarkTab, row: BenchmarkRow) {
-    return load(renderToStaticMarkup(createElement(BenchmarkTable, {
-      kind,
-      groups: groupRows([row], "none"),
-      groupBy: "none",
-      showRank: false,
-      sort: { key: "pass_rate", dir: "desc" },
-      onSort: () => {},
-      unit: "条",
-    })));
-  }
-
-  it("突出模型作者和推理引擎，题集仍可筛选，无需在每条成绩展示版本", () => {
-    const row = officialToRow(official({}), hw);
-    const $ = renderTable("official", row);
-    for (const view of [$("tbody"), $("ul").first()]) {
-      expect(view.find("strong").map((_, node) => $(node).text()).get()).toEqual(["acme", "llama.cpp"]);
-      expect(view.text()).not.toMatch(/zh-core|3\.1\.0/);
-    }
-    expect(filterRows([row], { ...NO_FILTERS, suite: "zh-core" })).toEqual([row]);
-  });
-
-  it("署名用户的头像和名字一起链接至公开空间", () => {
-    const avatar = "https://avatars.githubusercontent.com/u/1";
-    const row = submissionToRow(submission({ submitter_avatar_url: avatar }), undefined, hw);
-    const $ = renderTable("submissions", row);
-    const links = $('a[href="/u?login=alice"]');
-    expect(links).toHaveLength(2);
-    expect(links.find(`img[src="${avatar}"]`)).toHaveLength(2);
-    expect(links.first().text()).toContain("@alice");
-  });
-
-  it("匿名记录只展示匿名署名和日期（支持中英文）", () => {
-    const row = submissionToRow(submission({ visibility: "anonymous", submitter_login: null }), undefined, hw);
-    const $en = renderTable("submissions", row);
-    expect($en('a[href^="/u?login="], img:not(.engine-logo__img)')).toHaveLength(0);
-    expect($en("tbody").text()).toContain("Anonymous");
-    expect($en("ul").text()).toContain("2026-11-05");
-
-    const $zh = load(renderToStaticMarkup(createElement(BenchmarkTable, {
-      kind: "submissions",
-      groups: groupRows([row], "none"),
-      groupBy: "none",
-      showRank: false,
-      sort: { key: "pass_rate", dir: "desc" },
-      onSort: () => {},
-      unit: "条",
-      locale: "zh",
-    })));
-    expect($zh("tbody").text()).toContain("匿名贡献者");
-  });
-});
 
 describe("buildHardwareIndex", () => {
   it("maps community hardware classes onto the same key as official labels", () => {
@@ -628,11 +565,6 @@ describe("defensive leaderboard math, adapters, and metric formatters", () => {
     expect(formatContext(-4096)).toBeNull();
     expect(formatContext(0)).toBeNull();
     expect(formatContext(8192)).toBe("8K ctx");
-
-    expect(formatResourceSummary({ peak_mem_bytes: Number.NaN }, "en")).toBe("—");
-    expect(formatResourceSummary({ peak_mem_bytes: -1024, peak_gpu_mem_bytes: 2 * 1024 ** 3 }, "en")).toBe(
-      "VRAM 2.0 GB",
-    );
 
     expect(parseCategoryScores({ os_linux: { passed: 0, total: 100, pass_rate: 1 } })).toBeNull();
     expect(parseCategoryScores({ os_linux: { passed: 12, total: 10, pass_rate: 0.8 } })).toBeNull();

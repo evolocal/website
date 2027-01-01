@@ -13,7 +13,7 @@ import {
   sortRows, submissionToRow, summarize, type BenchmarkRow, type BenchmarkSort, type SortDir,
   type SortKey, type SubmittedModelIdentity,
 } from "@/modules/community/benchmark-rows";
-import { fetchPublicBenchmarkSvgs } from "@/modules/community/client-api";
+import { fetchPublicBenchmarkSvgsCursor } from "@/modules/community/client-paging-api";
 import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 import { OS_OPS_KEYS, isOsOpsSortKey, osOpsPassRate, type CategoryScoresDisplayMap } from "@/modules/community/os-ops";
 
@@ -382,7 +382,7 @@ describe("WEB-31-01: resolve_submission_meta_partial_identity_and_svg_column_fal
     );
   });
 
-  it("retries fetchPublicBenchmarkSvgs with legacy columns on 42703/missing-column errors and rethrows non-schema errors", async () => {
+  it("retries fetchPublicBenchmarkSvgsCursor with legacy columns on 42703/missing-column errors and rethrows non-schema errors", async () => {
     const arbScenario = fc.oneof(
       fc
         .oneof(
@@ -405,14 +405,14 @@ describe("WEB-31-01: resolve_submission_meta_partial_identity_and_svg_column_fal
 
     await fc.assert(
       fc.asyncProperty(
-        fc.integer({ min: 0, max: 48 }),
+        fc.boolean(),
         fc.integer({ min: 1, max: 24 }),
         fc.integer({ min: 0, max: 5 }),
         arbScenario,
-        async (from, pageSize, rowCount, scenario) => {
-          const to = from + pageSize - 1;
+        async (hasCursor, pageSize, rowCount, scenario) => {
+          const cursor = hasCursor ? { verifiedAt: "2026-12-01T00:00:00Z", submissionId: 100, caseId: "pelican-0" } : null;
           const expectedRows = Array.from({ length: rowCount }, (_, i) => ({
-            submission_id: from + i + 1, case_id: `pelican-${i}`, svg: "<svg/>", artifact_id: `model-${i}`,
+            submission_id: i + 1, case_id: `pelican-${i}`, svg: "<svg/>", artifact_id: `model-${i}`,
           }));
           const selects: string[] = [];
 
@@ -423,19 +423,19 @@ describe("WEB-31-01: resolve_submission_meta_partial_identity_and_svg_column_fal
             if (scenario.kind === "non_schema" || select.includes("model_title")) {
               return Response.json(scenario.err, { status: 400 });
             }
-            const range = rowCount > 0 ? `${from}-${from + rowCount - 1}/${from + rowCount}` : `*/${from}`;
+            const range = rowCount > 0 ? `0-${rowCount - 1}/${rowCount}` : "*/0";
             return Response.json(expectedRows, { headers: { "Content-Range": range } });
           });
 
           if (scenario.kind === "missing_col") {
-            const result = await fetchPublicBenchmarkSvgs(from, to);
+            const result = await fetchPublicBenchmarkSvgsCursor({ pageSize, cursor });
             expect(selects).toHaveLength(2);
             expect(selects[0]).toContain("model_title");
             expect(selects[1]).not.toContain("model_title");
             expect(result.rows).toEqual(expectedRows);
-            expect(result.total).toBe(from === 0 ? rowCount : null);
+            expect(result.total).toBe(hasCursor ? null : rowCount);
           } else {
-            await expect(fetchPublicBenchmarkSvgs(from, to)).rejects.toThrow(scenario.err.message);
+            await expect(fetchPublicBenchmarkSvgsCursor({ pageSize, cursor })).rejects.toThrow(scenario.err.message);
             expect(selects).toHaveLength(1);
           }
         },

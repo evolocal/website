@@ -111,7 +111,3 @@ export function buildTsqueryFromGroups(groups: string[][]): string | null {
     )
     .join(" & ");
 }
-
-export function buildTsquery(query: string): string | null {
-  return buildTsqueryFromGroups(queryTokenGroups(query));
-}

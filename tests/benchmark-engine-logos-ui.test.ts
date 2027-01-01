@@ -63,7 +63,6 @@ import { BenchmarksModelView } from "@/components/site/benchmarks-model-view";
 import { BenchmarksOverviewView } from "@/components/site/benchmarks-overview";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { BenchmarksSubmissionsView } from "@/components/site/benchmarks-submissions-view";
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
 import { BenchmarksTrackWorkspace } from "@/components/site/benchmarks-track-workspace";
 import { SubmissionCard } from "@/components/site/my-submission-card";
 import { GalleryCard } from "@/components/site/pelican-gallery-card";
@@ -71,8 +70,7 @@ import {
   AGENT_INTERACTION_SUITE,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
-import { buildHardwareIndex, modelLabel, officialToRow } from "@/modules/community/benchmark-rows";
+import { modelLabel } from "@/modules/community/benchmark-rows";
 import type { ScoredTrackSlug } from "@/modules/community/benchmark-tracks";
 import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
 import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
@@ -409,7 +407,7 @@ describe("benchmarks engine logos SSR UI integration", () => {
     assertEngineVariants($sub, ["vllm", "omlx", "strata", "ninfer"]);
   });
 
-  it("renders engine logos in GalleryCard, BenchmarkTable (HardwareBlock + engine GroupHeading), and SubmissionCard", () => {
+  it("renders engine logos in GalleryCard and SubmissionCard", () => {
     for (const [idx, engine] of (["strata", "splash", "omlx", "ninfer"] as const).entries()) {
       const svgRow: PublicBenchmarkSvg = {
         submission_id: 200 + idx, case_id: "pelican-bike", artifact_id: `pelican-${engine}`,
@@ -426,27 +424,6 @@ describe("benchmarks engine logos SSR UI integration", () => {
       expect($card(`article[data-artwork-key="${svgRow.submission_id}:pelican-bike"] .engine-logo`).length).toBe(1);
       assertEngineVariants($card, [engine]);
     }
-
-    const tableEntries = [
-      SAMPLE_OFFICIAL[0]!, SAMPLE_OFFICIAL[1]!, SAMPLE_OFFICIAL[3]!,
-      SAMPLE_OFFICIAL[7]!, SAMPLE_OFFICIAL[10]!, SAMPLE_OFFICIAL[12]!, SAMPLE_OFFICIAL[13]!,
-    ];
-    const hwIdx = buildHardwareIndex(tableEntries, [], []);
-    const tableRows = tableEntries.map((entry) => officialToRow(entry, hwIdx));
-    const engineGroups = groupRows(tableRows, "engine");
-    const tableHtml = renderToStaticMarkup(
-      createElement(BenchmarkTable, {
-        kind: "official", groups: engineGroups, groupBy: "engine", showRank: false,
-        sort: { key: "pass_rate", dir: "desc" }, onSort: () => {}, locale: "en",
-      }),
-    );
-    expect(CJK_RE.test(tableHtml)).toBe(false);
-    const $table = load(tableHtml);
-    expect($table("table tbody .engine-logo.h-4").length).toBe(engineGroups.length);
-    expect($table('table tbody .engine-logo.h-4.w-6[data-engine-logo="mlx-lm"][data-wide="true"]').length).toBe(1);
-    expect($table("table tbody .engine-logo.h-3\\.5").length).toBe(tableRows.length);
-    expect($table('table tbody .engine-logo.h-3\\.5.w-5[data-engine-logo="mlx-lm"][data-wide="true"]').length).toBe(1);
-    assertEngineVariants($table, ["mlx-lm", "llama-cpp", "strata", "vllm", "splash", "strata-poly", "ninfer"]);
 
     for (const engine of ["strata", "ninfer"] as const) {
       const mySub: MyBenchmarkSubmission = {

@@ -25,7 +25,6 @@ import {
   serializeViewState,
   type BenchmarkViewState,
 } from "@/modules/community/benchmark-url-state";
-import { mergeGalleryPage, type GalleryState } from "@/modules/community/gallery-paging";
 import {
   CATEGORY_SCORE_KEY_RE,
   MAX_CATEGORY_SCORES,
@@ -182,79 +181,6 @@ describe("WEB-22-01: fetch_all_pages_complete_and_truthful_total", () => {
             ),
           ).rejects.toThrow(errMsg);
           expect(calls).toBe(failAtPage + 1);
-        },
-      ),
-    );
-  });
-});
-
-describe("WEB-26-01: gallery_paging_dedup_and_short_page_termination", () => {
-  interface GalleryItem {
-    id: number;
-    tag: string;
-  }
-
-  it("maintains unique keys in first-seen order, accurate done/total termination, and idempotence on re-merged keys", () => {
-    const arbPage = fc.record({
-      rows: fc.uniqueArray(
-        fc.record<GalleryItem>({
-          id: fc.integer({ min: 1, max: 40 }),
-          tag: fc.stringMatching(/^[a-z]{1,4}$/),
-        }),
-        { selector: (r) => r.id, maxLength: 35 },
-      ),
-      total: fc.option(fc.integer({ min: 0, max: 100 }), { nil: null }),
-    });
-
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 30 }),
-        fc.array(arbPage, { minLength: 1, maxLength: 8 }),
-        (pageSize, pages) => {
-          const keyOf = (row: GalleryItem) => String(row.id);
-          let state: GalleryState<GalleryItem> = { rows: [], total: null, done: false };
-          const expectedIds: number[] = [];
-          const seenIds = new Set<number>();
-
-          for (const page of pages) {
-            const prev = state;
-            state = mergeGalleryPage(prev, page, pageSize, keyOf);
-
-            for (const item of page.rows) {
-              if (!seenIds.has(item.id)) {
-                seenIds.add(item.id);
-                expectedIds.push(item.id);
-              }
-            }
-
-            const actualIds = state.rows.map((r) => r.id);
-            expect(new Set(actualIds).size).toBe(actualIds.length);
-            expect(actualIds).toEqual(expectedIds);
-
-            const prevRawOffset = prev.rawOffset ?? prev.rows.length;
-            const nextRawOffset = prevRawOffset + page.rows.length;
-            const addedCount = expectedIds.length - prev.rows.length;
-            const reportedTotal = page.total ?? prev.total;
-            const expectedDone =
-              page.rows.length === 0 ||
-              page.rows.length < pageSize ||
-              addedCount === 0 ||
-              (reportedTotal !== null && (reportedTotal <= state.rows.length || nextRawOffset >= reportedTotal));
-            expect(state.done).toBe(expectedDone);
-            if (state.done) {
-              expect(state.total).toBe(state.rows.length);
-            } else {
-              expect(state.total).toBe(reportedTotal);
-            }
-
-            const duplicateReplay = mergeGalleryPage(
-              state,
-              { rows: [...state.rows].reverse(), total: page.total },
-              pageSize,
-              keyOf,
-            );
-            expect(duplicateReplay.rows).toEqual(state.rows);
-          }
         },
       ),
     );

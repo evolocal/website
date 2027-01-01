@@ -4,9 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BenchmarkCard as AdminBenchmarkCard } from "@/components/admin/views/benchmarks-view";
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import { GroupHeading } from "@/components/site/benchmarks-table-parts";
-import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
 import type { AdminBenchmarkRow } from "@/modules/admin/client-types";
 import { groupRows } from "@/modules/community/benchmark-dimensions";
 import {
@@ -19,7 +17,6 @@ import {
   submissionToRow,
   summarize,
 } from "@/modules/community/benchmark-rows";
-import { DEFAULT_VIEW_STATE } from "@/modules/community/benchmark-url-state";
 
 import { aggregate, official, submission } from "./benchmark-test-fixtures";
 
@@ -132,65 +129,6 @@ describe("summarize & hardwareOptions", () => {
       "zotac-rtx-5090-32gb",
       "unknown-hardware",
     ]);
-
-    const $summaryZh = load(
-      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "zh" })),
-    );
-    expect($summaryZh.root().text()).toContain("未识别硬件");
-    expect($summaryZh.root().text()).not.toContain("Unknown Hardware");
-    expect($summaryZh.root().text()).toContain("2 种硬件");
-
-    const $summaryEn = load(
-      renderToStaticMarkup(createElement(BenchmarksSummaryBar, { summary, locale: "en" })),
-    );
-    expect($summaryEn.root().text()).toContain("Unidentified hardware");
-    expect($summaryEn.root().text()).not.toContain("Unknown Hardware");
-
-    const $toolbarZh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, hardware: "unknown-hardware" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: options,
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "zh",
-        }),
-      ),
-    );
-    const hwTriggerZh = $toolbarZh('button[aria-label="按硬件筛选"]');
-    expect(hwTriggerZh.attr("aria-haspopup")).toBe("listbox");
-    expect(hwTriggerZh.attr("data-active")).toBe("true");
-    expect(hwTriggerZh.attr("title")).toBe("未识别硬件 (1)");
-    expect(hwTriggerZh.text()).toContain("未识别硬件");
-    expect(hwTriggerZh.text()).not.toContain("Unknown Hardware");
-
-    const $toolbarEn = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksToolbar, {
-          state: { ...DEFAULT_VIEW_STATE, hardware: "unknown-hardware" },
-          onChange: () => {},
-          onSort: () => {},
-          hardwareOptions: options,
-          engineOptions: [],
-          quantOptions: [],
-          suiteOptions: [],
-          hasFilters: true,
-          onResetFilters: () => {},
-          locale: "en",
-        }),
-      ),
-    );
-    const hwTriggerEn = $toolbarEn('button[aria-label="Filter by hardware"]');
-    expect(hwTriggerEn.attr("aria-haspopup")).toBe("listbox");
-    expect(hwTriggerEn.attr("data-active")).toBe("true");
-    expect(hwTriggerEn.attr("title")).toBe("Unidentified hardware (1)");
-    expect(hwTriggerEn.text()).toContain("Unidentified hardware");
-    expect(hwTriggerEn.text()).not.toContain("Unknown Hardware");
 
     const hwGroups = groupRows(subRows, "hardware");
     const $headingZh = load(

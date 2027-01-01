@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
 import { runMigrations } from "@/db/migrate";
-import { formatSuiteOptionLabel } from "@/lib/i18n/messages/benchmarks-os-ops";
 import { buildHardwareIndex, officialToRow } from "@/modules/community/benchmark-rows";
 import {
   communitySubmissionInputSchema,
@@ -71,12 +70,7 @@ describe("zh-vision community submission validation parity", () => {
   });
 });
 
-describe("zh-vision suite option labels and row detail breakdown", () => {
-  it("formats zh-vision suite label in en and zh", () => {
-    expect(formatSuiteOptionLabel(VISION_SUITE, VISION_SUITE, "en")).toBe("zh-vision · Vision");
-    expect(formatSuiteOptionLabel(VISION_SUITE, VISION_SUITE, "zh")).toBe("zh-vision · 视觉多模态");
-  });
-
+describe("zh-vision row detail breakdown", () => {
   it("renders all 5 vision categories in canonical order in en and zh", () => {
     const hw = buildHardwareIndex([], [], []);
     const row = officialToRow(

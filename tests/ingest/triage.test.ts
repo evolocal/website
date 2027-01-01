@@ -11,7 +11,7 @@ import {
   resolveTriageOutcome,
   runTriage,
 } from "@/modules/ingest/triage";
-import { extractJsonObject, parseTriage } from "@/modules/ingest/triage-schema";
+import { extractJsonObject } from "@/modules/ingest/triage-schema";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -134,23 +134,9 @@ describe("resolveTriageOutcome", () => {
 });
 
 describe("triage-schema", () => {
-  it("支持从代码块包裹的输出中提取 JSON 并安全解析 raw.triage", () => {
+  it("支持从代码块包裹的输出中提取 JSON 对象", () => {
     const wrapped = '```json\n{"verdict":"approve","reason":"高价值发布"}\n```';
     expect(extractJsonObject(wrapped)).toEqual({ verdict: "approve", reason: "高价值发布" });
-
-    const valid = parseTriage({
-      triage: {
-        verdict: "approve",
-        reason: "本地部署高价值发布",
-        titleZh: "SGLang v1.0.0 正式发布",
-        summaryZh: "整合 0.5 系列能力进入 1.x 稳定路线，移除旧参数并收紧配置校验。",
-        model: "gpt-4o-mini",
-        triagedAt: "2026-12-07T08:00:00.000Z",
-      },
-    });
-    expect(valid?.verdict).toBe("approve");
-    expect(parseTriage({ triage: { verdict: "invalid" } })).toBeNull();
-    expect(parseTriage(null)).toBeNull();
   });
 });
 

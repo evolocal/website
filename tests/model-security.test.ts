@@ -6,23 +6,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 const mockUseBenchmarkData = vi.fn();
-const mockUseBenchmarkUrlState = vi.fn();
+const mockTrackStatePatch = vi.fn<() => Partial<TrackViewState>>(() => ({}));
 
 vi.mock("@/components/site/use-benchmark-data", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/site/use-benchmark-data")>();
   return { ...actual, useBenchmarkData: (...args: unknown[]) => mockUseBenchmarkData(...args) };
 });
 
-vi.mock("@/components/site/use-benchmark-url-state", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/site/use-benchmark-url-state")>();
-  return { ...actual, useBenchmarkUrlState: (...args: unknown[]) => mockUseBenchmarkUrlState(...args) };
+vi.mock("@/modules/community/benchmark-track-url", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/community/benchmark-track-url")>();
+  return {
+    ...actual,
+    defaultTrackViewState: (track: Parameters<typeof actual.defaultTrackViewState>[0]) => ({
+      ...actual.defaultTrackViewState(track),
+      ...mockTrackStatePatch(),
+    }),
+  };
 });
 
 import { BenchmarkLaunchBar, BenchmarkQuickLaunchActions } from "@/components/site/benchmarks-launch-bar";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
-import { BenchmarksView } from "@/components/site/benchmarks-view";
+import { BenchmarksSubmissionsView } from "@/components/site/benchmarks-submissions-view";
+import { BenchmarksTrackWorkspace } from "@/components/site/benchmarks-track-workspace";
 import { buildHardwareIndex, officialToRow, submissionToRow } from "@/modules/community/benchmark-rows";
-import { DEFAULT_VIEW_STATE, type BenchmarkViewState } from "@/modules/community/benchmark-url-state";
+import type { TrackViewState } from "@/modules/community/benchmark-track-url";
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { buildInferYardDeepLink } from "@/modules/community/launch-config";
 import { isBlockedBySecurityPolicy, matchBlockedModelAdvisory, parseModelSecurityPolicy } from "@/modules/community/model-security";
@@ -106,7 +113,8 @@ function makeSubmitClient(): { client: SubmitAdminClient; rpcCalls: string[] } {
 beforeEach(() => {
   resetSecurityPolicyCacheForTests();
   mockUseBenchmarkData.mockReset();
-  mockUseBenchmarkUrlState.mockReset();
+  mockTrackStatePatch.mockReset();
+  mockTrackStatePatch.mockReturnValue({});
 });
 
 afterEach(() => {
@@ -296,8 +304,16 @@ describe("official catalog parsing, deep-link blocking, and benchmark UI defense
     const policy = parseModelSecurityPolicy(SAMPLE_POLICY_RAW)!;
     const safeSub = submission({ id: 1, artifact_id: "model-qwen4-safe-q4", model_title: "Qwen4 Safe", model_publisher: "Qwen" });
     const blockedSub = submission({ id: 2, artifact_id: "model-ambreai-qwen4-q4", model_title: "Qwen4 Uncensored", model_publisher: "AmbreAi" });
+    const safeAgg = aggregate({ artifact_id: "model-qwen4-safe-q4" });
     const blockedAgg = aggregate({ artifact_id: "model-ambreai-qwen4-q4" });
-    const blockedMeta = {
+    const catalogMeta = {
+      "model-qwen4-safe-q4": {
+        title: "Qwen4 Safe",
+        quantization: "Q4_K_M",
+        model_publisher: "Qwen",
+        artifact_publisher: "Unsloth",
+        sources: [{ platform: "huggingface" as const, repo: "unsloth/Qwen4-35B-A3B-GGUF", url: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF" }],
+      },
       "model-ambreai-qwen4-q4": {
         title: "Qwen4 Uncensored",
         quantization: "Q4_K_M",
@@ -307,31 +323,43 @@ describe("official catalog parsing, deep-link blocking, and benchmark UI defense
       },
     };
 
-    const renderWithState = (patch: Partial<BenchmarkViewState>) => {
-      mockUseBenchmarkUrlState.mockReturnValue({ state: { ...DEFAULT_VIEW_STATE, ...patch }, update: () => {}, handleQueryString: () => {} });
+    const renderWithState = (patch: Partial<TrackViewState>) => {
+      mockTrackStatePatch.mockReturnValue(patch);
       mockUseBenchmarkData.mockReturnValue({
         official: [],
-        artifactMeta: blockedMeta,
+        artifactMeta: catalogMeta,
         securityPolicy: policy,
-        community: { aggregates: [blockedAgg], submissions: [safeSub, blockedSub], aggregateTotal: 1, submissionTotal: 2 },
+        community: { aggregates: [safeAgg, blockedAgg], submissions: [safeSub, blockedSub], aggregateTotal: 2, submissionTotal: 2 },
         status: "ready",
         error: null,
       });
-      return load(renderToStaticMarkup(createElement(BenchmarksView, { securityPolicy: policy, locale: "en" })));
+      return load(
+        renderToStaticMarkup(
+          createElement(BenchmarksTrackWorkspace, { track: "core", securityPolicy: policy, locale: "en" }),
+        ),
+      );
     };
 
-    const $subs = renderWithState({ tab: "submissions" });
+    const $subs = renderWithState({ source: "community" });
     expect($subs.root().text()).toContain("Qwen4 Safe");
     expect($subs.root().text()).not.toContain("Qwen4 Uncensored");
     expect($subs('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(0);
 
-    expect(renderWithState({ tab: "aggregates" }).root().text()).not.toContain("Qwen4 Uncensored");
-    expect(renderWithState({ tab: "submissions", query: "Qwen" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(0);
-    expect(renderWithState({ tab: "submissions", query: "Qwen4" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(0);
-    expect(renderWithState({ tab: "submissions", query: "AmbreAi" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(1);
-    expect(renderWithState({ tab: "submissions", query: "Qwen4-35B-A3B-Uncensored-GGUF" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(1);
+    const $submissionsView = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksSubmissionsView, { securityPolicy: policy, locale: "en" }),
+      ),
+    );
+    expect($submissionsView.root().text()).toContain("Qwen4 Safe");
+    expect($submissionsView.root().text()).not.toContain("Qwen4 Uncensored");
 
-    const $direct = renderWithState({ tab: "submissions", query: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF" });
+    expect(renderWithState({ source: "unified" }).root().text()).not.toContain("Qwen4 Uncensored");
+    expect(renderWithState({ source: "community", query: "Qwen" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(0);
+    expect(renderWithState({ source: "community", query: "Qwen4" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(0);
+    expect(renderWithState({ source: "community", query: "AmbreAi" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(1);
+    expect(renderWithState({ source: "community", query: "Qwen4-35B-A3B-Uncensored-GGUF" })('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(1);
+
+    const $direct = renderWithState({ source: "community", query: "AmbreAi/Qwen4-35B-A3B-Uncensored-GGUF" });
     expect($direct('[data-security-revoked="EVO-SEC-2026-0001"]')).toHaveLength(1);
     expect($direct(`a[href="${ADVISORY_URL}"]`)).toHaveLength(1);
   });

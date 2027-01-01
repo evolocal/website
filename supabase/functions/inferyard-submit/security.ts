@@ -2,10 +2,8 @@ import {
   asNonEmptyString,
   asPlainObject,
   collectMany,
-  hasSecurityOverrideFlag,
   isPlainObject,
   matchBlockedModelAdvisory,
-  normalizeSecurityRepoRef,
   normalizeSha256Hex,
   parseModelSecurityPolicy,
   type MalformedSecurityEvent,
@@ -20,8 +18,6 @@ import {
 import { createLogger, redactString, type Logger } from "../_shared/logger.ts";
 
 export {
-  hasSecurityOverrideFlag as hasSecurityOverride,
-  normalizeSecurityRepoRef as normalizeEdgeRepoRef,
   type ModelSecurityPolicy as EdgeModelSecurityPolicy,
   type SecurityAdvisory as EdgeSecurityAdvisory,
   type SecurityAdvisoryAction as EdgeSecurityAdvisoryAction,

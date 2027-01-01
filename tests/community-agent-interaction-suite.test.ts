@@ -1,9 +1,5 @@
-import { load } from "cheerio";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import {
   AGENT_INTERACTION_SUITE,
   type AgentMetricsRecord,
@@ -16,8 +12,6 @@ import {
 import { communitySubmissionInputSchema } from "@/modules/community/contracts";
 import { parseOfficialCatalogBundle } from "@/modules/community/official-catalog";
 import { parseCommunitySubmission } from "../supabase/functions/inferyard-submit/validate";
-
-const CJK_RE = /[\u4e00-\u9fff]/;
 
 function makeAgentMetrics(overrides: Partial<AgentMetricsRecord> = {}): AgentMetricsRecord {
   return {
@@ -428,55 +422,10 @@ describe("agent-interaction official catalog parsing & summary bar", () => {
     const rows = parsed.map((entry) => officialToRow(entry, hw));
     const summary = summarize(rows, []);
 
-    const enHtml = renderToStaticMarkup(
-      createElement(BenchmarksSummaryBar, {
-        summary,
-        suite: AGENT_INTERACTION_SUITE,
-        locale: "en",
-      }),
-    );
-    expect(CJK_RE.test(enHtml)).toBe(false);
-    const $en = load(enHtml);
-    expect($en("dl").length).toBe(1);
-    expect($en("[data-agent-summary='true']").length).toBe(1);
-    expect($en("dt").length).toBe(6);
-    const enLabels = $en("dt")
-      .map((_, el) => $en(el).text().trim())
-      .get();
-    expect(enLabels).toEqual([
-      "Total Runs",
-      "Models",
-      "Top Cold Prefill",
-      "Lowest Warm TTFT",
-      "Top Long-Ctx Decode",
-      "Top KV Cache Hit",
-    ]);
-    expect($en.text()).toContain("485");
-    expect($en.text()).toContain("820");
-    expect($en.text()).toContain("42.3");
-    expect($en.text()).toContain("92.4%");
-
-    const $zh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, {
-          summary,
-          suite: AGENT_INTERACTION_SUITE,
-          locale: "zh",
-        }),
-      ),
-    );
-    expect($zh("dl").length).toBe(1);
-    expect($zh("dt").length).toBe(6);
-    const zhLabels = $zh("dt")
-      .map((_, el) => $zh(el).text().trim())
-      .get();
-    expect(zhLabels).toEqual([
-      "收录实测",
-      "覆盖模型",
-      "最高冷预填充",
-      "最低热首字延迟",
-      "最高长上下文解码",
-      "最高 KV 缓存命中",
-    ]);
+    expect(summary.totalRuns).toBe(2);
+    expect(summary.bestAgentMetrics.coldPrefill?.tps).toBeCloseTo(485.4, 1);
+    expect(summary.bestAgentMetrics.warmTtft?.ms).toBe(820);
+    expect(summary.bestAgentMetrics.longCtxDecode?.tps).toBeCloseTo(42.3, 1);
+    expect(summary.bestAgentMetrics.cacheHit?.rate).toBeCloseTo(0.924, 3);
   });
 });

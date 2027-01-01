@@ -115,10 +115,13 @@ describe("website-2 UI, i18n, and hygiene regression tests", () => {
     expect(resolveCommunityErrorMessage("HTTP 503", enFallback)).toBe("HTTP 503");
 
     const hookSource = readFileSync(path.join(SRC_DIR, "components/site/use-benchmark-data.ts"), "utf8");
-    const viewSource = readFileSync(path.join(SRC_DIR, "components/site/benchmarks-view.tsx"), "utf8");
+    const shellSource = readFileSync(path.join(SRC_DIR, "components/site/benchmarks-shell.tsx"), "utf8");
+    const subsSource = readFileSync(path.join(SRC_DIR, "components/site/benchmarks-submissions-view.tsx"), "utf8");
     expect(hookSource).not.toContain("加载社区实测数据失败");
-    expect(viewSource).not.toContain("LEGACY_COMMUNITY_ERROR_ZH");
-    expect(viewSource).not.toContain("加载社区实测数据失败");
+    expect(shellSource).not.toContain("LEGACY_COMMUNITY_ERROR_ZH");
+    expect(shellSource).not.toContain("加载社区实测数据失败");
+    expect(subsSource).not.toContain("LEGACY_COMMUNITY_ERROR_ZH");
+    expect(subsSource).not.toContain("加载社区实测数据失败");
   });
 
   it("renders localized English tool name for self-llm in ToolRow and matches visible English query", () => {

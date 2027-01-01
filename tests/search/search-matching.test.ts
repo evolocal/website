@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scoreBlogRecord } from "@/modules/blog/store";
 import { parseQuery } from "@/modules/search/relevance";
 import {
-  buildTsquery,
+  buildTsqueryFromGroups,
   mergeSearchFields,
   queryTokenGroups,
   scoreSearchRecord,
@@ -33,18 +33,18 @@ function tool(overrides: Partial<StaticToolRecord> & Pick<StaticToolRecord, "slu
 
 describe("查询分词分组", () => {
   it("单词查询保持原有前缀匹配", () => {
-    expect(buildTsquery("vLLM")).toBe("vllm:*");
-    expect(buildTsquery("量化")).toBe("量化:*");
+    expect(buildTsqueryFromGroups(queryTokenGroups("vLLM"))).toBe("vllm:*");
+    expect(buildTsqueryFromGroups(queryTokenGroups("量化"))).toBe("量化:*");
   });
 
   it("多词查询要求每个片段都命中", () => {
-    expect(buildTsquery("ollama 量化")).toBe("ollama:* & 量化:*");
-    expect(buildTsquery("vllm 部署")).toBe("vllm:* & 部署:*");
+    expect(buildTsqueryFromGroups(queryTokenGroups("ollama 量化"))).toBe("ollama:* & 量化:*");
+    expect(buildTsqueryFromGroups(queryTokenGroups("vllm 部署"))).toBe("vllm:* & 部署:*");
   });
 
   it("同一中文片段内部仍然按双字 OR", () => {
-    expect(buildTsquery("寄居蟹")).toBe("(寄居:* | 居蟹:*)");
-    expect(buildTsquery("寄居蟹 ollama")).toBe("(寄居:* | 居蟹:*) & ollama:*");
+    expect(buildTsqueryFromGroups(queryTokenGroups("寄居蟹"))).toBe("(寄居:* | 居蟹:*)");
+    expect(buildTsqueryFromGroups(queryTokenGroups("寄居蟹 ollama"))).toBe("(寄居:* | 居蟹:*) & ollama:*");
   });
 
   it("索引字段切分、合并去重与查询分组互不影响", () => {

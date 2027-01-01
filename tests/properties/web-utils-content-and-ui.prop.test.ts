@@ -5,11 +5,10 @@ import { COMMUNITY_LOAD_FAILED, resolveCommunityErrorMessage } from "@/component
 import type { PhrasingContent } from "@/components/ui/markdown-ast";
 import { parseInline } from "@/components/ui/markdown-inline";
 import { parseMarkdown } from "@/components/ui/markdown-parse";
-import { formatDateTime, formatFullDate, formatIsoDate, formatRelativeTime, formatShortDate } from "@/lib/format";
+import { formatDateTime, formatFullDate, formatIsoDate, formatShortDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { resolveActiveHtmlLang } from "@/lib/i18n/context";
 import { detectLocaleFromPathname, localizePath, stripLocalePrefix } from "@/lib/i18n/routing";
-import { paramPositiveInt } from "@/lib/params";
 import { mergeTailwindClasses } from "@/lib/tw-merge";
 import { parseBlogPostSource } from "@/modules/blog/parse";
 import { renderBlogRssXml } from "@/modules/blog/rss";
@@ -68,9 +67,7 @@ describe("WEB-92-16: web_format_params_routing_prototype_static_query_and_sitema
       expect(formatShortDate(bad, locale)).toBe("");
       expect(formatFullDate(bad, locale)).toBe("");
       expect(formatDateTime(bad, locale)).toBe("");
-      expect(formatRelativeTime(bad, validDate, locale)).toBe("");
       expect(formatIsoDate(bad)).toBe("");
-      expect(formatRelativeTime(validDate, bad, locale)).toBe(formatFullDate(validDate, locale));
       expect(formatShortDate(validDate, locale).length).toBeGreaterThan(0);
       expect(formatFullDate(validDate, locale).length).toBeGreaterThan(0);
       expect(formatDateTime(validDate, locale).length).toBeGreaterThan(0);
@@ -78,19 +75,7 @@ describe("WEB-92-16: web_format_params_routing_prototype_static_query_and_sitema
     }), { numRuns: 100 });
   });
 
-  it("enforces strict positive decimal int parsing and safe idempotent i18n routing", async () => {
-    const arbNonDecimal = fc.oneof(
-      fc.constantFrom("0", "-1", "-42", "1.5", "1e3", "2E2", "0x10", "0b10", "0o10", "+5", "NaN", "Infinity", "", "9007199254740993"),
-      fc.integer({ min: 1, max: 99 }).map((n) => `${n}e2`),
-      fc.integer({ min: 1, max: 255 }).map((n) => `0x${n.toString(16)}`),
-    );
-    await fc.assert(fc.property(fc.integer({ min: 1, max: 1_000_000 }), arbNonDecimal, (n, bad) => {
-      expect(paramPositiveInt(String(n))).toBe(n);
-      expect(paramPositiveInt(`  ${n}  `)).toBe(n);
-      expect(paramPositiveInt([String(n), bad])).toBe(n);
-      expect(paramPositiveInt(bad)).toBeUndefined();
-    }), { numRuns: 150 });
-
+  it("enforces safe idempotent i18n routing", async () => {
     const arbSuffix = fc.oneof(
       fc.constant(""),
       arbWord.map((k) => `?${k}=1`),

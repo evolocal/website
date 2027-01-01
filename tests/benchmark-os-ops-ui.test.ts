@@ -3,13 +3,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
+import { BenchmarksTrackTable } from "@/components/site/benchmarks-track-table";
 import {
   buildHardwareIndex,
   officialToRow,
   sortRows,
 } from "@/modules/community/benchmark-rows";
+import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import {
   applyViewStatePatch,
   parseViewState,
@@ -50,85 +51,62 @@ function official(overrides: Partial<OfficialBenchmarkEntry> = {}): OfficialBenc
   };
 }
 
-describe("zh-os-ops adaptive table, sorting & URL state", () => {
+describe("zh-os-ops track table, sorting & URL state", () => {
   const hw = buildHardwareIndex([official()], [], []);
 
-  it("renders stacked 3-OS breakdown in all-suites mode and expands sortable OS columns in zh-os-ops mode", () => {
-    const osFull = officialToRow(
-      official({
-        id: "os1",
-        artifact_id: "model-os-1",
-        category_scores: {
-          os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
-          os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
-          os_macos: { passed: 9, total: 10, pass_rate: 0.9 },
-        },
-      }),
-      hw,
-    );
-    const osPartial = officialToRow(
-      official({
-        id: "os2",
-        artifact_id: "model-os-2",
-        passed: 17,
-        total: 20,
-        pass_rate: 0.85,
-        category_scores: { os_windows: { passed: 9, total: 10, pass_rate: 0.9 } },
-      }),
-      hw,
-    );
-    const osMissing = officialToRow(
-      official({ id: "os3", artifact_id: "model-os-3", pass_rate: 0.5 }),
-      hw,
-    );
+  it("renders OS columns in BenchmarksTrackTable and sorts rows by OS pass rates", () => {
+    const entryFull = official({
+      id: "os1",
+      artifact_id: "model-os-1",
+      category_scores: {
+        os_windows: { passed: 6, total: 10, pass_rate: 0.6 },
+        os_linux: { passed: 8, total: 10, pass_rate: 0.8 },
+        os_macos: { passed: 9, total: 10, pass_rate: 0.9 },
+      },
+    });
+    const entryPartial = official({
+      id: "os2",
+      artifact_id: "model-os-2",
+      passed: 17,
+      total: 20,
+      pass_rate: 0.85,
+      category_scores: { os_windows: { passed: 9, total: 10, pass_rate: 0.9 } },
+    });
+    const entryMissing = official({ id: "os3", artifact_id: "model-os-3", pass_rate: 0.5 });
 
-    const render = (suite: string, sortKey: "pass_rate" | "os_macos" = "pass_rate") =>
-      load(
-        renderToStaticMarkup(
-          createElement(BenchmarkTable, {
-            kind: "official",
-            groups: groupRows([osFull, osPartial], "none"),
-            groupBy: "none",
-            showRank: false,
-            sort: { key: sortKey, dir: "desc" },
-            onSort: () => {},
-            suite,
-          }),
-        ),
-      );
-
-    const $all = render("all");
-    expect($all("thead th").map((_, el) => $all(el).text().trim()).get()).not.toContain("Windows");
-    expect($all("tbody tr").eq(0).find("td").eq(2).attr("class")).toContain("w-32");
-    expect($all("tbody tr").eq(0).find("td").eq(2).attr("class")).not.toContain("min-w-44");
-    expect($all("tbody").text()).toContain("zh-os-ops");
-    expect($all("tbody").text()).toMatch(/Windows.*6\/10.*Linux.*8\/10.*macOS.*9\/10/);
-    expect($all("tbody tr").eq(1).text()).toMatch(/Windows.*9\/10.*Linux.*—.*macOS.*—/);
-    expect($all("ul").first().text()).toContain("Windows");
-
-    const $missingAll = load(
+    const dataset = buildUnifiedDataset({
+      official: [entryFull, entryPartial, entryMissing],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const { entries } = selectTrackEntries(dataset, "os-ops", defaultTrackViewState("os-ops"));
+    const $os = load(
       renderToStaticMarkup(
-        createElement(BenchmarkTable, {
-          kind: "official",
-          groups: groupRows([osMissing], "none"),
-          groupBy: "none",
-          showRank: false,
-          sort: { key: "pass_rate", dir: "desc" },
+        createElement(BenchmarksTrackTable, {
+          track: "os-ops",
+          entries,
+          sort: { key: "os_macos", dir: "desc" },
           onSort: () => {},
-          suite: "all",
+          activeRunKey: null,
+          onSelectEntry: () => {},
+          comparedKeys: [],
+          onToggleCompare: () => {},
+          locale: "en",
         }),
       ),
     );
-    expect($missingAll("tbody tr").eq(0).text()).toMatch(/Windows.*—.*Linux.*—.*macOS.*—/);
-    expect($missingAll("ul").first().text()).toMatch(/Windows.*—.*Linux.*—.*macOS.*—/);
-
-    const $os = render("zh-os-ops", "os_macos");
     const headers = $os("thead th").map((_, el) => $os(el).text().trim()).get();
-    const passIdx = headers.indexOf("Pass Rate");
-    expect(headers.slice(passIdx + 1, passIdx + 4)).toEqual(["Windows", "Linux", "macOS"]);
-    expect($os("tbody").text()).not.toContain("zh-os-ops");
-    expect($os("tbody tr").eq(0).text()).toContain("60.0%");
-    expect($os("tbody tr").eq(1).find("td").eq(4).text()).toBe("—");
+    expect(headers).toEqual(expect.arrayContaining(["Windows", "Linux", "macOS"]));
+    expect($os("tbody").text()).toContain("60.0%");
+    expect($os("tbody").text()).toContain("80.0%");
+    expect($os("tbody").text()).toContain("90.0%");
+    expect($os("tbody tr")).toHaveLength(3);
+    expect($os("ul li")).toHaveLength(3);
+
+    const osFull = officialToRow(entryFull, hw);
+    const osPartial = officialToRow(entryPartial, hw);
+    const osMissing = officialToRow(entryMissing, hw);
 
     expect(sortRows([osFull, osMissing, osPartial], { key: "os_windows", dir: "desc" }).map((r) => r.artifactId)).toEqual([
       "model-os-2",

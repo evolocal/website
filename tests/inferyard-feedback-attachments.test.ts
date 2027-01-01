@@ -6,7 +6,6 @@ import {
   MAX_FEEDBACK_ATTACHMENT_FILENAME_LEN,
   detectImageFormatAndDimensions,
   extractOwnedAttachmentPaths,
-  parseStoredAttachments,
   sanitizeAttachmentFilename,
   validateScreenshotFiles,
 } from "../supabase/functions/inferyard-feedback/attachments";
@@ -259,7 +258,6 @@ describe("feedback attachment magic-byte detection, dimensions & filename saniti
         "u1",
       ),
     ).toEqual([]);
-    expect(parseStoredAttachments("not-an-array")).toEqual([]);
     expect(MAX_FEEDBACK_ATTACHMENTS).toBe(3);
   });
 
@@ -276,7 +274,6 @@ describe("feedback attachment magic-byte detection, dimensions & filename saniti
       { path: "u1/", size_bytes: 10 },
     ];
 
-    expect(parseStoredAttachments(rawAttachments)).toHaveLength(MAX_FEEDBACK_ATTACHMENTS);
     expect(extractOwnedAttachmentPaths(rawAttachments, "u1")).toEqual([
       "u1/55/1.png",
       "u1/55/2.png",

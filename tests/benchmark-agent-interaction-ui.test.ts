@@ -13,30 +13,24 @@ import {
 } from "@/components/site/agent-interaction-cells";
 import { AgentRowDetailSection } from "@/components/site/agent-interaction-detail";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { BenchmarksToolbar } from "@/components/site/benchmarks-toolbar";
-import {
-  BenchmarksFilterPanel,
-  buildActiveFacets,
-} from "@/components/site/benchmarks-toolbar-panel";
+import { BenchmarksTrackTable } from "@/components/site/benchmarks-track-table";
 import { SubmissionCard } from "@/components/site/my-submission-card";
 import {
   AGENT_INTERACTION_SUITE,
   KNOWN_AGENTS,
   agentFacetOptions,
-  contextTierFacetOptions,
   formatAgentName,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
 import {
   buildHardwareIndex,
   filterRows,
   officialToRow,
   sortRows,
 } from "@/modules/community/benchmark-rows";
+import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 import {
-  DEFAULT_VIEW_STATE,
   applyViewStatePatch,
   clearedFilters,
   hasActiveFilters,
@@ -135,7 +129,7 @@ function makeOfficial(overrides: Partial<OfficialBenchmarkEntry> = {}): Official
   };
 }
 
-describe("agent-interaction leaderboard table, mobile cards, detail curve & toolbar", () => {
+describe("agent-interaction track table, detail curve, filters & logos", () => {
   const dimaEntry = makeOfficial({ id: "ag-dima", artifact_id: "model-dima" });
   const codexEntry = makeOfficial({
     id: "ag-codex",
@@ -200,16 +194,28 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
   const codexRow = officialToRow(codexEntry, hw);
   const missingRow = officialToRow(missingEntry, hw);
 
-  it("renders agent-interaction desktop columns, badges, decay, mobile grid, and missing dashes cleanly", () => {
+  it("renders agent-interaction desktop columns, badges, decay, mobile grid, and missing dashes cleanly via BenchmarksTrackTable", () => {
+    const dataset = buildUnifiedDataset({
+      official: [dimaEntry, codexEntry, missingEntry],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const { entries } = selectTrackEntries(dataset, "agent", {
+      ...defaultTrackViewState("agent"),
+      sort: "cold_prefill",
+      dir: "desc",
+    });
     const html = renderToStaticMarkup(
-      createElement(BenchmarkTable, {
-        kind: "official",
-        groups: groupRows([dimaRow, codexRow, missingRow], "none"),
-        groupBy: "none",
-        showRank: false,
+      createElement(BenchmarksTrackTable, {
+        track: "agent",
+        entries,
         sort: { key: "cold_prefill", dir: "desc" },
         onSort: () => {},
-        suite: AGENT_INTERACTION_SUITE,
+        activeRunKey: null,
+        onSelectEntry: () => {},
+        comparedKeys: [],
+        onToggleCompare: () => {},
         locale: "en",
       }),
     );
@@ -217,129 +223,64 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     const $ = load(html);
 
     const headers = $("thead th").map((_, el) => $(el).text().trim()).get();
-    expect(headers).toContain("Task / Tools");
-    expect(headers).toContain("Context Depth");
+    expect(headers).toContain("Task / Tool");
+    expect(headers).toContain("Context");
     expect(headers).toContain("Cold Prefill");
-    expect(headers).toContain("Warm Feel");
-    expect(headers).toContain("Long-Ctx Decode");
+    expect(headers).toContain("Warm / KV");
+    expect(headers).toContain("Decode");
 
-    const row0 = $("tbody tr").eq(0);
-    const row0Text = row0.text();
-    expect(row0Text).toContain("Dima");
-    expect(row0.find('img[src="/images/agents/dima.svg"][aria-hidden="true"]').length).toBe(1);
-    expect(row0Text).not.toContain("Bridge");
-    expect(row0Text).not.toContain("agent-interaction");
-    expect(row0Text).not.toContain("200K ctx");
-    expect(row0Text).toContain("128K → 192K");
-    expect(row0Text).toContain("200K");
-    expect(row0Text).toContain("On target");
-    expect(row0Text).toContain("1 compact");
-    expect(row0Text).toContain("485");
-    expect(row0Text).toContain("26.8s");
-    expect(row0Text).toContain("820 ms");
-    expect(row0Text).toContain("92.4%");
-    expect(row0Text).toContain("95.5%");
-    expect(row0Text).toContain("-25.0% vs 128K");
-    expect(row0.find("td").eq(3).find(".rounded-full").length).toBe(0);
+    const bodyText = $("tbody").text();
+    expect(bodyText).toContain("Dima");
+    expect($('tbody img[src="/images/agents/dima.svg"][aria-hidden="true"]').length).toBeGreaterThanOrEqual(1);
+    expect(bodyText).toContain("128K → 192K");
+    expect(bodyText).toContain("200K");
+    expect(bodyText).toContain("On target");
+    expect(bodyText).toContain("1 compact");
+    expect(bodyText).toContain("485");
+    expect(bodyText).toContain("26.8s");
+    expect(bodyText).toContain("820 ms");
+    expect(bodyText).toContain("92.4%");
+    expect(bodyText).toContain("95.5%");
+    expect(bodyText).toContain("-25.0% vs 128K");
+    expect(bodyText).toContain("Codex");
+    expect($('tbody img[src="/images/agents/codex.svg"][aria-hidden="true"]').length).toBe(1);
+    expect(bodyText).toContain("Bridge");
+    expect(bodyText).toContain("96K → 128K");
+    expect(bodyText).toContain("128K");
+    expect(bodyText).toContain("Tool —");
+    expect(bodyText).not.toMatch(/(?:Tool|Cache)\s*0/);
 
-    const row1 = $("tbody tr").eq(1);
-    const row1Text = row1.text();
-    expect(row1Text).toContain("Codex");
-    expect(row1.find('img[src="/images/agents/codex.svg"][aria-hidden="true"]').length).toBe(1);
-    expect(row1Text).toContain("Bridge");
-    expect(row1Text).not.toContain("128K ctx");
-    expect(row1Text).toContain("96K → 128K");
-    expect(row1Text).toContain("128K");
-
-    const row2Text = $("tbody tr").eq(2).text();
-    expect(row2Text).toContain("Tool —");
-    expect(row2Text).not.toMatch(/(?:Tool|Cache)\s*0/);
-
-    const mobileGrids = $("[data-agent-mobile-grid='true']");
-    expect(mobileGrids.length).toBe(3);
-    expect($("ul dl").length).toBe(3);
-    const mobile0Labels = mobileGrids
-      .eq(0)
-      .find("dt")
-      .map((_, el) => $(el).text().trim())
-      .get();
-    expect(mobile0Labels).toEqual([
-      "Context Depth",
-      "Cold Prefill",
-      "Warm Feel",
-      "Long-Ctx Decode",
-      "Tool Stability",
-      "RAM / VRAM",
-    ]);
-    const mobile0Text = mobileGrids.eq(0).text();
-    expect(mobile0Text.match(/820 ms/g)?.length).toBe(1);
-    expect(mobile0Text.match(/42\.3/g)?.length).toBe(1);
-
-    const $all = load(
-      renderToStaticMarkup(
-        createElement(BenchmarkTable, {
-          kind: "official",
-          groups: groupRows([codexRow], "none"),
-          groupBy: "none",
-          showRank: false,
-          sort: { key: "pass_rate", dir: "desc" },
-          onSort: () => {},
-          suite: "all",
-          locale: "en",
-        }),
-      ),
-    );
-    expect($all("thead th").map((_, el) => $all(el).text().trim()).get()).not.toContain("Cold Prefill");
-    expect($all("tbody").text()).toContain("Codex");
-    expect($all("tbody").text()).toContain("Bridge");
-    expect($all("tbody").text()).toContain("agent-interaction");
-    expect($all("tbody").text()).not.toContain("128K ctx");
-
-    const codexSameModel = officialToRow(
-      makeOfficial({
-        id: "ag-codex-same",
-        artifact_id: "model-dima",
-        model_title: "Model Agent 1",
+    const codexSameModel = makeOfficial({
+      id: "ag-codex-same",
+      artifact_id: "model-dima",
+      model_title: "Model Agent 1",
+      agent_id: "codex",
+      agent_metrics: makeMetrics({
         agent_id: "codex",
-        agent_metrics: makeMetrics({
-          agent_id: "codex",
-          protocol_mode: "responses_to_chat_bridge",
-          sweet_spot_reached: false,
-          protocol_errors: 2,
-          compaction_count: 1,
-        }),
+        protocol_mode: "responses_to_chat_bridge",
+        sweet_spot_reached: false,
+        protocol_errors: 2,
+        compaction_count: 1,
       }),
-      hw,
-    );
-    const $zhGrouped = load(
-      renderToStaticMarkup(
-        createElement(BenchmarkTable, {
-          kind: "official",
-          groups: groupRows([dimaRow, codexSameModel], "model"),
-          groupBy: "model",
-          showRank: true,
-          sort: { key: "cold_prefill", dir: "desc" },
-          onSort: () => {},
-          suite: AGENT_INTERACTION_SUITE,
-          locale: "zh",
-        }),
-      ),
-    );
-    expect($zhGrouped("tbody").text()).toContain("另有 1 个实测配置");
-    expect($zhGrouped("tbody").text()).not.toContain("硬件 / 引擎配置");
-    expect($zhGrouped("tbody").text()).toContain("深度达标");
-    expect($zhGrouped("tbody").text()).toContain("-25.0% 较 128K");
-
+    });
+    const zhDataset = buildUnifiedDataset({
+      official: [codexSameModel],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const zhEntries = selectTrackEntries(zhDataset, "agent", defaultTrackViewState("agent")).entries;
     const $zhFlat = load(
       renderToStaticMarkup(
-        createElement(BenchmarkTable, {
-          kind: "official",
-          groups: groupRows([codexSameModel], "none"),
-          groupBy: "none",
-          showRank: false,
+        createElement(BenchmarksTrackTable, {
+          track: "agent",
+          entries: zhEntries,
           sort: { key: "cold_prefill", dir: "desc" },
           onSort: () => {},
-          suite: AGENT_INTERACTION_SUITE,
+          activeRunKey: null,
+          onSelectEntry: () => {},
+          comparedKeys: [],
+          onToggleCompare: () => {},
           locale: "zh",
         }),
       ),
@@ -350,8 +291,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
     expect($zhFlat("tbody").text()).toContain("未达标");
     expect($zhFlat("tbody").text()).toContain("压缩 1");
     expect($zhFlat("tbody").text()).toContain("协议错 2");
-    expect($zhFlat("tbody span.whitespace-nowrap").filter((_, el) => $zhFlat(el).text().trim() === "协议错 2").length).toBe(1);
-    expect($zhFlat("[data-agent-mobile-grid='true']").text()).toContain("协议错 2");
   });
 
   it("renders Agent telemetry & Context Depth Curve table in Row Detail (EN & ZH)", () => {
@@ -455,59 +394,6 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       sort: "pass_rate",
       dir: "desc",
     });
-
-    const toolbarHtml = renderToStaticMarkup(
-      createElement(BenchmarksToolbar, {
-        state: {
-          ...DEFAULT_VIEW_STATE,
-          suite: AGENT_INTERACTION_SUITE,
-          agent: "codex",
-          contextTier: "131072",
-          sort: "cold_prefill",
-        },
-        onChange: () => {},
-        onSort: () => {},
-        hardwareOptions: [],
-        engineOptions: [],
-        quantOptions: [],
-        suiteOptions: [{ key: AGENT_INTERACTION_SUITE, label: AGENT_INTERACTION_SUITE, count: 3 }],
-        agentOptions: agentFacetOptions(all, true),
-        contextTierOptions: contextTierFacetOptions(all, true),
-        hasFilters: true,
-        onResetFilters: () => {},
-        locale: "en",
-      }),
-    );
-    expect(CJK_RE.test(toolbarHtml)).toBe(false);
-    expect(toolbarHtml).toContain("Agent Interaction");
-    expect(toolbarHtml).not.toContain("agent-interaction · Agent Interaction");
-    expect(toolbarHtml).toContain("Agent: Codex");
-    expect(toolbarHtml).toContain("Context: 128K");
-
-    const zhToolbarHtml = renderToStaticMarkup(
-      createElement(BenchmarksToolbar, {
-        state: {
-          ...DEFAULT_VIEW_STATE,
-          suite: AGENT_INTERACTION_SUITE,
-          agent: "codex",
-          contextTier: "131072",
-          sort: "cold_prefill",
-        },
-        onChange: () => {},
-        onSort: () => {},
-        hardwareOptions: [],
-        engineOptions: [],
-        quantOptions: [],
-        suiteOptions: [{ key: AGENT_INTERACTION_SUITE, label: AGENT_INTERACTION_SUITE, count: 3 }],
-        agentOptions: agentFacetOptions(all, true),
-        contextTierOptions: contextTierFacetOptions(all, true),
-        hasFilters: true,
-        onResetFilters: () => {},
-        locale: "zh",
-      }),
-    );
-    expect(zhToolbarHtml).toContain("Agent 交互");
-    expect(zhToolbarHtml).not.toContain("agent-interaction · Agent 交互");
   });
 
   it("renders AgentInlineSummary on SubmissionCard in My Space", () => {
@@ -754,16 +640,28 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
 
     const dynHw = buildHardwareIndex([piEntry, dshEntry, extEntry1, extEntry2], [], []);
     const dynRows = [piEntry, dshEntry, extEntry1, extEntry2].map((e) => officialToRow(e, dynHw));
+    const dynDataset = buildUnifiedDataset({
+      official: [piEntry, dshEntry, extEntry1, extEntry2],
+      aggregates: [],
+      submissions: [],
+      artifactMeta: {},
+    });
+    const dynEntries = selectTrackEntries(dynDataset, "agent", {
+      ...defaultTrackViewState("agent"),
+      sort: "cold_prefill",
+      dir: "desc",
+    }).entries;
 
     const tableHtml = renderToStaticMarkup(
-      createElement(BenchmarkTable, {
-        kind: "official",
-        groups: groupRows(dynRows, "none"),
-        groupBy: "none",
-        showRank: false,
+      createElement(BenchmarksTrackTable, {
+        track: "agent",
+        entries: dynEntries,
         sort: { key: "cold_prefill", dir: "desc" },
         onSort: () => {},
-        suite: AGENT_INTERACTION_SUITE,
+        activeRunKey: null,
+        onSelectEntry: () => {},
+        comparedKeys: [],
+        onToggleCompare: () => {},
         locale: "en",
       }),
     );
@@ -816,50 +714,5 @@ describe("agent-interaction leaderboard table, mobile cards, detail curve & tool
       expect(parsed.agent).toBe(normalized);
       expect(serializeViewState(parsed)).toBe(`suite=agent-interaction&agent=${normalized}`);
     }
-
-    const activeExtChip = buildActiveFacets({
-      state: { ...DEFAULT_VIEW_STATE, suite: AGENT_INTERACTION_SUITE, agent: "ext-agent" },
-      onChange: () => {},
-      localizedHardwareOptions: [],
-      engineOptions: [],
-      localizedQuantOptions: [],
-      localizedSuiteOptions: [],
-      agentOptions: withDefaults,
-      contextTierOptions: [],
-      locale: "en",
-    });
-    expect(activeExtChip.map((c) => c.label)).toContain("Agent: ext-agent");
-
-    const activeDshChip = buildActiveFacets({
-      state: { ...DEFAULT_VIEW_STATE, agent: "DSH" },
-      onChange: () => {},
-      localizedHardwareOptions: [],
-      engineOptions: [],
-      localizedQuantOptions: [],
-      localizedSuiteOptions: [],
-      agentOptions: [],
-      contextTierOptions: [],
-      locale: "en",
-    });
-    expect(activeDshChip.map((c) => c.label)).toContain("Agent: DSH");
-
-    const filterPanelHtml = renderToStaticMarkup(
-      createElement(BenchmarksFilterPanel, {
-        id: "test-filters",
-        open: true,
-        state: { ...DEFAULT_VIEW_STATE, agent: "ext-agent" },
-        sortKeys: ["pass_rate", "speed"],
-        onChange: () => {},
-        onSort: () => {},
-        localizedHardwareOptions: [],
-        engineOptions: [],
-        localizedQuantOptions: [],
-        localizedSuiteOptions: [],
-        agentOptions: [],
-        contextTierOptions: [],
-        locale: "en",
-      }),
-    );
-    expect(filterPanelHtml).toContain("ext-agent");
   });
 });

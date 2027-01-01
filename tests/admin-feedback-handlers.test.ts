@@ -4,7 +4,6 @@ vi.mock("jsr:@supabase/supabase-js@2", () => ({
   createClient: vi.fn(),
 }));
 
-import { buildAdminFeedbackPatch } from "@/modules/community/feedback-contracts";
 import {
   ALLOWED_GITHUB_REPOS as FORMAT_ALLOWED_GITHUB_REPOS,
   buildGitHubIssueFallbackUrl as formatBuildFallbackUrl,
@@ -340,33 +339,11 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
     });
   });
 
-  it("builds minimal admin update patches so replying alone preserves a concurrent user-closed status", async () => {
-    const staleOpenView = {
-      id: 42,
-      status: "open" as const,
-      admin_reply: "",
-      github_issue_url: null,
-    };
-
-    expect(
-      buildAdminFeedbackPatch(staleOpenView, {
-        status: "open",
-        adminReply: "   ",
-        githubIssueUrl: "",
-      }),
-    ).toBeNull();
-
-    const replyOnlyPatch = buildAdminFeedbackPatch(staleOpenView, {
-      status: "open",
-      adminReply: "  已确认根因，下个版本修复  ",
-      githubIssueUrl: "",
-    });
-    expect(replyOnlyPatch).toEqual({
+  it("preserves a concurrent user-closed status when replying without a status field", async () => {
+    const replyOnlyPatch = {
       id: 42,
       adminReply: "已确认根因，下个版本修复",
-    });
-    expect(replyOnlyPatch && "status" in replyOnlyPatch).toBe(false);
-    expect(replyOnlyPatch && "githubIssueUrl" in replyOnlyPatch).toBe(false);
+    };
 
     const storedRow: FeedbackTicketRow = { ...makeTicket({ status: "closed" }) };
     const { db: fakeDb, patches } = createFakeFeedbackDb(storedRow);
@@ -375,7 +352,7 @@ describe("admin feedback handlers: formatting, validation & GitHub issue creatio
       fakeDb,
       { githubLogin: "sunny0826" },
       "feedback.update",
-      replyOnlyPatch as unknown as Record<string, unknown>,
+      replyOnlyPatch,
       {},
     );
     expect(res?.status).toBe(200);

@@ -30,7 +30,6 @@ vi.mock("@/components/site/use-benchmark-compare", () => ({
 }));
 
 import { BenchmarkCard } from "@/components/admin/views/benchmark-card";
-import { HardwareBlock } from "@/components/site/benchmarks-cells";
 import { BenchmarksCompareView } from "@/components/site/benchmarks-compare-view";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import { BenchmarksHardwareRuns } from "@/components/site/benchmarks-hardware-runs";
@@ -116,20 +115,9 @@ describe("MemoryOverrideBadge visibility across all leaderboard, detail, compare
     expect($zh('[data-memory-override="true"]').attr("class")).toContain("text-amber");
   });
 
-  it("renders badge in HardwareBlock, track tables, submissions, hardware/model runs, dossier, row detail, compare, and admin card", () => {
+  it("renders badge in track tables, submissions, hardware/model runs, dossier, row detail, compare, and admin card", () => {
     const ovrRow = dataset.unifiedByTrack.core.find((r) => r.artifactId === "qwen3-32b-ovr")!;
     const stdRow = dataset.unifiedByTrack.core.find((r) => r.artifactId === "qwen3-8b-std")!;
-
-    expect(
-      load(renderToStaticMarkup(createElement(HardwareBlock, { row: ovrRow, locale: "zh" })))(
-        '[data-memory-override="true"]',
-      ).length,
-    ).toBe(1);
-    expect(
-      load(renderToStaticMarkup(createElement(HardwareBlock, { row: stdRow, locale: "zh" })))(
-        '[data-memory-override="true"]',
-      ).length,
-    ).toBe(0);
 
     const coreEntries = selectTrackEntries(dataset, "core", defaultTrackViewState("core")).entries;
     const ovrEntry = coreEntries.find((e) => e.row.artifactId === "qwen3-32b-ovr")!;

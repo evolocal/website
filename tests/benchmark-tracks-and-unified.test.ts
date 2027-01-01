@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  computeCompareHighlights,
   decodeCompareKeys,
   encodeCompareKeys,
+  isCompareWinner,
   MAX_COMPARE_ITEMS,
 } from "@/modules/community/benchmark-compare";
 import {
@@ -282,9 +282,11 @@ describe("track registry, hardware taxonomy, and unified leaderboard engine", ()
       submissions: [],
       artifactMeta: {},
     });
-    const hl = computeCompareHighlights(ds.unifiedByTrack.core);
-    expect(hl.bestPassKey).toBe("official:cmp2");
-    expect(hl.bestSpeedKey).toBe("official:cmp1");
+    const rows = ds.unifiedByTrack.core;
+    expect(isCompareWinner(rows, "official:cmp2", (r) => r.passRate, "max")).toBe(true);
+    expect(isCompareWinner(rows, "official:cmp1", (r) => r.passRate, "max")).toBe(false);
+    expect(isCompareWinner(rows, "official:cmp1", (r) => r.speed, "max")).toBe(true);
+    expect(isCompareWinner(rows, "official:cmp2", (r) => r.speed, "max")).toBe(false);
   });
 
   it("preserves alternate community aggregate variants when an official row matches only one bucket variant", () => {

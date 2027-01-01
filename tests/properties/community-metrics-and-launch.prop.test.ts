@@ -20,13 +20,12 @@ import {
   isCredentialToken, isSecretLaunchKey, parseStrictLaunchConfig, type LaunchConfigRecord,
 } from "@/modules/community/launch-config-parse";
 import {
-  formatBytes, formatContext, formatLatency, formatResourceSummary,
+  formatBytes, formatContext, formatLatency,
 } from "@/modules/community/metric-format";
 import type { OfficialBenchmarkEntry } from "@/modules/community/official-catalog";
 import {
   normalizeCategoryScoresDisplay, osOpsPassRate, parseCategoryScores, toCategoryScoresDisplay,
 } from "@/modules/community/os-ops";
-import { parseAgentMetrics as parseEdgeAgentMetrics } from "../../supabase/functions/inferyard-submit/agent-metrics";
 import { parseLaunchConfig as parseEdgeLaunchConfig } from "../../supabase/functions/inferyard-submit/launch-config";
 
 const EMPTY_HW = buildHardwareIndex([], [], []);
@@ -60,13 +59,12 @@ function makeRow(key: string, overrides: Partial<BenchmarkRow> = {}): BenchmarkR
   };
 }
 
-function expectBothThrow(payload: unknown, code: string) {
+function expectStrictThrows(payload: unknown, code: string) {
   expect(() => parseStrictAgentMetrics(payload)).toThrow(code);
-  expect(() => parseEdgeAgentMetrics(payload)).toThrow(code);
 }
 
 describe("WEB-92-11: agent metrics cross-field checks, decode decay permutation invariance, and token formatting", () => {
-  it("enforces Web and Edge parity on context median bounds, zero-tool-call rate, and model vs wall time", async () => {
+  it("enforces strict validation on context median bounds, zero-tool-call rate, and model vs wall time", async () => {
     await fc.assert(
       fc.property(
         fc.integer({ min: 10, max: 100_000 }),
@@ -77,7 +75,7 @@ describe("WEB-92-11: agent metrics cross-field checks, decode decay permutation 
           const maxTok = minTok + span;
           const badMedian = below ? Math.max(0, minTok - delta) : maxTok + delta;
           if (badMedian >= minTok && badMedian <= maxTok) return;
-          expectBothThrow(
+          expectStrictThrows(
             baseAgentMetrics({
               actual_context_min_tokens: minTok,
               actual_context_median_tokens: badMedian,
@@ -92,7 +90,7 @@ describe("WEB-92-11: agent metrics cross-field checks, decode decay permutation 
 
     await fc.assert(
       fc.property(fc.double({ min: 0.001, max: 1, noNaN: true, noDefaultInfinity: true }), (rate) => {
-        expectBothThrow(
+        expectStrictThrows(
           baseAgentMetrics({ total_tool_calls: 0, valid_tool_call_rate: rate, protocol_errors: 0 }),
           "invalid_tool_call_metrics",
         );
@@ -105,7 +103,7 @@ describe("WEB-92-11: agent metrics cross-field checks, decode decay permutation 
         fc.double({ min: 0, max: 10_000, noNaN: true, noDefaultInfinity: true }),
         fc.double({ min: 0.01, max: 10_000, noNaN: true, noDefaultInfinity: true }),
         (wallS, extraS) => {
-          expectBothThrow(baseAgentMetrics({ wall_time_s: wallS, model_time_s: wallS + extraS }), "invalid_agent_timing");
+          expectStrictThrows(baseAgentMetrics({ wall_time_s: wallS, model_time_s: wallS + extraS }), "invalid_agent_timing");
         },
       ),
       { numRuns: 80 },
@@ -168,8 +166,8 @@ describe("WEB-92-11: agent metrics cross-field checks, decode decay permutation 
   });
 });
 
-describe("WEB-109-01: zero tool calls with positive protocol_errors accepted with Web and Edge parity", () => {
-  it("accepts total_tool_calls === 0 with arbitrary protocol_errors in both Web and Edge parsers", async () => {
+describe("WEB-109-01: zero tool calls with positive protocol_errors accepted by shared strict parser", () => {
+  it("accepts total_tool_calls === 0 with arbitrary protocol_errors in parseStrictAgentMetrics", async () => {
     await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
@@ -180,12 +178,10 @@ describe("WEB-109-01: zero tool calls with positive protocol_errors accepted wit
             total_tool_calls: 0, valid_tool_call_rate: validRate,
             protocol_errors: protocolErrors, completion_status: status,
           });
-          const web = parseStrictAgentMetrics(payload);
-          const edge = parseEdgeAgentMetrics(payload);
-          expect(web).not.toBeNull();
-          expect(edge).toEqual(web);
-          expect(web?.total_tool_calls).toBe(0);
-          expect(web?.protocol_errors).toBe(protocolErrors);
+          const parsed = parseStrictAgentMetrics(payload);
+          expect(parsed).not.toBeNull();
+          expect(parsed?.total_tool_calls).toBe(0);
+          expect(parsed?.protocol_errors).toBe(protocolErrors);
         },
       ),
       { numRuns: 100 },
@@ -232,7 +228,6 @@ describe("WEB-92-12: os-ops consistency, metric-format, sort/summary NaN safety,
         expect(formatBytes(a)).toBe("—");
         expect(formatLatency(a)).toBe("—");
         expect(formatContext(a)).toBeNull();
-        expect(formatResourceSummary({ peak_mem_bytes: a, peak_gpu_mem_bytes: b })).toBe("—");
         expect(memoryFootprint(makeRow("bad", { peakMemBytes: a, peakGpuMemBytes: b }))).toBeNull();
       }),
       { numRuns: 80 },

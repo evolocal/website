@@ -3,29 +3,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarkTable } from "@/components/site/benchmarks-tables";
-import { groupRows } from "@/modules/community/benchmark-dimensions";
+import { BenchmarksTrackTable } from "@/components/site/benchmarks-track-table";
 import {
   aggregateToRow,
   buildHardwareIndex,
   submissionToRow,
-  type BenchmarkRow,
-  type BenchmarkTab,
 } from "@/modules/community/benchmark-rows";
+import { defaultTrackViewState } from "@/modules/community/benchmark-track-url";
+import { buildUnifiedDataset, selectTrackEntries } from "@/modules/community/benchmark-unified";
 
 import { aggregate, submission } from "./benchmark-test-fixtures";
-
-function renderTable(kind: BenchmarkTab, row: BenchmarkRow) {
-  return load(renderToStaticMarkup(createElement(BenchmarkTable, {
-    kind,
-    groups: groupRows([row], "none"),
-    groupBy: "none",
-    showRank: false,
-    sort: { key: "pass_rate", dir: "desc" },
-    onSort: () => {},
-    unit: "条",
-  })));
-}
 
 describe("legacy query fallback metric normalization", () => {
   const hw = buildHardwareIndex([], [], []);
@@ -49,9 +36,27 @@ describe("legacy query fallback metric normalization", () => {
     const zeroRow = submissionToRow(submission({ peak_mem_bytes: 0, latency_p50_ms: 0 }), undefined, hw);
     expect([zeroRow.peakMemBytes, zeroRow.latencyP50Ms]).toEqual([0, 0]);
 
-    for (const [kind, row] of [["aggregates", aggRow], ["submissions", subRow]] as const) {
-      const $ = renderTable(kind, row);
-      expect($("tbody").text()).not.toMatch(/P50|P95|RAM|VRAM/);
-    }
+    const dataset = buildUnifiedDataset({
+      official: [],
+      aggregates: [legacyAggregate],
+      submissions: [legacySubmission],
+      artifactMeta: {},
+    });
+    const { entries } = selectTrackEntries(dataset, "core", defaultTrackViewState("core"));
+    const $ = load(
+      renderToStaticMarkup(
+        createElement(BenchmarksTrackTable, {
+          track: "core",
+          entries,
+          sort: { key: "pass_rate", dir: "desc" },
+          onSort: () => {},
+          activeRunKey: null,
+          onSelectEntry: () => {},
+          comparedKeys: [],
+          onToggleCompare: () => {},
+        }),
+      ),
+    );
+    expect($("tbody").text()).not.toMatch(/P50|P95|RAM|VRAM/);
   });
 });

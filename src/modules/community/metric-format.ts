@@ -1,5 +1,3 @@
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
-
 const GIB = 1024 ** 3;
 const MIB = 1024 ** 2;
 
@@ -24,23 +22,4 @@ export function formatContext(tokens: number | null | undefined): string | null 
     return null;
   }
   return tokens >= 1024 && tokens % 1024 === 0 ? `${tokens / 1024}K ctx` : `${tokens} ctx`;
-}
-
-export function formatResourceSummary(
-  metrics: {
-    peak_mem_bytes?: number | null;
-    peak_gpu_mem_bytes?: number | null;
-  },
-  locale: Locale = DEFAULT_LOCALE,
-): string {
-  const ramLabel = locale === "zh" ? "内存" : "RAM";
-  const vramLabel = locale === "zh" ? "显存" : "VRAM";
-  const parts = [];
-  if (isValidMemoryBytes(metrics.peak_mem_bytes)) {
-    parts.push(`${ramLabel} ${formatBytes(metrics.peak_mem_bytes)}`);
-  }
-  if (isValidMemoryBytes(metrics.peak_gpu_mem_bytes)) {
-    parts.push(`${vramLabel} ${formatBytes(metrics.peak_gpu_mem_bytes)}`);
-  }
-  return parts.join(" · ") || "—";
 }

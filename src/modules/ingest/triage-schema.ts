@@ -30,12 +30,6 @@ export const llmTriagePayloadSchema = z.object({
 });
 export type LlmTriagePayload = z.infer<typeof llmTriagePayloadSchema>;
 
-export function parseTriage(raw: Record<string, unknown> | null | undefined): TriageSuggestion | null {
-  if (!raw || typeof raw !== "object" || !("triage" in raw)) return null;
-  const parsed = triageSuggestionSchema.safeParse(raw.triage);
-  return parsed.success ? parsed.data : null;
-}
-
 export function extractJsonObject(text: string): unknown {
   const trimmed = text.trim();
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);

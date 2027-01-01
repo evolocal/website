@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { BenchmarksSummaryBar } from "@/components/site/benchmarks-summary";
 import { OsInlineBreakdown, OsMobileGrid } from "@/components/site/os-ops-scores";
 import {
   aggregateToRow,
@@ -107,7 +106,7 @@ describe("zh-os-ops community submission validation parity", () => {
   });
 });
 
-describe("zh-os-ops display invariants and summary bar", () => {
+describe("zh-os-ops display invariants and summary stats", () => {
   it("renders canonical Windows -> Linux -> macOS order and dash for missing OS values", () => {
     const hw = buildHardwareIndex([], [], []);
     const aggRow = aggregateToRow(
@@ -191,23 +190,8 @@ describe("zh-os-ops display invariants and summary bar", () => {
     );
 
     const summary = summarize([officialRow], []);
-    const $en = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, { summary, suite: "zh-os-ops", locale: "en" }),
-      ),
-    );
-    expect($en("dt").text()).toContain("Top Windows");
-    expect($en("dt").text()).toContain("Top Linux");
-    expect($en("dt").text()).toContain("Top macOS");
-    expect($en.text()).toContain("60.0%");
-    expect($en.text()).toContain("80.0%");
-
-    const $zh = load(
-      renderToStaticMarkup(
-        createElement(BenchmarksSummaryBar, { summary, suite: "zh-os-ops", locale: "zh" }),
-      ),
-    );
-    expect($zh("dt").text()).toContain("Windows 最高通过率");
-    expect($zh("dt").text()).toContain("macOS 最高通过率");
+    expect(summary.bestOsPass.os_windows?.rate).toBeCloseTo(0.6, 5);
+    expect(summary.bestOsPass.os_linux?.rate).toBeCloseTo(0.8, 5);
+    expect(summary.bestOsPass.os_macos).toBeNull();
   });
 });
