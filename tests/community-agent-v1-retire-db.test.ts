@@ -242,6 +242,8 @@ describe("0023 migration purges retired agent-interaction v1 data and enforces v
         ["c", { artifact_id: "post-cancelled", passed: 9, total: 12, pass_rate: 0.75, agent_metrics: makeMetrics({ completion_status: "cancelled" }) }],
         ["d", { artifact_id: "post-zero", passed: 0, total: 12, pass_rate: 0, agent_metrics: makeMetrics({ completion_status: "task_failed" }) }],
         ["e", { artifact_id: "post-null-rate", passed: null, total: null, pass_rate: null, agent_metrics: makeMetrics({ completion_status: "completed" }) }],
+        ["f", { artifact_id: "post-null-counts", passed: null, total: null, pass_rate: 0.5, agent_metrics: makeMetrics({ completion_status: "task_failed" }) }],
+        ["0", { artifact_id: "post-v3", bundle_version: "3.0.0", passed: 12, total: 12, pass_rate: 1.0, agent_metrics: makeMetrics({ completion_status: "completed" }) }],
       ] as const) {
         await expect(
           admin.query("SELECT public.ingest_benchmark_submission($1, $2::jsonb, 50)", [

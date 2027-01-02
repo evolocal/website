@@ -78,7 +78,7 @@ const EN_HUB_MESSAGES = {
     agent: {
       navLabel: "Agent",
       title: "Agent Interaction",
-      code: "AGENT-INTERACTION · v1 · 128K–256K",
+      code: "AGENT-INTERACTION · v2 · 128K–256K",
       tagline: "Real coding-agent sessions: cold prefill, warm TTFT, KV cache hit rate, tool validity, and long-context decode decay.",
       predictsWorkload: "Predicts: real local coding agents running multi-turn debugging in 128K–256K repositories while sustaining KV cache hits and low warm TTFT.",
       footerHint: "Agent & context-tier controls · Decode decay curve",

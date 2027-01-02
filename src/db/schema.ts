@@ -346,7 +346,7 @@ export const benchmarkSubmissions = pgTable(
     check("benchmark_submissions_agent_metrics_object_check", sql`${t.agentMetrics} is null or jsonb_typeof(${t.agentMetrics}) = 'object'`),
     check(
       "benchmark_submissions_agent_v2_only_check",
-      sql`${t.suite} <> 'agent-interaction' or (split_part(btrim(${t.bundleVersion}), '.', 1) <> '1' and lower(btrim(coalesce(${t.agentMetrics}->>'scenario_id', ''))) <> 'agent-repo-debug-v1' and coalesce(${t.agentMetrics}->>'completion_status', '') in ('completed', 'task_failed') and ${t.passRate} is not null and ${t.passRate} > 0 and (${t.passed} is null or ${t.passed} > 0))`,
+      sql`${t.suite} <> 'agent-interaction' or (split_part(btrim(${t.bundleVersion}), '.', 1) = '2' and lower(btrim(coalesce(${t.agentMetrics}->>'scenario_id', ''))) <> 'agent-repo-debug-v1' and coalesce(${t.agentMetrics}->>'completion_status', '') in ('completed', 'task_failed') and ${t.passRate} is not null and ${t.passRate} > 0 and ${t.passed} is not null and ${t.passed} > 0 and ${t.total} is not null and ${t.total} > 0)`,
     ),
   ],
 ).enableRLS();
@@ -404,7 +404,7 @@ export const communityAggregatesCache = pgTable(
     ),
     check(
       "community_aggregates_cache_agent_v2_only_check",
-      sql`${t.suite} <> 'agent-interaction' or (split_part(btrim(${t.bundleVersion}), '.', 1) <> '1' and lower(btrim(${t.scenarioId})) <> 'agent-repo-debug-v1' and coalesce(${t.medianAgentMetrics}->>'completion_status', '') in ('completed', 'task_failed') and ${t.medianPassRate} is not null and ${t.medianPassRate} > 0)`,
+      sql`${t.suite} <> 'agent-interaction' or (split_part(btrim(${t.bundleVersion}), '.', 1) = '2' and lower(btrim(${t.scenarioId})) <> 'agent-repo-debug-v1' and coalesce(${t.medianAgentMetrics}->>'completion_status', '') in ('completed', 'task_failed') and ${t.medianPassRate} is not null and ${t.medianPassRate} > 0)`,
     ),
     check("community_aggregates_cache_median_agent_metrics_check", sql`${t.medianAgentMetrics} is null or jsonb_typeof(${t.medianAgentMetrics}) = 'object'`),
   ],

@@ -35,6 +35,7 @@ export interface AgentInteractionPassCounts {
 export interface AgentInteractionOutcomeInput extends AgentInteractionPassCounts {
   completionStatus?: string | null;
   passRate?: number | null;
+  isAggregate?: boolean;
 }
 
 export interface AgentInteractionRecordCheck extends AgentInteractionOutcomeInput {
@@ -71,17 +72,16 @@ export function isRetiredAgentInteractionRecord(
 }
 
 export function isEligibleAgentInteractionOutcome(params: AgentInteractionOutcomeInput): boolean {
-  const { completionStatus, passed, total, passRate } = params;
+  const { completionStatus, passed, total, passRate, isAggregate = false } = params;
   if (!completionStatus || !ELIGIBLE_AGENT_COMPLETION_STATUSES.has(completionStatus.trim())) {
     return false;
   }
-  const hasPassed = typeof passed === "number" && Number.isFinite(passed);
   const hasPassRate = typeof passRate === "number" && Number.isFinite(passRate);
-  if (!hasPassed && !hasPassRate) return false;
-  if (hasPassed && passed <= 0) return false;
-  if (typeof total === "number" && Number.isFinite(total) && total <= 0) return false;
-  if (hasPassRate && passRate <= 0) return false;
-  return true;
+  if (!hasPassRate || passRate <= 0) return false;
+  if (isAggregate) return true;
+  const hasPassed = typeof passed === "number" && Number.isFinite(passed);
+  const hasTotal = typeof total === "number" && Number.isFinite(total);
+  return hasPassed && hasTotal && passed > 0 && total > 0 && passed <= total;
 }
 
 export function isDisallowedAgentInteractionRecord(params: AgentInteractionRecordCheck): boolean {

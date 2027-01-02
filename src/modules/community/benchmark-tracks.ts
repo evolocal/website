@@ -121,7 +121,7 @@ export const BENCHMARK_TRACK_SPECS: Readonly<Record<TrackSlug, BenchmarkTrackSpe
     ],
     subScoreKeys: [],
     extraFacets: ["agent", "contextTier", "scenario", "reasoning"],
-    bundleVersionHint: "v1",
+    bundleVersionHint: "v2",
   },
   pelican: {
     slug: "pelican",

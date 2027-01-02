@@ -179,6 +179,7 @@ export function buildUnifiedDataset(params: {
         scenarioId: entry.scenario_id,
         completionStatus: entry.median_agent_metrics?.completion_status,
         passRate: entry.median_pass_rate,
+        isAggregate: true,
       }) &&
       !isDisallowedAgentInteractionRecord({
         suite: entry.suite,
@@ -186,6 +187,7 @@ export function buildUnifiedDataset(params: {
         scenarioId: entry.median_agent_metrics?.scenario_id,
         completionStatus: entry.median_agent_metrics?.completion_status,
         passRate: entry.median_pass_rate,
+        isAggregate: true,
       }),
   );
   const activeSubmissions = submissions.filter(

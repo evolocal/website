@@ -1,11 +1,12 @@
 DELETE FROM "public"."benchmark_submissions"
 WHERE "suite" = 'agent-interaction'
   AND (
-    split_part(btrim("bundle_version"), '.', 1) = '1'
+    split_part(btrim("bundle_version"), '.', 1) <> '2'
     OR lower(btrim(COALESCE("agent_metrics"->>'scenario_id', ''))) = 'agent-repo-debug-v1'
     OR COALESCE("agent_metrics"->>'completion_status', '') NOT IN ('completed', 'task_failed')
     OR COALESCE("pass_rate", 0) <= 0
-    OR ("passed" IS NOT NULL AND "passed" <= 0)
+    OR COALESCE("passed", 0) <= 0
+    OR COALESCE("total", 0) <= 0
   );--> statement-breakpoint
 DROP INDEX IF EXISTS "community_aggregates_cache_order_idx";--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."community_aggregate_scenario_id"(
@@ -33,7 +34,7 @@ SET "scenario_id" = "public"."community_aggregate_scenario_id"("suite", "median_
 DELETE FROM "public"."community_aggregates_cache"
 WHERE "suite" = 'agent-interaction'
   AND (
-    split_part(btrim("bundle_version"), '.', 1) = '1'
+    split_part(btrim("bundle_version"), '.', 1) <> '2'
     OR lower(btrim("scenario_id")) = 'agent-repo-debug-v1'
     OR lower(btrim(COALESCE("median_agent_metrics"->>'scenario_id', ''))) = 'agent-repo-debug-v1'
     OR COALESCE("median_agent_metrics"->>'completion_status', '') NOT IN ('completed', 'task_failed')
@@ -43,8 +44,8 @@ ALTER TABLE "community_aggregates_cache" DROP CONSTRAINT "community_aggregates_c
 ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_pkey" PRIMARY KEY("artifact_id","hardware_class","engine","backend","suite","bundle_version","scorer_version","reasoning_mode","speed_metric","agent_id","context_tier","scenario_id");--> statement-breakpoint
 CREATE INDEX "community_aggregates_cache_order_idx" ON "public"."community_aggregates_cache" USING btree ("sample_count" DESC NULLS FIRST,"artifact_id","hardware_class","engine","backend","suite","bundle_version","reasoning_mode","speed_metric","agent_id","context_tier","scenario_id","scorer_version");--> statement-breakpoint
 ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_scenario_id_check" CHECK (char_length("community_aggregates_cache"."scenario_id") <= 128 and btrim("community_aggregates_cache"."scenario_id") = "community_aggregates_cache"."scenario_id" and ("community_aggregates_cache"."suite" = 'agent-interaction' or "community_aggregates_cache"."scenario_id" = ''));--> statement-breakpoint
-ALTER TABLE "benchmark_submissions" ADD CONSTRAINT "benchmark_submissions_agent_v2_only_check" CHECK ("benchmark_submissions"."suite" <> 'agent-interaction' or (split_part(btrim("benchmark_submissions"."bundle_version"), '.', 1) <> '1' and lower(btrim(coalesce("benchmark_submissions"."agent_metrics"->>'scenario_id', ''))) <> 'agent-repo-debug-v1' and coalesce("benchmark_submissions"."agent_metrics"->>'completion_status', '') in ('completed', 'task_failed') and "benchmark_submissions"."pass_rate" is not null and "benchmark_submissions"."pass_rate" > 0 and ("benchmark_submissions"."passed" is null or "benchmark_submissions"."passed" > 0)));--> statement-breakpoint
-ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_agent_v2_only_check" CHECK ("community_aggregates_cache"."suite" <> 'agent-interaction' or (split_part(btrim("community_aggregates_cache"."bundle_version"), '.', 1) <> '1' and lower(btrim("community_aggregates_cache"."scenario_id")) <> 'agent-repo-debug-v1' and coalesce("community_aggregates_cache"."median_agent_metrics"->>'completion_status', '') in ('completed', 'task_failed') and "community_aggregates_cache"."median_pass_rate" is not null and "community_aggregates_cache"."median_pass_rate" > 0));--> statement-breakpoint
+ALTER TABLE "benchmark_submissions" ADD CONSTRAINT "benchmark_submissions_agent_v2_only_check" CHECK ("benchmark_submissions"."suite" <> 'agent-interaction' or (split_part(btrim("benchmark_submissions"."bundle_version"), '.', 1) = '2' and lower(btrim(coalesce("benchmark_submissions"."agent_metrics"->>'scenario_id', ''))) <> 'agent-repo-debug-v1' and coalesce("benchmark_submissions"."agent_metrics"->>'completion_status', '') in ('completed', 'task_failed') and "benchmark_submissions"."pass_rate" is not null and "benchmark_submissions"."pass_rate" > 0 and "benchmark_submissions"."passed" is not null and "benchmark_submissions"."passed" > 0 and "benchmark_submissions"."total" is not null and "benchmark_submissions"."total" > 0));--> statement-breakpoint
+ALTER TABLE "community_aggregates_cache" ADD CONSTRAINT "community_aggregates_cache_agent_v2_only_check" CHECK ("community_aggregates_cache"."suite" <> 'agent-interaction' or (split_part(btrim("community_aggregates_cache"."bundle_version"), '.', 1) = '2' and lower(btrim("community_aggregates_cache"."scenario_id")) <> 'agent-repo-debug-v1' and coalesce("community_aggregates_cache"."median_agent_metrics"->>'completion_status', '') in ('completed', 'task_failed') and "community_aggregates_cache"."median_pass_rate" is not null and "community_aggregates_cache"."median_pass_rate" > 0));--> statement-breakpoint
 DROP FUNCTION IF EXISTS "public"."community_aggregate_bucket_lock_key"(text, text, text, text, text, text, text, text, text, text, integer);--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "public"."community_aggregate_bucket_lock_key"(
   p_artifact_id text,
