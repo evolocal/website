@@ -5,6 +5,7 @@ export interface ModelHostLink {
   repo: string;
   url: string;
   revision?: string;
+  path?: string;
 }
 
 export interface ArtifactAuthorDisplay {
@@ -79,6 +80,15 @@ function parseOptionalRevision(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function parseOptionalSourcePath(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().replace(/^\/+|\/+$/g, "");
+  if (!trimmed || /[\u0000-\u0020\u007f\\:]/.test(trimmed)) return undefined;
+  const segments = trimmed.split("/");
+  if (segments.some((seg) => !seg || seg === "." || seg === "..")) return undefined;
+  return trimmed;
+}
+
 export function extractModelSources(rawSources: unknown): ModelHostLink[] {
   const sourcesObj = asRecord(rawSources);
   if (!sourcesObj) return [];
@@ -94,17 +104,37 @@ export function extractModelSources(rawSources: unknown): ModelHostLink[] {
     parseOptionalRevision(hfObj?.revision) ?? parseOptionalRevision(polyGguf?.huggingface_revision);
   const msRev =
     parseOptionalRevision(msObj?.revision) ?? parseOptionalRevision(polyGguf?.modelscope_revision);
+  const hfPath =
+    parseOptionalSourcePath(hfObj?.path) ?? parseOptionalSourcePath(polyGguf?.filename);
+  const msPath =
+    parseOptionalSourcePath(msObj?.path) ?? parseOptionalSourcePath(polyGguf?.filename);
 
   const links: ModelHostLink[] = [];
   if (hfRepo) {
     const repo = `${hfRepo[0]}/${hfRepo[1]}`;
     const url = buildModelHomepageUrl("huggingface", repo);
-    if (url) links.push({ platform: "huggingface", repo, url, ...(hfRev ? { revision: hfRev } : {}) });
+    if (url) {
+      links.push({
+        platform: "huggingface",
+        repo,
+        url,
+        ...(hfRev ? { revision: hfRev } : {}),
+        ...(hfPath ? { path: hfPath } : {}),
+      });
+    }
   }
   if (msRepo) {
     const repo = `${msRepo[0]}/${msRepo[1]}`;
     const url = buildModelHomepageUrl("modelscope", repo);
-    if (url) links.push({ platform: "modelscope", repo, url, ...(msRev ? { revision: msRev } : {}) });
+    if (url) {
+      links.push({
+        platform: "modelscope",
+        repo,
+        url,
+        ...(msRev ? { revision: msRev } : {}),
+        ...(msPath ? { path: msPath } : {}),
+      });
+    }
   }
   return links;
 }

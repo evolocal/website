@@ -219,6 +219,7 @@ export function BenchmarkLaunchBar({
   const reproduceCmd = formatBenchmarkReproduceCommand({
     artifactId: row.artifactId,
     modelTitle: row.meta?.title,
+    quantization: row.meta?.quantization,
     suite: row.suite,
     engine: row.engine,
     contextSize: effectiveCtx,

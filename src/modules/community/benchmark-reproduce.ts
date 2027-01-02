@@ -30,8 +30,21 @@ interface BenchmarkPublisherContext {
   artifactPublisher?: string | null;
 }
 
+interface BenchmarkSourceIdentity {
+  platform?: string;
+  repo: string;
+}
+
+interface BenchmarkSourceLocation {
+  url?: string;
+  revision?: string;
+  path?: string;
+}
+
+type BenchmarkSourceLink = BenchmarkSourceIdentity & BenchmarkSourceLocation;
+
 interface BenchmarkSecurityGuards {
-  sources?: ReadonlyArray<{ platform?: string; repo: string; url?: string; revision?: string }> | null;
+  sources?: ReadonlyArray<BenchmarkSourceLink> | null;
   securityAdvisory?: SecurityAdvisory | null;
   securityPolicy?: ModelSecurityPolicy | null;
 }
@@ -66,6 +79,11 @@ interface BenchmarkReproduceTarget {
   sourceUrl?: string | null;
 }
 
+interface BenchmarkReproduceVariant {
+  quantization?: string | null;
+  variant?: string | null;
+}
+
 interface BenchmarkReproduceFlags {
   suite?: string | null;
   engine?: string | null;
@@ -73,6 +91,7 @@ interface BenchmarkReproduceFlags {
 }
 
 export type BenchmarkReproduceCommandInput = BenchmarkReproduceTarget &
+  BenchmarkReproduceVariant &
   BenchmarkReproduceFlags &
   BenchmarkSecurityContext;
 
@@ -160,6 +179,39 @@ export function buildInferYardBenchmarkDeepLink(
   return `inferyard://benchmark?${params.toString()}`;
 }
 
+const MULTI_VARIANT_ENGINES = new Set([
+  "llama-cpp",
+  "splash",
+  "strata",
+  "polystrata",
+  "ninfer",
+]);
+
+function normalizeVariantToken(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed || CONTROL_OR_SPACE_RE.test(trimmed)) return "";
+  return trimmed;
+}
+
+function isDirectModelFileUrl(rawUrl: string): boolean {
+  try {
+    const pathname = new URL(rawUrl).pathname.toLowerCase();
+    return pathname.endsWith(".gguf") || pathname.endsWith(".ninfer");
+  } catch {
+    return false;
+  }
+}
+
+function isMultiVariantRepoUrl(rawUrl: string, engine: string): boolean {
+  try {
+    const pathname = new URL(rawUrl).pathname.toLowerCase();
+    if (pathname.includes("gguf") || pathname.includes("ninfer")) return true;
+    return MULTI_VARIANT_ENGINES.has(engine) && !pathname.includes("mlx");
+  } catch {
+    return false;
+  }
+}
+
 export function formatBenchmarkReproduceCommand(
   input: BenchmarkReproduceCommandInput,
 ): string | null {
@@ -170,19 +222,33 @@ export function formatBenchmarkReproduceCommand(
   if (!suite || CONTROL_OR_SPACE_RE.test(suite)) return null;
 
   let resolvedUrl = parseSafeHttpsUrl(input.sourceUrl);
+  let resolvedPath = "";
   if (!resolvedUrl && input.sources) {
     for (const src of input.sources) {
       const candidate = parseSafeHttpsUrl(src.url);
       if (candidate) {
         resolvedUrl = candidate;
+        resolvedPath = normalizeVariantToken(src.path);
         break;
       }
     }
   }
   if (!resolvedUrl) return null;
 
-  const tokens = ["inferyard", "eval", resolvedUrl, "--suite", suite];
   const engine = normalizeKnownEngine(input.engine);
+  const directFile = isDirectModelFileUrl(resolvedUrl);
+  const explicitVariant = normalizeVariantToken(input.variant);
+  const fallbackQuant =
+    !directFile && isMultiVariantRepoUrl(resolvedUrl, engine)
+      ? normalizeVariantToken(input.quantization)
+      : "";
+  const variant = explicitVariant || (!directFile ? resolvedPath : "") || fallbackQuant;
+
+  const tokens = ["inferyard", "eval", resolvedUrl];
+  if (variant) {
+    tokens.push("--variant", variant);
+  }
+  tokens.push("--suite", suite);
   if (engine) {
     tokens.push("--engine", engine);
   }

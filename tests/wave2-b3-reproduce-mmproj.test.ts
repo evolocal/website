@@ -173,7 +173,56 @@ describe("Wave 2 B3: buildInferYardBenchmarkDeepLink and formatBenchmarkReproduc
     ).toBeNull();
   });
 
-  it("formats POSIX-quoted inferyard eval CLI commands and rejects unsafe or missing URLs", () => {
+  it("formats POSIX-quoted inferyard eval CLI commands with exact variant selectors and rejects unsafe or missing URLs", () => {
+    expect(
+      formatBenchmarkReproduceCommand({
+        sources: [
+          {
+            platform: "huggingface",
+            repo: "unsloth/Qwen4-35B-A3B-GGUF",
+            url: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+            path: "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+          },
+        ],
+        quantization: "Q8_0",
+        suite: "zh-core",
+        engine: "llama-cpp",
+        contextSize: 8192,
+      }),
+    ).toBe(
+      "inferyard eval https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF --variant Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --suite zh-core --engine llama-cpp --context 8192",
+    );
+
+    const q8Cmd = formatBenchmarkReproduceCommand({
+      sources: [
+        {
+          platform: "huggingface",
+          repo: "unsloth/Qwen4-35B-A3B-GGUF",
+          url: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+          path: "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+        },
+      ],
+      quantization: "Q8_0",
+      suite: "zh-core",
+      engine: "llama-cpp",
+      contextSize: 8192,
+    });
+    const iq4Cmd = formatBenchmarkReproduceCommand({
+      sources: [
+        {
+          platform: "huggingface",
+          repo: "unsloth/Qwen4-35B-A3B-GGUF",
+          url: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+          path: "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+        },
+      ],
+      quantization: "UD-IQ4_XS",
+      suite: "zh-core",
+      engine: "llama-cpp",
+      contextSize: 8192,
+    });
+    expect(q8Cmd).not.toBe(iq4Cmd);
+
     expect(
       formatBenchmarkReproduceCommand({
         sources: [
@@ -183,12 +232,43 @@ describe("Wave 2 B3: buildInferYardBenchmarkDeepLink and formatBenchmarkReproduc
             url: "https://huggingface.co/Qwen/Qwen3-32B-GGUF",
           },
         ],
+        quantization: "Q4_K_M",
         suite: "zh-core",
         engine: "llama-cpp",
         contextSize: 8192,
       }),
     ).toBe(
-      "inferyard eval https://huggingface.co/Qwen/Qwen3-32B-GGUF --suite zh-core --engine llama-cpp --context 8192",
+      "inferyard eval https://huggingface.co/Qwen/Qwen3-32B-GGUF --variant Q4_K_M --suite zh-core --engine llama-cpp --context 8192",
+    );
+
+    expect(
+      formatBenchmarkReproduceCommand({
+        sources: [
+          {
+            platform: "huggingface",
+            repo: "mlx-community/gemma-4-31b-it-4bit",
+            url: "https://huggingface.co/mlx-community/gemma-4-31b-it-4bit",
+          },
+        ],
+        quantization: "4-bit",
+        suite: "zh-core",
+        engine: "mlx-lm",
+        contextSize: 8192,
+      }),
+    ).toBe(
+      "inferyard eval https://huggingface.co/mlx-community/gemma-4-31b-it-4bit --suite zh-core --engine mlx-lm --context 8192",
+    );
+
+    expect(
+      formatBenchmarkReproduceCommand({
+        sourceUrl:
+          "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/main/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+        quantization: "Q8_0",
+        suite: "zh-core",
+        engine: "llama-cpp",
+      }),
+    ).toBe(
+      "inferyard eval https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/main/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --suite zh-core --engine llama-cpp",
     );
 
     expect(
@@ -278,7 +358,7 @@ describe("Wave 2 B3: BenchmarkLaunchBar reproduce actions, <mmproj> hint, and In
       "llama-server -m <model> --ctx-size 8192 --mmproj <mmproj> -fa on",
     );
     expect($en('[data-reproduce-command="true"]').text()).toBe(
-      "inferyard eval https://huggingface.co/Qwen/Qwen2.5-VL-7B-GGUF --suite zh-vision --engine llama-cpp --context 8192",
+      "inferyard eval https://huggingface.co/Qwen/Qwen2.5-VL-7B-GGUF --variant Q4_K_M --suite zh-vision --engine llama-cpp --context 8192",
     );
     expect($en.root().text()).toContain("<mmproj>");
 
