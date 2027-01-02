@@ -606,16 +606,16 @@ describe("InferYard download components SSR & hydration safety", () => {
     const $platforms = load(
       renderToStaticMarkup(createElement(InferYardPlatformLinks, { locale: "en", className: "v-inferyard__platforms" })),
     );
-    expect($platforms(".v-inferyard__platforms").text()).toBe("macOS · Windows · Linux");
+    expect($platforms(".v-inferyard__platforms").text()).toBe("macOS (Apple Silicon) · Windows (x64) · Linux (x64)");
     expect($platforms("a")).toHaveLength(0);
 
     const $landing = load(renderToStaticMarkup(LandingInferYard({ locale: "en" })));
     expect($landing(`a[href="${INFERYARD_DOWNLOAD_URL}"]`)).toHaveLength(1);
-    expect($landing(".v-inferyard__platforms").text()).toBe("macOS · Windows · Linux");
+    expect($landing(".v-inferyard__platforms").text()).toBe("macOS (Apple Silicon) · Windows (x64) · Linux (x64)");
 
     const $guide = load(renderToStaticMarkup(createElement(InferYardGuide, { locale: "zh" })));
     expect($guide(`a[href="${INFERYARD_DOWNLOAD_URL}"]`)).toHaveLength(1);
-    expect($guide.root().text()).toContain("macOS · Windows · Linux");
+    expect($guide.root().text()).toContain("macOS (Apple Silicon) · Windows (x64) · Linux (x64)");
 
     const $footer = load(renderToStaticMarkup(SiteFooter({ locale: "en" })));
     expect($footer(`a[href="${INFERYARD_DOWNLOAD_URL}"]`).text()).toBe("Download Studio");
@@ -626,13 +626,13 @@ describe("InferYard download components SSR & hydration safety", () => {
 
     expect(resolveInferYardDownloadTarget(release, "macos", "en")).toEqual({
       href: "https://updates.evolocal.ai/releases/v0.10.0/inferyard-studio-v0.10.0-darwin-arm64.dmg",
-      title: "Download InferYard Studio v0.10.0 for macOS",
-      srSuffix: " (macOS, v0.10.0)",
+      title: "Download InferYard Studio v0.10.0 for macOS (Apple Silicon)",
+      srSuffix: " (macOS (Apple Silicon), v0.10.0)",
     });
     expect(resolveInferYardDownloadTarget(release, "windows", "zh")).toEqual({
       href: "https://updates.evolocal.ai/releases/v0.10.0/inferyard-studio-v0.10.0-windows-amd64.exe",
-      title: "下载 InferYard Studio v0.10.0（Windows）",
-      srSuffix: "（Windows，v0.10.0）",
+      title: "下载 InferYard Studio v0.10.0（Windows (x64)）",
+      srSuffix: "（Windows (x64)，v0.10.0）",
     });
     expect(resolveInferYardDownloadTarget(release, null, "en")).toEqual({
       href: INFERYARD_DOWNLOAD_URL,

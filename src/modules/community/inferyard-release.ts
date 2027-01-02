@@ -11,9 +11,9 @@ export const STUDIO_PLATFORMS = ["macos", "windows", "linux"] as const;
 export type StudioPlatform = (typeof STUDIO_PLATFORMS)[number];
 
 export const STUDIO_PLATFORM_LABELS: Record<StudioPlatform, string> = {
-  macos: "macOS",
-  windows: "Windows",
-  linux: "Linux",
+  macos: "macOS (Apple Silicon)",
+  windows: "Windows (x64)",
+  linux: "Linux (x64)",
 };
 
 export interface StudioAssetDownload {
@@ -46,6 +46,7 @@ const RELEASE_TAG_RE = /^v?(\d+\.\d+\.\d+)$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const MOBILE_OR_UNSUPPORTED_RE =
   /iphone|ipad|ipod|android|windows phone|iemobile|blackberry|bb10|webos|cros/i;
+const ARM_ARCH_RE = /(?:^|[^a-z0-9])(?:aarch64|arm64|armv[678]\w*|winarm64)(?:$|[^a-z0-9])/i;
 const MACOS_RE = /(?:^|[^a-z])(?:mac(?:intosh|os|intel|arm64|ppc|68k)?|darwin)(?:$|[^a-z])/i;
 const WINDOWS_RE = /(?:^|[^a-z])win(?:dows|32|64|nt)?(?:$|[^a-z])/i;
 const LINUX_RE = /(?:^|[^a-z])linux(?:$|[^a-z])/i;
@@ -60,6 +61,7 @@ interface InFlightReleaseEntry {
 }
 
 const resolvedCache = new Map<string, InferYardReleaseInfo>();
+const unavailableCache = new Set<string>();
 const inFlightCache = new Map<string, InFlightReleaseEntry>();
 const activeInFlightEntries = new Set<InFlightReleaseEntry>();
 
@@ -176,18 +178,34 @@ export function detectStudioPlatform(userAgent: string, platform = ""): StudioPl
     return null;
   }
   if (MACOS_RE.test(combined)) return "macos";
-  if (WINDOWS_RE.test(combined)) return "windows";
-  if (LINUX_RE.test(combined)) return "linux";
+  if (WINDOWS_RE.test(combined)) return ARM_ARCH_RE.test(combined) ? null : "windows";
+  if (LINUX_RE.test(combined)) return ARM_ARCH_RE.test(combined) ? null : "linux";
   return null;
 }
 
 export function resetInferYardReleaseCache(): void {
   resolvedCache.clear();
+  unavailableCache.clear();
   for (const entry of activeInFlightEntries) {
     entry.controller.abort();
   }
   activeInFlightEntries.clear();
   inFlightCache.clear();
+}
+
+export function isInferYardReleaseUnavailable(options?: {
+  manifestUrl?: string | null;
+  githubApiUrl?: string | null;
+}): boolean {
+  const manifestUrl =
+    options && "manifestUrl" in options
+      ? normalizeEndpointUrl(options.manifestUrl, "")
+      : resolveInferYardManifestUrl();
+  const githubApiUrl =
+    options && "githubApiUrl" in options
+      ? normalizeEndpointUrl(options.githubApiUrl, "")
+      : INFERYARD_GITHUB_RELEASE_API_URL;
+  return unavailableCache.has(makeCacheKey(manifestUrl, githubApiUrl));
 }
 
 export function getCachedInferYardRelease(options?: {
@@ -306,7 +324,10 @@ export async function fetchInferYardReleaseBrowser(
       if (manifestUrl) {
         primaryResult = await fetchReleaseFromUrl(manifestUrl, fetchFn, attemptTimeoutMs, signal);
         if (primaryResult.info) {
-          if (useCache) resolvedCache.set(cacheKey, primaryResult.info);
+          if (useCache) {
+            unavailableCache.delete(cacheKey);
+            resolvedCache.set(cacheKey, primaryResult.info);
+          }
           return primaryResult.info;
         }
       }
@@ -323,9 +344,15 @@ export async function fetchInferYardReleaseBrowser(
         }
         const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, attemptTimeoutMs, signal);
         if (fallback.info) {
-          if (useCache) resolvedCache.set(cacheKey, fallback.info);
+          if (useCache) {
+            unavailableCache.delete(cacheKey);
+            resolvedCache.set(cacheKey, fallback.info);
+          }
           return fallback.info;
         }
+      }
+      if (useCache && !signal?.aborted) {
+        unavailableCache.add(cacheKey);
       }
       return null;
     })();

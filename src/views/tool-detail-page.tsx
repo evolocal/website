@@ -6,6 +6,10 @@ import type { Metadata } from "next";
 
 import { COMMUNITY_SPOTLIGHT_SLUG } from "@/components/site/community-tool-spotlight";
 import { FeedRow } from "@/components/site/feed-row";
+import {
+  InferYardDownloadButton,
+  InferYardPlatformLinks,
+} from "@/components/site/inferyard-download";
 import { ToolLogo } from "@/components/site/tool-logo";
 import { ToolRow } from "@/components/site/tool-row";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
@@ -19,6 +23,7 @@ import { Tag } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
 import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
+import { getLandingMessages } from "@/lib/i18n/messages/landing";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { shareCardImages, SITE_URL } from "@/lib/site";
@@ -62,6 +67,22 @@ export async function buildToolDetailMetadata(
   };
 }
 
+function normalizeExternalUrl(url: string): string {
+  const trimmed = url.trim();
+  try {
+    const parsed = new URL(trimmed);
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.protocol.toLowerCase()}//${parsed.hostname.toLowerCase()}${parsed.port ? `:${parsed.port}` : ""}${pathname}${parsed.search}`;
+  } catch {
+    return trimmed.replace(/\/+$/, "").toLowerCase();
+  }
+}
+
+export function hasDistinctRepoUrl(websiteUrl: string, repoUrl?: string | null): boolean {
+  if (!repoUrl?.trim()) return false;
+  return normalizeExternalUrl(websiteUrl) !== normalizeExternalUrl(repoUrl);
+}
+
 function formatResourceHost(url: string): string {
   try {
     const parsed = new URL(url);
@@ -75,7 +96,7 @@ function formatResourceHost(url: string): string {
   }
 }
 
-async function ToolBody({
+export async function ToolDetailBody({
   params,
   locale,
 }: {
@@ -158,9 +179,20 @@ async function ToolBody({
     },
   ];
 
+  const isInferYard = tool.slug === COMMUNITY_SPOTLIGHT_SLUG;
+  const showDistinctRepo = hasDistinctRepoUrl(tool.websiteUrl, tool.repoUrl);
+  const landingInferYard = getLandingMessages(locale).inferyard;
+  const inferyardDownloadLabel = `${landingInferYard.downloadPrefix} ${landingInferYard.downloadProduct}`;
+
   const externalResources = [
-    { key: "website", label: d.visitWebsite, href: tool.websiteUrl },
-    ...(tool.repoUrl ? [{ key: "repo", label: d.sourceRepo, href: tool.repoUrl }] : []),
+    ...(isInferYard && !showDistinctRepo
+      ? [{ key: "repo", label: d.sourceRepo, href: tool.repoUrl ?? tool.websiteUrl }]
+      : [
+          { key: "website", label: d.visitWebsite, href: tool.websiteUrl },
+          ...(showDistinctRepo && tool.repoUrl
+            ? [{ key: "repo", label: d.sourceRepo, href: tool.repoUrl }]
+            : []),
+        ]),
     ...(tool.docsUrl ? [{ key: "docs", label: d.docs, href: tool.docsUrl }] : []),
   ];
 
@@ -229,19 +261,32 @@ async function ToolBody({
         )}
         <p className="mt-rel-group max-w-[46ch] text-[17px] leading-relaxed text-ink-2">{tool.tagline}</p>
         <div className="mt-7 flex flex-wrap items-center gap-rel-group">
-          <ButtonAnchor href={tool.websiteUrl} variant="solid" locale={locale}>
-            {d.visitWebsite}
-            <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-          </ButtonAnchor>
-          {tool.slug === COMMUNITY_SPOTLIGHT_SLUG && (
+          {isInferYard ? (
+            <InferYardDownloadButton locale={locale} variant="solid" size="md">
+              {inferyardDownloadLabel}
+            </InferYardDownloadButton>
+          ) : (
+            <ButtonAnchor href={tool.websiteUrl} variant="solid" locale={locale}>
+              {d.visitWebsite}
+              <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+            </ButtonAnchor>
+          )}
+          {isInferYard && (
             <ButtonLink href={asRoute(benchmarksPath)} variant="outline">
               {d.benchmarksCta}
             </ButtonLink>
           )}
-          {tool.repoUrl && (
-            <ButtonAnchor href={tool.repoUrl} variant="ghost" locale={locale}>
+          {isInferYard && (tool.repoUrl ?? tool.websiteUrl) ? (
+            <ButtonAnchor href={tool.repoUrl ?? tool.websiteUrl} variant="ghost" locale={locale}>
               {d.sourceRepo}
             </ButtonAnchor>
+          ) : (
+            showDistinctRepo &&
+            tool.repoUrl && (
+              <ButtonAnchor href={tool.repoUrl} variant="ghost" locale={locale}>
+                {d.sourceRepo}
+              </ButtonAnchor>
+            )
           )}
           {tool.docsUrl && (
             <ButtonAnchor href={tool.docsUrl} variant="ghost" locale={locale}>
@@ -249,6 +294,12 @@ async function ToolBody({
             </ButtonAnchor>
           )}
         </div>
+        {isInferYard && (
+          <InferYardPlatformLinks
+            locale={locale}
+            className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-3"
+          />
+        )}
       </header>
 
       <section aria-label={d.keyFacts} className="border-b border-rule-strong py-inset-nested">
@@ -392,7 +443,7 @@ export function ToolDetailPageView({
   return (
     <article className="page-container py-10 lg:py-14">
       <Suspense fallback={<ArticleSkeleton />}>
-        <ToolBody params={params} locale={locale} />
+        <ToolDetailBody params={params} locale={locale} />
       </Suspense>
     </article>
   );

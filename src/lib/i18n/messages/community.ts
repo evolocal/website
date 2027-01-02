@@ -185,7 +185,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       confirmDelete: "Confirm delete",
       deleting: "Processing...",
       deleteWarning:
-        "Once deleted, this submission and its note cannot be recovered. You can re-upload the same benchmark later.",
+        "Once deleted, this submission and its note cannot be recovered. Withdrawn records cannot be re-submitted; run a new benchmark to upload again.",
       deleteActionFailed: (msg) => `Action failed: ${msg}`,
       deleteFallbackError: "Request failed. Please try again.",
       visibilityPreference: "Attribution",
@@ -311,7 +311,8 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       deleteButton: "删除",
       confirmDelete: "确认删除",
       deleting: "处理中...",
-      deleteWarning: "删除后，这条提交和备注无法恢复。你可以重新上传同一份测评。",
+      deleteWarning:
+        "删除后，这条提交和备注无法恢复。已撤回的测评清单不可再次提交，如需重新上榜请重新运行测评。",
       deleteActionFailed: (msg) => `操作失败：${msg}`,
       deleteFallbackError: "请求失败，请重试。",
       visibilityPreference: "署名偏好",
