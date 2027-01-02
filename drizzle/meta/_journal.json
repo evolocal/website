@@ -162,6 +162,13 @@
       "when": 1798700000000,
       "tag": "0022_harden_rules_and_invariants",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0023_community_agent_scenario_bucket",
+      "breakpoints": true
     }
   ]
 }

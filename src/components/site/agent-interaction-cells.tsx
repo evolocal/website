@@ -108,6 +108,17 @@ export function AgentIdentityBadges({
   );
 }
 
+export function isPartialTaskPass(row: Pick<BenchmarkRow, "passed" | "passRate" | "agentMetrics">): boolean {
+  const m = row.agentMetrics;
+  if (!m || m.completion_status !== "task_failed") return false;
+  return (row.passed !== null && row.passed > 0) || (row.passRate !== null && Number.isFinite(row.passRate) && row.passRate > 0);
+}
+
+export function shouldShowFailureStatus(row: Pick<BenchmarkRow, "passed" | "passRate" | "agentMetrics">): boolean {
+  const m = row.agentMetrics;
+  return Boolean(m && m.completion_status !== "completed" && !isPartialTaskPass(row));
+}
+
 export function AgentTaskStabilityCell({
   row,
   align = "end",
@@ -119,7 +130,7 @@ export function AgentTaskStabilityCell({
 }) {
   const m = row.agentMetrics;
   const t = getBenchmarksAgentInteractionMessages(locale);
-  const statusFailed = m && m.completion_status !== "completed";
+  const statusFailed = shouldShowFailureStatus(row);
   return (
     <div className={cn("w-28", align === "end" && "ms-auto")}>
       <MetricBar
@@ -148,7 +159,7 @@ export function AgentTaskStabilityCell({
           </span>
         )}
       </div>
-      {statusFailed && (
+      {m && statusFailed && (
         <div
           className={cn(
             "mt-rel-atomic font-mono text-[11px] text-red",
@@ -382,7 +393,7 @@ function AgentMobileToolStability({
   const m = row.agentMetrics;
   if (!m) return DASH;
   const t = getBenchmarksAgentInteractionMessages(locale);
-  const statusFailed = m.completion_status !== "completed";
+  const statusFailed = shouldShowFailureStatus(row);
   return (
     <div className="font-mono tabular-nums">
       <div className="text-sm text-ink">{formatPercent(m.valid_tool_call_rate)}</div>

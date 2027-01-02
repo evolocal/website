@@ -522,62 +522,31 @@ describe("official catalog meta sha256 & browser live refresh", () => {
       }),
     ).rejects.toThrow(/returned 0 benchmarks/);
 
-    const [row] = parseOfficialCatalogBundle({
+    const baseAgent = {
+      agent_id: "dima", agent_version: "1.0.0", protocol_mode: "native_chat", scenario_id: "s1",
+      context_tier: 131072, actual_context_min_tokens: 1000, actual_context_median_tokens: 2000,
+      actual_context_max_tokens: 3000, sweet_spot_reached: true, cold_prefill_tps: 100, cold_ttft_s: 1.5,
+      prefill_source: "engine", warm_ttft_p50_ms: 100, warm_ttft_p95_ms: 200, incremental_prefill_tps: 500,
+      cache_hit_rate: 0.9, agent_prefix_stability: 0.95, decode_tps_median: 40, decode_curve: [],
+      primary_turns: 5, total_tool_calls: 10, valid_tool_call_rate: 1, protocol_errors: 0,
+      compaction_count: 0, completion_status: "completed", wall_time_s: 20, model_time_s: 15, agent_overhead_s: 5,
+    };
+    const rows = parseOfficialCatalogBundle({
       catalog: { models: [] },
       evidence: {
         "bad-metrics": [
-          {
-            engine: "llama-cpp",
-            backends: ["metal"],
-            suite: "agent-interaction",
-            speed_metric: "decode_tps",
-            speed_tps: -50,
-            pass_rate: 95,
-            passed: 200,
-            total: 100,
-            context_size: 0,
-            hardware_label: "Apple M4",
-            agent_id: "dima",
-            agent_metrics: {
-              agent_id: "dima",
-              agent_version: "1.0.0",
-              protocol_mode: "native_chat",
-              scenario_id: "s1",
-              context_tier: 131072,
-              actual_context_min_tokens: 1000,
-              actual_context_median_tokens: 2000,
-              actual_context_max_tokens: 3000,
-              sweet_spot_reached: true,
-              cold_prefill_tps: 100,
-              cold_ttft_s: 1.5,
-              prefill_source: "engine",
-              warm_ttft_p50_ms: 100,
-              warm_ttft_p95_ms: 200,
-              incremental_prefill_tps: 500,
-              cache_hit_rate: 0.9,
-              agent_prefix_stability: 0.95,
-              decode_tps_median: 40,
-              decode_curve: [],
-              primary_turns: 5,
-              total_tool_calls: 10,
-              valid_tool_call_rate: 1,
-              protocol_errors: 0,
-              compaction_count: 0,
-              completion_status: "completed",
-              wall_time_s: 20,
-              model_time_s: 15,
-              agent_overhead_s: 5,
-            },
-          },
+          { engine: "llama-cpp", backends: ["metal"], suite: "zh-core", bundle_version: "3.1.0", speed_metric: "decode_tps", speed_tps: -50, pass_rate: 95, passed: 200, total: 100, context_size: 0, hardware_label: "Apple M4" },
+          { engine: "llama-cpp", backends: ["metal"], suite: "agent-interaction", bundle_version: "2.0.0", speed_metric: "decode_tps", speed_tps: -50, pass_rate: 10 / 12, passed: 10, total: 12, context_size: 0, hardware_label: "Apple M4", agent_id: "dima", agent_metrics: { ...baseAgent, completion_status: "task_failed" } },
+          { engine: "llama-cpp", backends: ["metal"], suite: "agent-interaction", bundle_version: "2.0.0", speed_metric: "decode_tps", speed_tps: 40, pass_rate: 95, passed: 200, total: 100, hardware_label: "Apple M4", agent_id: "dima", agent_metrics: baseAgent },
+          { engine: "llama-cpp", backends: ["metal"], suite: "agent-interaction", bundle_version: "2.0.0", speed_metric: "decode_tps", speed_tps: 40, pass_rate: 11 / 12, passed: 11, total: 12, hardware_label: "Apple M4", agent_id: "dima", agent_metrics: { ...baseAgent, completion_status: "timeout" } },
+          { engine: "llama-cpp", backends: ["metal"], suite: "agent-interaction", bundle_version: "2.0.0", speed_metric: "decode_tps", speed_tps: 40, pass_rate: 0, passed: 0, total: 12, hardware_label: "Apple M4", agent_id: "dima", agent_metrics: { ...baseAgent, completion_status: "task_failed" } },
         ],
       },
     });
-    expect(row).toMatchObject({ context_size: 131072, speed_tps: null });
-    expect(row?.speed_tps).toBeNull();
-    expect(row?.decode_tps).toBeNull();
-    expect(row?.pass_rate).toBeNull();
-    expect(row?.passed).toBeNull();
-    expect(row?.total).toBeNull();
-    expect(row?.context_size).toBe(131072);
+    expect(rows).toHaveLength(2);
+    const agentRow = rows.find((r) => r.suite === "agent-interaction");
+    const coreRow = rows.find((r) => r.suite === "zh-core");
+    expect(agentRow).toMatchObject({ context_size: 131072, speed_tps: null, decode_tps: null, passed: 10, total: 12 });
+    expect(coreRow).toMatchObject({ speed_tps: null, decode_tps: null, pass_rate: null, passed: null, total: null, context_size: null });
   });
 });

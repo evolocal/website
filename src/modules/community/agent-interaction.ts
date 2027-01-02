@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { FacetOption } from "@/modules/community/benchmark-dimensions";
 import {
   AGENT_COMPLETION_STATUSES,
@@ -36,6 +37,7 @@ export {
 };
 
 export const AGENT_SORT_KEYS = [
+  "pass_rate",
   "cold_prefill",
   "warm_ttft",
   "cache_hit",
@@ -52,12 +54,40 @@ export const KNOWN_AGENTS = [
 
 export const KNOWN_CONTEXT_TIERS = [131072, 204800, 262144] as const;
 
+export const KNOWN_AGENT_SCENARIOS = [
+  {
+    id: "agent-radix-kv-v2",
+    labelEn: "Radix KV & Preemptive Scheduler v2",
+    labelZh: "Radix KV 缓存与抢占调度 v2",
+    shortLabelEn: "Radix KV v2",
+    shortLabelZh: "Radix KV v2",
+  },
+] as const;
+
 const KNOWN_AGENT_LABELS: ReadonlyMap<string, string> = new Map(
   KNOWN_AGENTS.map((entry) => [entry.id, entry.label]),
 );
 
+const KNOWN_SCENARIO_BY_ID: ReadonlyMap<
+  string,
+  {
+    id: string;
+    labelEn: string;
+    labelZh: string;
+    shortLabelEn: string;
+    shortLabelZh: string;
+    order: number;
+  }
+> = new Map(
+  KNOWN_AGENT_SCENARIOS.map((entry, idx) => [
+    entry.id,
+    { ...entry, order: idx },
+  ]),
+);
+
 export function isAgentSortKey(key: string): key is AgentSortKey {
   return (
+    key === "pass_rate" ||
     key === "cold_prefill" ||
     key === "warm_ttft" ||
     key === "cache_hit" ||
@@ -68,7 +98,11 @@ export function isAgentSortKey(key: string): key is AgentSortKey {
 export function agentSortMetricValue(
   metrics: AgentMetricsRecord | null | undefined,
   key: AgentSortKey,
+  passRate?: number | null,
 ): number | null {
+  if (key === "pass_rate") {
+    return typeof passRate === "number" && Number.isFinite(passRate) ? passRate : null;
+  }
   if (!metrics) return null;
   switch (key) {
     case "cold_prefill":
@@ -86,6 +120,28 @@ export function formatAgentName(agentId: string): string {
   const trimmed = agentId.trim();
   if (!trimmed) return "";
   return KNOWN_AGENT_LABELS.get(trimmed.toLowerCase()) ?? trimmed;
+}
+
+export function formatScenarioName(
+  scenarioId: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const trimmed = scenarioId.trim();
+  if (!trimmed) return "";
+  const known = KNOWN_SCENARIO_BY_ID.get(trimmed.toLowerCase());
+  if (!known) return trimmed;
+  return locale === "zh" ? known.labelZh : known.labelEn;
+}
+
+export function formatScenarioShortName(
+  scenarioId: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const trimmed = scenarioId.trim();
+  if (!trimmed) return "";
+  const known = KNOWN_SCENARIO_BY_ID.get(trimmed.toLowerCase());
+  if (!known) return trimmed;
+  return locale === "zh" ? known.shortLabelZh : known.shortLabelEn;
 }
 
 export function formatContextTier(tokens: number | null | undefined): string | null {
@@ -210,4 +266,37 @@ export function contextTierFacetOptions(
       label: formatContextTier(item.tokens) ?? key,
       count: item.count,
     }));
+}
+
+export function scenarioFacetOptions(
+  rows: readonly { agentMetrics: AgentMetricsRecord | null }[],
+  locale: Locale = DEFAULT_LOCALE,
+  includeKnownDefaults = false,
+): FacetOption[] {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const raw = row.agentMetrics?.scenario_id?.trim();
+    if (!raw) continue;
+    const key = raw.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (includeKnownDefaults) {
+    for (const scenario of KNOWN_AGENT_SCENARIOS) {
+      if (!counts.has(scenario.id)) counts.set(scenario.id, 0);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([key, count]) => ({
+      key,
+      label: formatScenarioName(key, locale),
+      count,
+    }))
+    .sort((a, b) => {
+      const aKnown = KNOWN_SCENARIO_BY_ID.get(a.key);
+      const bKnown = KNOWN_SCENARIO_BY_ID.get(b.key);
+      if (aKnown && bKnown) return aKnown.order - bKnown.order;
+      if (aKnown) return -1;
+      if (bKnown) return 1;
+      return b.count - a.count || a.label.localeCompare(b.label);
+    });
 }

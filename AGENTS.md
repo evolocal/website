@@ -32,3 +32,11 @@ Never perform these irreversible or external actions without explicit human conf
 - Mutating, pruning, or resetting remote production databases.
 - Force-pushing or rewriting shared Git history.
 - Publishing externally or cutting releases outside an explicitly authorized release flow.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -1,4 +1,8 @@
-import { AgentLogo } from "@/components/site/agent-interaction-cells";
+import {
+  AgentLogo,
+  isPartialTaskPass,
+  shouldShowFailureStatus,
+} from "@/components/site/agent-interaction-cells";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -7,6 +11,7 @@ import {
   formatAgentName,
   formatCompactTokens,
   formatContextTier,
+  formatScenarioName,
   isBridgeProtocol,
   type AgentMetricsRecord,
 } from "@/modules/community/agent-interaction";
@@ -22,18 +27,69 @@ function formatSeconds(sec: number | null): string {
   return sec >= 100 ? `${sec.toFixed(0)}s` : `${sec.toFixed(1)}s`;
 }
 
+function formatTaskOutcomeHint(outcome?: {
+  passed: number | null;
+  total: number | null;
+  passRate: number | null;
+}): string | undefined {
+  if (!outcome) return undefined;
+  const parts: string[] = [];
+  if (outcome.passed !== null && outcome.total !== null && outcome.total > 0) {
+    parts.push(`${outcome.passed}/${outcome.total}`);
+  }
+  if (outcome.passRate !== null && Number.isFinite(outcome.passRate)) {
+    parts.push(formatPct(outcome.passRate));
+  }
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+function renderSplitParts(text: string) {
+  const parts = text.split(" · ");
+  if (parts.length <= 1) return text;
+  return (
+    <span>
+      {parts.map((part, idx) => (
+        <span key={part}>
+          {idx > 0 ? " · " : null}
+          <span className="whitespace-nowrap">{part}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function AgentRowDetailSection({
   metrics,
+  taskOutcome,
   locale = DEFAULT_LOCALE,
 }: {
   metrics: AgentMetricsRecord;
+  taskOutcome?: {
+    passed: number | null;
+    total: number | null;
+    passRate: number | null;
+  };
   locale?: Locale;
 }) {
   const t = getBenchmarksAgentInteractionMessages(locale);
   const d = t.detail;
   const tier = formatContextTier(metrics.context_tier) ?? String(metrics.context_tier);
+  const scenarioLabel = formatScenarioName(metrics.scenario_id, locale);
+  const sweetSpotShort = metrics.sweet_spot_reached
+    ? t.cells.sweetSpotReached
+    : t.cells.sweetSpotMissed;
+  const sweetSpotTitle = metrics.sweet_spot_reached
+    ? t.cells.sweetSpotReachedTitle
+    : t.cells.sweetSpotMissedTitle;
   const bridge = isBridgeProtocol(metrics.protocol_mode);
-  const statusFailed = metrics.completion_status !== "completed";
+  const outcomeCtx = {
+    passed: taskOutcome?.passed ?? null,
+    passRate: taskOutcome?.passRate ?? null,
+    agentMetrics: metrics,
+  };
+  const partialPass = isPartialTaskPass(outcomeCtx);
+  const statusFailed = shouldShowFailureStatus(outcomeCtx);
+  const outcomeHint = formatTaskOutcomeHint(taskOutcome);
 
   const facts: FactItemData[] = [
     {
@@ -58,16 +114,26 @@ export function AgentRowDetailSection({
     {
       key: "scenario",
       label: d.scenarioTierLabel,
-      value: `${metrics.scenario_id} · ${tier}`,
-      hint: metrics.sweet_spot_reached
-        ? t.cells.sweetSpotReachedTitle
-        : t.cells.sweetSpotMissedTitle,
+      value: `${scenarioLabel} · ${tier}`,
+      hint:
+        scenarioLabel !== metrics.scenario_id ? (
+          <span className="inline-flex flex-wrap items-center gap-x-rel-atomic">
+            <span className="break-all">{metrics.scenario_id}</span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap" title={sweetSpotTitle}>
+              {sweetSpotShort}
+            </span>
+          </span>
+        ) : (
+          <span title={sweetSpotTitle}>{sweetSpotShort}</span>
+        ),
       mono: true,
     },
     {
       key: "completion",
       label: d.completionLabel,
-      value: t.completionStatuses[metrics.completion_status],
+      value: partialPass ? d.partialPassLabel : t.completionStatuses[metrics.completion_status],
+      hint: outcomeHint,
       tone: statusFailed ? "red" : "default",
       mono: true,
     },
@@ -114,10 +180,12 @@ export function AgentRowDetailSection({
     facts.push({
       key: "time-split",
       label: d.timeSplitLabel,
-      value: d.timeSplitValue(
-        formatSeconds(metrics.wall_time_s),
-        formatSeconds(metrics.model_time_s),
-        formatSeconds(metrics.agent_overhead_s),
+      value: renderSplitParts(
+        d.timeSplitValue(
+          formatSeconds(metrics.wall_time_s),
+          formatSeconds(metrics.model_time_s),
+          formatSeconds(metrics.agent_overhead_s),
+        ),
       ),
       mono: true,
     });

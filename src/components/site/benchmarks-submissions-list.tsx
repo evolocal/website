@@ -28,7 +28,7 @@ import type {
   OfficialBenchmarkEntry,
 } from "@/modules/community/official-catalog";
 import { OS_OPS_SUITE } from "@/modules/community/os-ops";
-import { VISION_SUITE } from "@/modules/community/suites";
+import { isDisallowedAgentInteractionRecord, VISION_SUITE } from "@/modules/community/suites";
 import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
 import { clampPage, parseStrictPositiveInt } from "@/modules/content/filters";
 
@@ -98,6 +98,19 @@ export function buildFallbackSubmissionRows(params: {
   const q = deferredQuery.trim().toLowerCase();
   const mapped: BenchmarkRow[] = [];
   for (const entry of submissions) {
+    if (
+      isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.agent_metrics?.scenario_id,
+        completionStatus: entry.agent_metrics?.completion_status,
+        passed: entry.passed,
+        total: entry.total,
+        passRate: entry.pass_rate,
+      })
+    ) {
+      continue;
+    }
     if (!state.includeSmoke && isSmokeSuite(entry.suite)) continue;
     if (state.suite !== "all" && entry.suite.toLowerCase() !== state.suite) continue;
     const row = submissionToRow(entry, meta[entry.artifact_id], hwIndex);

@@ -19,7 +19,7 @@ import { isAcceptableSvg as isAcceptableSvgEdge } from "../../supabase/functions
 import { parseCommunitySubmission } from "../../supabase/functions/inferyard-submit/validate";
 
 const SUITES = Object.keys(SUPPORTED_SUITE_MAJORS) as Array<keyof typeof SUPPORTED_SUITE_MAJORS>;
-const SUITE_ENTRIES = Object.entries(SUPPORTED_SUITE_MAJORS);
+const SUITE_ENTRIES = Object.entries(SUPPORTED_SUITE_MAJORS) as Array<[string, string]>;
 
 const arbHex64 = fc.stringMatching(/^[a-f0-9]{64}$/);
 const arbWs = fc.stringMatching(/^[ \t]{0,3}$/);
@@ -91,9 +91,12 @@ const arbValidSubmission = fc
     includeMetricTps: fc.boolean(),
   })
   .map((r) => {
-    const passed = r.hasQuality ? Math.min(r.total, Math.floor(r.total * r.passedRatio)) : null;
-    const total = r.hasQuality ? r.total : null;
-    const pass_rate = r.hasQuality && passed !== null && total !== null ? Number((passed / total).toFixed(4)) : null;
+    const isAgent = r.suitePair.suite.trim() === AGENT_INTERACTION_SUITE;
+    const hasQ = isAgent ? true : r.hasQuality;
+    const rawPassed = hasQ ? Math.min(r.total, Math.floor(r.total * r.passedRatio)) : null;
+    const passed = isAgent && rawPassed !== null ? Math.max(1, rawPassed) : rawPassed;
+    const total = hasQ ? r.total : null;
+    const pass_rate = hasQ && passed !== null && total !== null ? Number((passed / total).toFixed(4)) : null;
     const p: Record<string, unknown> = {
       schema_version: "community-submission.v1", source_manifest_sha256: r.source_manifest_sha256,
       artifact_id: r.artifact_id, engine: r.engine, backend: r.backend,
@@ -112,47 +115,21 @@ const arbValidSubmission = fc
     if (r.latBase !== null) p.latency_p50_ms = r.latBase;
     if (r.latDelta !== null) p.latency_p95_ms = (r.latBase ?? 0) + r.latDelta;
     if (r.includeMetricTps && r.speed_tps !== null) p[r.speed_metric] = r.speed_tps;
-    if (r.hasQuality && r.category_scores !== null) p.category_scores = r.category_scores;
-    if (r.suitePair.suite.trim() === AGENT_INTERACTION_SUITE) {
+    if (hasQ && r.category_scores !== null) p.category_scores = r.category_scores;
+    if (isAgent) {
       p.agent_id = "dima";
       p.agent_metrics = {
-        agent_id: "dima",
-        agent_version: "0.4.1",
-        protocol_mode: "native_chat",
-        scenario_id: "repo-fix-128k",
-        context_tier: 131072,
-        actual_context_min_tokens: 98304,
-        actual_context_median_tokens: 131072,
-        actual_context_max_tokens: 163840,
-        sweet_spot_reached: true,
-        cold_prefill_tps: 420.5,
-        cold_ttft_s: 31.2,
-        prefill_source: "engine",
-        warm_ttft_p50_ms: 850,
-        warm_ttft_p95_ms: 1420,
-        incremental_prefill_tps: 980.0,
-        cache_hit_rate: 0.91,
-        agent_prefix_stability: 0.96,
-        decode_tps_median: 42.5,
-        decode_curve: [
-          {
-            bucket: "96k",
-            min_tokens: 98304,
-            max_tokens: 131071,
-            turns: 4,
-            decode_tps_median: 46.2,
-            warm_ttft_median_ms: 720,
-          },
-        ],
-        primary_turns: 8,
-        total_tool_calls: 14,
-        valid_tool_call_rate: 0.95,
-        protocol_errors: 0,
-        compaction_count: 1,
-        completion_status: "completed",
-        wall_time_s: 142.5,
-        model_time_s: 118.0,
-        agent_overhead_s: 24.5,
+        agent_id: "dima", agent_version: "0.4.1", protocol_mode: "native_chat",
+        scenario_id: "repo-fix-128k", context_tier: 131072,
+        actual_context_min_tokens: 98304, actual_context_median_tokens: 131072, actual_context_max_tokens: 163840,
+        sweet_spot_reached: true, cold_prefill_tps: 420.5, cold_ttft_s: 31.2, prefill_source: "engine",
+        warm_ttft_p50_ms: 850, warm_ttft_p95_ms: 1420, incremental_prefill_tps: 980.0,
+        cache_hit_rate: 0.91, agent_prefix_stability: 0.96, decode_tps_median: 42.5,
+        decode_curve: [{ bucket: "96k", min_tokens: 98304, max_tokens: 131071, turns: 4, decode_tps_median: 46.2, warm_ttft_median_ms: 720 }],
+        primary_turns: 8, total_tool_calls: 14, valid_tool_call_rate: 0.95,
+        protocol_errors: 0, compaction_count: 1,
+        completion_status: passed === total ? "completed" : "task_failed",
+        wall_time_s: 142.5, model_time_s: 118.0, agent_overhead_s: 24.5,
       };
     }
     return p;
@@ -206,6 +183,11 @@ describe("WEB-13-01: submission_zod_and_edge_validator_parity", () => {
         )
         .map(([key, value]) => ({ k: "set" as const, key, value })),
       fc.constant({ k: "non_obj" as const, value: [1, 2] }),
+      fc.record({
+        k: fc.constant("agent_outcome" as const),
+        status: fc.constantFrom("completed", "task_failed", "timeout", "context_overflow", "tool_protocol_error", "engine_error", "cancelled"),
+        mode: fc.constantFrom("zero", "null", "partial"),
+      }),
     );
 
     await fc.assert(
@@ -215,7 +197,15 @@ describe("WEB-13-01: submission_zod_and_edge_validator_parity", () => {
         else if (m.k === "suite") raw = { ...base, suite: m.suite, bundle_version: m.bundle_version };
         else if (m.k === "scorer") raw = { ...base, scorer_version: m.value };
         else if (m.k === "set") raw = { ...base, [m.key]: m.value };
-        else raw = m.value;
+        else if (m.k === "agent_outcome") {
+          const metrics = typeof base.agent_metrics === "object" && base.agent_metrics !== null
+            ? { ...(base.agent_metrics as Record<string, unknown>), completion_status: m.status }
+            : undefined;
+          const q = m.mode === "zero" ? { passed: 0, total: 12, pass_rate: 0, category_scores: null }
+            : m.mode === "null" ? { passed: null, total: null, pass_rate: null, category_scores: null }
+              : { passed: 10, total: 12, pass_rate: Number((10 / 12).toFixed(4)) };
+          raw = metrics ? { ...base, ...q, agent_metrics: metrics } : { ...base, ...q };
+        } else raw = m.value;
         const { zodRes, edgeOk, edgeData } = runBoth(raw);
         expect(zodRes.success).toBe(edgeOk);
         if (zodRes.success && edgeOk) expect(edgeData).toEqual(zodRes.data);

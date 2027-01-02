@@ -289,12 +289,12 @@ function validateEmittedPayloads(rawPayloads: unknown): ValidSubmission[] {
       (p) =>
         p.suite === "agent-interaction" &&
         p.agent_metrics !== null &&
-        p.agent_metrics.total_tool_calls === 0 &&
-        p.agent_metrics.protocol_errors > 0 &&
-        p.agent_metrics.completion_status === "tool_protocol_error",
+        p.agent_metrics.completion_status === "task_failed" &&
+        (p.passed ?? 0) > 0 &&
+        (p.pass_rate ?? 0) > 0,
     )
   ) {
-    throw new Error("emitted payloads missing agent-interaction tool_protocol_error case");
+    throw new Error("emitted payloads missing agent-interaction task_failed partial-pass case");
   }
   if (
     !validated.some(
@@ -417,7 +417,7 @@ async function ingestAndQueryAggregates(
     const aggRes = await runAs("anon", null, (c) =>
       c.query(
         `SELECT COALESCE(json_agg(t), '[]'::json)::text AS payload
-         FROM (SELECT * FROM public.public_community_aggregates ORDER BY suite ASC, artifact_id ASC, agent_id ASC, context_tier ASC) t`,
+         FROM (SELECT * FROM public.public_community_aggregates ORDER BY suite ASC, artifact_id ASC, agent_id ASC, context_tier ASC, scenario_id ASC) t`,
       ),
     );
     const rawAggregatesText = String(aggRes.rows[0]?.payload ?? "[]");

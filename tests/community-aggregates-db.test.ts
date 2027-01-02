@@ -224,26 +224,11 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
       `);
       expect(postCols.rows.slice(0, preCols.rows.length)).toEqual(preCols.rows);
       expect(postCols.rows.slice(preCols.rows.length)).toEqual([
-        {
-          column_name: "recommended_launch_config",
-          data_type: "jsonb",
-          ordinal_position: preCols.rows.length + 1,
-        },
-        {
-          column_name: "agent_id",
-          data_type: "text",
-          ordinal_position: preCols.rows.length + 2,
-        },
-        {
-          column_name: "median_agent_metrics",
-          data_type: "jsonb",
-          ordinal_position: preCols.rows.length + 3,
-        },
-        {
-          column_name: "context_tier",
-          data_type: "integer",
-          ordinal_position: preCols.rows.length + 4,
-        },
+        { column_name: "recommended_launch_config", data_type: "jsonb", ordinal_position: preCols.rows.length + 1 },
+        { column_name: "agent_id", data_type: "text", ordinal_position: preCols.rows.length + 2 },
+        { column_name: "median_agent_metrics", data_type: "jsonb", ordinal_position: preCols.rows.length + 3 },
+        { column_name: "context_tier", data_type: "integer", ordinal_position: preCols.rows.length + 4 },
+        { column_name: "scenario_id", data_type: "text", ordinal_position: preCols.rows.length + 5 },
       ]);
 
       const backfilled = await runAs("anon", null, (c) =>
@@ -685,7 +670,8 @@ describe("0015_community_aggregates_materialized migration, triggers, unknown-ha
           ) AS recommended_launch_config,
           s.agent_id,
           NULL::jsonb AS median_agent_metrics,
-          0::integer AS context_tier
+          0::integer AS context_tier,
+          ''::text AS scenario_id
         FROM (
           SELECT sub.*, COALESCE(sub.agent_id, '') AS norm_agent_id
           FROM public.benchmark_submissions sub

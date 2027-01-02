@@ -47,6 +47,10 @@ function rowIdentityKey(view: PublicBenchmarkView, row: unknown): string | null 
       row.context_tier ??
       agentMetrics?.context_tier ??
       (row.suite === "agent-interaction" ? (launchConfig?.context_size ?? null) : null);
+    const scenarioId =
+      (typeof row.scenario_id === "string" && row.scenario_id.trim()) ||
+      (typeof agentMetrics?.scenario_id === "string" && agentMetrics.scenario_id.trim()) ||
+      "";
     return JSON.stringify([
       row.artifact_id,
       row.hardware_class ?? "",
@@ -59,6 +63,7 @@ function rowIdentityKey(view: PublicBenchmarkView, row: unknown): string | null 
       row.speed_metric ?? "",
       row.agent_id ?? "",
       contextTier ?? "",
+      scenarioId,
     ]);
   }
   return row.id !== undefined && row.id !== null ? JSON.stringify(["id", row.id]) : null;

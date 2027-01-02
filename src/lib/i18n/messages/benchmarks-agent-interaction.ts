@@ -3,10 +3,17 @@ import type {
   AgentCompletionStatus,
   AgentPrefillSource,
   AgentProtocolMode,
+  AgentSortKey,
 } from "@/modules/community/agent-interaction";
 
 export interface BenchmarksAgentInteractionMessages {
   suiteLabel: string;
+  sortLabels: Record<AgentSortKey, string>;
+  scenarioFilter: {
+    ariaLabel: string;
+    allScenarios: string;
+    label: string;
+  };
   columns: {
     taskStability: string;
     contextDepth: string;
@@ -51,6 +58,7 @@ export interface BenchmarksAgentInteractionMessages {
     protocolLabel: string;
     scenarioTierLabel: string;
     completionLabel: string;
+    partialPassLabel: string;
     prefixStabilityLabel: string;
     incrementalPrefillLabel: string;
     toolCallsLabel: string;
@@ -71,6 +79,18 @@ export interface BenchmarksAgentInteractionMessages {
 
 const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
   suiteLabel: "Agent Interaction",
+  sortLabels: {
+    pass_rate: "Task Pass Rate",
+    cold_prefill: "Cold Prefill",
+    warm_ttft: "Warm TTFT",
+    cache_hit: "KV Cache Hit",
+    tool_valid: "Tool Valid",
+  },
+  scenarioFilter: {
+    ariaLabel: "Filter by scenario",
+    allScenarios: "All scenarios",
+    label: "Scenario",
+  },
   columns: {
     taskStability: "Task / Tools",
     contextDepth: "Context Depth",
@@ -130,6 +150,7 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
     protocolLabel: "Protocol Mode",
     scenarioTierLabel: "Scenario / Tier",
     completionLabel: "Completion",
+    partialPassLabel: "Partial pass",
     prefixStabilityLabel: "Prefix Stability",
     incrementalPrefillLabel: "Incremental Prefill",
     toolCallsLabel: "Turns / Tool Calls",
@@ -152,6 +173,18 @@ const EN_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
 
 const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
   suiteLabel: "Agent 交互",
+  sortLabels: {
+    pass_rate: "编码任务通过率",
+    cold_prefill: "冷预填充",
+    warm_ttft: "热首字延迟",
+    cache_hit: "KV 缓存命中",
+    tool_valid: "工具合法率",
+  },
+  scenarioFilter: {
+    ariaLabel: "按评测场景筛选",
+    allScenarios: "全部场景",
+    label: "场景",
+  },
   columns: {
     taskStability: "任务 / 工具稳定",
     contextDepth: "上下文深度",
@@ -211,6 +244,7 @@ const ZH_AGENT_MESSAGES: BenchmarksAgentInteractionMessages = {
     protocolLabel: "协议模式",
     scenarioTierLabel: "场景 / 目标档位",
     completionLabel: "完成状态",
+    partialPassLabel: "部分通过",
     prefixStabilityLabel: "前缀稳定性",
     incrementalPrefillLabel: "增量预填充",
     toolCallsLabel: "轮次 / 工具调用",

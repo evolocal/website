@@ -1,3 +1,4 @@
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import type { ClassifiedHardware } from "@/modules/community/benchmark-hardware-taxonomy";
 import { filterQualityFloorRows } from "@/modules/community/benchmark-quality-floor";
 import { modelLabel, sortRows, type BenchmarkRow } from "@/modules/community/benchmark-rows";
@@ -137,6 +138,9 @@ export function buildHardwareProfiles(
         row.reasoningMode,
         row.speedMetric.trim().toLowerCase(),
         (row.agentId ?? "").trim().toLowerCase(),
+        row.suite.trim().toLowerCase() === AGENT_INTERACTION_SUITE
+          ? (row.agentMetrics?.scenario_id ?? "").trim().toLowerCase()
+          : "",
       ].join("|");
       let engMap = byShowdownCohort.get(cohortKey);
       if (!engMap) {

@@ -372,6 +372,7 @@ export async function fetchPublicBenchmarks(options?: {
           .order("suite").order("bundle_version").order("reasoning_mode").order("speed_metric");
         if (columns.includes("agent_id")) base = base.order("agent_id");
         if (columns.includes("context_tier")) base = base.order("context_tier");
+        if (columns.includes("scenario_id")) base = base.order("scenario_id");
         const res = await base.order("scorer_version").range(from, to);
         return { data: isRowArray<PublicCommunityAggregate>(res.data) ? res.data : null, error: res.error, count: res.count };
       }),

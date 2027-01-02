@@ -5,6 +5,7 @@ const LEGACY_AGGREGATE_COLUMNS =
 const AGGREGATE_COLUMNS = `${LEGACY_AGGREGATE_COLUMNS}, median_peak_mem_bytes, median_peak_gpu_mem_bytes, median_latency_p50_ms`;
 
 export const AGGREGATE_PROJECTIONS = [
+  `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics, context_tier, scenario_id`,
   `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics, context_tier`,
   `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config, agent_id, median_agent_metrics`,
   `${AGGREGATE_COLUMNS}, median_category_pass_rates, recommended_launch_config`,

@@ -35,6 +35,7 @@ import {
   saveListReturnSnapshot,
   scrollToListTop,
 } from "@/lib/list-return-state";
+import { scenarioFacetOptions } from "@/modules/community/agent-interaction";
 import { facetOptions } from "@/modules/community/benchmark-dimensions";
 import {
   ASCENDING_FIRST,
@@ -194,8 +195,9 @@ export function BenchmarksTrackWorkspace({
       hardware: hardwareOptions(scopeRows, dataset.hwIndex),
       engine: facetOptions(scopeRows, "engine"),
       quant: facetOptions(scopeRows, "quant"),
+      scenario: track === "agent" ? scenarioFacetOptions(scopeRows, locale, true) : [],
     }),
-    [scopeRows, dataset.hwIndex],
+    [scopeRows, dataset.hwIndex, track, locale],
   );
 
   const { entries, flatRows, isCapabilityMode } = useMemo(
@@ -346,6 +348,7 @@ export function BenchmarksTrackWorkspace({
           hardwareOptions={facetOpts.hardware}
           engineOptions={facetOpts.engine}
           quantOptions={facetOpts.quant}
+          scenarioOptions={facetOpts.scenario}
           isCapabilityMode={isCapabilityMode}
           locale={locale}
         />

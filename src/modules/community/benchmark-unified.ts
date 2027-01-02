@@ -1,3 +1,4 @@
+import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import {
   buildHardwareIndex,
   filterAggregateRows,
@@ -36,6 +37,7 @@ import type {
   CatalogArtifactMeta,
   OfficialBenchmarkEntry,
 } from "@/modules/community/official-catalog";
+import { isDisallowedAgentInteractionRecord } from "@/modules/community/suites";
 
 export type RowProvenance = "official" | "community";
 
@@ -75,6 +77,10 @@ export interface UnifiedBenchmarkDataset {
 
 function makeBucketKey(row: BenchmarkRow): string {
   const ctx = row.agentMetrics?.context_tier ?? (row.agentId ? row.contextSize : null);
+  const scenario =
+    row.suite.trim().toLowerCase() === AGENT_INTERACTION_SUITE
+      ? (row.agentMetrics?.scenario_id ?? "").trim().toLowerCase()
+      : "";
   return [
     row.artifactId,
     row.hardwareKey,
@@ -87,6 +93,7 @@ function makeBucketKey(row: BenchmarkRow): string {
     row.speedMetric.trim().toLowerCase(),
     (row.agentId ?? "").trim().toLowerCase(),
     ctx !== null && ctx !== undefined ? String(ctx) : "",
+    scenario,
   ].join("|");
 }
 
@@ -152,7 +159,48 @@ export function buildUnifiedDataset(params: {
   securityPolicy?: ModelSecurityPolicy | null;
 }): UnifiedBenchmarkDataset {
   const { official, aggregates, submissions, artifactMeta, securityPolicy = null } = params;
-  const hwIndex = buildHardwareIndex(official, submissions, aggregates);
+  const activeOfficial = official.filter(
+    (entry) =>
+      !isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.agent_metrics?.scenario_id,
+        completionStatus: entry.agent_metrics?.completion_status,
+        passed: entry.passed,
+        total: entry.total,
+        passRate: entry.pass_rate,
+      }),
+  );
+  const activeAggregates = aggregates.filter(
+    (entry) =>
+      !isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.scenario_id,
+        completionStatus: entry.median_agent_metrics?.completion_status,
+        passRate: entry.median_pass_rate,
+      }) &&
+      !isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.median_agent_metrics?.scenario_id,
+        completionStatus: entry.median_agent_metrics?.completion_status,
+        passRate: entry.median_pass_rate,
+      }),
+  );
+  const activeSubmissions = submissions.filter(
+    (entry) =>
+      !isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.agent_metrics?.scenario_id,
+        completionStatus: entry.agent_metrics?.completion_status,
+        passed: entry.passed,
+        total: entry.total,
+        passRate: entry.pass_rate,
+      }),
+  );
+  const hwIndex = buildHardwareIndex(activeOfficial, activeSubmissions, activeAggregates);
   const officialByTrack = emptyTrackMap();
   const communityByTrack = emptyTrackMap();
   const unifiedByTrack = emptyTrackMap();
@@ -160,7 +208,7 @@ export function buildUnifiedDataset(params: {
   const publicSubmissions: BenchmarkRow[] = [];
   const smokeSubmissions: BenchmarkRow[] = [];
 
-  for (const entry of official) {
+  for (const entry of activeOfficial) {
     const row = officialToRow(entry, hwIndex, artifactMeta[entry.artifact_id]);
     const advisory = matchBlockedRowAdvisory(row, securityPolicy);
     if (advisory) {
@@ -172,7 +220,7 @@ export function buildUnifiedDataset(params: {
     officialByTrack[track].push(toUnifiedRow(row, "official", track));
   }
 
-  const filteredAggs = filterAggregateRows(aggregates, artifactMeta, hwIndex);
+  const filteredAggs = filterAggregateRows(activeAggregates, artifactMeta, hwIndex);
   for (const row of filteredAggs) {
     const advisory = matchBlockedRowAdvisory(row, securityPolicy);
     if (advisory) {
@@ -184,7 +232,7 @@ export function buildUnifiedDataset(params: {
     communityByTrack[track].push(toUnifiedRow(row, "community", track));
   }
 
-  for (const entry of submissions) {
+  for (const entry of activeSubmissions) {
     const row = submissionToRow(entry, artifactMeta[entry.artifact_id], hwIndex);
     const advisory = matchBlockedRowAdvisory(row, securityPolicy);
     if (advisory) {
@@ -267,6 +315,7 @@ export function selectTrackEntries(
     suite: "all",
     agent: state.agent,
     contextTier: state.contextTier,
+    scenario: state.scenario,
   });
 
   const filtered = preMemory.filter((row) =>
@@ -300,7 +349,7 @@ export function selectTrackEntries(
   for (const row of sorted) {
     const groupKey =
       track === "agent"
-        ? `${row.artifactId}|${(row.agentId ?? "").toLowerCase()}`
+        ? `${row.artifactId}|${(row.agentId ?? "").toLowerCase()}|${(row.agentMetrics?.scenario_id ?? "").trim().toLowerCase()}`
         : row.artifactId;
     const list = byModel.get(groupKey);
     if (list) list.push(row);

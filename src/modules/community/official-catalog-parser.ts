@@ -22,7 +22,7 @@ import {
   type SecurityAdvisory,
 } from "@/modules/community/model-security";
 import { parseCategoryScores, type CategoryScoresRecord } from "@/modules/community/os-ops";
-import { SVG_SUITE } from "@/modules/community/suites";
+import { isDisallowedAgentInteractionRecord, SVG_SUITE } from "@/modules/community/suites";
 
 export interface OfficialCatalogData {
   benchmarks: OfficialBenchmarkEntry[];
@@ -287,6 +287,25 @@ function parseCatalogBundleWithPolicy(
       const bundleVersion = asNonEmptyString(item.bundle_version, "3.1.0");
       const scorerVersion = asNonEmptyString(item.scorer_version, "phase2.v3");
       const reasoningMode = item.reasoning_mode === "on" ? "on" : "off";
+      const rawAgentMetrics = asCatalogRecord(item.agent_metrics);
+      const rawScenarioId =
+        agentMetrics?.scenario_id ??
+        (rawAgentMetrics && typeof rawAgentMetrics.scenario_id === "string"
+          ? rawAgentMetrics.scenario_id
+          : null);
+      if (
+        isDisallowedAgentInteractionRecord({
+          suite,
+          bundleVersion,
+          scenarioId: rawScenarioId,
+          completionStatus: agentMetrics?.completion_status ?? null,
+          passed,
+          total,
+          passRate,
+        })
+      ) {
+        return;
+      }
       const agentId = parseAgentId(item.agent_id) ?? agentMetrics?.agent_id ?? null;
 
       rows.push({

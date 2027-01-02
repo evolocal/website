@@ -38,6 +38,7 @@ const NO_FILTERS: BenchmarkFilters = {
   suite: "all",
   agent: "all",
   contextTier: "all",
+  scenario: "all",
 };
 
 describe("buildHardwareIndex", () => {

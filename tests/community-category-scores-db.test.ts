@@ -257,7 +257,7 @@ describe("0011_community_category_scores migration, views & RPC", () => {
           engine: "llama-cpp",
           backend: "metal",
           suite: "agent-interaction",
-          bundle_version: "1.0.0",
+          bundle_version: "2.0.0",
           scorer_version: "phase2.v3",
           reasoning_mode: "off",
           speed_metric: "decode_tps",

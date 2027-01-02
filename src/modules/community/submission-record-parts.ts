@@ -77,6 +77,11 @@ export interface CommunityAggregateAgentExtras {
   median_agent_metrics?: AgentMetricsRecord | null;
 }
 
+export interface CommunityAggregateScenarioExtras {
+  context_tier?: number;
+  scenario_id?: string;
+}
+
 export interface PublicBenchmarkSvgSubmission {
   speed_tps: number | null;
   category_scores?: CategoryScoresRecord | null;

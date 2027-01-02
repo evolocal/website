@@ -24,6 +24,7 @@ export function resolveAggregateOrder(columns: string, fullOrder: string): strin
     const col = part.split(".")[0] ?? "";
     if (col === "agent_id" && !columns.includes("agent_id")) return false;
     if (col === "context_tier" && !columns.includes("context_tier")) return false;
+    if (col === "scenario_id" && !columns.includes("scenario_id")) return false;
     return true;
   });
   return filtered.join(",");
