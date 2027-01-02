@@ -32,6 +32,8 @@ import {
 } from "@/modules/community/contracts";
 import { formatBytes, formatLatency } from "@/modules/community/metric-format";
 import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
+import { resolveSubmissionDisplayTitle } from "@/modules/community/benchmark-rows";
+import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 import { OS_OPS_SUITE, hasOsOpsScores } from "@/modules/community/os-ops";
 
 function formatLocalizedDate(iso: string, locale: Locale): string {
@@ -68,11 +70,13 @@ function submissionStatusTone(status: SubmissionStatus): TagTone {
 
 export function SubmissionCard({
   item,
+  meta,
   onUpdated,
   onDeleted,
   locale: explicitLocale,
 }: {
   item: MyBenchmarkSubmission;
+  meta?: CatalogArtifactMeta;
   onUpdated: (next: MyBenchmarkSubmission) => void;
   onDeleted: () => void;
   locale?: Locale;
@@ -91,13 +95,15 @@ export function SubmissionCard({
 
   const mutating = savingVisibility || savingNote || withdrawing;
   const noteDirty = note.trim() !== item.note;
-  const canWithdraw = item.status === "pending" || item.status === "approved";
+  const canEdit = item.status === "pending" || item.status === "approved";
+  const canWithdraw = canEdit;
+  const display = resolveSubmissionDisplayTitle(item, meta);
   const editNoteLabel =
     locale === "zh" ? (item.note ? "编辑备注" : "添加备注") : item.note ? "Edit note" : "Add note";
   const shortNotePrefix = t.noteLabel.split(/[（(]/)[0]?.trim() || t.noteLabel;
 
   const handleVisibilityChange = async (nextVisibility: SubmissionVisibility) => {
-    if (mutating) return;
+    if (mutating || !canEdit) return;
     const previous = visibility;
     setVisibility(nextVisibility);
     setSavingVisibility(true);
@@ -123,7 +129,7 @@ export function SubmissionCard({
   };
 
   const handleSaveNote = async () => {
-    if (mutating) return;
+    if (mutating || !canEdit) return;
     setSavingNote(true);
     setFeedback(null);
     try {
@@ -173,8 +179,18 @@ export function SubmissionCard({
     <article className="border-t border-rule py-rel-block first:border-t-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-rel-cluster gap-y-rel-atomic">
         <div className="min-w-0">
-          <h3 className="font-mono text-sm leading-6 font-semibold break-words text-ink">
-            {item.artifact_id}
+          <h3
+            className="flex flex-wrap items-center gap-2 text-sm leading-6 font-semibold break-words text-ink"
+            title={display.secondaryArtifactId ?? undefined}
+          >
+            <span className={display.secondaryArtifactId ? undefined : "font-mono"}>
+              {display.title}
+            </span>
+            {display.quantization && (
+              <span className="inline-flex h-5 shrink-0 items-center border border-rule bg-surface-subtle px-2 py-0 font-mono text-[11px] leading-4 font-normal text-ink-2">
+                <span className="optical-trim">{display.quantization}</span>
+              </span>
+            )}
           </h3>
           <div className="mt-rel-atomic flex flex-wrap items-center gap-1 font-mono text-xs leading-5 text-ink-3">
             <EngineInline engine={item.engine} tone="ink-2" />
@@ -285,6 +301,13 @@ export function SubmissionCard({
               warning={t.deleteWarning}
               onConfirm={handleDelete}
             />
+          ) : item.status === "rejected" ? (
+            <span
+              data-submission-locked="rejected"
+              className="font-mono text-xs leading-5 text-ink-3"
+            >
+              {t.rejectedReadOnly}
+            </span>
           ) : (
             <>
               <StatusSelect<SubmissionVisibility>
@@ -345,7 +368,7 @@ export function SubmissionCard({
         </div>
       </div>
 
-      {editingNote && item.status !== "withdrawn" && (
+      {editingNote && canEdit && (
         <div className="mt-rel-group bg-surface-subtle p-inset-nested-sm">
           <Field htmlFor={`submission-note-${item.id}`} label={t.noteLabel}>
             <Input

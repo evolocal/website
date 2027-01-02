@@ -78,9 +78,17 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+const CPP_TERM_RE = /(?<![a-z0-9])c\+\+(?!\+)/g;
+const CSHARP_TERM_RE = /(?<![a-z0-9])c#(?!#)/g;
+
 export function tokenize(text: string): string[] {
   const tokens: string[] = [];
-  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
+  const normalized = text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(CPP_TERM_RE, " cpp ")
+    .replace(CSHARP_TERM_RE, " csharp ");
+  for (const match of normalized.matchAll(CJK_RUN)) {
     const run = match[0];
     if (match[1] === undefined) {
       if (Array.from(run).length >= 2) tokens.push(run);

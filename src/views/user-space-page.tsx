@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
 import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
+import { fetchOfficialCatalogData } from "@/modules/community/official-catalog";
 
 export function buildUserSpaceMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
   const t = getCommunityMessages(locale).userSpacePage;
@@ -28,10 +29,19 @@ export function buildUserSpaceMetadata(locale: Locale = DEFAULT_LOCALE): Metadat
   };
 }
 
-export function UserSpacePageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+export async function UserSpacePageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
+  const strictCatalog = process.env.STRICT_OFFICIAL_CATALOG === "1";
+  const { artifactMeta, sha256: officialCatalogSha256 } = await fetchOfficialCatalogData({
+    strict: strictCatalog,
+  });
+
   return (
     <section className="page-container py-10 lg:py-14">
-      <UserSpaceView locale={locale} />
+      <UserSpaceView
+        artifactMeta={artifactMeta}
+        officialCatalogSha256={officialCatalogSha256}
+        locale={locale}
+      />
     </section>
   );
 }

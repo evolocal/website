@@ -373,6 +373,7 @@ export interface MyBenchmarkSubmission
     BenchmarkSpeedScore,
     BenchmarkPassCounts,
     BenchmarkReviewState,
+    BenchmarkModelMetadata,
     BenchmarkSubmissionRecords,
     BenchmarkSubmissionAgentExtras {
   id: number;

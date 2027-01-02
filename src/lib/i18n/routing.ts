@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
-const NON_LOCALIZED_PREFIXES = [
+export const NON_LOCALIZED_PREFIXES = [
   "/admin",
   "/api",
   "/auth/callback",
@@ -13,7 +13,7 @@ const NON_LOCALIZED_PREFIXES = [
   "/llms-full.txt",
   "/openapi.json",
   "/mcp",
-];
+] as const;
 
 function splitHref(href: string): { pathname: string; search: string; hash: string } {
   const hashIndex = href.indexOf("#");
@@ -27,7 +27,7 @@ function splitHref(href: string): { pathname: string; search: string; hash: stri
   return { pathname, search, hash };
 }
 
-function isNonLocalizedPath(pathname: string): boolean {
+export function isNonLocalizedPath(pathname: string): boolean {
   return NON_LOCALIZED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
@@ -83,13 +83,29 @@ export function localizePath(href: string, locale: Locale): string {
   return `${zhPath}${search}${hash}`;
 }
 
+function stripLangQueryParam(search: string): string {
+  if (!search) return "";
+  const normalized = search.startsWith("?") ? search : `?${search}`;
+  const params = new URLSearchParams(normalized.slice(1));
+  let removed = false;
+  for (const key of [...params.keys()]) {
+    if (key.toLowerCase() === "lang") {
+      params.delete(key);
+      removed = true;
+    }
+  }
+  if (!removed) return normalized;
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
 export function switchLocalePath(
   currentPathname: string,
   targetLocale: Locale,
   search = "",
   hash = "",
 ): string {
-  const normalizedSearch = search && !search.startsWith("?") ? `?${search}` : search;
+  const normalizedSearch = stripLangQueryParam(search);
   const normalizedHash = hash && !hash.startsWith("#") ? `#${hash}` : hash;
   return localizePath(`${currentPathname}${normalizedSearch}${normalizedHash}`, targetLocale);
 }

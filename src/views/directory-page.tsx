@@ -54,15 +54,13 @@ async function StaticDirectoryBody({ locale }: { locale: Locale }) {
   }));
 
   return (
-    <>
-      <CommunityToolSpotlight tool={spotlightTool} locale={locale} />
-      <StaticDirectoryView
-        initialItems={initialItems}
-        initialTotal={total}
-        initialFacets={facets}
-        locale={locale}
-      />
-    </>
+    <StaticDirectoryView
+      initialItems={initialItems}
+      initialTotal={total}
+      initialFacets={facets}
+      spotlight={<CommunityToolSpotlight tool={spotlightTool} locale={locale} />}
+      locale={locale}
+    />
   );
 }
 

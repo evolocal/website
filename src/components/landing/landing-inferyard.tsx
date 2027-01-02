@@ -1,4 +1,4 @@
-import { ArrowRight, Cpu, Download, Layers, Star } from "lucide-react";
+import { ArrowRight, Cpu, Download, Layers, Plug, Star } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -27,9 +27,9 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
       detail: t.features.enginesDetail,
     },
     {
-      icon: <span className="v-inferyard__magpie" aria-hidden />,
-      title: t.features.magpieTitle,
-      detail: t.features.magpieDetail,
+      icon: <Plug aria-hidden />,
+      title: t.features.endpointTitle,
+      detail: t.features.endpointDetail,
     },
   ] as const;
 
@@ -42,12 +42,14 @@ export function LandingInferYard({ locale = DEFAULT_LOCALE }: { locale?: Locale 
             <h2 id="inferyard-title">InferYard</h2>
             <ButtonAnchor
               href={INFERYARD_REPO_URL}
-              title="Star InferYard on GitHub"
+              title={t.starTitle}
+              locale={locale}
               className="h-11 gap-rel-atomic border-rule-strong px-inset-micro-x font-sans text-sm tracking-normal text-seal normal-case hover:border-seal hover:bg-seal-tint hover:text-seal @md:px-inset-control-compact-x"
             >
               <Star aria-hidden />
               <span>
-                Star<span className="@max-md:sr-only"> on GitHub</span>
+                {t.starLabel}
+                <span className="@max-md:sr-only">{t.starSuffix}</span>
               </span>
             </ButtonAnchor>
           </div>

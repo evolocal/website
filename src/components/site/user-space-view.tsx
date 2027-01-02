@@ -4,15 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { AgentInlineSummary } from "@/components/site/agent-interaction-cells";
-import { EngineInline } from "@/components/site/benchmarks-engine-logo";
-import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
+import { useCatalogArtifactMeta } from "@/components/site/use-catalog-meta";
+import { UserSpaceSubmissions } from "@/components/site/user-space-submissions";
 import { ButtonAnchor } from "@/components/ui/button";
-import { FactGrid } from "@/components/ui/fact-grid";
 import { ListEmptyState, ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
-import { MetricBar } from "@/components/ui/metric-bar";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -27,13 +23,10 @@ import {
 } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
-import { cn } from "@/lib/utils";
-import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { fetchPublicUserProfile } from "@/modules/community/client-api";
 import { fetchPublicUserSubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";
-import { formatBytes, formatLatency } from "@/modules/community/metric-format";
-import { OS_OPS_SUITE } from "@/modules/community/os-ops";
+import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
 import { buildHref, parseStrictPositiveInt, totalPages } from "@/modules/content/filters";
 
@@ -43,26 +36,27 @@ function formatLocalizedDate(iso: string, locale: Locale): string {
   return formatFullDate(parsed, locale);
 }
 
-function formatLocalizedResources(
-  metrics: { peak_mem_bytes?: number | null; peak_gpu_mem_bytes?: number | null },
-  ramLabel: string,
-  vramLabel: string,
-): string {
-  const parts: string[] = [];
-  if (metrics.peak_mem_bytes != null) parts.push(`${ramLabel} ${formatBytes(metrics.peak_mem_bytes)}`);
-  if (metrics.peak_gpu_mem_bytes != null) {
-    parts.push(`${vramLabel} ${formatBytes(metrics.peak_gpu_mem_bytes)}`);
-  }
-  return parts.join(" · ") || "—";
-}
-
 function resolvePageSize(raw: string | null): number {
   const parsed = parseStrictPositiveInt(raw, 100);
   if (parsed === undefined) return DEFAULT_LIST_PAGE_SIZE;
   return ALLOWED_PAGE_SIZES.some((size) => size === parsed) ? parsed : DEFAULT_LIST_PAGE_SIZE;
 }
 
-function UserSpaceInner({ locale }: { locale: Locale }) {
+interface UserSpaceViewProps {
+  artifactMeta?: Record<string, CatalogArtifactMeta>;
+  officialCatalogSha256?: string | null;
+  locale?: Locale;
+}
+
+function UserSpaceInner({
+  artifactMeta,
+  officialCatalogSha256,
+  locale,
+}: {
+  artifactMeta: Record<string, CatalogArtifactMeta>;
+  officialCatalogSha256: string | null;
+  locale: Locale;
+}) {
   const t = getCommunityMessages(locale).userSpace;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -71,6 +65,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
   const pageSize = resolvePageSize(searchParams.get("pageSize"));
   const configured = isSupabaseBrowserConfigured();
   const userSpacePath = localizePath("/u", locale);
+  const effectiveMeta = useCatalogArtifactMeta(artifactMeta, officialCatalogSha256);
 
   const listTopRef = useRef<HTMLDivElement>(null);
   const profileSeqRef = useRef(0);
@@ -303,154 +298,12 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
         ) : submissions.length === 0 && !subsError ? (
           <ListEmptyState kind="empty" message={t.noPublicSubmissions} locale={locale} />
         ) : submissions.length > 0 ? (
-          <div
-            aria-busy={subsLoading || undefined}
-            className={cn("transition-opacity", subsLoading && "pointer-events-none opacity-60")}
-          >
-            <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
-              <table className="w-full border-collapse text-start text-sm">
-                <thead>
-                  <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
-                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.artifact}</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.hardware}</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.engineBackend}</th>
-                    <th className="py-inset-row-y pe-4 text-start font-normal">{t.columns.suiteReasoning}</th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.speed}</th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.passRate}</th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.resources}</th>
-                    <th className="whitespace-nowrap py-inset-row-y pe-4 text-end font-normal">{t.columns.latencyP50}</th>
-                    <th className="whitespace-nowrap py-inset-row-y text-end font-normal">{t.columns.verifiedDate}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {submissions.map((row) => (
-                    <tr
-                      key={row.id}
-                      className="border-b border-rule transition-colors duration-150 hover:bg-surface-hover"
-                    >
-                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink">{row.artifact_id}</td>
-                      <td className="py-inset-row-y pe-4 align-top text-ink-2">{row.hardware_label}</td>
-                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-2">
-                        <span className="inline-flex items-center gap-1">
-                          <EngineInline engine={row.engine} tone="ink-2" />
-                          <span>/ {row.backend}</span>
-                        </span>
-                      </td>
-                      <td className="py-inset-row-y pe-4 align-top font-mono text-xs text-ink-3">
-                        <div>{row.suite}@{row.bundle_version} ({row.reasoning_mode})</div>
-                        {(row.suite === AGENT_INTERACTION_SUITE || Boolean(row.agent_metrics)) && (
-                          <AgentInlineSummary
-                            agentId={row.agent_id}
-                            metrics={row.agent_metrics}
-                            locale={locale}
-                            className="mt-rel-atomic"
-                          />
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink">
-                        {row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—"}
-                      </td>
-                      <td className="py-inset-row-y pe-4 text-end align-top">
-                        <MetricBar rate={row.pass_rate} passed={row.passed} total={row.total} align="end" size="sm" />
-                        <OsInlineBreakdown
-                          scores={row.category_scores}
-                          layout="stacked"
-                          showEmpty={row.suite === OS_OPS_SUITE}
-                          className="ms-auto mt-rel-atomic w-24"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink-2">
-                        {formatLocalizedResources(row, t.ramLabel, t.vramLabel)}
-                      </td>
-                      <td className="whitespace-nowrap py-inset-row-y pe-4 text-end align-top font-mono text-xs tabular-nums text-ink-2">
-                        {formatLatency(row.latency_p50_ms)}
-                      </td>
-                      <td className="whitespace-nowrap py-inset-row-y text-end align-top font-mono text-xs tabular-nums text-ink-3">
-                        {formatLocalizedDate(row.verified_at || row.created_at, locale)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollArea>
-
-            <ul className="divide-y divide-rule border-b border-rule md:hidden">
-              {submissions.map((row) => (
-                <li key={row.id} className="py-inset-nested">
-                  <div className="flex items-start justify-between gap-rel-group">
-                    <div className="min-w-0 flex-1">
-                      <div className="break-all font-mono text-sm leading-5 text-ink">
-                        {row.artifact_id}
-                      </div>
-                      <p className="mt-rel-atomic text-xs text-ink-2">{row.hardware_label}</p>
-                      <div className="mt-rel-atomic flex flex-wrap items-center gap-1 font-mono text-[11px] text-ink-3">
-                        <EngineInline engine={row.engine} tone="ink-2" />
-                        <span>
-                          / {row.backend} · {row.suite}@{row.bundle_version} ({row.reasoning_mode})
-                        </span>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-end">
-                      <MetricBar
-                        rate={row.pass_rate}
-                        passed={row.passed}
-                        total={row.total}
-                        align="end"
-                        size="sm"
-                      />
-                    </div>
-                  </div>
-
-                  <FactGrid
-                    columns={2}
-                    density="compact"
-                    className="mt-rel-group"
-                    items={[
-                      {
-                        key: "speed",
-                        label: t.columns.speed,
-                        value: row.speed_tps !== null ? `${row.speed_tps.toFixed(1)} tok/s` : "—",
-                        mono: true,
-                      },
-                      {
-                        key: "resources",
-                        label: t.columns.resources,
-                        value: formatLocalizedResources(row, t.ramLabel, t.vramLabel),
-                        mono: true,
-                      },
-                      {
-                        key: "latency",
-                        label: t.columns.latencyP50,
-                        value: formatLatency(row.latency_p50_ms),
-                        mono: true,
-                      },
-                      {
-                        key: "verified",
-                        label: t.columns.verifiedDate,
-                        value: formatLocalizedDate(row.verified_at || row.created_at, locale),
-                        mono: true,
-                        tone: "muted",
-                      },
-                    ]}
-                  />
-
-                  <OsInlineBreakdown
-                    scores={row.category_scores}
-                    showEmpty={row.suite === OS_OPS_SUITE}
-                    className="mt-rel-tight"
-                  />
-                  {(row.suite === AGENT_INTERACTION_SUITE || Boolean(row.agent_metrics)) && (
-                    <AgentInlineSummary
-                      agentId={row.agent_id}
-                      metrics={row.agent_metrics}
-                      locale={locale}
-                      className="mt-rel-tight"
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <UserSpaceSubmissions
+            submissions={submissions}
+            artifactMeta={effectiveMeta}
+            busy={subsLoading}
+            locale={locale}
+          />
         ) : null}
 
         <Pagination
@@ -470,7 +323,11 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
   );
 }
 
-export function UserSpaceView({ locale: explicitLocale }: { locale?: Locale } = {}) {
+export function UserSpaceView({
+  artifactMeta = {},
+  officialCatalogSha256 = null,
+  locale: explicitLocale,
+}: UserSpaceViewProps = {}) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getCommunityMessages(locale).userSpace;
@@ -483,7 +340,11 @@ export function UserSpaceView({ locale: explicitLocale }: { locale?: Locale } = 
         </div>
       }
     >
-      <UserSpaceInner locale={locale} />
+      <UserSpaceInner
+        artifactMeta={artifactMeta}
+        officialCatalogSha256={officialCatalogSha256}
+        locale={locale}
+      />
     </Suspense>
   );
 }
