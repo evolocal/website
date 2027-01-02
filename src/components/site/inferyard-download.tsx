@@ -52,14 +52,21 @@ export function resolveInferYardDownloadTarget(
 function useInferYardDownload() {
   const mounted = useMounted();
   const [fetchedRelease, setFetchedRelease] = useState<InferYardReleaseInfo | null>(null);
+  const [fetchSettled, setFetchSettled] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void fetchInferYardReleaseBrowser().then((info) => {
-      if (active && info) {
-        setFetchedRelease(info);
-      }
-    });
+    void fetchInferYardReleaseBrowser()
+      .then((info) => {
+        if (active && info) {
+          setFetchedRelease(info);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setFetchSettled(true);
+        }
+      });
     return () => {
       active = false;
     };
@@ -67,8 +74,9 @@ function useInferYardDownload() {
 
   const platform = mounted ? detectClientStudioPlatform() : null;
   const release = mounted ? (fetchedRelease ?? getCachedInferYardRelease()) : null;
+  const unavailable = mounted && fetchSettled && !release;
 
-  return { platform, release };
+  return { platform, release, unavailable };
 }
 
 export function InferYardDownloadLink({
@@ -128,19 +136,42 @@ interface InferYardPlatformLinksViewLayout {
 interface InferYardPlatformLinksViewProps extends InferYardPlatformLinksViewLayout {
   release: InferYardReleaseInfo | null;
   platform: StudioPlatform | null;
+  unavailable?: boolean;
 }
 
 export function InferYardPlatformLinksView({
   release,
   platform,
+  unavailable = false,
   locale = DEFAULT_LOCALE,
   className,
 }: InferYardPlatformLinksViewProps) {
   const common = getCommonMessages(locale);
   const copy = common.inferyardDownload;
+  const plainPlatformSummary = STUDIO_PLATFORMS.map((os) => STUDIO_PLATFORM_LABELS[os]).join(" · ");
 
   if (!release) {
-    return <div className={className}>macOS · Windows · Linux</div>;
+    if (!unavailable) {
+      return <div className={className}>{plainPlatformSummary}</div>;
+    }
+    return (
+      <div className={className} role="group" aria-label={copy.platformsAria}>
+        <span>{plainPlatformSummary}</span>
+        <span aria-hidden="true" className="text-ink-3">
+          {" · "}
+        </span>
+        <a
+          href={INFERYARD_DOWNLOAD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={copy.githubReleasesTitle}
+          className="whitespace-nowrap text-ink-2 underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-seal hover:decoration-seal"
+        >
+          {copy.githubReleases}
+          <span className="sr-only">{common.markdown.opensInNewTab}</span>
+        </a>
+      </div>
+    );
   }
 
   return (
@@ -159,6 +190,7 @@ export function InferYardPlatformLinksView({
             {asset ? (
               <a
                 href={asset.url}
+                data-fallback-url={asset.fallbackUrl}
                 title={copy.platformLinkTitle(label, release.version, asset.assetName)}
                 className={cn(
                   "underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-seal hover:decoration-seal",
@@ -197,11 +229,12 @@ export function InferYardPlatformLinks({
   locale?: Locale;
   className?: string;
 }) {
-  const { platform, release } = useInferYardDownload();
+  const { platform, release, unavailable } = useInferYardDownload();
   return (
     <InferYardPlatformLinksView
       release={release}
       platform={platform}
+      unavailable={unavailable}
       locale={locale}
       className={className}
     />

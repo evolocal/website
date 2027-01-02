@@ -11,9 +11,9 @@ export const STUDIO_PLATFORMS = ["macos", "windows", "linux"] as const;
 export type StudioPlatform = (typeof STUDIO_PLATFORMS)[number];
 
 export const STUDIO_PLATFORM_LABELS: Record<StudioPlatform, string> = {
-  macos: "macOS",
-  windows: "Windows",
-  linux: "Linux",
+  macos: "macOS (Apple Silicon)",
+  windows: "Windows (x64)",
+  linux: "Linux (x64)",
 };
 
 export interface StudioAssetDownload {
@@ -46,6 +46,7 @@ const RELEASE_TAG_RE = /^v?(\d+\.\d+\.\d+)$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const MOBILE_OR_UNSUPPORTED_RE =
   /iphone|ipad|ipod|android|windows phone|iemobile|blackberry|bb10|webos|cros/i;
+const ARM_ARCH_RE = /(?:^|[^a-z0-9])(?:aarch64|arm64|armv[678]\w*|winarm64)(?:$|[^a-z0-9])/i;
 const MACOS_RE = /(?:^|[^a-z])(?:mac(?:intosh|os|intel|arm64|ppc|68k)?|darwin)(?:$|[^a-z])/i;
 const WINDOWS_RE = /(?:^|[^a-z])win(?:dows|32|64|nt)?(?:$|[^a-z])/i;
 const LINUX_RE = /(?:^|[^a-z])linux(?:$|[^a-z])/i;
@@ -176,8 +177,8 @@ export function detectStudioPlatform(userAgent: string, platform = ""): StudioPl
     return null;
   }
   if (MACOS_RE.test(combined)) return "macos";
-  if (WINDOWS_RE.test(combined)) return "windows";
-  if (LINUX_RE.test(combined)) return "linux";
+  if (WINDOWS_RE.test(combined)) return ARM_ARCH_RE.test(combined) ? null : "windows";
+  if (LINUX_RE.test(combined)) return ARM_ARCH_RE.test(combined) ? null : "linux";
   return null;
 }
 
