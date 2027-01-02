@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import agentEn from "../../../content/i18n/tools/agent.en.json";
 import avEn from "../../../content/i18n/tools/av.en.json";
 import chatEn from "../../../content/i18n/tools/chat.en.json";
@@ -11,25 +9,98 @@ import resourcesEn from "../../../content/i18n/tools/resources.en.json";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { ToolDetail, ToolListItem } from "@/modules/content/queries";
-import { httpUrlField } from "@/modules/content/schemas";
 import { toSearchField } from "@/modules/search/tokenize";
 
-const toolOverlaySchema = z.object({
-  name: z.string().trim().min(1).optional(),
-  tagline: z.string().trim().min(1),
-  summary: z.string().trim().min(1),
-  bestFor: z.string().trim().min(1),
-  highlights: z.array(z.string().trim().min(1)),
-  hardwareNote: z.string().trim().min(1).optional(),
-  license: z.string().trim().min(1).optional(),
-  docsUrl: httpUrlField.optional(),
-});
+interface ToolEnOverlayText {
+  name?: string;
+  tagline: string;
+  summary: string;
+  bestFor: string;
+  highlights: string[];
+}
 
-export type ToolEnOverlay = z.infer<typeof toolOverlaySchema>;
+interface ToolEnOverlayMeta {
+  hardwareNote?: string;
+  license?: string;
+  docsUrl?: string;
+}
 
-const toolOverlayMapSchema = z.record(z.string(), toolOverlaySchema);
+export interface ToolEnOverlay extends ToolEnOverlayText, ToolEnOverlayMeta {}
 
-const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = toolOverlayMapSchema.parse({
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function requireTrimmedString(value: unknown, field: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`Invalid i18n overlay field ${field}: expected string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new Error(`Invalid i18n overlay field ${field}: expected non-empty string`);
+  }
+  return trimmed;
+}
+
+function optionalTrimmedString(value: unknown, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  return requireTrimmedString(value, field);
+}
+
+function optionalHttpUrl(value: unknown, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    throw new Error(`Invalid i18n overlay field ${field}: expected URL string`);
+  }
+  const trimmed = value.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid i18n overlay field ${field}: malformed URL`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Invalid i18n overlay field ${field}: expected http or https URL`);
+  }
+  return trimmed;
+}
+
+function parseToolOverlay(slug: string, raw: unknown): ToolEnOverlay {
+  if (!isPlainObject(raw)) {
+    throw new Error(`Invalid i18n overlay for "${slug}": expected object`);
+  }
+  if (!Array.isArray(raw.highlights)) {
+    throw new Error(`Invalid i18n overlay field ${slug}.highlights: expected array`);
+  }
+  const highlights = raw.highlights.map((item, idx) =>
+    requireTrimmedString(item, `${slug}.highlights[${idx}]`),
+  );
+  const entry: ToolEnOverlay = {
+    tagline: requireTrimmedString(raw.tagline, `${slug}.tagline`),
+    summary: requireTrimmedString(raw.summary, `${slug}.summary`),
+    bestFor: requireTrimmedString(raw.bestFor, `${slug}.bestFor`),
+    highlights,
+  };
+  const name = optionalTrimmedString(raw.name, `${slug}.name`);
+  if (name !== undefined) entry.name = name;
+  const hardwareNote = optionalTrimmedString(raw.hardwareNote, `${slug}.hardwareNote`);
+  if (hardwareNote !== undefined) entry.hardwareNote = hardwareNote;
+  const license = optionalTrimmedString(raw.license, `${slug}.license`);
+  if (license !== undefined) entry.license = license;
+  const docsUrl = optionalHttpUrl(raw.docsUrl, `${slug}.docsUrl`);
+  if (docsUrl !== undefined) entry.docsUrl = docsUrl;
+  return entry;
+}
+
+function parseToolOverlayMap(raw: Record<string, unknown>): Readonly<Record<string, ToolEnOverlay>> {
+  const result: Record<string, ToolEnOverlay> = Object.create(null);
+  for (const [slug, entry] of Object.entries(raw)) {
+    result[slug] = parseToolOverlay(slug, entry);
+  }
+  return result;
+}
+
+const TOOL_EN_OVERLAYS: Readonly<Record<string, ToolEnOverlay>> = parseToolOverlayMap({
   ...agentEn,
   ...avEn,
   ...chatEn,

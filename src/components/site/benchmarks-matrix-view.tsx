@@ -7,7 +7,6 @@ import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
@@ -200,7 +199,7 @@ export function BenchmarksMatrixView({
         </div>
       </div>
 
-      <ScrollArea axis="x" stickyHorizontal className="hidden @min-[60rem]:block">
+      <div className="hidden overflow-x-auto @min-[60rem]:block">
         <table className="w-full border-collapse border-y border-ink text-start text-sm">
           <thead>
             <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.06em] text-ink-3">
@@ -331,7 +330,7 @@ export function BenchmarksMatrixView({
             })}
           </tbody>
         </table>
-      </ScrollArea>
+      </div>
 
       <ul
         className={cn(

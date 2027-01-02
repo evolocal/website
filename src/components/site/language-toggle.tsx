@@ -74,6 +74,52 @@ export function buildLocaleSwitchHref(
   return switchLocalePath(pathname || "/", targetLocale, cleanSearch, cleanHash);
 }
 
+export function resolveLiveSwitchLocaleHref(
+  fallbackPathname: string,
+  targetLocale: Locale,
+  loc?: { pathname?: string; search?: string; hash?: string } | null,
+): string {
+  const source = loc ?? (typeof window !== "undefined" ? window.location : null);
+  const currentPathname = source?.pathname || fallbackPathname || "/";
+  return buildLocaleSwitchHref(
+    currentPathname,
+    source?.search ?? "",
+    source?.hash ?? "",
+    targetLocale,
+  );
+}
+
+export function isModifiedLinkEvent(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+}
+
+export function withModifiedLocaleOverride(href: string, targetLocale: Locale): string {
+  if (targetLocale !== "en") return href;
+  const hashIndex = href.indexOf("#");
+  const beforeHash = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+  const hashPart = hashIndex >= 0 ? href.slice(hashIndex) : "";
+  const queryIndex = beforeHash.indexOf("?");
+  const pathname = queryIndex >= 0 ? beforeHash.slice(0, queryIndex) : beforeHash;
+  const params = new URLSearchParams(queryIndex >= 0 ? beforeHash.slice(queryIndex + 1) : "");
+  for (const key of [...params.keys()]) {
+    if (key.toLowerCase() === "lang") {
+      params.delete(key);
+    }
+  }
+  params.set("lang", "en");
+  return `${pathname}?${params.toString()}${hashPart}`;
+}
+
+export function isPlainPrimaryClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return !event.defaultPrevented && !isModifiedLinkEvent(event);
+}
+
 export function resolveLocaleSwitchAction(input: LocaleSwitchClickInput): LocaleSwitchAction {
   const isModified =
     input.metaKey || input.ctrlKey || input.shiftKey || input.altKey || input.button !== 0;
@@ -115,16 +161,29 @@ function MountedLanguageLink({ targetLocale }: { targetLocale: Locale }) {
 
   const handlePointerDown = (event: PointerEvent<HTMLAnchorElement>) => {
     const liveHref = computeLiveHref();
+    const nextHref = isModifiedLinkEvent(event)
+      ? withModifiedLocaleOverride(liveHref, targetLocale)
+      : liveHref;
+    event.currentTarget.setAttribute("href", nextHref);
     if (liveHref !== href) {
-      event.currentTarget.setAttribute("href", liveHref);
       notifyLocationListeners();
     }
   };
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const liveHref = typeof window === "undefined" ? href : computeLiveHref();
+    if (!isPlainPrimaryClick(event)) {
+      if (isModifiedLinkEvent(event)) {
+        event.currentTarget.setAttribute("href", withModifiedLocaleOverride(liveHref, targetLocale));
+        if (liveHref !== href) {
+          notifyLocationListeners();
+        }
+      }
+      return;
+    }
     writeLocalePreference(targetLocale);
+    event.currentTarget.setAttribute("href", liveHref);
     if (typeof window === "undefined") return;
-    const liveHref = computeLiveHref();
     const action = resolveLocaleSwitchAction({
       renderedHref: href,
       liveHref,
@@ -150,6 +209,7 @@ function MountedLanguageLink({ targetLocale }: { targetLocale: Locale }) {
   return (
     <Link
       href={asRoute(href)}
+      prefetch={false}
       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
       onMouseEnter={notifyLocationListeners}
       onFocus={notifyLocationListeners}
@@ -174,8 +234,25 @@ export function LanguageToggle({ fallbackHref }: { fallbackHref?: string }) {
     return (
       <Link
         href={asRoute(href)}
+        prefetch={false}
         hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
-        onClick={() => writeLocalePreference(targetLocale)}
+        onPointerDown={(event) => {
+          event.currentTarget.setAttribute(
+            "href",
+            isModifiedLinkEvent(event) ? withModifiedLocaleOverride(href, targetLocale) : href,
+          );
+        }}
+        onClick={(event) => {
+          if (isPlainPrimaryClick(event)) {
+            writeLocalePreference(targetLocale);
+            event.currentTarget.setAttribute("href", href);
+          } else if (isModifiedLinkEvent(event)) {
+            event.currentTarget.setAttribute(
+              "href",
+              withModifiedLocaleOverride(href, targetLocale),
+            );
+          }
+        }}
         aria-label={t.language.ariaLabel}
         className={TOGGLE_CLASS}
       >

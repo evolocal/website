@@ -25,7 +25,6 @@ import { visitMdast } from "@/components/ui/mdast-visit";
 import { MermaidDiagram } from "@/components/ui/mermaid-diagram";
 import { remarkReferences } from "@/components/ui/remark-references";
 import { remarkTableLabels } from "@/components/ui/remark-table-labels";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { localizePath } from "@/lib/i18n/routing";
@@ -381,11 +380,9 @@ function renderBlockNode(node: BlockContent, ctx: RenderContext, key: string): R
       const codeClass = node.lang ? `language-${node.lang}` : undefined;
       const codeText = node.value.length > 0 ? `${node.value}\n` : "";
       return (
-        <ScrollArea key={key} axis="x" stickyHorizontal insetRail className="article-code-block">
-          <pre>
-            <code className={codeClass}>{codeText}</code>
-          </pre>
-        </ScrollArea>
+        <pre key={key}>
+          <code className={codeClass}>{codeText}</code>
+        </pre>
       );
     }
     case "table":

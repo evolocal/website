@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { CliInstallSnippet } from "@/components/site/cli-install-snippet";
 import { COMMUNITY_SPOTLIGHT_SLUG } from "@/components/site/community-tool-spotlight";
 import { FeedRow } from "@/components/site/feed-row";
 import {
@@ -295,10 +296,13 @@ export async function ToolDetailBody({
           )}
         </div>
         {isInferYard && (
-          <InferYardPlatformLinks
-            locale={locale}
-            className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-3"
-          />
+          <>
+            <InferYardPlatformLinks
+              locale={locale}
+              className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-3"
+            />
+            <CliInstallSnippet locale={locale} className="mt-4" />
+          </>
         )}
       </header>
 

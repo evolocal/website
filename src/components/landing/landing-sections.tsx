@@ -1,36 +1,13 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
-import {
-  HardwareEffectPlate,
-  type PartialFilterSettings,
-} from "@/components/landing/hardware-effect-plate";
+import { HardwareEffectPlate } from "@/components/landing/hardware-effect-plate";
 import { FoldableSection } from "@/components/ui/foldable-section";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getLandingMessages } from "@/lib/i18n/messages/landing";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { getHardwareSpecimens, getMemoryPrinciples } from "@/modules/landing/data";
-
-const PLATE_SETTINGS: {
-  light: PartialFilterSettings;
-  dark: PartialFilterSettings;
-} = {
-  light: {
-    mask: 22,
-    strength: 32,
-    size: 0,
-    spacing: 0,
-    palette: "original",
-  },
-  dark: {
-    mask: 30,
-    strength: 34,
-    size: 0,
-    spacing: 0,
-    palette: "original",
-  },
-};
 
 export function HardwareComparison({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getLandingMessages(locale).hardware;
@@ -60,13 +37,12 @@ export function HardwareComparison({ locale = DEFAULT_LOCALE }: { locale?: Local
               </div>
               <HardwareEffectPlate
                 src={item.imageSrc}
+                ditherLightSrc={item.ditherLightSrc}
+                ditherDarkSrc={item.ditherDarkSrc}
                 width={item.imageWidth}
                 height={item.imageHeight}
                 alt={item.imageAlt}
                 objectPosition={item.imagePosition}
-                label={item.name}
-                lightSettings={PLATE_SETTINGS.light}
-                darkSettings={PLATE_SETTINGS.dark}
               />
               <h3>{item.name}</h3>
               <p className="v-hw-summary">{item.summary}</p>

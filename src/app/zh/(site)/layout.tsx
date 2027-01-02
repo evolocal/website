@@ -1,14 +1,7 @@
 import type { ReactNode } from "react";
 
-import { SiteFooter } from "@/components/site/site-footer";
-import { SiteHeader } from "@/components/site/site-header";
+import { SiteShellLayout } from "@/views/site-shell";
 
-export default function ZhSiteLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <SiteHeader locale="zh" />
-      <main className="flex-1">{children}</main>
-      <SiteFooter locale="zh" />
-    </>
-  );
+export default function SiteLayout({ children }: { children: ReactNode }) {
+  return <SiteShellLayout locale="zh">{children}</SiteShellLayout>;
 }

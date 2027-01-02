@@ -67,6 +67,7 @@ const edgeSchema = z
       "udp_broadcast",
       "github_api",
       "stdio",
+      "unix_socket",
     ]),
     auth: z.enum([
       "none",

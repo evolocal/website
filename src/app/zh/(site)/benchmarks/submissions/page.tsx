@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
+import { BenchmarksSubmissionsPageView } from "@/views/benchmarks-hub-pages";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import {
-  BenchmarksSubmissionsPageView,
-  buildSubmissionsMetadata,
-} from "@/views/benchmarks-hub-pages";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildSubmissionsMetadata("zh");
-}
-
-export default function ZhSubmissionsBenchmarksPage() {
-  return <BenchmarksSubmissionsPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("benchmarks-submissions", "zh");
+export default bindPageProps(BenchmarksSubmissionsPageView, { locale: "zh" });

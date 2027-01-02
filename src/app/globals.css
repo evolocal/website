@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "./spacing.css";
-@import "./scrollbars.css";
+@import "./native-scrollbars.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

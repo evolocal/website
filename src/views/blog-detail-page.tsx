@@ -12,7 +12,6 @@ import { DocsOutline } from "@/components/docs/docs-outline";
 import { ReadingProgress } from "@/components/site/reading-progress";
 import { JsonLd } from "@/components/ui/json-ld";
 import { ArticleMarkdown } from "@/components/ui/markdown";
-import { ArticleScrollLandmarks } from "@/components/ui/scroll-area";
 import { ArticleSkeleton } from "@/components/ui/skeleton";
 import { TagList } from "@/components/ui/tag";
 import { formatFullDate } from "@/lib/format";
@@ -137,7 +136,6 @@ async function BlogPostBody({
     <>
       <JsonLd data={articleLd} />
       <ReadingProgress />
-      <ArticleScrollLandmarks watchKey={`${locale}:${post.slug}`} />
 
       <div className="blog-route blog-shell">
         <header data-header-banner className="blog-header">

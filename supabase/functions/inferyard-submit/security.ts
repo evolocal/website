@@ -66,8 +66,15 @@ const policyCache = new Map<
   { snapshot: EdgeSecurityBundleSnapshot; freshUntil: number; staleUntil: number }
 >();
 
+let policyCacheEpoch = 0;
+const inFlightPolicyFetches = new WeakMap<
+  typeof fetch,
+  Map<string, Promise<SecurityPolicyResolution>>
+>();
+
 export function resetSecurityPolicyCacheForTests(): void {
   policyCache.clear();
+  policyCacheEpoch += 1;
 }
 
 function safeUrlForLog(rawUrl: string): string {
@@ -257,6 +264,18 @@ export async function getCachedSecuritySnapshot(
   const log = options?.logger ?? defaultLogger;
   const fetchFn = options?.fetchImpl ?? fetch;
   const logUrl = safeUrlForLog(bundleUrl);
+  const epoch = policyCacheEpoch;
+  const inFlightKey = `${epoch}|${bundleUrl}`;
+  let inFlightBucket = inFlightPolicyFetches.get(fetchFn);
+  if (!inFlightBucket) {
+    inFlightBucket = new Map<string, Promise<SecurityPolicyResolution>>();
+    inFlightPolicyFetches.set(fetchFn, inFlightBucket);
+  }
+  const existingInFlight = inFlightBucket.get(inFlightKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
   const staleFallback = (reason: "fetch_failed" | "malformed"): SecurityPolicyResolution => {
     const checkNow = nowFn();
     const latest = policyCache.get(bundleUrl) ?? cached;
@@ -274,46 +293,58 @@ export async function getCachedSecuritySnapshot(
     return { ok: false, reason };
   };
 
-  const controller = new AbortController();
-  const timer = setTimeout(
-    () => controller.abort(),
-    options?.timeoutMs ?? SECURITY_POLICY_TIMEOUT_MS,
-  );
-  try {
-    const res = await fetchFn(bundleUrl, {
-      headers: { Accept: "application/json", "User-Agent": "InferYard-Submit-Guard/1" },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
+  const pending = (async (): Promise<SecurityPolicyResolution> => {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(),
+      options?.timeoutMs ?? SECURITY_POLICY_TIMEOUT_MS,
+    );
+    try {
+      const res = await fetchFn(bundleUrl, {
+        headers: { Accept: "application/json", "User-Agent": "InferYard-Submit-Guard/1" },
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        void res.body?.cancel().catch(() => {});
+        log.warn("inferyard_submit_security_policy_fetch_failed", {
+          url: logUrl,
+          status: res.status,
+          elapsed_ms: Math.max(0, nowFn() - now),
+        });
+        return staleFallback("fetch_failed");
+      }
+      const body: unknown = await res.json();
+      const parsed = parseEdgeSecurityBundle(body, log);
+      if (parsed.malformed) {
+        return staleFallback("malformed");
+      }
+      const storedAt = nowFn();
+      if (epoch === policyCacheEpoch) {
+        policyCache.set(bundleUrl, {
+          snapshot: parsed,
+          freshUntil: storedAt + SECURITY_POLICY_CACHE_TTL_MS,
+          staleUntil: storedAt + SECURITY_POLICY_STALE_TTL_MS,
+        });
+      }
+      return { ok: true, snapshot: parsed, source: "fetched" };
+    } catch (err) {
       log.warn("inferyard_submit_security_policy_fetch_failed", {
         url: logUrl,
-        status: res.status,
         elapsed_ms: Math.max(0, nowFn() - now),
+        ...classifyFetchError(err),
       });
       return staleFallback("fetch_failed");
+    } finally {
+      clearTimeout(timer);
     }
-    const body: unknown = await res.json();
-    const parsed = parseEdgeSecurityBundle(body, log);
-    if (parsed.malformed) {
-      return staleFallback("malformed");
+  })().finally(() => {
+    if (inFlightBucket.get(inFlightKey) === pending) {
+      inFlightBucket.delete(inFlightKey);
     }
-    const storedAt = nowFn();
-    policyCache.set(bundleUrl, {
-      snapshot: parsed,
-      freshUntil: storedAt + SECURITY_POLICY_CACHE_TTL_MS,
-      staleUntil: storedAt + SECURITY_POLICY_STALE_TTL_MS,
-    });
-    return { ok: true, snapshot: parsed, source: "fetched" };
-  } catch (err) {
-    log.warn("inferyard_submit_security_policy_fetch_failed", {
-      url: logUrl,
-      elapsed_ms: Math.max(0, nowFn() - now),
-      ...classifyFetchError(err),
-    });
-    return staleFallback("fetch_failed");
-  } finally {
-    clearTimeout(timer);
-  }
+  });
+
+  inFlightBucket.set(inFlightKey, pending);
+  return pending;
 }
 
 export function matchBlockedSubmission(

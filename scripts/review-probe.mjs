@@ -16,7 +16,7 @@ const USAGE = `Usage: node scripts/review-probe.mjs [options]
   --keep               Keep sandbox directory after execution (e.g. to re-run red->green)
   --help, -h           Show this help`;
 
-const SKIP_PREFIXES = ["node_modules/", ".next/", "out/", ".static-stage/"];
+const SKIP_PREFIXES = ["node_modules/", ".next/", "out/"];
 
 function failUsage(msg) {
   console.error(`[review-probe] ${msg}\n\n${USAGE}`);

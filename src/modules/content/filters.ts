@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import {
   ALLOWED_PAGE_SIZES,
   DEFAULT_LIST_PAGE_SIZE,
@@ -10,9 +8,18 @@ import {
   PRICING_MODELS,
   TOOL_CATEGORY_IDS,
   TOOL_SORTS,
+  type FeedItemType,
+  type HardwareTier,
+  type Platform,
+  type PricingModel,
+  type ToolCategoryId,
 } from "./contracts";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
+export type ToolSort = (typeof TOOL_SORTS)[number];
+export type FeedSort = (typeof FEED_SORTS)[number];
+
+const OPEN_VALUES = ["true", "false"] as const;
 
 const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -34,71 +41,91 @@ export function parseStrictPositiveInt(value: unknown, max = 10_000): number | u
   return parsed === undefined ? undefined : Math.min(parsed, max);
 }
 
-const pageField = z
-  .unknown()
-  .optional()
-  .transform((value) => parseStrictPositiveInt(value, 10_000) ?? 1);
-
-const optionalPageSizeField = z
-  .unknown()
-  .optional()
-  .transform((value): number | undefined => {
-    const parsed = parseStrictPositiveInt(value, 100);
-    if (parsed === undefined) return undefined;
-    return ALLOWED_PAGE_SIZES.some((size) => size === parsed) ? parsed : undefined;
-  });
-
-const optionalBeforeIdField = z
-  .unknown()
-  .optional()
-  .transform((value) => parsePositiveId(value));
-
-export const toolFiltersSchema = z.object({
-  q: z.string().trim().max(120).catch(""),
-  category: z.enum(TOOL_CATEGORY_IDS).optional().catch(undefined),
-  platform: z.enum(PLATFORMS).optional().catch(undefined),
-  pricing: z.enum(PRICING_MODELS).optional().catch(undefined),
-  hardware: z.enum(HARDWARE_TIERS).optional().catch(undefined),
-  open: z.enum(["true", "false"]).optional().catch(undefined),
-  sort: z.enum(TOOL_SORTS).catch("recommended"),
-  page: pageField,
-  pageSize: optionalPageSizeField.optional(),
-});
-
-export const feedFiltersSchema = z.object({
-  source: z
-    .unknown()
-    .optional()
-    .transform((value) => parsePositiveId(value))
-    .optional(),
-  type: z.enum(FEED_ITEM_TYPES).optional().catch(undefined),
-  sort: z.enum(FEED_SORTS).catch("latest"),
-  page: pageField,
-  pageSize: optionalPageSizeField.optional(),
-  before: optionalBeforeIdField.optional(),
-});
-
-export const searchFiltersSchema = z.object({
-  q: z.string().trim().max(120).catch(""),
-  page: pageField,
-});
-
-export type ToolFilters = z.infer<typeof toolFiltersSchema>;
-export type FeedFilters = z.infer<typeof feedFiltersSchema>;
-export type SearchFilters = z.infer<typeof searchFiltersSchema>;
-
-function toRecord(searchParams: SearchParams): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(searchParams).map(([key, value]) => [key, single(value)]),
-  );
+function parseOptionalPageSize(value: unknown): number | undefined {
+  const parsed = parseStrictPositiveInt(value, 100);
+  if (parsed === undefined) return undefined;
+  return ALLOWED_PAGE_SIZES.some((size) => size === parsed) ? parsed : undefined;
 }
 
-export const parseToolFilters = (searchParams: SearchParams): ToolFilters =>
-  toolFiltersSchema.parse(toRecord(searchParams));
-export const parseFeedFilters = (searchParams: SearchParams): FeedFilters =>
-  feedFiltersSchema.parse(toRecord(searchParams));
-export const parseSearchFilters = (searchParams: SearchParams): SearchFilters =>
-  searchFiltersSchema.parse(toRecord(searchParams));
+function parseTrimmedQuery(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  return trimmed.length <= maxLength ? trimmed : "";
+}
+
+function parseEnum<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return typeof value === "string" ? allowed.find((item) => item === value) : undefined;
+}
+
+interface ToolTaxonomyFilters {
+  category?: ToolCategoryId;
+  platform?: Platform;
+  pricing?: PricingModel;
+}
+
+interface ToolCapabilityFilters {
+  hardware?: HardwareTier;
+  open?: "true" | "false";
+  pageSize?: number;
+}
+
+export interface ToolFilters extends ToolTaxonomyFilters, ToolCapabilityFilters {
+  q: string;
+  sort: ToolSort;
+  page: number;
+}
+
+interface FeedScopeFilters {
+  source?: number;
+  type?: FeedItemType;
+}
+
+interface FeedPagingFilters {
+  pageSize?: number;
+  before?: number;
+}
+
+export interface FeedFilters extends FeedScopeFilters, FeedPagingFilters {
+  sort: FeedSort;
+  page: number;
+}
+
+export interface SearchFilters {
+  q: string;
+  page: number;
+}
+
+export function parseToolFilters(searchParams: SearchParams): ToolFilters {
+  return {
+    q: parseTrimmedQuery(single(searchParams.q), 120),
+    category: parseEnum(single(searchParams.category), TOOL_CATEGORY_IDS),
+    platform: parseEnum(single(searchParams.platform), PLATFORMS),
+    pricing: parseEnum(single(searchParams.pricing), PRICING_MODELS),
+    hardware: parseEnum(single(searchParams.hardware), HARDWARE_TIERS),
+    open: parseEnum(single(searchParams.open), OPEN_VALUES),
+    sort: parseEnum(single(searchParams.sort), TOOL_SORTS) ?? "recommended",
+    page: parseStrictPositiveInt(single(searchParams.page), 10_000) ?? 1,
+    pageSize: parseOptionalPageSize(single(searchParams.pageSize)),
+  };
+}
+
+export function parseFeedFilters(searchParams: SearchParams): FeedFilters {
+  return {
+    source: parsePositiveId(single(searchParams.source)),
+    type: parseEnum(single(searchParams.type), FEED_ITEM_TYPES),
+    sort: parseEnum(single(searchParams.sort), FEED_SORTS) ?? "latest",
+    page: parseStrictPositiveInt(single(searchParams.page), 10_000) ?? 1,
+    pageSize: parseOptionalPageSize(single(searchParams.pageSize)),
+    before: parsePositiveId(single(searchParams.before)),
+  };
+}
+
+export function parseSearchFilters(searchParams: SearchParams): SearchFilters {
+  return {
+    q: parseTrimmedQuery(single(searchParams.q), 120),
+    page: parseStrictPositiveInt(single(searchParams.page), 10_000) ?? 1,
+  };
+}
 
 export type Params = Record<string, string | number | undefined>;
 

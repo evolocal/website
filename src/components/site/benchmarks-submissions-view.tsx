@@ -48,7 +48,7 @@ import {
   saveListReturnSnapshot,
   scrollToListTop,
 } from "@/lib/list-return-state";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import type { BenchmarkRow } from "@/modules/community/benchmark-rows";
 import { SMOKE_SUITE } from "@/modules/community/benchmark-tracks";
 import { submissionRowToUnified } from "@/modules/community/benchmark-unified";

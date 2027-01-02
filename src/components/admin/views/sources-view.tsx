@@ -14,7 +14,6 @@ import {
   OfflineNotice,
 } from "@/components/ui/list-state-feedback";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { scrollToListTop } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -277,7 +276,7 @@ function SourcesListView() {
           aria-busy={refreshing || undefined}
           className={cn("transition-opacity", refreshing && "pointer-events-none opacity-60")}
         >
-          <ScrollArea axis="x" stickyHorizontal>
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
               <thead>
                 <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
@@ -349,7 +348,7 @@ function SourcesListView() {
                 ))}
               </tbody>
             </table>
-          </ScrollArea>
+          </div>
         </div>
       )}
 

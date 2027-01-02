@@ -114,7 +114,7 @@ describe("站点社交媒体链接", () => {
   });
 
   it("RootLayout Twitter 元数据与 AgentReady 文档包含最新社媒链接", () => {
-    const layoutSource = readFileSync(path.resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
+    const layoutSource = readFileSync(path.resolve(process.cwd(), "src/app/root-document.tsx"), "utf8");
     expect(layoutSource).toContain("SITE_X_HANDLE");
     expect(layoutSource).toMatch(/twitter:\s*\{\s*card:\s*"summary",\s*site:\s*SITE_X_HANDLE\s*\}/);
 

@@ -60,6 +60,10 @@ export function reconcileSearchDraft(state: SearchDraftState, nextDefault: strin
   };
 }
 
+interface SearchFormIdentityProps {
+  inputId?: string;
+}
+
 interface SearchFormInputProps {
   defaultValue?: string;
   placeholder?: string;
@@ -79,7 +83,8 @@ interface SearchFormQueryProps {
 }
 
 export interface SearchFormProps
-  extends SearchFormInputProps,
+  extends SearchFormIdentityProps,
+    SearchFormInputProps,
     SearchFormLayoutProps,
     SearchFormQueryProps {
   action: string;
@@ -87,6 +92,7 @@ export interface SearchFormProps
 
 export function SearchForm({
   action,
+  inputId,
   defaultValue = "",
   placeholder,
   size = "md",
@@ -97,7 +103,8 @@ export function SearchForm({
   onDebouncedQuery,
   locale: explicitLocale,
 }: SearchFormProps) {
-  const id = useId();
+  const generatedId = useId();
+  const id = inputId ?? generatedId;
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getCommonMessages(locale).searchForm;

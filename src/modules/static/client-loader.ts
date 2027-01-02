@@ -2,6 +2,8 @@ import type { MouseEvent } from "react";
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
+import type { StaticBenchmarksPayload } from "@/modules/agent-ready/types";
+
 import type { StaticBlogPayload, StaticFeedPayload, StaticToolsPayload } from "./types";
 
 const STATIC_FETCH_TIMEOUT_MS = 15_000;
@@ -12,6 +14,8 @@ const blogPromises = new Map<Locale, Promise<StaticBlogPayload>>();
 const blogResolved = new Map<Locale, StaticBlogPayload>();
 let feedPromise: Promise<StaticFeedPayload> | null = null;
 let feedResolved: StaticFeedPayload | null = null;
+let benchmarksPromise: Promise<StaticBenchmarksPayload> | null = null;
+let benchmarksResolved: StaticBenchmarksPayload | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -35,6 +39,10 @@ function isStaticFeedPayload(value: unknown): value is StaticFeedPayload {
     Array.isArray(value.items) &&
     (value.facets === undefined || isRecord(value.facets))
   );
+}
+
+function isStaticBenchmarksPayload(value: unknown): value is StaticBenchmarksPayload {
+  return isRecord(value) && Array.isArray(value.benchmarks);
 }
 
 async function fetchJson<T>(
@@ -62,6 +70,8 @@ export function resetStaticLoaderCacheForTests(): void {
   blogResolved.clear();
   feedPromise = null;
   feedResolved = null;
+  benchmarksPromise = null;
+  benchmarksResolved = null;
 }
 
 export function peekStaticTools(): StaticToolsPayload | null {
@@ -75,6 +85,10 @@ export function peekStaticBlog(locale: Locale = DEFAULT_LOCALE): StaticBlogPaylo
 
 export function peekStaticFeed(): StaticFeedPayload | null {
   return feedResolved;
+}
+
+export function peekStaticBenchmarks(): StaticBenchmarksPayload | null {
+  return benchmarksResolved;
 }
 
 export function loadStaticTools(): Promise<StaticToolsPayload> {
@@ -127,6 +141,22 @@ export function loadStaticFeed(): Promise<StaticFeedPayload> {
     feedPromise = pending;
   }
   return feedPromise;
+}
+
+export function loadStaticBenchmarks(): Promise<StaticBenchmarksPayload> {
+  if (!benchmarksPromise) {
+    const pending = fetchJson("/data/benchmarks.json", isStaticBenchmarksPayload)
+      .then((data) => {
+        benchmarksResolved = data;
+        return data;
+      })
+      .catch((error) => {
+        if (benchmarksPromise === pending) benchmarksPromise = null;
+        throw error;
+      });
+    benchmarksPromise = pending;
+  }
+  return benchmarksPromise;
 }
 
 export function searchParamsToRecord(params: URLSearchParams): Record<string, string | undefined> {

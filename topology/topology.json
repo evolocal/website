@@ -12,7 +12,9 @@
         "https://evolocal.ai"
       ],
       "source_refs": [
-        "src/app/layout.tsx",
+        "src/app/root-document.tsx",
+        "src/app/(en)/layout.tsx",
+        "src/app/zh/layout.tsx",
         "src/components/site/webmcp-registrar.tsx"
       ]
     },

@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
+import { BenchmarksHardwarePageView } from "@/views/benchmarks-hub-pages";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import {
-  BenchmarksHardwarePageView,
-  buildHardwareMatrixMetadata,
-} from "@/views/benchmarks-hub-pages";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildHardwareMatrixMetadata("zh");
-}
-
-export default function ZhHardwareBenchmarksPage() {
-  return <BenchmarksHardwarePageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("benchmarks-hardware", "zh");
+export default bindPageProps(BenchmarksHardwarePageView, { locale: "zh" });

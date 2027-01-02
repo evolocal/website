@@ -5,7 +5,6 @@ import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { OsInlineBreakdown } from "@/components/site/os-ops-scores";
 import { FactGrid } from "@/components/ui/fact-grid";
 import { MetricBar } from "@/components/ui/metric-bar";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
@@ -56,7 +55,7 @@ export function UserSpaceSubmissions({
       aria-busy={busy || undefined}
       className={cn("transition-opacity", busy && "pointer-events-none opacity-60")}
     >
-      <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-start text-sm">
           <thead>
             <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
@@ -138,7 +137,7 @@ export function UserSpaceSubmissions({
             })}
           </tbody>
         </table>
-      </ScrollArea>
+      </div>
 
       <ul className="divide-y divide-rule border-b border-rule md:hidden">
         {submissions.map((row) => {

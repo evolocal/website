@@ -17,7 +17,6 @@ import {
 import { buildAgentSkillsBundle } from "./skills";
 import type {
   AgentSiteSnapshot,
-  StaticBenchmarksPayload,
   StaticToolsFullPayload,
 } from "./types";
 
@@ -118,9 +117,8 @@ export async function writeAgentReadyStaticFiles(params: {
   publicDir: string;
   siteUrl: string;
   snapshot: AgentSiteSnapshot;
-  officialCatalogSha256: string | null;
 }): Promise<{ markdownFilesCount: number; skillCount: number }> {
-  const { publicDir, siteUrl, snapshot, officialCatalogSha256 } = params;
+  const { publicDir, siteUrl, snapshot } = params;
   const wellKnownDir = path.join(publicDir, ".well-known");
   const skillsDir = path.join(wellKnownDir, "agent-skills");
   const dataDir = path.join(publicDir, "data");
@@ -135,15 +133,9 @@ export async function writeAgentReadyStaticFiles(params: {
   const toolsFullPayload: StaticToolsFullPayload = {
     tools: snapshot.toolDetails,
   };
-  const benchmarksPayload: StaticBenchmarksPayload = {
-    benchmarks: snapshot.benchmarks,
-    sha256: officialCatalogSha256,
-    generatedAt: snapshot.generatedAt,
-  };
 
   await Promise.all([
     writeFile(path.join(dataDir, "tools-full.json"), JSON.stringify(toolsFullPayload), "utf8"),
-    writeFile(path.join(dataDir, "benchmarks.json"), JSON.stringify(benchmarksPayload), "utf8"),
     writeFile(path.join(publicDir, "llms.txt"), renderLlmsTxt(snapshot, siteUrl), "utf8"),
     writeFile(path.join(publicDir, "llms-full.txt"), renderLlmsFullTxt(snapshot, siteUrl), "utf8"),
     writeFile(

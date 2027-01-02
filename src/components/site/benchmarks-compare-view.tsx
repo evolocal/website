@@ -15,7 +15,6 @@ import {
 } from "@/components/site/benchmarks-shell";
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { useBenchmarkData } from "@/components/site/use-benchmark-data";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
@@ -238,10 +237,8 @@ export function BenchmarksCompareView({
                 {t.loadingRows}
               </p>
             )}
-            <ScrollArea
-              axis="x"
-              stickyHorizontal
-              className={cn(awaitingUnresolved && "opacity-60 transition-opacity")}
+            <div
+              className={cn("overflow-x-auto", awaitingUnresolved && "opacity-60 transition-opacity")}
             >
               <table
                 data-compare-table="true"
@@ -464,7 +461,7 @@ export function BenchmarksCompareView({
                   </tr>
                 </tbody>
               </table>
-            </ScrollArea>
+            </div>
           </div>
         )}
       </div>

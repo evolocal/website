@@ -26,6 +26,11 @@ export interface SearchMessages {
   toolsSection: string;
   toolsCount: (n: number) => string;
   filterInDirectory: string;
+  benchmarksSection: string;
+  benchmarksCount: (n: number) => string;
+  viewAllInBenchmarks: string;
+  benchmarkPassRate: (pct: string) => string;
+  benchmarkSpeed: (tps: string) => string;
   blogSection: string;
   blogCount: (n: number) => string;
   viewAllInBlog: string;
@@ -40,8 +45,8 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
   en: {
     metaTitle: "Search",
     headingTitle: "Search",
-    headingNote: "Tools, blog posts, and feed",
-    suggestions: ["GGUF", "ollama", "RAG", "image", "speech", "VRAM"],
+    headingNote: "Tools, benchmarks, blog posts, and feed",
+    suggestions: ["GGUF", "ollama", "RAG", "Qwen", "speech", "VRAM"],
     loadingIndex: "Searching site index...",
     loadFailedFallback: "Failed to load search index",
     tryLabel: "Try",
@@ -55,6 +60,11 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
     toolsSection: "Tools",
     toolsCount: (n) => `${n}`,
     filterInDirectory: "Filter in directory",
+    benchmarksSection: "Benchmarks",
+    benchmarksCount: (n) => `${n}`,
+    viewAllInBenchmarks: "View all in Benchmarks",
+    benchmarkPassRate: (pct) => `Pass ${pct}`,
+    benchmarkSpeed: (tps) => `${tps} tok/s`,
     blogSection: "Blog",
     blogCount: (n) => `${n}`,
     viewAllInBlog: "View all in Blog",
@@ -96,8 +106,8 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
   zh: {
     metaTitle: "搜索",
     headingTitle: "搜索",
-    headingNote: "工具、博客、动态",
-    suggestions: ["量化", "ollama", "RAG", "图像生成", "语音", "硬件"],
+    headingNote: "工具、实测榜单、博客、动态",
+    suggestions: ["量化", "ollama", "RAG", "Qwen", "语音", "硬件"],
     loadingIndex: "正在检索全站索引…",
     loadFailedFallback: "加载搜索索引失败",
     tryLabel: "试试搜索",
@@ -111,6 +121,11 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
     toolsSection: "工具",
     toolsCount: (n) => `${n} 个`,
     filterInDirectory: "在目录里筛选",
+    benchmarksSection: "实测榜单",
+    benchmarksCount: (n) => `${n} 条`,
+    viewAllInBenchmarks: "查看全部实测榜单",
+    benchmarkPassRate: (pct) => `通过率 ${pct}`,
+    benchmarkSpeed: (tps) => `${tps} tok/s`,
     blogSection: "博客",
     blogCount: (n) => `${n} 篇`,
     viewAllInBlog: "查看全部博客",

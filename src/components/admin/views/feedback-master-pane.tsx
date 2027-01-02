@@ -4,7 +4,6 @@ import type { Ref } from "react";
 
 import { FeedbackListItem } from "@/components/admin/views/feedback-list-item";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { AdminFeedbackTicket } from "@/modules/community/feedback-contracts";
 import { totalPages } from "@/modules/content/filters";
@@ -61,15 +60,12 @@ export function FeedbackMasterPane({
         <span className="hidden lg:inline">J / K 切换</span>
       </div>
 
-      <ScrollArea
-        axis="y"
-        variant="menu"
-        overscrollContain
-        fill
-        label="反馈工单列表"
-        viewportRef={listRef}
+      <div
+        ref={listRef}
+        role="region"
+        aria-label="反馈工单列表"
         className={cn(
-          "min-h-0 min-w-0 flex-1 transition-opacity",
+          "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain transition-opacity",
           refreshing && "pointer-events-none opacity-60",
         )}
       >
@@ -91,7 +87,7 @@ export function FeedbackMasterPane({
             </div>
           ))
         )}
-      </ScrollArea>
+      </div>
 
       <Pagination
         variant="module"

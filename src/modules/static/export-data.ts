@@ -17,6 +17,7 @@ import type {
   AgentBlogPostRecord,
   AgentSiteSnapshot,
   AgentToolDetailRecord,
+  StaticBenchmarksPayload,
 } from "@/modules/agent-ready/types";
 import { renderBlogRssXml } from "@/modules/blog/rss";
 import { readAllBlogPosts } from "@/modules/blog/store";
@@ -137,6 +138,11 @@ export interface ExportStaticResult {
   blogSlugs: string[];
 }
 
+export interface PreparedStaticExport extends ExportStaticResult {
+  writeDataFiles(targetDir: string): Promise<void>;
+  writeFullArtifacts(targetDir: string): Promise<void>;
+}
+
 function toStaticBlogRecords(posts: Awaited<ReturnType<typeof readAllBlogPosts>>): StaticBlogRecord[] {
   return posts.map((post) => ({
     slug: post.slug,
@@ -182,7 +188,17 @@ export async function exportStaticDataSnapshots(
   db: Database,
   publicDir: string,
 ): Promise<ExportStaticResult> {
-  return runStaticExport(db, publicDir, SITE_URL, "data-only", {});
+  const prepared = await buildPreparedStaticExport(db, SITE_URL, "data-only", {});
+  await prepared.writeDataFiles(publicDir);
+  return { meta: prepared.meta, toolSlugs: prepared.toolSlugs, blogSlugs: prepared.blogSlugs };
+}
+
+export async function prepareStaticExport(
+  db: Database,
+  siteUrl = SITE_URL,
+  options: ExportStaticOptions = {},
+): Promise<PreparedStaticExport> {
+  return buildPreparedStaticExport(db, siteUrl, "full", options);
 }
 
 export async function exportStaticArtifacts(
@@ -191,16 +207,17 @@ export async function exportStaticArtifacts(
   siteUrl = SITE_URL,
   options: ExportStaticOptions = {},
 ): Promise<ExportStaticResult> {
-  return runStaticExport(db, publicDir, siteUrl, "full", options);
+  const prepared = await buildPreparedStaticExport(db, siteUrl, "full", options);
+  await prepared.writeFullArtifacts(publicDir);
+  return { meta: prepared.meta, toolSlugs: prepared.toolSlugs, blogSlugs: prepared.blogSlugs };
 }
 
-async function runStaticExport(
+async function buildPreparedStaticExport(
   db: Database,
-  publicDir: string,
   siteUrl: string,
   mode: "full" | "data-only",
   options: ExportStaticOptions,
-): Promise<ExportStaticResult> {
+): Promise<PreparedStaticExport> {
   const noindex = options.noindex ?? process.env.STATIC_NOINDEX === "1";
   const [toolRows, blogPostsEn, blogPostsZh, feedRows, officialCatalog] = await Promise.all([
     db
@@ -369,109 +386,102 @@ async function runStaticExport(
     counts: fingerprint.counts,
   };
 
-  const dataDir = path.join(publicDir, "data");
-  await mkdir(dataDir, { recursive: true });
-
-  const dataWrites = [
-    writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
-    writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
-    writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
-    writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
-    writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
-  ];
-
-  if (mode === "data-only") {
-    await Promise.all(dataWrites);
-    return {
-      meta,
-      toolSlugs: staticTools.map((tool) => tool.slug),
-      blogSlugs: staticBlogEn.map((post) => post.slug),
-    };
-  }
-
-  const blogPublicDir = path.join(publicDir, "blog");
-  const zhPublicDir = path.join(publicDir, "zh");
-  const zhBlogPublicDir = path.join(publicDir, "zh", "blog");
-  await Promise.all([
-    mkdir(blogPublicDir, { recursive: true }),
-    mkdir(zhPublicDir, { recursive: true }),
-    mkdir(zhBlogPublicDir, { recursive: true }),
-  ]);
-
-  const toolDetails: AgentToolDetailRecord[] = toolRows.map((row) => ({
-    slug: row.slug,
-    name: row.name,
-    tagline: row.tagline,
-    summary: row.summary,
-    bestFor: row.bestFor,
-    highlights: row.highlights,
-    category: row.category,
-    platforms: row.platforms,
-    license: row.license,
-    isOpenSource: row.isOpenSource,
-    pricing: row.pricing,
-    hardware: row.hardware,
-    hardwareNote: row.hardwareNote,
-    websiteUrl: row.websiteUrl,
-    repoUrl: row.repoUrl,
-    docsUrl: row.docsUrl,
-    stars: row.stars,
-    featured: row.featured,
-    verifiedAt: row.verifiedAt?.toISOString() ?? null,
-    updatedAt: row.updatedAt.toISOString(),
-  }));
-
   const agentBenchmarks: AgentBenchmarkRecord[] =
     options.benchmarks ?? (officialCatalog?.benchmarks.map(toAgentBenchmarkRecord) ?? []);
-
-  const agentSnapshot: AgentSiteSnapshot = {
-    tools: staticTools,
-    toolDetails,
-    blogEn: toAgentBlogPostRecords(blogPostsEn),
-    blogZh: toAgentBlogPostRecords(blogPostsZh),
-    feed: staticFeed,
+  const benchmarksPayload: StaticBenchmarksPayload = {
     benchmarks: agentBenchmarks,
+    sha256: exportedOfficialCatalogSha256,
     generatedAt: meta.generatedAt,
   };
 
-  await Promise.all([
-    ...dataWrites,
-    writeFile(path.join(publicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "en"), "utf8"),
-    writeFile(path.join(zhPublicDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "zh"), "utf8"),
-    writeFile(
-      path.join(blogPublicDir, "feed.xml"),
-      renderStaticBlogFeedXml(staticBlogEn, siteUrl, "en"),
-      "utf8",
-    ),
-    writeFile(
-      path.join(zhBlogPublicDir, "feed.xml"),
-      renderStaticBlogFeedXml(staticBlogZh, siteUrl, "zh"),
-      "utf8",
-    ),
-    writeFile(
-      path.join(publicDir, "sitemap.xml"),
-      renderStaticSitemapXml(
-        {
-          tools: toolRows.map((row) => ({ slug: row.slug, updatedAt: row.updatedAt })),
-          posts: blogPostsEn.map((post) => ({ slug: post.slug, updatedAt: post.updatedAt })),
-        },
-        siteUrl,
+  const writeDataFiles = async (targetDir: string): Promise<void> => {
+    const dataDir = path.join(targetDir, "data");
+    await mkdir(dataDir, { recursive: true });
+    await Promise.all([
+      writeFile(path.join(dataDir, "tools.json"), JSON.stringify(toolsPayload), "utf8"),
+      writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
+      writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
+      writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
+      writeFile(path.join(dataDir, "benchmarks.json"), JSON.stringify(benchmarksPayload), "utf8"),
+      writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
+    ]);
+  };
+
+  const writeFullArtifacts = async (targetDir: string): Promise<void> => {
+    const blogTargetDir = path.join(targetDir, "blog");
+    const zhTargetDir = path.join(targetDir, "zh");
+    const zhBlogTargetDir = path.join(targetDir, "zh", "blog");
+    await Promise.all([
+      mkdir(blogTargetDir, { recursive: true }),
+      mkdir(zhTargetDir, { recursive: true }),
+      mkdir(zhBlogTargetDir, { recursive: true }),
+    ]);
+
+    const toolDetails: AgentToolDetailRecord[] = toolRows.map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      tagline: row.tagline,
+      summary: row.summary,
+      bestFor: row.bestFor,
+      highlights: row.highlights,
+      category: row.category,
+      platforms: row.platforms,
+      license: row.license,
+      isOpenSource: row.isOpenSource,
+      pricing: row.pricing,
+      hardware: row.hardware,
+      hardwareNote: row.hardwareNote,
+      websiteUrl: row.websiteUrl,
+      repoUrl: row.repoUrl,
+      docsUrl: row.docsUrl,
+      stars: row.stars,
+      featured: row.featured,
+      verifiedAt: row.verifiedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+
+    const agentSnapshot: AgentSiteSnapshot = {
+      tools: staticTools,
+      toolDetails,
+      blogEn: toAgentBlogPostRecords(blogPostsEn),
+      blogZh: toAgentBlogPostRecords(blogPostsZh),
+      feed: staticFeed,
+      benchmarks: agentBenchmarks,
+      generatedAt: meta.generatedAt,
+    };
+
+    await Promise.all([
+      writeDataFiles(targetDir),
+      writeFile(path.join(targetDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "en"), "utf8"),
+      writeFile(path.join(zhTargetDir, "feed.xml"), renderStaticFeedXml(staticFeed, siteUrl, "zh"), "utf8"),
+      writeFile(path.join(blogTargetDir, "feed.xml"), renderStaticBlogFeedXml(staticBlogEn, siteUrl, "en"), "utf8"),
+      writeFile(path.join(zhBlogTargetDir, "feed.xml"), renderStaticBlogFeedXml(staticBlogZh, siteUrl, "zh"), "utf8"),
+      writeFile(
+        path.join(targetDir, "sitemap.xml"),
+        renderStaticSitemapXml(
+          {
+            tools: toolRows.map((row) => ({ slug: row.slug, updatedAt: row.updatedAt })),
+            posts: blogPostsEn.map((post) => ({ slug: post.slug, updatedAt: post.updatedAt })),
+          },
+          siteUrl,
+        ),
+        "utf8",
       ),
-      "utf8",
-    ),
-    writeFile(path.join(publicDir, "robots.txt"), renderStaticRobotsTxt(siteUrl, noindex), "utf8"),
-    writeFile(path.join(publicDir, "_headers"), renderCloudflareHeaders(noindex), "utf8"),
-    writeAgentReadyStaticFiles({
-      publicDir,
-      siteUrl,
-      snapshot: agentSnapshot,
-      officialCatalogSha256: exportedOfficialCatalogSha256,
-    }),
-  ]);
+      writeFile(path.join(targetDir, "robots.txt"), renderStaticRobotsTxt(siteUrl, noindex), "utf8"),
+      writeFile(path.join(targetDir, "_headers"), renderCloudflareHeaders(noindex), "utf8"),
+      writeAgentReadyStaticFiles({
+        publicDir: targetDir,
+        siteUrl,
+        snapshot: agentSnapshot,
+      }),
+    ]);
+  };
 
   return {
     meta,
     toolSlugs: staticTools.map((tool) => tool.slug),
     blogSlugs: staticBlogEn.map((post) => post.slug),
+    writeDataFiles,
+    writeFullArtifacts,
   };
 }

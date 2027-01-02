@@ -7,7 +7,6 @@ import { FeedbackAttachmentGallery } from "@/components/site/feedback-attachment
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
 import { IconButton } from "@/components/ui/icon-button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { StatusSelect, type StatusDotTone, type StatusOption } from "@/components/ui/status-select";
 import {
   fetchAdminFeedbackAttachmentUrls,
@@ -333,7 +332,11 @@ export function FeedbackDetailPanel({
         </h2>
       </header>
 
-      <ScrollArea axis="y" overscrollContain fill label="反馈工单正文" className="min-h-0 min-w-0 flex-1">
+      <div
+        role="region"
+        aria-label="反馈工单正文"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+      >
         <div className="space-y-rel-block px-5 py-5 sm:px-6">
           {envFacts.length > 0 && (
             <FactGrid items={envFacts} columns={3} surface="subtle" density="compact" />
@@ -370,7 +373,7 @@ export function FeedbackDetailPanel({
             />
           )}
         </div>
-      </ScrollArea>
+      </div>
 
       <FeedbackReplyFooter
         item={item}

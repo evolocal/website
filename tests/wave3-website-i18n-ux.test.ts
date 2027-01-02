@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import HomePage from "@/app/(landing)/page";
+import HomePage from "@/app/(en)/(landing)/page";
 import ZhHomePage from "@/app/zh/(landing)/page";
 import ZhStatic404Page from "@/app/zh/404/page";
 import ZhNotFound from "@/app/zh/not-found";

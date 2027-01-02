@@ -1,12 +1,10 @@
 import type { ComponentProps } from "react";
 
-import { ScrollArea } from "@/components/ui/scroll-area";
-
 export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
   return (
-    <ScrollArea axis="x" stickyHorizontal className="table-wrap">
+    <div className="table-wrap overflow-x-auto">
       <table {...props}>{children}</table>
-    </ScrollArea>
+    </div>
   );
 }
 

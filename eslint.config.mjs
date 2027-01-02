@@ -7,7 +7,6 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
-    ".static-stage/**",
     ".cloudflare/**",
     "out/**",
     "build/**",

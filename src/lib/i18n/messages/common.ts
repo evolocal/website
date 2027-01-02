@@ -127,6 +127,9 @@ export interface CommonMessages {
     githubReleases: string;
     githubReleasesTitle: string;
     platformsAria: string;
+    cliInstallLabel: string;
+    copyCommand: string;
+    copiedCommand: string;
     downloadForPlatformTitle: (platform: string, version: string) => string;
     downloadForPlatformSr: (platform: string, version: string) => string;
     platformLinkTitle: (platform: string, version: string, assetName: string) => string;
@@ -261,6 +264,9 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       githubReleases: "GitHub Releases",
       githubReleasesTitle: "Download from GitHub Releases",
       platformsAria: "InferYard Studio installers",
+      cliInstallLabel: "CLI quick install",
+      copyCommand: "Copy",
+      copiedCommand: "Copied",
       downloadForPlatformTitle: (platform, version) =>
         `Download InferYard Studio v${version} for ${platform}`,
       downloadForPlatformSr: (platform, version) => ` (${platform}, v${version})`,
@@ -395,6 +401,9 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       githubReleases: "GitHub 发布页",
       githubReleasesTitle: "前往 GitHub 发布页下载",
       platformsAria: "InferYard Studio 各平台安装包",
+      cliInstallLabel: "CLI 一键安装",
+      copyCommand: "复制",
+      copiedCommand: "已复制",
       downloadForPlatformTitle: (platform, version) =>
         `下载 InferYard Studio v${version}（${platform}）`,
       downloadForPlatformSr: (platform, version) => `（${platform}，v${version}）`,

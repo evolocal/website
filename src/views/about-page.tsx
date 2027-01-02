@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight, FolderGit2, MessageSquarePlus, MessageSquareWarning, Rss } from "lucide-react";
-import type { Metadata } from "next";
 
-import "@/app/(site)/about/about.css";
-import "@/app/(site)/about/about-sections.css";
+import "@/components/about/about.css";
+import "@/components/about/about-sections.css";
 import { AboutMotionController } from "@/components/about/about-motion";
 import { AboutSeal } from "@/components/about/about-seal";
 import { QualitySignalShowcase } from "@/components/about/signal-filter-canvas";
@@ -11,41 +10,18 @@ import { PartnerCommunitiesStrip } from "@/components/site/partner-communities";
 import { CropMarks } from "@/components/ui/crop-marks";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SocialPlatformIcon } from "@/components/ui/social-icons";
-import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getAboutMessages } from "@/lib/i18n/messages/about";
 import { getContentMessages } from "@/lib/i18n/messages/content";
-import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
+import { localizePath } from "@/lib/i18n/routing";
 import { getPartnerCommunitiesCopy } from "@/lib/partners";
 import { asRoute } from "@/lib/routes";
 import {
   getSiteMeta,
-  shareCardImages,
   SITE_SAME_AS_URLS,
   SITE_SOCIAL_LINKS,
   SITE_URL,
 } from "@/lib/site";
-
-export function buildAboutMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
-  const t = getAboutMessages(locale);
-  const site = getSiteMeta(locale);
-  const path = localizePath("/about", locale);
-
-  return {
-    metadataBase: new URL(SITE_URL),
-    title: t.metaTitle,
-    description: t.metaDescription,
-    alternates: buildLocaleAlternates("/about", locale),
-    openGraph: {
-      images: shareCardImages(),
-      type: "website",
-      locale: ogLocale(locale),
-      siteName: site.name,
-      url: `${SITE_URL}${path}`,
-      title: `${t.metaTitle} · ${site.name}`,
-      description: t.metaDescription,
-    },
-  };
-}
 
 export function AboutPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getAboutMessages(locale);

@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { HomePageView } from "@/views/home-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildHomeMetadata, HomePageView } from "@/views/home-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildHomeMetadata("zh");
-}
-
-export default function ZhHomePage() {
-  return <HomePageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("home", "zh");
+export default bindPageProps(HomePageView, { locale: "zh" });

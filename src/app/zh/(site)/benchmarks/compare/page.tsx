@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
+import { BenchmarksComparePageView } from "@/views/benchmarks-hub-pages";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import {
-  BenchmarksComparePageView,
-  buildCompareMetadata,
-} from "@/views/benchmarks-hub-pages";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildCompareMetadata("zh");
-}
-
-export default function ZhCompareBenchmarksPage() {
-  return <BenchmarksComparePageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("benchmarks-compare", "zh");
+export default bindPageProps(BenchmarksComparePageView, { locale: "zh" });

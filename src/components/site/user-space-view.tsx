@@ -22,7 +22,7 @@ import {
   scrollToListTop,
 } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { fetchPublicUserProfile } from "@/modules/community/client-api";
 import { fetchPublicUserSubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSubmission, PublicUserProfile } from "@/modules/community/contracts";

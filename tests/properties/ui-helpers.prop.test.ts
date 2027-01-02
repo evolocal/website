@@ -3,118 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { shortLicense } from "@/components/site/tool-row";
 import {
-  clamp,
-  computeDockTickWidth,
-  computeScrollFromThumbPos,
-  computeThumbLength,
-  computeThumbOffset,
-  DOCK_RADIUS,
-  easeThumbLength,
-  extractMatchSnippet,
-  MAX_THUMB_RATIO,
-} from "@/components/ui/scroll-area/scrollbar-math";
-import {
   createSearchDraftState,
   reconcileSearchDraft,
   recordSearchEmission,
   type SearchDraftState,
 } from "@/components/ui/search-form";
-
-describe("WEB-50-02: scrollbar_math_roundtrip_bounds_and_snippet_totality", () => {
-  it("enforces thumb length bounds, drag/offset roundtrip inversion, easing monotonicity, and dock symmetry", async () => {
-    const fin = (min: number, max: number) =>
-      fc.double({ min, max, noNaN: true, noDefaultInfinity: true });
-
-    const dim = (max: number) => fc.oneof(fin(-50, 0), fin(1e-6, max));
-    await fc.assert(
-      fc.property(dim(2000), dim(4000), dim(20000), (trackLen, viewLen, contentLen) => {
-        const thumb = computeThumbLength(trackLen, viewLen, contentLen);
-        if (trackLen <= 0 || viewLen <= 0 || contentLen <= 0) {
-          expect(thumb).toBe(0);
-        } else {
-          expect(thumb).toBeGreaterThan(0);
-          expect(thumb).toBeLessThanOrEqual(Math.min(trackLen, trackLen * MAX_THUMB_RATIO) + 1e-12);
-        }
-      }),
-      { numRuns: 200 },
-    );
-
-    await fc.assert(
-      fc.property(
-        fin(50, 2000),
-        fin(1, 20),
-        fin(10, 500),
-        fin(-100, 25000),
-        fin(1, 20000),
-        (trackLen, endInset, rawThumb, scrollOffset, maxScroll) => {
-          const maxThumb = trackLen - 2 * endInset - 1;
-          if (maxThumb <= 1) return;
-          const thumbLen = Math.min(rawThumb, maxThumb);
-          const offset = computeThumbOffset(trackLen, thumbLen, scrollOffset, maxScroll, endInset);
-          const recovered = computeScrollFromThumbPos(offset, trackLen, thumbLen, maxScroll, endInset);
-          const expected = clamp(scrollOffset, 0, maxScroll);
-          expect(Math.abs(recovered - expected)).toBeLessThanOrEqual(1e-9);
-        },
-      ),
-      { numRuns: 200 },
-    );
-
-    await fc.assert(
-      fc.property(fin(0, 1000), fin(0, 1000), fin(-1, 2), fin(0.001, 2), (cur, target, dt, extraDt) => {
-        const out = easeThumbLength(cur, target, dt);
-        if (dt <= 0) {
-          expect(out).toBe(cur);
-        } else {
-          const lo = Math.min(cur, target);
-          const hi = Math.max(cur, target);
-          expect(out).toBeGreaterThanOrEqual(lo - 1e-9);
-          expect(out).toBeLessThanOrEqual(hi + 1e-9);
-          const later = easeThumbLength(cur, target, dt + extraDt);
-          expect(Math.abs(later - target)).toBeLessThanOrEqual(Math.abs(out - target) + 1e-9);
-        }
-      }),
-      { numRuns: 200 },
-    );
-
-    await fc.assert(
-      fc.property(fin(-500, 2000), fin(-500, 2000), (pointerY, tickY) => {
-        const w1 = computeDockTickWidth(pointerY, tickY);
-        const w2 = computeDockTickWidth(tickY, pointerY);
-        expect(w1).toBe(w2);
-        expect(w1).toBeGreaterThanOrEqual(6);
-        expect(w1).toBeLessThanOrEqual(26);
-        if (Math.abs(pointerY - tickY) >= DOCK_RADIUS) expect(w1).toBe(6);
-      }),
-      { numRuns: 150 },
-    );
-  });
-
-  it("extracts match snippets totally without throwing across arbitrary Unicode text and out-of-bounds indices", async () => {
-    const arbText = fc
-      .array(
-        fc.constantFrom("hello", "world", " ", "\n", "\t", "本地模型推理", "superlongunbrokentoken1234567890abcdef", "🚀"),
-        { maxLength: 40 },
-      )
-      .map((a) => a.join(""));
-
-    await fc.assert(
-      fc.property(
-        fc.oneof(arbText, fc.string({ maxLength: 200 })),
-        fc.integer({ min: -50, max: 300 }),
-        fc.integer({ min: -50, max: 300 }),
-        (text, matchStart, matchLen) => {
-          const snippet = extractMatchSnippet(text, matchStart, matchLen);
-          const start = clamp(Math.floor(matchStart), 0, text.length);
-          const end = clamp(start + Math.max(0, Math.floor(matchLen)), start, text.length);
-          expect(snippet.match).toBe(text.slice(start, end).replace(/\s+/g, " "));
-          expect(typeof snippet.prefix).toBe("string");
-          expect(typeof snippet.suffix).toBe("string");
-        },
-      ),
-      { numRuns: 200 },
-    );
-  });
-});
 
 describe("WEB-56-02: search_form_draft_echo_reconciliation_state_machine", () => {
   it("preserves user typing on delayed URL echoes and syncs on external navigation across arbitrary command sequences", async () => {

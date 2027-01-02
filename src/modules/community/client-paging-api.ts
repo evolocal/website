@@ -2,7 +2,6 @@
 
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
-import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type {
   MyBenchmarkSubmission,
   PublicBenchmarkSubmission,
@@ -23,6 +22,11 @@ import type { GalleryCursor } from "./gallery-paging";
 
 const SMOKE_SUITE = "zh-smoke";
 const DEFAULT_TIMEOUT_MS = 12_000;
+
+async function loadSupabaseBrowserClient() {
+  const { getSupabaseBrowserClient } = await import("@/lib/supabase-browser");
+  return getSupabaseBrowserClient();
+}
 
 export interface PagedSubmissionsResult {
   items: PublicBenchmarkSubmission[];
@@ -157,7 +161,7 @@ export async function fetchPublicSubmissionsPaged(
     }
   }
 
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) {
     if (edgeError) throw edgeError;
     return { items: [], total: 0, page: 1, pageSize, snapshotBefore: before || null };
@@ -244,7 +248,7 @@ export async function fetchPublicBenchmarkSvgsCursor(options: {
   cursor?: GalleryCursor | null;
   before?: string | null;
 } = {}): Promise<PelicanCursorPageResult> {
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) return { rows: [], total: 0, snapshotBefore: options.before ?? null };
   const pageSize = Math.min(Math.max(Math.trunc(options.pageSize ?? 24), 1), 60);
   const isFirst = !options.cursor;
@@ -285,8 +289,11 @@ export async function fetchPublicBenchmarkSvgById(
   submissionId: number,
   caseId: string,
 ): Promise<PublicBenchmarkSvg | null> {
-  const client = getSupabaseBrowserClient();
-  if (!client || !Number.isSafeInteger(submissionId) || submissionId <= 0 || !caseId.trim()) {
+  if (!Number.isSafeInteger(submissionId) || submissionId <= 0 || !caseId.trim()) {
+    return null;
+  }
+  const client = await loadSupabaseBrowserClient();
+  if (!client) {
     return null;
   }
 
@@ -309,7 +316,7 @@ export async function fetchMySubmissionsPaged(options: {
   locale?: Locale;
 } = {}): Promise<MySubmissionsPageResult> {
   const locale = options.locale ?? DEFAULT_LOCALE;
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) {
     throw new Error(getCommunityMessages(locale).clientApi.supabaseNotConfigured);
   }
@@ -371,7 +378,7 @@ export async function fetchPublicUserSubmissionsPaged(options: {
 }): Promise<PublicUserSubmissionsPageResult> {
   const pageSize = Math.min(Math.max(Math.trunc(options.pageSize ?? 25), 1), 100);
   const requestedPage = Math.max(1, Math.trunc(options.page ?? 1));
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   const trimmedLogin = options.login.trim();
   if (!client || !trimmedLogin) {
     return { items: [], total: 0, page: 1, pageSize };

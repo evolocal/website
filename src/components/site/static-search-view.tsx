@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { FeedRow } from "@/components/site/feed-row";
 import { SearchEmptyState, SearchScopeStrip, SearchStage } from "@/components/site/search-layout";
+import { consumeSearchInputFocusRequest } from "@/components/site/search-shortcut";
 import { ToolRow } from "@/components/site/tool-row";
 import { ListRow } from "@/components/ui/list-row";
 import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
@@ -20,13 +21,17 @@ import { getContentMessages } from "@/lib/i18n/messages/content";
 import { localizePath } from "@/lib/i18n/routing";
 import { scrollToListTop } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
-import { formatIssueNumber } from "@/modules/blog/parse";
+import { matchBenchmarks } from "@/modules/agent-ready/search";
+import type { AgentBenchmarkRecord } from "@/modules/agent-ready/types";
+import { formatIssueNumber } from "@/modules/blog/format";
 import { buildHref, parseSearchFilters, totalPages } from "@/modules/content/filters";
 import {
   interceptSamePathClick,
+  loadStaticBenchmarks,
   loadStaticBlog,
   loadStaticFeed,
   loadStaticTools,
+  peekStaticBenchmarks,
   peekStaticBlog,
   peekStaticFeed,
   peekStaticTools,
@@ -46,18 +51,49 @@ interface BlogSlice {
   error: string | null;
 }
 
+const BENCHMARK_SEARCH_LIMIT = 12;
+
+function resolveBenchmarkTrackHref(suite: string, locale: Locale): string {
+  const normalized = suite.trim().toLowerCase();
+  if (normalized === "zh-core") return localizePath("/benchmarks/core", locale);
+  if (normalized === "zh-vision") return localizePath("/benchmarks/vision", locale);
+  if (normalized === "zh-os-ops") return localizePath("/benchmarks/os-ops", locale);
+  if (normalized === "agent-interaction") return localizePath("/benchmarks/agent", locale);
+  return localizePath("/benchmarks", locale);
+}
+
+function formatBenchmarkFolio(
+  row: AgentBenchmarkRecord,
+  formatPassRate: (pct: string) => string,
+  formatSpeed: (tps: string) => string,
+): string {
+  const parts: string[] = [];
+  if (row.passRate !== null) {
+    parts.push(formatPassRate(`${(row.passRate * 100).toFixed(1)}%`));
+  }
+  if (row.speedTps !== null) {
+    parts.push(formatSpeed(row.speedTps.toFixed(1)));
+  }
+  return parts.join(" · ");
+}
+
 export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getContentMessages(locale);
   const searchPath = localizePath("/search", locale);
   const directoryPath = localizePath("/directory", locale);
+  const benchmarksPath = localizePath("/benchmarks", locale);
   const blogPath = localizePath("/blog", locale);
   const router = useRouter();
   const feedSectionRef = useRef<HTMLElement>(null);
   const [queryString, setQueryString] = useState("");
   const [toolsState, setToolsState] = useState<SourceSlice<StaticToolRecord[]>>(() => ({
     data: peekStaticTools()?.tools ?? null,
+    error: null,
+  }));
+  const [benchmarksState, setBenchmarksState] = useState<SourceSlice<AgentBenchmarkRecord[]>>(() => ({
+    data: peekStaticBenchmarks()?.benchmarks ?? null,
     error: null,
   }));
   const [blogState, setBlogState] = useState<BlogSlice>(() => ({
@@ -75,6 +111,14 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     setQueryString(next);
   }, []);
 
+  useEffect(() => {
+    if (!consumeSearchInputFocusRequest()) return;
+    const input = document.getElementById("site-search-input");
+    if (input instanceof HTMLInputElement) {
+      input.focus();
+    }
+  }, []);
+
   const { q, page } = useMemo(
     () => parseSearchFilters(searchParamsToRecord(new URLSearchParams(queryString))),
     [queryString],
@@ -84,19 +128,22 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
   const activeBlogError = blogState.locale === locale ? blogState.error : null;
 
   useEffect(() => {
+    if (!q) return;
     const needTools = toolsState.data === null && !toolsState.error;
+    const needBenchmarks = benchmarksState.data === null && !benchmarksState.error;
     const needBlog = activeBlogData === null && !activeBlogError;
     const needFeed = feedState.data === null && !feedState.error;
-    if (!needTools && !needBlog && !needFeed) return;
+    if (!needTools && !needBenchmarks && !needBlog && !needFeed) return;
 
     let active = true;
     const fallbackErr = t.search.loadFailedFallback;
 
     void Promise.allSettled([
       needTools ? loadStaticTools() : Promise.resolve(null),
+      needBenchmarks ? loadStaticBenchmarks() : Promise.resolve(null),
       needBlog ? loadStaticBlog(locale) : Promise.resolve(null),
       needFeed ? loadStaticFeed() : Promise.resolve(null),
-    ]).then(([toolsRes, blogRes, feedRes]) => {
+    ]).then(([toolsRes, benchRes, blogRes, feedRes]) => {
       if (!active) return;
       if (needTools) {
         if (toolsRes.status === "fulfilled" && toolsRes.value) {
@@ -104,6 +151,14 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
         } else if (toolsRes.status === "rejected") {
           const msg = toolsRes.reason instanceof Error ? toolsRes.reason.message : fallbackErr;
           setToolsState({ data: null, error: msg });
+        }
+      }
+      if (needBenchmarks) {
+        if (benchRes.status === "fulfilled" && benchRes.value) {
+          setBenchmarksState({ data: benchRes.value.benchmarks, error: null });
+        } else if (benchRes.status === "rejected") {
+          const msg = benchRes.reason instanceof Error ? benchRes.reason.message : fallbackErr;
+          setBenchmarksState({ data: null, error: msg });
         }
       }
       if (needBlog) {
@@ -128,8 +183,11 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
       active = false;
     };
   }, [
+    q,
     toolsState.data,
     toolsState.error,
+    benchmarksState.data,
+    benchmarksState.error,
     activeBlogData,
     activeBlogError,
     feedState.data,
@@ -139,13 +197,23 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     t.search.loadFailedFallback,
   ]);
 
-  const hasAnyData = toolsState.data !== null || activeBlogData !== null || feedState.data !== null;
-  const allFailed = !hasAnyData && Boolean(toolsState.error && activeBlogError && feedState.error);
+  const hasAnyData =
+    toolsState.data !== null ||
+    benchmarksState.data !== null ||
+    activeBlogData !== null ||
+    feedState.data !== null;
+  const allFailed =
+    !hasAnyData &&
+    Boolean(toolsState.error && benchmarksState.error && activeBlogError && feedState.error);
   const isAnyLoading =
-    (toolsState.data === null && !toolsState.error) ||
-    (activeBlogData === null && !activeBlogError) ||
-    (feedState.data === null && !feedState.error);
-  const hasPartialErrors = Boolean(toolsState.error || activeBlogError || feedState.error);
+    Boolean(q) &&
+    ((toolsState.data === null && !toolsState.error) ||
+      (benchmarksState.data === null && !benchmarksState.error) ||
+      (activeBlogData === null && !activeBlogError) ||
+      (feedState.data === null && !feedState.error));
+  const hasPartialErrors = Boolean(
+    toolsState.error || benchmarksState.error || activeBlogError || feedState.error,
+  );
 
   const result = useMemo(() => {
     if (!q || !hasAnyData) return null;
@@ -160,7 +228,16 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     );
   }, [q, page, hasAnyData, toolsState.data, activeBlogData, feedState.data]);
 
+  const benchmarkMatches = useMemo((): { items: AgentBenchmarkRecord[]; total: number } => {
+    if (!q || !benchmarksState.data) {
+      return { items: [], total: 0 };
+    }
+    const all = matchBenchmarks(benchmarksState.data, q, benchmarksState.data.length);
+    return { items: all.slice(0, BENCHMARK_SEARCH_LIMIT), total: all.length };
+  }, [q, benchmarksState.data]);
+
   const toolTotal = result ? (result.toolTotal ?? result.tools.length) : 0;
+  const benchmarkTotal = benchmarkMatches.total;
   const postTotal = result ? (result.postTotal ?? result.posts.length) : 0;
   const itemTotal = result?.itemTotal ?? 0;
   const resolvedPage = result?.page ?? page;
@@ -169,18 +246,23 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
     !hasPartialErrors &&
     !isAnyLoading &&
     toolTotal === 0 &&
+    benchmarkTotal === 0 &&
     postTotal === 0 &&
     itemTotal === 0;
   const pages = totalPages(itemTotal, STATIC_PAGE_SIZE.searchItems);
   const isLoading = Boolean(q) && !hasAnyData && !allFailed;
-  const totalHits = toolTotal + postTotal + itemTotal;
+  const totalHits = toolTotal + benchmarkTotal + postTotal + itemTotal;
   const hitCounts =
     result && totalHits > 0
-      ? { tools: toolTotal, posts: postTotal, items: itemTotal }
+      ? { tools: toolTotal, benchmarks: benchmarkTotal, posts: postTotal, items: itemTotal }
       : null;
 
   const retryTools = () => {
     setToolsState({ data: null, error: null });
+    setRetryTick((tick) => tick + 1);
+  };
+  const retryBenchmarks = () => {
+    setBenchmarksState({ data: null, error: null });
     setRetryTick((tick) => tick + 1);
   };
   const retryBlog = () => {
@@ -193,6 +275,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
   };
   const retryAll = () => {
     setToolsState({ data: null, error: null });
+    setBenchmarksState({ data: null, error: null });
     setBlogState({ locale, data: null, error: null });
     setFeedState({ data: null, error: null });
     setRetryTick((tick) => tick + 1);
@@ -226,6 +309,7 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
       <SearchStage locale={locale} counts={hitCounts}>
         <SearchForm
           action={searchPath}
+          inputId="site-search-input"
           defaultValue={q}
           size="lg"
           className="w-full"
@@ -285,6 +369,45 @@ export function StaticSearchView({ locale: explicitLocale }: { locale?: Locale }
               <ul>
                 {result.tools.map((tool) => (
                   <ToolRow key={tool.slug} tool={tool} locale={locale} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {benchmarksState.error && (
+            <ListErrorStrip
+              message={t.search.sectionLoadFailed(t.search.benchmarksSection)}
+              onRetry={retryBenchmarks}
+              locale={locale}
+            />
+          )}
+
+          {benchmarkMatches.items.length > 0 && (
+            <section id="search-benchmarks" className="scroll-mt-24">
+              <SectionHeading
+                title={t.search.benchmarksSection}
+                note={t.search.benchmarksCount(benchmarkTotal)}
+                actions={
+                  <Link href={asRoute(benchmarksPath)} className="text-seal hover:underline">
+                    {t.search.viewAllInBenchmarks}
+                  </Link>
+                }
+              />
+              <ul>
+                {benchmarkMatches.items.map((row) => (
+                  <ListRow
+                    key={row.id}
+                    href={resolveBenchmarkTrackHref(row.suite, locale)}
+                    title={row.quantization ? `${row.modelTitle} (${row.quantization})` : row.modelTitle}
+                    wrap
+                    folio={formatBenchmarkFolio(
+                      row,
+                      t.search.benchmarkPassRate,
+                      t.search.benchmarkSpeed,
+                    )}
+                  >
+                    {[row.hardwareLabel, row.engine, row.suite].filter(Boolean).join(" · ")}
+                  </ListRow>
                 ))}
               </ul>
             </section>

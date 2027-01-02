@@ -27,7 +27,7 @@ import { ShowMoreFooter } from "@/components/ui/show-more-footer";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";
 import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";

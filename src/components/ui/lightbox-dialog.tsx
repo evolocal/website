@@ -15,7 +15,6 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { CropMarks } from "@/components/ui/crop-marks";
 import { IconButton, IconButtonAnchor } from "@/components/ui/icon-button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
@@ -372,14 +371,10 @@ export function LightboxDialog({
           </div>
         </div>
 
-        <ScrollArea
-          axis="both"
-          surface={canvas ? "canvas" : "paper"}
-          overscrollContain
-          fill
-          className={cn("min-h-0 flex-1", canvas ? "bg-canvas" : "bg-surface-subtle")}
-          viewportClassName={cn(
-            "flex min-h-48 min-w-64 flex-1 p-inset-nested-sm sm:p-inset-nested",
+        <div
+          className={cn(
+            "flex min-h-48 min-w-64 flex-1 overflow-auto overscroll-contain p-inset-nested-sm sm:p-inset-nested",
+            canvas ? "bg-canvas" : "bg-surface-subtle",
             zoomed ? "items-start justify-start" : "items-center justify-center",
           )}
         >
@@ -416,7 +411,7 @@ export function LightboxDialog({
               <p className="font-mono text-xs">{loadErrorLabel}</p>
             </div>
           )}
-        </ScrollArea>
+        </div>
 
         {current.links && current.links.length > 0 && (
           <div className="flex shrink-0 flex-wrap items-center gap-x-rel-cluster gap-y-rel-atomic border-t border-rule px-inset-nested-sm py-inset-row-compact-y sm:px-inset-nested">
