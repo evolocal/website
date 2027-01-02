@@ -39,6 +39,9 @@ export interface ClassifiedHardware {
 
 const BYTES_PER_GIB = 1024 ** 3;
 const MAX_MEM_GB = MAX_HARDWARE_MEM_GB;
+export const RECOMMENDED_VRAM_UTILIZATION_RATIO = 0.9;
+export const RECOMMENDED_HOST_UTILIZATION_RATIO = 0.75;
+const MEMORY_HEADROOM_EPSILON = 1e-9;
 
 function parseSizeGb(matchNum: string, unit: string): number | null {
   const num = Number(matchNum);
@@ -278,6 +281,32 @@ export function memoryBucketCeilingGb(bucket: HardwareMemoryBucket): number | nu
   }
 }
 
+export function resolveMemoryUtilizationRatio(
+  accelerator: HardwareAccelerator,
+  selectedSource: "ram" | "vram" | null,
+): number {
+  if (accelerator === "unified") return RECOMMENDED_HOST_UTILIZATION_RATIO;
+  if (selectedSource !== null) {
+    return selectedSource === "vram"
+      ? RECOMMENDED_VRAM_UTILIZATION_RATIO
+      : RECOMMENDED_HOST_UTILIZATION_RATIO;
+  }
+  return accelerator === "gpu"
+    ? RECOMMENDED_VRAM_UTILIZATION_RATIO
+    : RECOMMENDED_HOST_UTILIZATION_RATIO;
+}
+
+export function matchesHardwareBudgetBucket(
+  budgetGb: number | null,
+  bucket: HardwareMemoryBucket,
+): boolean {
+  if (bucket === "all") return true;
+  if (budgetGb === null || !Number.isFinite(budgetGb)) return false;
+  const ceiling = memoryBucketCeilingGb(bucket);
+  if (ceiling === null) return budgetGb > 64;
+  return budgetGb <= ceiling;
+}
+
 export function matchesMemoryBucket(
   hw: ClassifiedHardware,
   peakMemBytes: number | null,
@@ -287,16 +316,19 @@ export function matchesMemoryBucket(
 ): boolean {
   if (bucket === "all") return true;
   const footprintGb = effectiveModelFootprintGb(peakMemBytes, peakGpuMemBytes, hw.accelerator, hints);
+  const selected = selectPrimaryMemoryBytes(peakMemBytes, peakGpuMemBytes, hw.accelerator);
+  const ratio = resolveMemoryUtilizationRatio(hw.accelerator, selected?.source ?? null);
+  const requiredMemoryGb = footprintGb !== null ? footprintGb / ratio : null;
   const ceiling = memoryBucketCeilingGb(bucket);
 
   if (ceiling === null) {
-    if (footprintGb !== null && footprintGb > 64) return true;
+    if (requiredMemoryGb !== null && requiredMemoryGb > 64 + MEMORY_HEADROOM_EPSILON) return true;
     if (hw.budgetGb !== null) return hw.budgetGb > 64;
     return false;
   }
 
-  if (footprintGb !== null) {
-    return footprintGb <= ceiling;
+  if (requiredMemoryGb !== null) {
+    return requiredMemoryGb <= ceiling + MEMORY_HEADROOM_EPSILON;
   }
   if (hw.budgetGb !== null) {
     return hw.budgetGb <= ceiling;

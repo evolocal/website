@@ -1,4 +1,11 @@
 import {
+  buildInferYardBenchmarkDeepLink,
+  formatBenchmarkReproduceCommand,
+  quotePosixArg,
+  type BenchmarkReproduceCommandInput,
+  type InferYardBenchmarkDeepLinkInput,
+} from "@/modules/community/benchmark-reproduce";
+import {
   parseLaunchConfig,
   type LaunchConfigRecord,
   type LaunchTuningRecord,
@@ -32,11 +39,15 @@ export {
   type LaunchTuningSource,
 } from "@/modules/community/launch-config-parse";
 
+export {
+  buildInferYardBenchmarkDeepLink,
+  formatBenchmarkReproduceCommand,
+  type BenchmarkReproduceCommandInput,
+  type InferYardBenchmarkDeepLinkInput,
+};
+
 function shellQuotePosix(token: string): string {
-  if (token === "<model>" || token === "<config>" || /^[A-Za-z0-9_./:=+-]+$/.test(token)) {
-    return token;
-  }
-  return `'${token.replace(/'/g, "'\"'\"'")}'`;
+  return quotePosixArg(token);
 }
 
 export const ENGINE_COMMAND_PREFIXES: Readonly<Record<string, readonly string[]>> = {

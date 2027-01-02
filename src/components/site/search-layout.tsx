@@ -95,18 +95,30 @@ export function SearchStage({
   );
 }
 
+function scopeCellClass(index: number): string {
+  const base = "group flex flex-col justify-between gap-rel-cluster py-rel-block transition-colors";
+  if (index === 0) {
+    return `${base} sm:pr-rel-block lg:pr-rel-block`;
+  }
+  if (index === 1) {
+    return `${base} border-t border-rule sm:border-t-0 sm:border-l sm:pl-rel-block lg:px-rel-block`;
+  }
+  if (index === 2) {
+    return `${base} border-t border-rule sm:border-l-0 sm:pr-rel-block lg:border-t-0 lg:border-l lg:px-rel-block`;
+  }
+  return `${base} border-t border-rule sm:border-l sm:pl-rel-block lg:border-t-0 lg:pl-rel-block lg:pr-0`;
+}
+
 export function SearchScopeStrip({ locale }: { locale: Locale }) {
   const t = getContentMessages(locale).search;
 
   return (
-    <div className="mt-rel-section grid grid-cols-1 border-y border-rule-strong sm:grid-cols-3">
+    <div className="mt-rel-section grid grid-cols-1 border-y border-rule-strong sm:grid-cols-2 lg:grid-cols-4">
       {t.scopes.map((scope, index) => (
         <Link
           key={scope.href}
           href={asRoute(localizePath(scope.href, locale))}
-          className={`group flex flex-col justify-between gap-rel-cluster py-rel-block transition-colors sm:px-rel-block sm:first:pl-0 sm:last:pr-0 ${
-            index > 0 ? "border-t border-rule sm:border-t-0 sm:border-l" : ""
-          }`}
+          className={scopeCellClass(index)}
         >
           <div>
             <div className="flex items-baseline gap-rel-tight">
@@ -133,6 +145,12 @@ export function SearchScopeStrip({ locale }: { locale: Locale }) {
 
 export function SearchEmptyState({ query, locale }: { query: string; locale: Locale }) {
   const t = getContentMessages(locale).search;
+  const trimmed = query.trim();
+  const benchmarksHref = buildHref(
+    localizePath("/benchmarks/models", locale),
+    trimmed ? { q: trimmed } : {},
+  );
+  const directoryHref = localizePath("/directory", locale);
 
   return (
     <div className="mt-rel-section border-b border-rule pb-rel-section">
@@ -140,6 +158,22 @@ export function SearchEmptyState({ query, locale }: { query: string; locale: Loc
       <p className="mt-rel-tight max-w-[52ch] text-sm leading-relaxed text-pretty text-ink-2">
         {t.notFoundHint}
       </p>
+      <div className="mt-rel-block flex flex-wrap items-center gap-rel-group">
+        <Link
+          href={asRoute(benchmarksHref)}
+          className="inline-flex min-h-11 items-center gap-rel-tight border border-ink bg-ink px-inset-control-x py-inset-control-y font-mono text-xs leading-4 text-paper no-underline transition-colors hover:bg-seal hover:border-seal sm:min-h-8"
+        >
+          <span>{t.searchInBenchmarks(trimmed || query)}</span>
+          <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+        </Link>
+        <Link
+          href={asRoute(directoryHref)}
+          className="inline-flex min-h-11 items-center gap-rel-tight border border-rule-strong bg-paper px-inset-control-x py-inset-control-y font-mono text-xs leading-4 text-ink no-underline transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal sm:min-h-8"
+        >
+          <span>{t.browseDirectory}</span>
+          <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 }
