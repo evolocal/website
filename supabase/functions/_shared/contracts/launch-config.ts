@@ -127,7 +127,9 @@ function utf8ByteLength(value: string): number {
 
 function looksLikeLocalPath(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || trimmed === "<model>" || trimmed === "<config>") return false;
+  if (!trimmed || trimmed === "<model>" || trimmed === "<config>" || trimmed === "<mmproj>") {
+    return false;
+  }
   if (
     trimmed.startsWith("/") ||
     trimmed.startsWith("~/") ||

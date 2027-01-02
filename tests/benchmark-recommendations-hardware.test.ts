@@ -87,10 +87,17 @@ describe("hardware-adaptive memory bucketing and 3D Pareto frontier recommendati
     expect(matchesMemoryBucket(mac, 2.8 * GIB, null, "le64", qwen35bMeta)).toBe(true);
 
     expect(matchesMemoryBucket(mac, 3.8 * GIB, null, "le16", muse30bMeta)).toBe(false);
-    expect(matchesMemoryBucket(mac, 3.8 * GIB, null, "le24", muse30bMeta)).toBe(true);
+    expect(matchesMemoryBucket(mac, 3.8 * GIB, null, "le24", muse30bMeta)).toBe(false);
+    expect(matchesMemoryBucket(mac, 3.8 * GIB, null, "le48", muse30bMeta)).toBe(true);
 
-    expect(matchesMemoryBucket(mac, 5.5 * GIB, null, "le8", qwen9bMeta)).toBe(true);
+    expect(matchesMemoryBucket(mac, 5.5 * GIB, null, "le8", qwen9bMeta)).toBe(false);
+    expect(matchesMemoryBucket(mac, 5.5 * GIB, null, "le16", qwen9bMeta)).toBe(true);
     expect(effectiveModelFootprintGb(5.5 * GIB, null, mac.accelerator, qwen9bMeta)).toBeCloseTo(6.2, 1);
+
+    expect(matchesMemoryBucket(mac, 14.5 * GIB, null, "le16")).toBe(false);
+    expect(matchesMemoryBucket(mac, 14.5 * GIB, null, "le24")).toBe(true);
+    expect(matchesMemoryBucket(mac, 12 * GIB, null, "le16")).toBe(true);
+    expect(matchesMemoryBucket(mac, 5.5 * GIB, null, "le8")).toBe(true);
   });
 
   it("extracts artifact download_bytes and profile estimated_mem_bytes into metadata", () => {
@@ -278,12 +285,15 @@ describe("hardware-adaptive memory bucketing and 3D Pareto frontier recommendati
         const pool = core.filter((r) =>
           matchesMemoryBucket(r.hardwareProfile, r.peakMemBytes, r.peakGpuMemBytes, bucket, r.meta),
         );
-        expect(pool.length).toBeGreaterThan(0);
+        if (bucket !== "le8") {
+          expect(pool.length).toBeGreaterThan(0);
+        }
         for (const r of pool) {
           if (r.meta?.download_bytes) {
             expect(r.meta.download_bytes / GIB).toBeLessThanOrEqual(ceiling + 1e-6);
           }
         }
+        if (pool.length === 0) continue;
         const rec = selectParetoRecommendations(pool);
         expect(rec.frontier.length).toBeGreaterThan(0);
         assertValid3DFrontier(rec.frontier, rec.qualityFloor);

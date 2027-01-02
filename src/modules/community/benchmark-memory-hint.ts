@@ -1,5 +1,7 @@
 import {
   classifyHardware,
+  RECOMMENDED_HOST_UTILIZATION_RATIO,
+  RECOMMENDED_VRAM_UTILIZATION_RATIO,
   selectPrimaryMemoryBytes,
   type HardwareSpec,
 } from "@/modules/community/benchmark-hardware-taxonomy";
@@ -10,8 +12,6 @@ export const COMMON_MEMORY_TIERS_GB = [
 ] as const;
 
 const GIB = 1024 ** 3;
-const RECOMMENDED_VRAM_UTILIZATION_RATIO = 0.9;
-const RECOMMENDED_HOST_UTILIZATION_RATIO = 0.75;
 const OVERFLOW_TIER_STEP_GB = 64;
 
 export type LaunchMemoryKind = "unified" | "vram" | "ram";
