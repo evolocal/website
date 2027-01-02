@@ -61,6 +61,7 @@ interface InFlightReleaseEntry {
 }
 
 const resolvedCache = new Map<string, InferYardReleaseInfo>();
+const unavailableCache = new Set<string>();
 const inFlightCache = new Map<string, InFlightReleaseEntry>();
 const activeInFlightEntries = new Set<InFlightReleaseEntry>();
 
@@ -184,11 +185,27 @@ export function detectStudioPlatform(userAgent: string, platform = ""): StudioPl
 
 export function resetInferYardReleaseCache(): void {
   resolvedCache.clear();
+  unavailableCache.clear();
   for (const entry of activeInFlightEntries) {
     entry.controller.abort();
   }
   activeInFlightEntries.clear();
   inFlightCache.clear();
+}
+
+export function isInferYardReleaseUnavailable(options?: {
+  manifestUrl?: string | null;
+  githubApiUrl?: string | null;
+}): boolean {
+  const manifestUrl =
+    options && "manifestUrl" in options
+      ? normalizeEndpointUrl(options.manifestUrl, "")
+      : resolveInferYardManifestUrl();
+  const githubApiUrl =
+    options && "githubApiUrl" in options
+      ? normalizeEndpointUrl(options.githubApiUrl, "")
+      : INFERYARD_GITHUB_RELEASE_API_URL;
+  return unavailableCache.has(makeCacheKey(manifestUrl, githubApiUrl));
 }
 
 export function getCachedInferYardRelease(options?: {
@@ -307,7 +324,10 @@ export async function fetchInferYardReleaseBrowser(
       if (manifestUrl) {
         primaryResult = await fetchReleaseFromUrl(manifestUrl, fetchFn, attemptTimeoutMs, signal);
         if (primaryResult.info) {
-          if (useCache) resolvedCache.set(cacheKey, primaryResult.info);
+          if (useCache) {
+            unavailableCache.delete(cacheKey);
+            resolvedCache.set(cacheKey, primaryResult.info);
+          }
           return primaryResult.info;
         }
       }
@@ -324,9 +344,15 @@ export async function fetchInferYardReleaseBrowser(
         }
         const fallback = await fetchReleaseFromUrl(githubApiUrl, fetchFn, attemptTimeoutMs, signal);
         if (fallback.info) {
-          if (useCache) resolvedCache.set(cacheKey, fallback.info);
+          if (useCache) {
+            unavailableCache.delete(cacheKey);
+            resolvedCache.set(cacheKey, fallback.info);
+          }
           return fallback.info;
         }
+      }
+      if (useCache && !signal?.aborted) {
+        unavailableCache.add(cacheKey);
       }
       return null;
     })();

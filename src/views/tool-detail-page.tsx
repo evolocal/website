@@ -96,7 +96,7 @@ function formatResourceHost(url: string): string {
   }
 }
 
-async function ToolBody({
+export async function ToolDetailBody({
   params,
   locale,
 }: {
@@ -443,7 +443,7 @@ export function ToolDetailPageView({
   return (
     <article className="page-container py-10 lg:py-14">
       <Suspense fallback={<ArticleSkeleton />}>
-        <ToolBody params={params} locale={locale} />
+        <ToolDetailBody params={params} locale={locale} />
       </Suspense>
     </article>
   );

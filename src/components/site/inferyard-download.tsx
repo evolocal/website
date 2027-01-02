@@ -12,6 +12,7 @@ import {
   detectStudioPlatform,
   fetchInferYardReleaseBrowser,
   getCachedInferYardRelease,
+  isInferYardReleaseUnavailable,
   STUDIO_PLATFORM_LABELS,
   STUDIO_PLATFORMS,
   type InferYardReleaseInfo,
@@ -74,7 +75,7 @@ function useInferYardDownload() {
 
   const platform = mounted ? detectClientStudioPlatform() : null;
   const release = mounted ? (fetchedRelease ?? getCachedInferYardRelease()) : null;
-  const unavailable = mounted && fetchSettled && !release;
+  const unavailable = mounted && (fetchSettled || isInferYardReleaseUnavailable()) && !release;
 
   return { platform, release, unavailable };
 }
