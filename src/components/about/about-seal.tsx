@@ -56,8 +56,13 @@ export function AboutSeal({
 
       <g className="ab-seal__ring">
         <path id={ringId} d="M90,19a71,71 0 1,1 -0.01,0" fill="none" />
-        <text fill="currentColor" fontFamily="var(--font-mono)" fontSize="9.2" letterSpacing="3.4">
-          <textPath href={`#${ringId}`}>EVOLOCAL LAB · RUN LOCALLY · SOURCES CHECKED · </textPath>
+        <text
+          fill="currentColor"
+          fontFamily={locale === "zh" ? "var(--font-sans)" : "var(--font-mono)"}
+          fontSize="9.2"
+          letterSpacing={locale === "zh" ? "4.2" : "3.4"}
+        >
+          <textPath href={`#${ringId}`}>{t.ringText}</textPath>
         </text>
       </g>
 
@@ -78,11 +83,11 @@ export function AboutSeal({
         y="107"
         textAnchor="middle"
         fill="currentColor"
-        fontFamily="var(--font-mono)"
+        fontFamily={locale === "zh" ? "var(--font-sans)" : "var(--font-mono)"}
         fontSize="10.5"
         letterSpacing="1.6"
       >
-        EST. 2026
+        {t.establishedText}
       </text>
     </svg>
   );

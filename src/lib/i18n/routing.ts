@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { DEFAULT_LOCALE, type Locale } from "./config";
 
-const NON_LOCALIZED_PREFIXES = [
+export const NON_LOCALIZED_PREFIXES = [
   "/admin",
   "/api",
   "/auth/callback",
@@ -13,7 +13,7 @@ const NON_LOCALIZED_PREFIXES = [
   "/llms-full.txt",
   "/openapi.json",
   "/mcp",
-];
+] as const;
 
 function splitHref(href: string): { pathname: string; search: string; hash: string } {
   const hashIndex = href.indexOf("#");
@@ -27,7 +27,7 @@ function splitHref(href: string): { pathname: string; search: string; hash: stri
   return { pathname, search, hash };
 }
 
-function isNonLocalizedPath(pathname: string): boolean {
+export function isNonLocalizedPath(pathname: string): boolean {
   return NON_LOCALIZED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );

@@ -56,7 +56,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     heroLine1: "Run AI on your own hardware,",
     heroLine2: "with the evidence laid flat on the table.",
     heroLead: (siteName) =>
-      `${siteName} is dedicated to local and self-hosted AI. Browse verified tools in the directory, compare real-world benchmarks across hardware, read original technical essays, and follow curated open-source updates.`,
+      `${siteName} is our community site and public benchmark hub for local and self-hosted AI, paired with InferYard — our open-source desktop and CLI workbench for running and benchmarking local LLMs. Browse verified tools, compare real-world hardware runs, read original technical essays, and follow curated open-source updates.`,
     pillarsHeading: "What's Here",
     pillarsNote: "SITE STRUCTURE",
     pillars: [
@@ -72,7 +72,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/benchmarks",
         title: "Benchmarks",
         description:
-          "Official and community InferYard runs. Filter by hardware, model, or engine to compare generation speed, pass rates, and memory footprint.",
+          "Official and community benchmark runs collected with InferYard (our open-source local LLM workbench). Filter by hardware, model, or engine to compare generation speed, pass rates, and memory footprint.",
       },
       {
         index: "03",
@@ -183,7 +183,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
     heroLine1: "把 AI 跑在自己的设备上，",
     heroLine2: "把选型依据摊在台面上。",
     heroLead: (siteName) =>
-      `${siteName} 关注本地与自托管 AI。你可以在工具目录里挑选应用，在实测榜单上对比模型表现，也可以阅读原创博客、追踪最新动态。`,
+      `${siteName} 是专注于本地与自托管 AI 的社区站点与公开实测中心；InferYard 则是本社区开源的本地大模型推理与实测工作台（提供桌面端 Studio 与 CLI）。你可以在工具目录里挑选应用，在实测榜单上对比模型表现，也可以阅读原创博客、追踪最新动态。`,
     pillarsHeading: "这里有什么",
     pillarsNote: "站内结构",
     pillars: [
@@ -199,7 +199,7 @@ const ABOUT_MESSAGES: Record<Locale, AboutMessages> = {
         href: "/benchmarks",
         title: "实测榜单",
         description:
-          "汇集 InferYard 官方和社区的实测结果。按硬件、模型或推理引擎筛选，对比生成速度、题集通过率和资源占用。",
+          "汇集 InferYard（本社区开源的本地大模型推理与实测工作台）官方和社区的实测结果。按硬件、模型或推理引擎筛选，对比生成速度、测评集通过率和资源占用。",
       },
       {
         index: "03",

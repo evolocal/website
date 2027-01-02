@@ -1,4 +1,5 @@
 import type { BenchmarksMessages, ResolvedGroupBy } from "@/lib/i18n/messages/benchmarks";
+import { PELICAN_ZH_MESSAGES } from "@/lib/i18n/messages/pelican";
 import type { BenchmarkTab } from "@/modules/community/benchmark-rows";
 
 function zhRowUnit(tab: BenchmarkTab): string {
@@ -22,34 +23,12 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     pelicanLink: "鹈鹕画廊 →",
     subtitle: "汇总 InferYard 官方基线与社区实测。",
   },
-  pelicanPage: {
-    metaTitle: "鹈鹕画廊",
-    metaDescription: "社区成员用本地大模型跑 zh-svg-pelican 题包生成的 SVG 作品：一只骑自行车的鹈鹕。",
-    heading: "鹈鹕画廊",
-    introBeforePrompt: "同一道题交给不同的本地模型：",
-    promptText: "Generate an animated SVG of a pelican riding a bicycle",
-    introAfterPrompt: "。这道题只展示作品，不打分。点击作品可以放大查看动画。",
-    backToBenchmarks: "← 返回实测榜单",
-  },
-  pelicanGallery: {
-    zoomAria: (caption) => `放大查看：${caption}`,
-    reasoningOn: "推理 ON",
-    anonymous: "匿名",
-    verifiedDate: (date) => `核实 ${date}`,
-    loadErrorFallback: "加载作品失败",
-    loadMoreErrorFallback: "加载更多作品失败",
-    unconfigured: "当前环境未配置 Supabase 客户端变量，社区作品将在配置完成后自动加载。",
-    loadingSr: "正在加载社区作品",
-    empty:
-      "还没有已核实的作品。用 InferYard 跑一次 zh-svg-pelican 题包并分享到社区，核实后作品就会出现在这里。",
-    countSummary: (total) => `共 ${total} 幅 · 按核实时间排序`,
-    loadingMore: "加载中...",
-    loadMore: (shown, total) => `加载更多（已显示 ${shown}${total !== null ? ` / ${total}` : ""}）`,
-  },
+  pelicanPage: PELICAN_ZH_MESSAGES.pelicanPage,
+  pelicanGallery: PELICAN_ZH_MESSAGES.pelicanGallery,
   inferyardGuide: {
     heading: "用 InferYard 参与实测",
     opensInNewTabSr: "（在新标签页打开）",
-    starTitle: "Star InferYard on GitHub",
+    starTitle: "在 GitHub 上为 InferYard 标星",
     starPrefixSr: "GitHub ",
     starLabel: "Star",
     descriptionMain: "社区开源工具，实测本地推理速度与确定性题集通过率。",
@@ -150,7 +129,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
     },
     platformLabel: "平台",
     platformAll: "全部",
-    reasoningLabel: "推理",
+    reasoningLabel: "思考",
     reasoningAll: "不限",
     reasoningOff: "关闭",
     reasoningOn: "开启",
@@ -263,10 +242,10 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
   rowDetail: {
     conditionsHeading: "测试条件与口径摘要",
     categoriesHeading: "题类分项得分",
-    suiteBundleLabel: "题集 / 题包版本",
+    suiteBundleLabel: "测评集 / 版本",
     scorerLabel: "评分器版本",
     engineBackendLabel: "引擎 / 后端",
-    reasoningLabel: "推理模式",
+    reasoningLabel: "思考模式",
     reasoningOn: "开启",
     reasoningOff: "关闭",
     contextLabel: "上下文长度",
@@ -384,7 +363,7 @@ export const BENCHMARKS_ZH_MESSAGES: BenchmarksMessages = {
   cells: {
     ram: "内存",
     vram: "显存",
-    reasoningOn: "推理 ON",
+    reasoningOn: "思考 ON",
     aggregateSamples: (samples, contributors) => `n=${samples} · ${contributors} 人`,
     anonymousContributor: "匿名贡献者",
   },

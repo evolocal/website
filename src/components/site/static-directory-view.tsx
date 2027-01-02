@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ActiveFilters, FilterPanel, SortLinks, directoryFilterGroups } from "@/components/site/filters";
 import { FilterLayout } from "@/components/site/filter-layout";
@@ -38,6 +38,7 @@ import {
   toolFiltersToParams,
   totalPages,
   type Params,
+  type ToolFilters,
 } from "@/modules/content/filters";
 import type { ToolFacets, ToolListItem } from "@/modules/content/queries";
 import {
@@ -53,7 +54,21 @@ interface StaticDirectoryViewProps {
   initialItems: StaticToolRecord[];
   initialTotal: number;
   initialFacets: ToolFacets;
+  spotlight?: ReactNode;
+  initialQueryString?: string;
   locale?: Locale;
+}
+
+export function shouldShowDirectorySpotlight(filters: ToolFilters): boolean {
+  return (
+    filters.q === "" &&
+    !filters.category &&
+    !filters.platform &&
+    !filters.pricing &&
+    !filters.hardware &&
+    !filters.open &&
+    filters.page === 1
+  );
 }
 
 interface DirectorySlice {
@@ -67,6 +82,8 @@ export function StaticDirectoryView({
   initialItems,
   initialTotal,
   initialFacets,
+  spotlight,
+  initialQueryString = "",
   locale: explicitLocale,
 }: StaticDirectoryViewProps) {
   const contextLocale = useLocale();
@@ -77,7 +94,7 @@ export function StaticDirectoryView({
   const router = useRouter();
   const listTopRef = useRef<HTMLDivElement>(null);
   const restoredKeyRef = useRef<string | null>(null);
-  const [queryString, setQueryString] = useState("");
+  const [queryString, setQueryString] = useState(initialQueryString);
   const [querySynced, setQuerySynced] = useState(false);
   const [payload, setPayload] = useState<StaticToolsPayload | null>(() => peekStaticTools());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -229,6 +246,7 @@ export function StaticDirectoryView({
 
   const pages = totalPages(display.total, display.pageSize);
   const hasActiveFilters = filters.q !== "" || chips.length > 0;
+  const showSpotlight = Boolean(spotlight) && shouldShowDirectorySpotlight(filters);
   const isEmptyCatalog = facets.total === 0;
   const activeLoadError = !isDefaultView && !payload ? loadError : null;
   const isLoadingFiltered = !payload && !isDefaultView && !activeLoadError;
@@ -271,6 +289,7 @@ export function StaticDirectoryView({
   return (
     <div onClick={handleRootClick}>
       <SearchParamsSync onChange={handleQueryChange} />
+      {showSpotlight ? spotlight : null}
       <OfflineNotice locale={locale} className="mt-rel-cluster" />
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
         <SearchForm

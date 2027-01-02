@@ -377,6 +377,11 @@ export function selectTrackEntries(
   return { entries, flatRows: sorted, isCapabilityMode: true };
 }
 
+export function submissionRowToUnified(row: BenchmarkRow): UnifiedBenchmarkRow {
+  const track = scoredTrackForSuite(row.suite) ?? "core";
+  return toUnifiedRow(row, "community", track);
+}
+
 export function lookupRowByKey(
   dataset: UnifiedBenchmarkDataset,
   key: string | null,

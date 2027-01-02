@@ -1,6 +1,16 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, X, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  ImageOff,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { CropMarks } from "@/components/ui/crop-marks";
@@ -34,7 +44,16 @@ interface LightboxImageExternal {
   links?: readonly LightboxImageLink[];
 }
 
-export type LightboxImageItem = LightboxImageSource & LightboxImageCaption & LightboxImageExternal;
+interface LightboxImageClipboard {
+  copyText?: string;
+  copyLabel?: string;
+  copiedLabel?: string;
+}
+
+export type LightboxImageItem = LightboxImageSource &
+  LightboxImageCaption &
+  LightboxImageExternal &
+  LightboxImageClipboard;
 
 interface LightboxLabelsAria {
   dialogAria?: (item: LightboxImageItem, index: number, total: number) => string;
@@ -114,6 +133,14 @@ export function LightboxDialog({
   const [zoomed, setZoomed] = useState(false);
   const [naturalWidth, setNaturalWidth] = useState<number | null>(null);
   const [failedSrcByKey, setFailedSrcByKey] = useState<Record<string, string>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const stepIndex = (delta: -1 | 1) => {
     if (total <= 1) return;
@@ -186,6 +213,24 @@ export function LightboxDialog({
   const closeLabel = labels?.close ?? common.closePreviewAria;
   const loadErrorLabel =
     labels?.loadError ?? (locale === "zh" ? "图片加载失败" : "Unable to load image.");
+
+  const isCopied = copiedKey === itemKey;
+  const copyLabel = current.copyLabel ?? (locale === "zh" ? "复制 SVG" : "Copy SVG");
+  const copiedLabel = current.copiedLabel ?? (locale === "zh" ? "已复制 SVG" : "Copied SVG");
+
+  const handleCopyText = () => {
+    if (!current.copyText || typeof navigator === "undefined" || !navigator.clipboard) return;
+    void navigator.clipboard
+      .writeText(current.copyText)
+      .then(() => {
+        setCopiedKey(itemKey);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => {
+          setCopiedKey((prev) => (prev === itemKey ? null : prev));
+        }, 2000);
+      })
+      .catch(() => {});
+  };
 
   const openExternalHref = canDisplayImage
     ? resolveExternalHref(current.externalHref ?? (showOpenExternal ? current.src : undefined))
@@ -289,6 +334,22 @@ export function LightboxDialog({
                   <ZoomOut size={15} strokeWidth={1.5} aria-hidden="true" />
                 ) : (
                   <ZoomIn size={15} strokeWidth={1.5} aria-hidden="true" />
+                )}
+              </IconButton>
+            )}
+
+            {current.copyText && (
+              <IconButton
+                size="sm"
+                variant="outline"
+                data-copy-svg="true"
+                label={isCopied ? copiedLabel : copyLabel}
+                onClick={handleCopyText}
+              >
+                {isCopied ? (
+                  <Check size={15} strokeWidth={1.5} aria-hidden="true" className="text-seal" />
+                ) : (
+                  <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
                 )}
               </IconButton>
             )}

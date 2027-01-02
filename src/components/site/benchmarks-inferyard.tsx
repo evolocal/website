@@ -114,6 +114,7 @@ export function InferYardGuide({
             <ButtonAnchor
               href={INFERYARD_REPO_URL}
               title={t.starTitle}
+              locale={locale}
               variant="ghost"
               size="sm"
               className="h-8 shrink-0 gap-rel-atomic px-0 text-xs tracking-normal text-ink-2 normal-case hover:bg-transparent hover:underline"
@@ -170,6 +171,7 @@ export function InferYardGuide({
         <ButtonAnchor
           href={INFERYARD_REPO_URL}
           title={t.starTitle}
+          locale={locale}
           variant="ghost"
           size="sm"
           className="h-11 shrink-0 gap-rel-atomic px-0 text-xs tracking-normal text-ink-2 normal-case hover:bg-transparent hover:underline lg:h-8"

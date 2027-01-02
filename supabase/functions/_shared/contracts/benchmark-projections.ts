@@ -33,6 +33,7 @@ const LEGACY_MY_SUBMISSION_COLUMNS =
 const MY_SUBMISSION_COLUMNS = `${LEGACY_MY_SUBMISSION_COLUMNS}, ${REPORT_METRIC_COLUMNS}`;
 
 export const MY_SUBMISSION_PROJECTIONS = [
+  `${MY_SUBMISSION_COLUMNS}, model_title, model_quantization, model_publisher, category_scores, launch_config, agent_id, agent_metrics`,
   `${MY_SUBMISSION_COLUMNS}, category_scores, launch_config, agent_id, agent_metrics`,
   `${MY_SUBMISSION_COLUMNS}, category_scores, launch_config`,
   `${MY_SUBMISSION_COLUMNS}, category_scores`,

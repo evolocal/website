@@ -65,14 +65,6 @@
   color: var(--seal);
 }
 
-.v-inferyard__magpie {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: var(--seal);
-  mask: url("/images/platforms/magpie.svg") center / contain no-repeat;
-}
-
 .v-inferyard__features dd {
   margin: var(--space-rel-atomic) 0 0 var(--space-8);
   color: var(--ink-2);

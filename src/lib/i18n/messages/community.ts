@@ -53,6 +53,7 @@ export interface CommunityMessages {
     vramLabel: string;
     latencyLabel: string;
     rejectReason: (reason: string) => string;
+    rejectedReadOnly: string;
     deleteButton: string;
     confirmDelete: string;
     deleting: string;
@@ -181,6 +182,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       vramLabel: "VRAM",
       latencyLabel: "Latency P50 / P95",
       rejectReason: (reason) => `Not listed: ${reason}`,
+      rejectedReadOnly: "Locked after review",
       deleteButton: "Delete",
       confirmDelete: "Confirm delete",
       deleting: "Processing...",
@@ -242,8 +244,8 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       vramLabel: "VRAM",
     },
     authCallback: {
-      authErrorBadge: "AUTH ERROR",
-      authenticatingBadge: "AUTHENTICATING",
+      authErrorBadge: "登录出错",
+      authenticatingBadge: "正在验证",
       supabaseNotConfigured: "Supabase connection is not configured.",
       oauthFailed: (detail) => `GitHub sign-in failed: ${detail}`,
       exchangeFailedFallback: "Failed to complete sign-in session exchange. Please try again.",
@@ -266,11 +268,11 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       heading: "我的空间与测评提交",
     },
     me: {
-      notConfiguredBadge: "NOT CONFIGURED",
+      notConfiguredBadge: "未配置",
       notConfiguredDesc: "当前站点尚未配置 Supabase 客户端环境变量。",
-      loadingBadge: "LOADING",
+      loadingBadge: "加载中",
       loadingDesc: "正在加载你的账号与提交记录...",
-      oauthBadge: "GITHUB OAUTH",
+      oauthBadge: "GitHub 登录",
       signInHeading: "登录管理你的测评提交与反馈",
       signInDesc:
         "使用与 InferYard Studio / CLI 相同的 GitHub 账号登录，即可查看测评核实状态、管理问题反馈与管理员回复。",
@@ -296,7 +298,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
         "暂无测评记录。在 InferYard Studio 的测评报告中点击「推送到社区」，或通过 CLI 上传后，即可在这里管理提交。",
     },
     submissionCard: {
-      reasoningTag: (mode) => `推理:${mode}`,
+      reasoningTag: (mode) => `思考:${mode}`,
       hardwareLabel: "硬件",
       speedLabel: (metric) => `速度 (${metric})`,
       passRateLabel: "通过率",
@@ -308,6 +310,7 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       vramLabel: "显存",
       latencyLabel: "延迟 P50 / P95",
       rejectReason: (reason) => `未通过说明：${reason}`,
+      rejectedReadOnly: "未通过，记录已锁定不可编辑",
       deleteButton: "删除",
       confirmDelete: "确认删除",
       deleting: "处理中...",
@@ -350,13 +353,13 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       githubProfile: "GitHub 主页 ↗",
       opensInNewTabSr: "（在新标签页打开）",
       publicSubmissionsHeading: (count) => `公开实测记录 (${count})`,
-      viewAllBenchmarks: "查看全部社区榜单 →",
+      viewAllBenchmarks: "查看全部实测榜单 →",
       noPublicSubmissions: "该用户暂未公开发布署名实测记录。",
       columns: {
         artifact: "模型制品",
         hardware: "硬件",
         engineBackend: "引擎 / 后端",
-        suiteReasoning: "题集 / 推理",
+        suiteReasoning: "测评集 / 思考",
         speed: "速度",
         passRate: "通过率",
         resources: "资源占用",
@@ -368,8 +371,8 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       vramLabel: "显存",
     },
     authCallback: {
-      authErrorBadge: "AUTH ERROR",
-      authenticatingBadge: "AUTHENTICATING",
+      authErrorBadge: "登录出错",
+      authenticatingBadge: "正在验证",
       supabaseNotConfigured: "未配置 Supabase 连接。",
       oauthFailed: (detail) => `GitHub 登录失败：${detail}`,
       exchangeFailedFallback: "登录状态交换失败，请重试。",

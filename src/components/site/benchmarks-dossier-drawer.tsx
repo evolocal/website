@@ -94,7 +94,12 @@ export function BenchmarksDossierDrawer({
   if (!row) return null;
 
   const title = modelLabel(row);
-  const kind = row.provenance === "official" ? "official" : "aggregates";
+  const kind =
+    row.provenance === "official"
+      ? "official"
+      : row.key.startsWith("submission:")
+        ? "submissions"
+        : "aggregates";
   const modelHref = `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`;
   const hardwareHref = `${localizePath("/benchmarks/hardware", locale)}?hw=${encodeURIComponent(row.hardwareKey)}`;
   const visibleOthers = otherConfigs.slice(0, shownConfigs);

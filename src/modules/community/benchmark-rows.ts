@@ -26,6 +26,7 @@ export {
   filterAggregateRows,
   modelLabel,
   officialToRow,
+  resolveSubmissionDisplayTitle,
   resolveSubmissionMeta,
   submissionToRow,
 } from "@/modules/community/benchmark-adapters";

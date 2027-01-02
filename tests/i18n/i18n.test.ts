@@ -148,19 +148,23 @@ describe("i18n routing & config helpers", () => {
 });
 
 describe("remembered locale", () => {
-  it("redirects only the site entry to the remembered Chinese edition", () => {
+  it("redirects entry and localizable subpaths to the remembered Chinese edition", () => {
     expect(resolveRememberedLocaleRedirect("/", "", "", "zh")).toBe("/zh");
     expect(resolveRememberedLocaleRedirect("/", "?tab=community", "#top", "zh")).toBe(
       "/zh?tab=community#top",
     );
+    expect(resolveRememberedLocaleRedirect("/directory", "", "", "zh")).toBe("/zh/directory");
+    expect(resolveRememberedLocaleRedirect("/tools/ollama", "", "", "zh")).toBe("/zh/tools/ollama");
   });
 
-  it("never overrides explicit or deep-linked URLs", () => {
+  it("never overrides explicit ?lang= parameters, manual en preference, or non-localized paths", () => {
     expect(resolveRememberedLocaleRedirect("/", "", "", "en")).toBeNull();
     expect(resolveRememberedLocaleRedirect("/", "", "", null)).toBeNull();
     expect(resolveRememberedLocaleRedirect("/zh", "", "", "zh")).toBeNull();
-    expect(resolveRememberedLocaleRedirect("/directory", "", "", "zh")).toBeNull();
-    expect(resolveRememberedLocaleRedirect("/tools/ollama", "", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/directory", "?lang=en", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/tools/ollama", "?lang=en", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/admin/feedback", "", "", "zh")).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/auth/callback", "", "", "zh")).toBeNull();
   });
 
   type EntryScriptLocationOptions = {
