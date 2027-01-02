@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   exportStaticArtifacts,
+  exportStaticDataSnapshots,
   renderCloudflareHeaders,
   renderStaticBlogFeedXml,
   renderStaticFeedXml,
@@ -294,6 +295,35 @@ describe("static SEO & headers renderers", () => {
           expect(Number.isFinite(count)).toBe(true);
         }
       }
+    } finally {
+      await rm(tempOut, { recursive: true, force: true });
+    }
+  });
+
+  it("writes data/benchmarks.json during data-only dev snapshots without emitting SEO artifacts", async () => {
+    const tempOut = await mkdtemp(path.join(tmpdir(), "evolocal-export-dev-"));
+    const fakeDb = {
+      select: () => {
+        const chain = {
+          from: () => chain,
+          innerJoin: () => chain,
+          where: () => chain,
+          orderBy: async () => [],
+        };
+        return chain;
+      },
+    };
+
+    try {
+      await exportStaticDataSnapshots(fakeDb as never, tempOut);
+      const benchmarksJson = JSON.parse(
+        await readFile(path.join(tempOut, "data", "benchmarks.json"), "utf8"),
+      );
+      expect(Array.isArray(benchmarksJson.benchmarks)).toBe(true);
+      expect(benchmarksJson.benchmarks).toEqual([]);
+      expect(benchmarksJson.sha256).toBeNull();
+      expect(existsSync(path.join(tempOut, "sitemap.xml"))).toBe(false);
+      expect(existsSync(path.join(tempOut, "llms.txt"))).toBe(false);
     } finally {
       await rm(tempOut, { recursive: true, force: true });
     }

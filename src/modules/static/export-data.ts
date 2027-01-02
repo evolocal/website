@@ -17,6 +17,7 @@ import type {
   AgentBlogPostRecord,
   AgentSiteSnapshot,
   AgentToolDetailRecord,
+  StaticBenchmarksPayload,
 } from "@/modules/agent-ready/types";
 import { renderBlogRssXml } from "@/modules/blog/rss";
 import { readAllBlogPosts } from "@/modules/blog/store";
@@ -385,6 +386,14 @@ async function buildPreparedStaticExport(
     counts: fingerprint.counts,
   };
 
+  const agentBenchmarks: AgentBenchmarkRecord[] =
+    options.benchmarks ?? (officialCatalog?.benchmarks.map(toAgentBenchmarkRecord) ?? []);
+  const benchmarksPayload: StaticBenchmarksPayload = {
+    benchmarks: agentBenchmarks,
+    sha256: exportedOfficialCatalogSha256,
+    generatedAt: meta.generatedAt,
+  };
+
   const writeDataFiles = async (targetDir: string): Promise<void> => {
     const dataDir = path.join(targetDir, "data");
     await mkdir(dataDir, { recursive: true });
@@ -393,6 +402,7 @@ async function buildPreparedStaticExport(
       writeFile(path.join(dataDir, "blog.json"), JSON.stringify(blogPayloadEn), "utf8"),
       writeFile(path.join(dataDir, "blog.zh.json"), JSON.stringify(blogPayloadZh), "utf8"),
       writeFile(path.join(dataDir, "feed.json"), JSON.stringify(feedPayload), "utf8"),
+      writeFile(path.join(dataDir, "benchmarks.json"), JSON.stringify(benchmarksPayload), "utf8"),
       writeFile(path.join(dataDir, "meta.json"), JSON.stringify(meta, null, 2), "utf8"),
     ]);
   };
@@ -430,9 +440,6 @@ async function buildPreparedStaticExport(
       updatedAt: row.updatedAt.toISOString(),
     }));
 
-    const agentBenchmarks: AgentBenchmarkRecord[] =
-      options.benchmarks ?? (officialCatalog?.benchmarks.map(toAgentBenchmarkRecord) ?? []);
-
     const agentSnapshot: AgentSiteSnapshot = {
       tools: staticTools,
       toolDetails,
@@ -466,7 +473,6 @@ async function buildPreparedStaticExport(
         publicDir: targetDir,
         siteUrl,
         snapshot: agentSnapshot,
-        officialCatalogSha256: exportedOfficialCatalogSha256,
       }),
     ]);
   };

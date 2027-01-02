@@ -22,6 +22,7 @@ import {
   buildLocaleSwitchHref,
   LanguageToggle,
   resolveLocaleSwitchAction,
+  withModifiedLocaleOverride,
 } from "@/components/site/language-toggle";
 import { SearchEmptyState, SearchScopeStrip } from "@/components/site/search-layout";
 import { LocaleProvider } from "@/lib/i18n/context";
@@ -68,6 +69,13 @@ describe("Wave 2 B1: language toggle query preservation", () => {
     expect(buildLocaleSwitchHref("/search", "?", "#", "zh")).toBe("/zh/search");
     expect(buildLocaleSwitchHref("", "?q=gguf", "", "zh")).toBe("/zh?q=gguf");
     expect(buildLocaleSwitchHref("/zh", "?tab=core", "#section", "en")).toBe("/?tab=core#section");
+    expect(withModifiedLocaleOverride("/search?q=llama#top", "en")).toBe(
+      "/search?q=llama&lang=en#top",
+    );
+    expect(withModifiedLocaleOverride("/?lang=zh#top", "en")).toBe("/?lang=en#top");
+    expect(withModifiedLocaleOverride("/zh/search?q=llama#top", "zh")).toBe(
+      "/zh/search?q=llama#top",
+    );
   });
 
   it("keeps SSR fallback href static before mount and reflects live window search/hash once mounted", () => {

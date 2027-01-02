@@ -3,14 +3,24 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
 
 import "./site-chrome.css";
 import { AuthNavControl } from "@/components/site/auth-nav-control";
 import {
+  isModifiedLinkEvent,
   isPlainPrimaryClick,
   LanguageToggle,
   resolveLiveSwitchLocaleHref,
+  withModifiedLocaleOverride,
 } from "@/components/site/language-toggle";
 import {
   requestSearchInputFocus,
@@ -122,13 +132,27 @@ function MountedDrawerLanguageLink({
 
   const liveHref = resolveLiveSwitchLocaleHref(pathname || "/", targetLocale);
 
+  const handlePointerDown = (event: PointerEvent<HTMLAnchorElement>) => {
+    const resolved = resolveLiveSwitchLocaleHref(pathname || "/", targetLocale);
+    event.currentTarget.setAttribute(
+      "href",
+      isModifiedLinkEvent(event) ? withModifiedLocaleOverride(resolved, targetLocale) : resolved,
+    );
+  };
+
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const resolved = resolveLiveSwitchLocaleHref(pathname || "/", targetLocale);
-    event.currentTarget.setAttribute("href", resolved);
     onSelect();
     if (!isPlainPrimaryClick(event)) {
+      if (isModifiedLinkEvent(event)) {
+        event.currentTarget.setAttribute(
+          "href",
+          withModifiedLocaleOverride(resolved, targetLocale),
+        );
+      }
       return;
     }
+    event.currentTarget.setAttribute("href", resolved);
     writeLocalePreference(targetLocale);
     event.preventDefault();
     router.push(asRoute(resolved));
@@ -142,6 +166,7 @@ function MountedDrawerLanguageLink({
       className="v-nav__drawer-link"
       onMouseEnter={syncHref}
       onFocus={syncHref}
+      onPointerDown={handlePointerDown}
       onClick={handleClick}
     >
       {t.language.switchToLabel}
@@ -433,8 +458,26 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                       prefetch={false}
                       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
                       className="v-nav__drawer-link"
+                      onPointerDown={(event) => {
+                        const baseHref = localizePath("/", targetLocale);
+                        event.currentTarget.setAttribute(
+                          "href",
+                          isModifiedLinkEvent(event)
+                            ? withModifiedLocaleOverride(baseHref, targetLocale)
+                            : baseHref,
+                        );
+                      }}
                       onClick={(event) => {
-                        if (isPlainPrimaryClick(event)) writeLocalePreference(targetLocale);
+                        const baseHref = localizePath("/", targetLocale);
+                        if (isPlainPrimaryClick(event)) {
+                          writeLocalePreference(targetLocale);
+                          event.currentTarget.setAttribute("href", baseHref);
+                        } else if (isModifiedLinkEvent(event)) {
+                          event.currentTarget.setAttribute(
+                            "href",
+                            withModifiedLocaleOverride(baseHref, targetLocale),
+                          );
+                        }
                         setMenuOpen(false);
                       }}
                     >
