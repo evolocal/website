@@ -83,13 +83,29 @@ export function localizePath(href: string, locale: Locale): string {
   return `${zhPath}${search}${hash}`;
 }
 
+function stripLangQueryParam(search: string): string {
+  if (!search) return "";
+  const normalized = search.startsWith("?") ? search : `?${search}`;
+  const params = new URLSearchParams(normalized.slice(1));
+  let removed = false;
+  for (const key of [...params.keys()]) {
+    if (key.toLowerCase() === "lang") {
+      params.delete(key);
+      removed = true;
+    }
+  }
+  if (!removed) return normalized;
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
 export function switchLocalePath(
   currentPathname: string,
   targetLocale: Locale,
   search = "",
   hash = "",
 ): string {
-  const normalizedSearch = search && !search.startsWith("?") ? `?${search}` : search;
+  const normalizedSearch = stripLangQueryParam(search);
   const normalizedHash = hash && !hash.startsWith("#") ? `#${hash}` : hash;
   return localizePath(`${currentPathname}${normalizedSearch}${normalizedHash}`, targetLocale);
 }

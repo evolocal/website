@@ -22,6 +22,7 @@ import {
   LOCALE_PREFERENCE_KEY,
   resolveRememberedLocaleRedirect,
 } from "@/lib/i18n/preference";
+import { switchLocalePath } from "@/lib/i18n/routing";
 import { AboutPageView } from "@/views/about-page";
 
 describe("Wave 3 Module 1 — Landing & About de-jargonization", () => {
@@ -115,6 +116,7 @@ describe("Wave 3 Module 1 — Chinese 404 route & terminology glossary", () => {
     const contentZh = getContentMessages("zh");
     const benchmarksZh = getBenchmarksMessages("zh");
     const hubZh = getBenchmarksHubMessages("zh");
+    const communityEn = getCommunityMessages("en");
     const communityZh = getCommunityMessages("zh");
 
     expect(contentZh.spotlight.benchmarksCta).toBe("实测榜单");
@@ -122,6 +124,13 @@ describe("Wave 3 Module 1 — Chinese 404 route & terminology glossary", () => {
 
     expect(benchmarksZh.rowDetail.reasoningLabel).toBe("思考模式");
     expect(hubZh.compare.rows.reasoning).toBe("思考模式");
+    expect(hubZh.submissionsPage.allSuites).toBe("全部测评集");
+    expect(hubZh.submissionsPage.colSuite).toBe("赛道 / 测评集");
+    expect(hubZh.shell.guideDrawerSub).not.toContain("题集");
+    expect(benchmarksZh.page.metaDescription).not.toContain("题集");
+    expect(benchmarksZh.inferyardGuide.descriptionMain).not.toContain("题集");
+    expect(benchmarksZh.inferyardGuide.step2AfterAction).not.toContain("题集");
+    expect(benchmarksZh.rowDetail.reproduceInInferYardHint).not.toContain("题集");
     expect(benchmarksZh.pelicanPage.metaDescription).not.toContain("题包");
     expect(benchmarksZh.pelicanPage.metaDescription).toContain("测评集");
     expect(benchmarksZh.pelicanGallery.empty).not.toContain("题包");
@@ -129,11 +138,13 @@ describe("Wave 3 Module 1 — Chinese 404 route & terminology glossary", () => {
     expect(benchmarksZh.rowDetail.suiteBundleLabel).not.toContain("题包");
     expect(benchmarksZh.rowDetail.suiteBundleLabel).toContain("测评集");
 
+    expect(communityEn.authCallback.authErrorBadge).toBe("AUTH ERROR");
+    expect(communityEn.authCallback.authenticatingBadge).toBe("AUTHENTICATING");
     expect(communityZh.me.notConfiguredBadge).not.toBe("NOT CONFIGURED");
     expect(communityZh.me.loadingBadge).not.toBe("LOADING");
     expect(communityZh.me.oauthBadge).not.toBe("GITHUB OAUTH");
-    expect(communityZh.authCallback.authErrorBadge).not.toBe("AUTH ERROR");
-    expect(communityZh.authCallback.authenticatingBadge).not.toBe("AUTHENTICATING");
+    expect(communityZh.authCallback.authErrorBadge).toBe("登录出错");
+    expect(communityZh.authCallback.authenticatingBadge).toBe("正在验证");
   });
 });
 
@@ -156,10 +167,22 @@ describe("Wave 3 Module 1 — Remembered locale preference on subpaths without r
       resolveRememberedLocaleRedirect("/benchmarks/core", "?sort=speed&lang=en", "", "zh"),
     ).toBeNull();
     expect(resolveRememberedLocaleRedirect("/directory", "?lang=zh&q=gguf", "", "en")).toBe(
-      "/zh/directory?q=gguf",
+      "/zh/directory?lang=zh&q=gguf",
     );
-    expect(resolveRememberedLocaleRedirect("/zh/directory", "?lang=en&q=gguf", "", "zh")).toBe(
-      "/directory?q=gguf",
+    expect(
+      resolveRememberedLocaleRedirect("/zh/directory", "?lang=zh&q=gguf", "", "en"),
+    ).toBeNull();
+    expect(resolveRememberedLocaleRedirect("/zh/directory", "?lang=en&q=gguf", "#top", "zh")).toBe(
+      "/directory?lang=en&q=gguf#top",
+    );
+    expect(
+      resolveRememberedLocaleRedirect("/directory", "?lang=en&q=gguf", "#top", "zh"),
+    ).toBeNull();
+    expect(switchLocalePath("/zh/directory", "en", "?lang=zh&q=gguf", "#top")).toBe(
+      "/directory?q=gguf#top",
+    );
+    expect(switchLocalePath("/directory", "zh", "?lang=en&q=gguf", "#top")).toBe(
+      "/zh/directory?q=gguf#top",
     );
 
     expect(resolveRememberedLocaleRedirect("/directory", "", "", "en")).toBeNull();
@@ -208,6 +231,19 @@ describe("Wave 3 Module 1 — Remembered locale preference on subpaths without r
 
     expect(
       runScript({ pathname: "/benchmarks/core", search: "?lang=en", stored: "zh" }),
+    ).toEqual({
+      lang: "en",
+      replacedTo: null,
+    });
+
+    expect(
+      runScript({ pathname: "/zh/directory", search: "?lang=en&q=gguf", hash: "#top", stored: "zh" }),
+    ).toEqual({
+      lang: "zh-CN",
+      replacedTo: "/directory?lang=en&q=gguf#top",
+    });
+    expect(
+      runScript({ pathname: "/directory", search: "?lang=en&q=gguf", hash: "#top", stored: "zh" }),
     ).toEqual({
       lang: "en",
       replacedTo: null,

@@ -23,20 +23,19 @@ export function writeLocalePreference(locale: Locale): void {
   }
 }
 
-function parseExplicitLangOverride(normalizedSearch: string): {
-  locale: Locale | null;
-  cleanedSearch: string;
-} {
-  if (!normalizedSearch) return { locale: null, cleanedSearch: "" };
+function parseExplicitLangOverride(normalizedSearch: string): Locale | null {
+  if (!normalizedSearch) return null;
   const params = new URLSearchParams(normalizedSearch.slice(1));
-  const raw = params.get("lang")?.trim().toLowerCase() ?? "";
-  let locale: Locale | null = null;
-  if (raw === "en") locale = "en";
-  else if (raw === "zh" || raw === "zh-cn") locale = "zh";
-  if (!locale) return { locale: null, cleanedSearch: normalizedSearch };
-  params.delete("lang");
-  const rest = params.toString();
-  return { locale, cleanedSearch: rest ? `?${rest}` : "" };
+  let raw = "";
+  for (const [key, value] of params.entries()) {
+    if (key.toLowerCase() === "lang") {
+      raw = value.trim().toLowerCase();
+      break;
+    }
+  }
+  if (raw === "en") return "en";
+  if (raw === "zh" || raw === "zh-cn") return "zh";
+  return null;
 }
 
 function isRedirectablePublicPath(pathname: string): boolean {
@@ -60,11 +59,11 @@ export function resolveRememberedLocaleRedirect(
   const normalizedSearch = search && !search.startsWith("?") ? `?${search}` : search;
   const normalizedHash = hash && !hash.startsWith("#") ? `#${hash}` : hash;
   const { locale: currentLocale, pathname: basePath } = stripLocalePrefix(pathname);
-  const { locale: explicitLang, cleanedSearch } = parseExplicitLangOverride(normalizedSearch);
+  const explicitLang = parseExplicitLangOverride(normalizedSearch);
 
   if (explicitLang === "en") {
     if (currentLocale === "zh") {
-      return `${basePath}${cleanedSearch}${normalizedHash}`;
+      return `${basePath}${normalizedSearch}${normalizedHash}`;
     }
     return null;
   }
@@ -72,7 +71,7 @@ export function resolveRememberedLocaleRedirect(
   if (explicitLang === "zh") {
     if (currentLocale === "en") {
       const zhPath = basePath === "/" ? "/zh" : `/zh${basePath}`;
-      return `${zhPath}${cleanedSearch}${normalizedHash}`;
+      return `${zhPath}${normalizedSearch}${normalizedHash}`;
     }
     return null;
   }

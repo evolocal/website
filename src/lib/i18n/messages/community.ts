@@ -244,8 +244,8 @@ const COMMUNITY_MESSAGES: Record<Locale, CommunityMessages> = {
       vramLabel: "VRAM",
     },
     authCallback: {
-      authErrorBadge: "登录出错",
-      authenticatingBadge: "正在验证",
+      authErrorBadge: "AUTH ERROR",
+      authenticatingBadge: "AUTHENTICATING",
       supabaseNotConfigured: "Supabase connection is not configured.",
       oauthFailed: (detail) => `GitHub sign-in failed: ${detail}`,
       exchangeFailedFallback: "Failed to complete sign-in session exchange. Please try again.",

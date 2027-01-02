@@ -88,6 +88,7 @@ export function usePelicanGallery({
   const pendingFocusIndexRef = useRef<number | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const deepLinkHandledRef = useRef(false);
+  const deepLinkSeqRef = useRef(0);
 
   useEffect(() => {
     galleryRef.current = gallery;
@@ -242,6 +243,8 @@ export function usePelicanGallery({
   const openDeepLinkedId = useCallback(
     async (raw: string | null) => {
       if (!raw) return;
+      const reqSeq = deepLinkSeqRef.current + 1;
+      deepLinkSeqRef.current = reqSeq;
       const pool = resolveLightboxRows(galleryRef.current.rows, deepLinkedRef.current);
       const localMatch = findArtworkByUrlId(pool, raw);
       if (localMatch) {
@@ -256,7 +259,13 @@ export function usePelicanGallery({
       }
       try {
         const fetched = await fetchPublicBenchmarkSvgById(parsed.submissionId, parsed.caseId);
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || deepLinkSeqRef.current !== reqSeq) return;
+        if (
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("artwork") !== raw
+        ) {
+          return;
+        }
         if (fetched) {
           setDeepLinkedRow(fetched);
           setDeepLinkNotice(null);
@@ -265,7 +274,8 @@ export function usePelicanGallery({
           setDeepLinkNotice(t.deepLinkNotFound);
         }
       } catch {
-        if (mountedRef.current) setDeepLinkNotice(t.deepLinkNotFound);
+        if (!mountedRef.current || deepLinkSeqRef.current !== reqSeq) return;
+        setDeepLinkNotice(t.deepLinkNotFound);
       }
     },
     [t.deepLinkNotFound],
@@ -314,7 +324,10 @@ export function usePelicanGallery({
     const onPopState = () => {
       const raw = new URLSearchParams(window.location.search).get("artwork");
       if (!raw) {
+        deepLinkSeqRef.current += 1;
         setActiveKey(null);
+        setDeepLinkedRow(null);
+        setDeepLinkNotice(null);
         triggerRef.current?.focus();
         return;
       }
@@ -325,8 +338,10 @@ export function usePelicanGallery({
   }, [openDeepLinkedId]);
 
   const openArtwork = (row: PublicBenchmarkSvg, trigger: HTMLButtonElement) => {
+    deepLinkSeqRef.current += 1;
     triggerRef.current = trigger;
     const key = artworkKey(row);
+    setDeepLinkedRow(null);
     setDeepLinkNotice(null);
     setActiveKey(key);
     persistSnapshot(key);
@@ -338,7 +353,9 @@ export function usePelicanGallery({
   };
 
   const closeArtwork = () => {
+    deepLinkSeqRef.current += 1;
     setActiveKey(null);
+    setDeepLinkedRow(null);
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.has("artwork")) {

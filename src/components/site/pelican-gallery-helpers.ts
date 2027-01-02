@@ -63,6 +63,5 @@ export function resolveLightboxRows(
 ): PublicBenchmarkSvg[] {
   if (!deepLinkedRow) return [...rows];
   const targetKey = artworkKey(deepLinkedRow);
-  if (rows.some((row) => artworkKey(row) === targetKey)) return [...rows];
-  return [deepLinkedRow, ...rows];
+  return [deepLinkedRow, ...rows.filter((row) => artworkKey(row) !== targetKey)];
 }

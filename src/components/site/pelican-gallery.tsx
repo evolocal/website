@@ -244,8 +244,9 @@ export function PelicanGallery({
         locale={locale}
       />
 
-      {activeIndex >= 0 && (
+      {activeIndex >= 0 && activeKey && (
         <LightboxDialog
+          key={activeKey}
           items={lightboxItems}
           initialIndex={activeIndex}
           canvas

@@ -27,7 +27,6 @@ import {
   serializeSubmissionsState,
   type SubmissionsQueryState,
 } from "@/components/site/benchmarks-submissions-list";
-import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import {
   resolveCommunityErrorMessage,
   useBenchmarkData,
@@ -309,7 +308,6 @@ export function BenchmarksSubmissionsView({
   );
 
   const rows = useMockFallback ? fallbackRowsData.rows : serverRows;
-  const compare = useBenchmarkCompare();
   const activeUnifiedRow = useMemo(() => {
     if (!state.runKey) return null;
     const matched = rows.find((item) => item.key === state.runKey);
@@ -466,8 +464,6 @@ export function BenchmarksSubmissionsView({
       <BenchmarksDossierDrawer
         row={activeUnifiedRow}
         onClose={() => updateState({ runKey: null }, "replace")}
-        isCompared={activeUnifiedRow ? compare.has(activeUnifiedRow.key) : false}
-        onToggleCompare={compare.toggle}
         onBeforeNavigate={() => saveScrollSnapshot(state.runKey ?? undefined)}
         securityPolicy={activePolicy}
         locale={locale}

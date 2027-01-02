@@ -28,6 +28,7 @@ import { toPelicanLightboxItem } from "@/components/site/pelican-gallery-card";
 import {
   filterPelicanArtworks,
   parseArtworkUrlId,
+  resolveLightboxRows,
 } from "@/components/site/pelican-gallery-helpers";
 import {
   shouldShowDirectorySpotlight,
@@ -421,6 +422,7 @@ describe("Wave 3 Module 1 — /benchmarks/submissions Dossier & Pelican Gallery 
     );
     expect($drawer("h2").text()).toContain("Qwen3 32B");
     expect($drawer.text()).toContain("Verified");
+    expect($drawer.text()).not.toContain("Add to compare");
     expect($drawer('a[href="/benchmarks/models?id=qwen3-32b-q4_k_m"]')).toHaveLength(1);
   });
 
@@ -445,6 +447,8 @@ describe("Wave 3 Module 1 — /benchmarks/submissions Dossier & Pelican Gallery 
     expect(filterPelicanArtworks([r1, r2], "4090 llama-cpp", metaOf)).toEqual([r2]);
     expect(filterPelicanArtworks([r1, r2], "bob", metaOf)).toEqual([r2]);
     expect(filterPelicanArtworks([r1, r2], "", metaOf)).toEqual([r1, r2]);
+    expect(resolveLightboxRows([r2], r1)).toEqual([r1, r2]);
+    expect(resolveLightboxRows([r2, r1], r1)).toEqual([r1, r2]);
 
     expect(parseArtworkUrlId("105-svg-pelican-01")).toEqual({
       submissionId: 105,
