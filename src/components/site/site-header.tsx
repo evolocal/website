@@ -2,22 +2,31 @@
 
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 
 import "./site-chrome.css";
 import { AuthNavControl } from "@/components/site/auth-nav-control";
-import { LanguageToggle } from "@/components/site/language-toggle";
+import {
+  isPlainPrimaryClick,
+  LanguageToggle,
+  resolveLiveSwitchLocaleHref,
+} from "@/components/site/language-toggle";
+import {
+  requestSearchInputFocus,
+  shouldTriggerSearchShortcut,
+} from "@/components/site/search-shortcut";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/ui/brand-logo";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { writeLocalePreference } from "@/lib/i18n/preference";
-import { localizePath, switchLocalePath } from "@/lib/i18n/routing";
+import { localizePath } from "@/lib/i18n/routing";
 import { useMounted } from "@/lib/mounted";
 import { asRoute } from "@/lib/routes";
+
+export { shouldTriggerSearchShortcut };
 
 type FloatingEnterState = "enter-from" | "entering";
 type FloatingSettledState = "visible" | "exiting";
@@ -68,6 +77,7 @@ function NavLinkList({ pathname, locale }: { pathname: string | null; locale: Lo
           <li key={item.href}>
             <Link
               href={asRoute(item.href)}
+              prefetch={false}
               aria-current={active ? "page" : undefined}
               className="v-nav__link"
             >
@@ -92,25 +102,76 @@ function MountedDrawerLanguageLink({
   onSelect: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const t = getCommonMessages(locale);
   const targetLocale: Locale = locale === "zh" ? "en" : "zh";
-  const search = typeof window !== "undefined" ? window.location.search : "";
-  const hash = typeof window !== "undefined" ? window.location.hash : "";
-  const href = switchLocalePath(pathname || "/", targetLocale, search, hash);
+  const [, setLocationTick] = useState(0);
+
+  const syncHref = useCallback(() => {
+    setLocationTick((tick) => tick + 1);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("popstate", syncHref);
+    window.addEventListener("hashchange", syncHref);
+    return () => {
+      window.removeEventListener("popstate", syncHref);
+      window.removeEventListener("hashchange", syncHref);
+    };
+  }, [syncHref]);
+
+  const liveHref = resolveLiveSwitchLocaleHref(pathname || "/", targetLocale);
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const resolved = resolveLiveSwitchLocaleHref(pathname || "/", targetLocale);
+    event.currentTarget.setAttribute("href", resolved);
+    onSelect();
+    if (!isPlainPrimaryClick(event)) {
+      return;
+    }
+    writeLocalePreference(targetLocale);
+    event.preventDefault();
+    router.push(asRoute(resolved));
+  };
 
   return (
     <Link
-      href={asRoute(href)}
+      href={asRoute(liveHref)}
+      prefetch={false}
       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
       className="v-nav__drawer-link"
-      onClick={() => {
-        writeLocalePreference(targetLocale);
-        onSelect();
-      }}
+      onMouseEnter={syncHref}
+      onFocus={syncHref}
+      onClick={handleClick}
     >
       {t.language.switchToLabel}
     </Link>
   );
+}
+
+function SearchShortcutController({ locale }: { locale: Locale }) {
+  const router = useRouter();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldTriggerSearchShortcut(event, document.activeElement)) return;
+      event.preventDefault();
+      const input = document.getElementById("site-search-input");
+      if (input instanceof HTMLInputElement) {
+        input.focus();
+        input.select();
+        return;
+      }
+      requestSearchInputFocus();
+      router.push(asRoute(localizePath("/search", locale)));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [locale, router]);
+
+  return null;
 }
 
 function FloatingHeaderController({
@@ -267,16 +328,20 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
   return (
     <div ref={slotRef} className="v-nav-slot">
       {mounted && (
-        <FloatingHeaderController
-          slotRef={slotRef}
-          onFloatingChange={setFloating}
-          onRouteChange={closeMenu}
-        />
+        <>
+          <FloatingHeaderController
+            slotRef={slotRef}
+            onFloatingChange={setFloating}
+            onRouteChange={closeMenu}
+          />
+          <SearchShortcutController locale={locale} />
+        </>
       )}
       <header className="v-nav" data-floating={floating}>
         <div className="v-chrome-container v-nav__inner">
           <Link
             href={asRoute(localizePath("/", locale))}
+            prefetch={false}
             className="v-nav__brand"
             aria-label={t.nav.homeAria}
           >
@@ -294,6 +359,7 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
           <div className="v-nav__end">
             <Link
               href={asRoute(localizePath("/search", locale))}
+              prefetch={false}
               className="v-nav__search"
               aria-label={t.footer.siteSearch}
               title={t.footer.siteSearch}
@@ -318,18 +384,14 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
         </div>
 
         <div id="v-mobile-drawer" className="v-nav__drawer" data-open={menuOpen ? "true" : "false"}>
-          <ScrollArea
-            axis="y"
-            overscrollContain
-            padEdge={false}
-            viewportClassName="v-nav__drawer-scroll"
-          >
+          <div className="v-nav__drawer-scroll overflow-y-auto overscroll-contain">
             <div className="v-chrome-container">
               <ul className="v-nav__drawer-list">
                 {navItems.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={asRoute(item.href)}
+                      prefetch={false}
                       className="v-nav__drawer-link"
                       onClick={() => setMenuOpen(false)}
                     >
@@ -340,6 +402,7 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                 <li>
                   <Link
                     href={asRoute(localizePath("/me", locale))}
+                    prefetch={false}
                     className="v-nav__drawer-link"
                     onClick={() => setMenuOpen(false)}
                   >
@@ -354,6 +417,7 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                 <li>
                   <Link
                     href={asRoute(localizePath("/search", locale))}
+                    prefetch={false}
                     className="v-nav__drawer-link"
                     onClick={() => setMenuOpen(false)}
                   >
@@ -366,10 +430,11 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                   ) : (
                     <Link
                       href={asRoute(localizePath("/", targetLocale))}
+                      prefetch={false}
                       hrefLang={targetLocale === "zh" ? "zh-CN" : "en"}
                       className="v-nav__drawer-link"
-                      onClick={() => {
-                        writeLocalePreference(targetLocale);
+                      onClick={(event) => {
+                        if (isPlainPrimaryClick(event)) writeLocalePreference(targetLocale);
                         setMenuOpen(false);
                       }}
                     >
@@ -379,7 +444,7 @@ export function SiteHeader({ locale: explicitLocale }: { locale?: Locale }) {
                 </li>
               </ul>
             </div>
-          </ScrollArea>
+          </div>
         </div>
       </header>
     </div>

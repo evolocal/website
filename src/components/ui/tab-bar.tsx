@@ -5,7 +5,6 @@ import type { Route } from "next";
 import type { UrlObject } from "node:url";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { asRoute } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -140,7 +139,7 @@ export function TabBar<T extends string = string>(props: TabBarProps<T>) {
     };
 
     return (
-      <ScrollArea axis="x" className={className}>
+      <div className={cn("overflow-x-auto", className)}>
         <div
           role="tablist"
           aria-label={ariaLabel}
@@ -170,12 +169,12 @@ export function TabBar<T extends string = string>(props: TabBarProps<T>) {
             );
           })}
         </div>
-      </ScrollArea>
+      </div>
     );
   }
 
   return (
-    <ScrollArea axis="x" className={className}>
+    <div className={cn("overflow-x-auto", className)}>
       <nav
         aria-label={ariaLabel}
         className={cn("flex min-w-full w-max items-end gap-rel-block border-b border-rule", listClassName)}
@@ -197,6 +196,6 @@ export function TabBar<T extends string = string>(props: TabBarProps<T>) {
           );
         })}
       </nav>
-    </ScrollArea>
+    </div>
   );
 }

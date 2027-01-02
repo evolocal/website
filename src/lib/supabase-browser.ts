@@ -2,26 +2,29 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-let browserClient: SupabaseClient | null | undefined;
+import {
+  getSupabasePublicConfig,
+  isSupabaseBrowserConfigured,
+  notifySupabaseAuthActivated,
+} from "@/lib/supabase-config";
 
-export function isSupabaseBrowserConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim(),
-  );
-}
+export { getSupabasePublicConfig, isSupabaseBrowserConfigured };
+
+let browserClient: SupabaseClient | null | undefined;
 
 export function getSupabaseBrowserClient(): SupabaseClient | null {
   if (browserClient !== undefined) {
+    if (browserClient) {
+      notifySupabaseAuthActivated();
+    }
     return browserClient;
   }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
-  if (!url || !key) {
+  const config = getSupabasePublicConfig();
+  if (!config) {
     browserClient = null;
     return null;
   }
-  browserClient = createClient(url, key, {
+  browserClient = createClient(config.url, config.publishableKey, {
     auth: {
       flowType: "pkce",
       detectSessionInUrl: true,
@@ -29,5 +32,6 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
       autoRefreshToken: true,
     },
   });
+  notifySupabaseAuthActivated();
   return browserClient;
 }

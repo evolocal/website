@@ -8,7 +8,6 @@ import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { BenchmarksModalPlate } from "@/components/site/benchmarks-modal-plate";
 import { BenchmarkRowDetail } from "@/components/site/benchmarks-row-detail";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShowMoreFooter } from "@/components/ui/show-more-footer";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
@@ -171,13 +170,9 @@ export function BenchmarksDossierDrawer({
         </div>
       </div>
 
-      <ScrollArea
-        axis="y"
-        overscrollContain
-        fill
-        viewportRef={bodyRef}
-        className="min-h-0 flex-1"
-        viewportClassName="space-y-6 px-inset-surface py-inset-surface"
+      <div
+        ref={bodyRef}
+        className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-inset-surface py-inset-surface"
       >
         {row.companionCommunity && (
           <div className="border border-rule-strong bg-surface-subtle px-4 py-3">
@@ -248,7 +243,7 @@ export function BenchmarksDossierDrawer({
             )}
           </div>
         )}
-      </ScrollArea>
+      </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-rule-strong bg-surface-subtle px-inset-surface py-3 font-mono text-xs">
         <Link

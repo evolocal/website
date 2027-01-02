@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
+import { CliInstallSnippet } from "@/components/site/cli-install-snippet";
 import { MyFeedbackSection } from "@/components/site/my-feedback-section";
 import { SubmissionCard } from "@/components/site/my-submission-card";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { checkAmIAdmin } from "@/modules/admin/client-api";
 import {
   ensureAndFetchMyProfile,
@@ -414,7 +415,10 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
             {t.loadingDesc}
           </p>
         ) : submissions.length === 0 ? (
-          <div className="border-b border-rule py-rel-split text-sm text-ink-2">{t.noSubmissions}</div>
+          <div className="space-y-rel-cluster border-b border-rule py-rel-split text-sm text-ink-2">
+            <p>{t.noSubmissions}</p>
+            <CliInstallSnippet locale={locale} />
+          </div>
         ) : (
           <>
             <div className="border-b border-rule">

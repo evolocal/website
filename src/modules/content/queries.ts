@@ -1,36 +1,22 @@
 import { and, asc, count, desc, eq, lte, max, sql } from "drizzle-orm";
 
 import { feedItems, getDatabase, sources, tools } from "@/db";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import type { BlogPostSummary } from "@/modules/blog/parse";
-import { searchBlogPostsWithTotal } from "@/modules/blog/posts";
 import { tokenize } from "@/modules/search/tokenize";
 import {
   approvedItem,
-  countSearchFeedItems,
-  countSearchTools,
   feedListColumns,
   listToolFeedLatest,
   listToolsPage,
   newestFirst,
   publishedTool,
-  searchFeedItems,
-  searchTools,
   starsFirst,
   toolListColumns,
-  verifiedFirst,
 } from "@/modules/search/search-queries";
 import { parseQuery } from "@/modules/search/relevance";
 
-import { PAGE_SIZE, SEARCH_LIMITS, type HardwareTier, type Platform, type PricingModel } from "./contracts";
-import {
-  clampPage,
-  parsePositiveId,
-  type FeedFilters,
-  type SearchFilters,
-  type ToolFilters,
-} from "./filters";
-import { RSS_LIMIT } from "./rss";
+import { PAGE_SIZE, type HardwareTier, type Platform, type PricingModel } from "./contracts";
+import { clampPage, parsePositiveId, type FeedFilters, type ToolFilters } from "./filters";
 
 export type { FeedItemListItem, ToolListItem } from "@/modules/search/search-queries";
 import type { FeedItemListItem, ToolListItem } from "@/modules/search/search-queries";
@@ -255,100 +241,4 @@ export async function getFeedFacets(): Promise<FeedFacets> {
   }
   facets.sources = [...sourceNames].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   return facets;
-}
-
-export async function searchAll(
-  filters: SearchFilters,
-  locale: Locale = DEFAULT_LOCALE,
-): Promise<SearchResults> {
-  const query = parseQuery(filters.q);
-  if (!query) {
-    return {
-      query: filters.q,
-      tools: [],
-      toolTotal: 0,
-      posts: [],
-      postTotal: 0,
-      items: [],
-      itemTotal: 0,
-      page: 1,
-    };
-  }
-
-  const db = getDatabase();
-  const [toolRows, toolTotal, postResult, itemTotal] = await Promise.all([
-    searchTools(db, query, SEARCH_LIMITS.tools),
-    countSearchTools(db, query),
-    searchBlogPostsWithTotal(filters.q, SEARCH_LIMITS.posts, locale),
-    countSearchFeedItems(db, query),
-  ]);
-  const resolvedPage = clampPage(filters.page, itemTotal, PAGE_SIZE.searchItems);
-  const items =
-    itemTotal === 0
-      ? []
-      : await searchFeedItems(
-          db,
-          query,
-          PAGE_SIZE.searchItems,
-          (resolvedPage - 1) * PAGE_SIZE.searchItems,
-        );
-  return {
-    query: filters.q,
-    tools: toolRows,
-    toolTotal,
-    posts: postResult.posts,
-    postTotal: postResult.total,
-    items,
-    itemTotal,
-    page: resolvedPage,
-  };
-}
-
-export async function listFeaturedTools(limit = 4): Promise<ToolListItem[]> {
-  return getDatabase()
-    .select(toolListColumns)
-    .from(tools)
-    .where(and(publishedTool, eq(tools.featured, true)))
-    .orderBy(starsFirst, asc(tools.name))
-    .limit(limit);
-}
-
-export async function listLatestItems(limit = 6): Promise<FeedItemListItem[]> {
-  return getDatabase()
-    .select(feedListColumns)
-    .from(feedItems)
-    .innerJoin(sources, eq(sources.id, feedItems.sourceId))
-    .where(approvedItem)
-    .orderBy(...newestFirst)
-    .limit(limit);
-}
-
-export async function getSiteCounts(): Promise<{ tools: number; items: number }> {
-  const db = getDatabase();
-  const [toolCounts, itemCounts] = await Promise.all([
-    db.select({ total: count() }).from(tools).where(publishedTool),
-    db.select({ total: count() }).from(feedItems).where(approvedItem),
-  ]);
-  return {
-    tools: toolCounts[0]?.total ?? 0,
-    items: itemCounts[0]?.total ?? 0,
-  };
-}
-
-export async function listToolSlugs(): Promise<Array<{ slug: string; updatedAt: Date }>> {
-  return getDatabase()
-    .select({ slug: tools.slug, updatedAt: tools.updatedAt })
-    .from(tools)
-    .where(publishedTool)
-    .orderBy(desc(tools.featured), starsFirst, verifiedFirst, asc(tools.slug));
-}
-
-export async function getRssItems(limit = RSS_LIMIT): Promise<FeedItemListItem[]> {
-  return getDatabase()
-    .select(feedListColumns)
-    .from(feedItems)
-    .innerJoin(sources, eq(sources.id, feedItems.sourceId))
-    .where(approvedItem)
-    .orderBy(...newestFirst)
-    .limit(limit);
 }

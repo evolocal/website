@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { Locale } from "@/lib/i18n/config";
 import { createLogger, serializeError } from "@/lib/logger";
 import { BENCHMARK_TRACK_SPECS } from "@/modules/community/benchmark-tracks";
@@ -29,23 +27,82 @@ export { MCP_TOOLS };
 
 const logger = createLogger("agent-ready:mcp");
 
-const jsonRpcRequestSchema = z.object({
-  jsonrpc: z.literal("2.0"),
-  id: z.union([z.string(), z.number(), z.null()]).optional(),
-  method: z.string().min(1),
-  params: z.record(z.string(), z.unknown()).optional(),
-});
+interface JsonRpcRequest {
+  jsonrpc: "2.0";
+  id?: string | number | null;
+  method: string;
+  params?: Record<string, unknown>;
+}
 
-const initializeParamsSchema = z
-  .object({
-    protocolVersion: z.string().optional(),
-  })
-  .optional();
+interface CallToolParams {
+  name: string;
+  arguments?: Record<string, unknown>;
+}
 
-const callToolParamsSchema = z.object({
-  name: z.string().min(1),
-  arguments: z.record(z.string(), z.unknown()).optional(),
-});
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseJsonRpcRequest(
+  raw: unknown,
+): { success: true; data: JsonRpcRequest } | { success: false; error: Error } {
+  if (!isPlainObject(raw)) {
+    return { success: false, error: new Error("JSON-RPC payload must be an object") };
+  }
+  if (raw.jsonrpc !== "2.0") {
+    return { success: false, error: new Error("jsonrpc must be '2.0'") };
+  }
+  const id = raw.id;
+  if (
+    id !== undefined &&
+    id !== null &&
+    typeof id !== "string" &&
+    !(typeof id === "number" && Number.isFinite(id))
+  ) {
+    return { success: false, error: new Error("id must be string, finite number, or null") };
+  }
+  if (typeof raw.method !== "string" || raw.method.length === 0) {
+    return { success: false, error: new Error("method must be a non-empty string") };
+  }
+  if (raw.params !== undefined && !isPlainObject(raw.params)) {
+    return { success: false, error: new Error("params must be an object") };
+  }
+  return {
+    success: true,
+    data: {
+      jsonrpc: "2.0",
+      ...(id !== undefined ? { id } : {}),
+      method: raw.method,
+      ...(raw.params !== undefined ? { params: raw.params } : {}),
+    },
+  };
+}
+
+function parseInitializeProtocolVersion(params: Record<string, unknown> | undefined): string | undefined {
+  if (!params) return undefined;
+  return typeof params.protocolVersion === "string" ? params.protocolVersion : undefined;
+}
+
+function parseCallToolParams(
+  params: Record<string, unknown> | undefined,
+): { success: true; data: CallToolParams } | { success: false; error: Error } {
+  if (!params) {
+    return { success: false, error: new Error("tools/call params must be an object") };
+  }
+  if (typeof params.name !== "string" || params.name.length === 0) {
+    return { success: false, error: new Error("tools/call params.name must be a non-empty string") };
+  }
+  if (params.arguments !== undefined && !isPlainObject(params.arguments)) {
+    return { success: false, error: new Error("tools/call params.arguments must be an object") };
+  }
+  return {
+    success: true,
+    data: {
+      name: params.name,
+      ...(params.arguments !== undefined ? { arguments: params.arguments } : {}),
+    },
+  };
+}
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -317,16 +374,10 @@ export async function handleMcpRequest(
     return jsonRpcError(null, -32700, "Parse error: invalid JSON payload", 400);
   }
 
-  const parsed = jsonRpcRequestSchema.safeParse(body);
+  const parsed = parseJsonRpcRequest(body);
   if (!parsed.success) {
     const rawMethod =
-      body &&
-      typeof body === "object" &&
-      !Array.isArray(body) &&
-      "method" in body &&
-      typeof body.method === "string"
-        ? body.method
-        : undefined;
+      isPlainObject(body) && typeof body.method === "string" ? body.method : undefined;
     logger.warn("mcp_jsonrpc_invalid_request", {
       method: rawMethod,
       reason: "invalid_jsonrpc",
@@ -349,8 +400,7 @@ export async function handleMcpRequest(
 
   switch (method) {
     case "initialize": {
-      const initParams = initializeParamsSchema.safeParse(params);
-      const requestedVersion = initParams.success ? initParams.data?.protocolVersion : undefined;
+      const requestedVersion = parseInitializeProtocolVersion(params);
       const protocolVersion =
         requestedVersion && MCP_SUPPORTED_PROTOCOLS.some((protocol) => protocol === requestedVersion)
           ? requestedVersion
@@ -375,7 +425,7 @@ export async function handleMcpRequest(
       return jsonRpcOk(id, { tools: MCP_TOOLS });
 
     case "tools/call": {
-      const callParsed = callToolParamsSchema.safeParse(params);
+      const callParsed = parseCallToolParams(params);
       if (!callParsed.success) {
         logger.warn("mcp_jsonrpc_invalid_request", {
           method,

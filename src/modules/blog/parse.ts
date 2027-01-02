@@ -1,6 +1,9 @@
 import { z } from "zod";
 
+import { formatIssueNumber } from "@/modules/blog/format";
 import { toSearchField } from "@/modules/search/tokenize";
+
+export { formatIssueNumber };
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -180,10 +183,6 @@ export function estimateReadingMinutes(markdown: string): number {
   const latinWords = (plain.match(/[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*/g) ?? []).length;
   const minutes = cjkChars / 350 + latinWords / 200;
   return Math.max(1, Math.round(minutes));
-}
-
-export function formatIssueNumber(issueNumber: number): string {
-  return `NO.${String(issueNumber).padStart(2, "0")}`;
 }
 
 export function parseBlogPostSource(source: string, fallbackSlug: string): ParsedBlogSource {

@@ -25,7 +25,7 @@ export default function nextConfig(phase: string): NextConfig {
     serverExternalPackages: ["pg"],
 
     turbopack: {
-      root: process.cwd(),
+      root: process.env.TURBOPACK_ROOT?.trim() || process.cwd(),
       rules: {
         "*.css": {
           loaders: ["@tailwindcss/turbopack"],

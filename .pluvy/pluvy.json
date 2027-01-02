@@ -61,14 +61,9 @@
           "paths": [
             "src/modules/landing/*",
             "src/components/landing/*",
-            "src/components/effect/*",
             "src/app/(landing)/*",
             "src/app/zh/(landing)/*"
           ]
-        },
-        {
-          "name": "ascii dither rendering",
-          "paths": ["src/modules/ascii-dither/*"]
         },
         {
           "name": "i18n catalog",

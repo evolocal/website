@@ -32,7 +32,7 @@ import {
   restoreScrollInstant,
   saveListReturnSnapshot,
 } from "@/lib/list-return-state";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { resolveSubmissionMeta } from "@/modules/community/benchmark-rows";
 import { fetchPublicBenchmarkSvgsCursor } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSvg } from "@/modules/community/contracts";

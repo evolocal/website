@@ -4,7 +4,6 @@ import {
   shouldShowFailureStatus,
 } from "@/components/site/agent-interaction-cells";
 import { FactGrid, type FactItemData } from "@/components/ui/fact-grid";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import {
@@ -207,7 +206,7 @@ export function AgentRowDetailSection({
       {metrics.decode_curve.length > 0 && (
         <div data-agent-decode-curve="true" className="border-t border-rule pt-rel-cluster">
           <p className="token-label text-ink-3">{d.curveHeading}</p>
-          <ScrollArea axis="x" className="mt-rel-tight">
+          <div className="mt-rel-tight overflow-x-auto">
             <table className="w-full border-collapse border-y border-ink text-start font-mono text-xs tabular-nums">
               <thead>
                 <tr className="border-b border-rule-strong text-[11px] tracking-[0.08em] text-ink-3">
@@ -254,7 +253,7 @@ export function AgentRowDetailSection({
                 ))}
               </tbody>
             </table>
-          </ScrollArea>
+          </div>
         </div>
       )}
     </div>

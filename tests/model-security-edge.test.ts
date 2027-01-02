@@ -241,25 +241,62 @@ describe("ModelGuard R1 regression guards", () => {
     expect(expiredRpc).toEqual([]);
   });
 
-  it("re-reads updated policyCache when a concurrent refresh fails after a sibling succeeds", async () => {
+  it("deduplicates concurrent R2 bundle loads and still re-reads policyCache when an independent sibling fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    let releaseShared!: () => void;
+    const sharedFetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          releaseShared = () =>
+            resolve(Response.json({ catalog: { models: [] }, evidence: {}, security: POLICY }));
+        }),
+    ) as unknown as typeof fetch;
+
+    const dedupUrl = "https://example.invalid/dedup.json";
+    const { client: d1, rpcCalls: dr1 } = makeClient();
+    const { client: d2, rpcCalls: dr2 } = makeClient();
+    const dp1 = handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify(BASE_SUBMIT),
+      }),
+      { adminClient: d1, fetchImpl: sharedFetch, catalogBundleUrl: dedupUrl },
+    );
+    const dp2 = handleSubmitRequest(
+      new Request("https://example.invalid/functions/v1/inferyard-submit", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+        body: JSON.stringify(BASE_SUBMIT),
+      }),
+      { adminClient: d2, fetchImpl: sharedFetch, catalogBundleUrl: dedupUrl },
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sharedFetch).toHaveBeenCalledTimes(1);
+    releaseShared();
+    const [dRes1, dRes2] = await Promise.all([dp1, dp2]);
+    expect(dRes1.status).toBe(400);
+    expect(dRes2.status).toBe(400);
+    expect(dr1).toEqual([]);
+    expect(dr2).toEqual([]);
+
     let releaseFirst!: () => void;
     let releaseSecond!: () => void;
-    let call = 0;
-    const racingFetch = vi.fn(
+    const firstFetch = vi.fn(
       () =>
-        new Promise<Response>((resolve, reject) => {
-          call += 1;
-          if (call === 1) {
-            releaseFirst = () =>
-              resolve(Response.json({ catalog: { models: [] }, evidence: {}, security: POLICY }));
-          } else {
-            releaseSecond = () => {
-              const err = new Error("aborted");
-              err.name = "AbortError";
-              reject(err);
-            };
-          }
+        new Promise<Response>((resolve) => {
+          releaseFirst = () =>
+            resolve(Response.json({ catalog: { models: [] }, evidence: {}, security: POLICY }));
+        }),
+    ) as unknown as typeof fetch;
+    const secondFetch = vi.fn(
+      () =>
+        new Promise<Response>((_, reject) => {
+          releaseSecond = () => {
+            const err = new Error("aborted");
+            err.name = "AbortError";
+            reject(err);
+          };
         }),
     ) as unknown as typeof fetch;
 
@@ -272,7 +309,7 @@ describe("ModelGuard R1 regression guards", () => {
         headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
         body: JSON.stringify(BASE_SUBMIT),
       }),
-      { adminClient: c1, fetchImpl: racingFetch, catalogBundleUrl: raceUrl },
+      { adminClient: c1, fetchImpl: firstFetch, catalogBundleUrl: raceUrl },
     );
     const p2 = handleSubmitRequest(
       new Request("https://example.invalid/functions/v1/inferyard-submit", {
@@ -280,7 +317,7 @@ describe("ModelGuard R1 regression guards", () => {
         headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
         body: JSON.stringify(BASE_SUBMIT),
       }),
-      { adminClient: c2, fetchImpl: racingFetch, catalogBundleUrl: raceUrl },
+      { adminClient: c2, fetchImpl: secondFetch, catalogBundleUrl: raceUrl },
     );
 
     await new Promise((r) => setTimeout(r, 10));

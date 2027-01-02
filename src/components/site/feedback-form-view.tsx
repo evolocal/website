@@ -14,7 +14,7 @@ import { getCommunityFeedbackMessages } from "@/lib/i18n/messages/community-feed
 import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { getSiteMeta } from "@/lib/site";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { getBrowserSession, signInWithGitHub } from "@/modules/community/client-api";
 import { submitFeedbackTicket } from "@/modules/community/feedback-client-api";
 import {

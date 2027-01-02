@@ -1,4 +1,4 @@
-import { DEFAULT_CATALOG_BUNDLE_URL } from "@/modules/community/official-catalog";
+import { DEFAULT_CATALOG_BUNDLE_URL } from "@/lib/site";
 
 import {
   AI_CATALOG_SPEC_VERSION,

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { Input } from "@/components/ui/forms";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
@@ -233,7 +232,7 @@ export function BenchmarksSubmissionsList({
 
   return (
     <div className={cn(dimmed && "pointer-events-none opacity-60 transition-opacity")}>
-      <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse border-y border-ink text-start text-sm">
           <thead>
             <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.08em] text-ink-3">
@@ -310,7 +309,7 @@ export function BenchmarksSubmissionsList({
             ))}
           </tbody>
         </table>
-      </ScrollArea>
+      </div>
 
       <ul className="divide-y divide-rule border-y border-ink md:hidden">
         {rows.map((row) => (

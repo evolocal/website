@@ -45,7 +45,7 @@ import {
   saveListReturnSnapshot,
   scrollToListTop,
 } from "@/lib/list-return-state";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import {
   buildHardwareIndex,
   submissionToRow,

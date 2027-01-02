@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FactGrid } from "@/components/ui/fact-grid";
 import { IconButton } from "@/components/ui/icon-button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 import { extractDiagnosticsSummary } from "./feedback-diagnostics";
 
@@ -148,17 +148,15 @@ export function FeedbackDiagnosticsBox({
                   )}
                 </IconButton>
               </div>
-              <ScrollArea
-                axis="y"
-                overscrollContain
-                label="诊断日志尾部"
-                className="mt-rel-atomic bg-surface-subtle"
-                viewportClassName="max-h-52 py-inset-nested-sm ps-inset-nested-sm"
+              <div
+                role="region"
+                aria-label="诊断日志尾部"
+                className="mt-rel-atomic max-h-52 overflow-y-auto overscroll-contain bg-surface-subtle p-inset-nested-sm"
               >
                 <pre className="font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink">
                   {logTail}
                 </pre>
-              </ScrollArea>
+              </div>
             </div>
           )}
 
@@ -179,21 +177,18 @@ export function FeedbackDiagnosticsBox({
       )}
 
       {showRawJson && (
-        <ScrollArea
-          axis="both"
-          overscrollContain
-          label="诊断原始 JSON"
-          className={
-            summary.hasStructuredContent
-              ? "mt-rel-cluster bg-surface-subtle"
-              : "mt-rel-tight bg-surface-subtle"
-          }
-          viewportClassName="max-h-80 p-inset-nested"
+        <div
+          role="region"
+          aria-label="诊断原始 JSON"
+          className={cn(
+            "max-h-80 overflow-auto overscroll-contain bg-surface-subtle p-inset-nested",
+            summary.hasStructuredContent ? "mt-rel-cluster" : "mt-rel-tight",
+          )}
         >
           <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
             {JSON.stringify(diagnostics, null, 2)}
           </pre>
-        </ScrollArea>
+        </div>
       )}
     </section>
   );

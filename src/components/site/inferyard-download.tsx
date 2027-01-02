@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ButtonAnchor, type ButtonAppearance } from "@/components/ui/button";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -19,6 +19,8 @@ import {
   type StudioPlatform,
 } from "@/modules/community/inferyard-release";
 
+const FALLBACK_PROBE_TIMEOUT_MS = 2500;
+
 function readUserAgentPlatform(): string {
   if (!("userAgentData" in navigator)) return "";
   const data = navigator.userAgentData;
@@ -30,6 +32,88 @@ function detectClientStudioPlatform(): StudioPlatform | null {
   if (typeof navigator === "undefined") return null;
   const platformHint = readUserAgentPlatform() || navigator.platform || "";
   return detectStudioPlatform(navigator.userAgent || "", platformHint);
+}
+
+export async function resolveDownloadWithFallback(
+  primaryUrl: string,
+  fallbackUrl: string | undefined,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = FALLBACK_PROBE_TIMEOUT_MS,
+  externalSignal?: AbortSignal,
+): Promise<string> {
+  if (!fallbackUrl || fallbackUrl === primaryUrl) return primaryUrl;
+  if (externalSignal?.aborted) return primaryUrl;
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(primaryUrl, {
+      method: "HEAD",
+      mode: "cors",
+      credentials: "omit",
+      signal: controller.signal,
+    });
+    return res.ok ? primaryUrl : fallbackUrl;
+  } catch {
+    return fallbackUrl;
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
+  }
+}
+
+function useFallbackDownloadClick() {
+  const inFlightRef = useRef(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      inFlightRef.current = false;
+    };
+  }, []);
+
+  return useCallback(
+    (event: MouseEvent<HTMLAnchorElement>, primaryUrl: string, fallbackUrl: string | undefined) => {
+      if (
+        !fallbackUrl ||
+        fallbackUrl === primaryUrl ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      void resolveDownloadWithFallback(
+        primaryUrl,
+        fallbackUrl,
+        fetch,
+        FALLBACK_PROBE_TIMEOUT_MS,
+        controller.signal,
+      )
+        .then((resolvedUrl) => {
+          if (controller.signal.aborted) return;
+          window.location.assign(resolvedUrl);
+        })
+        .finally(() => {
+          if (controllerRef.current === controller) {
+            controllerRef.current = null;
+            inFlightRef.current = false;
+          }
+        });
+    },
+    [],
+  );
 }
 
 export function resolveInferYardDownloadTarget(
@@ -90,10 +174,18 @@ export function InferYardDownloadLink({
   children?: ReactNode;
 }) {
   const { platform, release } = useInferYardDownload();
+  const handleDownloadClick = useFallbackDownloadClick();
   const { href, title, srSuffix } = resolveInferYardDownloadTarget(release, platform, locale);
+  const fallbackUrl = platform && release ? release.assets[platform]?.fallbackUrl : undefined;
 
   return (
-    <a href={href} title={title} className={className}>
+    <a
+      href={href}
+      data-fallback-url={fallbackUrl}
+      title={title}
+      className={className}
+      onClick={(event) => handleDownloadClick(event, href, fallbackUrl)}
+    >
       {children}
       {srSuffix ? <span className="sr-only">{srSuffix}</span> : null}
     </a>
@@ -112,16 +204,20 @@ export function InferYardDownloadButton({
   children?: ReactNode;
 }) {
   const { platform, release } = useInferYardDownload();
+  const handleDownloadClick = useFallbackDownloadClick();
   const { href, title, srSuffix } = resolveInferYardDownloadTarget(release, platform, locale);
+  const fallbackUrl = platform && release ? release.assets[platform]?.fallbackUrl : undefined;
 
   return (
     <ButtonAnchor
       href={href}
+      data-fallback-url={fallbackUrl}
       title={title}
       variant={variant}
       size={size}
       locale={locale}
       className={className}
+      onClick={(event) => handleDownloadClick(event, href, fallbackUrl)}
     >
       {children}
       {srSuffix ? <span className="sr-only">{srSuffix}</span> : null}
@@ -147,6 +243,7 @@ export function InferYardPlatformLinksView({
   locale = DEFAULT_LOCALE,
   className,
 }: InferYardPlatformLinksViewProps) {
+  const handleDownloadClick = useFallbackDownloadClick();
   const common = getCommonMessages(locale);
   const copy = common.inferyardDownload;
   const plainPlatformSummary = STUDIO_PLATFORMS.map((os) => STUDIO_PLATFORM_LABELS[os]).join(" · ");
@@ -193,6 +290,7 @@ export function InferYardPlatformLinksView({
                 href={asset.url}
                 data-fallback-url={asset.fallbackUrl}
                 title={copy.platformLinkTitle(label, release.version, asset.assetName)}
+                onClick={(event) => handleDownloadClick(event, asset.url, asset.fallbackUrl)}
                 className={cn(
                   "underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-seal hover:decoration-seal",
                   isCurrent ? "text-ink" : "text-ink-2",

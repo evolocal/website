@@ -71,6 +71,8 @@ export interface HardwareSpecimen {
   directoryHref: string;
   directoryLabel: string;
   imageSrc: string;
+  ditherLightSrc: string;
+  ditherDarkSrc: string;
   imageWidth: number;
   imageHeight: number;
   imageAlt: string;
@@ -135,6 +137,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?platform=macos",
       directoryLabel: "Browse macOS tools",
       imageSrc: "/images/landing/mac-mini-m4.webp",
+      ditherLightSrc: "/images/landing/mac-mini-m4-dither-light.webp",
+      ditherDarkSrc: "/images/landing/mac-mini-m4-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "Compact unified-memory desktop hardware illustration",
@@ -151,6 +155,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?platform=linux",
       directoryLabel: "Browse Linux tools",
       imageSrc: "/images/landing/dgx-spark.webp",
+      ditherLightSrc: "/images/landing/dgx-spark-dither-light.webp",
+      ditherDarkSrc: "/images/landing/dgx-spark-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "Compact high-memory desktop workstation hardware illustration",
@@ -167,6 +173,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?hardware=gpu",
       directoryLabel: "Browse GPU tools",
       imageSrc: "/images/landing/rtx-5090-fe.webp",
+      ditherLightSrc: "/images/landing/rtx-5090-fe-dither-light.webp",
+      ditherDarkSrc: "/images/landing/rtx-5090-fe-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "Dual-flow high-bandwidth discrete GPU hardware illustration",
@@ -184,6 +192,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?platform=macos",
       directoryLabel: "看 macOS 可用工具",
       imageSrc: "/images/landing/mac-mini-m4.webp",
+      ditherLightSrc: "/images/landing/mac-mini-m4-dither-light.webp",
+      ditherDarkSrc: "/images/landing/mac-mini-m4-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "紧凑型统一内存桌面主机硬件示意",
@@ -199,6 +209,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?platform=linux",
       directoryLabel: "看 Linux 可用工具",
       imageSrc: "/images/landing/dgx-spark.webp",
+      ditherLightSrc: "/images/landing/dgx-spark-dither-light.webp",
+      ditherDarkSrc: "/images/landing/dgx-spark-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "紧凑型桌面大内存工作站硬件示意",
@@ -214,6 +226,8 @@ const HARDWARE_SPECIMENS_BY_LOCALE: Record<Locale, readonly HardwareSpecimen[]> 
       directoryHref: "/directory?hardware=gpu",
       directoryLabel: "看需要独立显卡的工具",
       imageSrc: "/images/landing/rtx-5090-fe.webp",
+      ditherLightSrc: "/images/landing/rtx-5090-fe-dither-light.webp",
+      ditherDarkSrc: "/images/landing/rtx-5090-fe-dither-dark.webp",
       imageWidth: 1600,
       imageHeight: 1000,
       imageAlt: "双风道高带宽独立显卡硬件示意",

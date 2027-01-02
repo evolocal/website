@@ -1,11 +1,12 @@
 import { createLogger, safeUrlForLog, serializeError } from "@/lib/logger";
+import { DEFAULT_CATALOG_BUNDLE_URL, DEFAULT_CATALOG_META_URL } from "@/lib/site";
 import {
   asCatalogRecord,
   parseOfficialCatalogData,
-  type OfficialBenchmarkEntry,
   type OfficialCatalogData,
 } from "@/modules/community/official-catalog-parser";
-import { sha256HexSync } from "@/modules/community/sha256";
+
+export { DEFAULT_CATALOG_BUNDLE_URL, DEFAULT_CATALOG_META_URL };
 
 export {
   buildModelHomepageUrl,
@@ -26,13 +27,13 @@ export {
   type OfficialCatalogData,
 } from "@/modules/community/official-catalog-parser";
 
-export const DEFAULT_CATALOG_BUNDLE_URL =
-  "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json";
-export const DEFAULT_CATALOG_META_URL =
-  "https://updates.evolocal.ai/catalog/v1/catalog-meta.json";
-
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
 const logger = createLogger("community:official-catalog");
+
+async function sha256HexAsync(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function monotonicNow(): number {
   return typeof performance !== "undefined" && typeof performance.now === "function"
@@ -200,7 +201,7 @@ export async function fetchOfficialCatalogData(options?: {
       if (strict) throw shapeErr;
       return { benchmarks: [], artifactMeta: {}, sha256: null, securityPolicy: null };
     }
-    const sha256 = sha256HexSync(rawBytes);
+    const sha256 = await sha256HexAsync(rawBytes);
     const catalogData = parseOfficialCatalogData(parsed);
     if (strict && catalogData.benchmarks.length === 0) {
       alreadyLogged = true;
@@ -345,9 +346,4 @@ export async function fetchOfficialCatalogIfChanged(
     bundleUrl,
     fetchImpl: options?.fetchImpl,
   });
-}
-
-export async function fetchOfficialBenchmarks(): Promise<OfficialBenchmarkEntry[]> {
-  const { benchmarks } = await fetchOfficialCatalogData();
-  return benchmarks;
 }

@@ -10,6 +10,7 @@ import { detectLocaleFromPathname, localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
 import { resolveSafeNext } from "@/lib/safe-next";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { notifySupabaseAuthActivated } from "@/lib/supabase-config";
 
 function AuthCallbackInner() {
   const router = useRouter();
@@ -40,6 +41,7 @@ function AuthCallbackInner() {
             const { data } = await client.auth.getSession();
             if (!data.session) throw exchangeErr;
           }
+          notifySupabaseAuthActivated();
         }
         await client.rpc("ensure_my_profile").then(() => undefined, () => undefined);
         if (!cancelled) {

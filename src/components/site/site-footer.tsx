@@ -51,6 +51,7 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
           <div className="v-footer__brand-col">
             <Link
               href={asRoute(localizePath("/", locale))}
+              prefetch={false}
               className="v-footer__brand"
               aria-label={t.homeAria}
             >
@@ -91,7 +92,7 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
                           {item.label}
                         </a>
                       ) : (
-                        <Link href={asRoute(item.href)} className="v-footer__col-link">
+                        <Link href={asRoute(item.href)} prefetch={false} className="v-footer__col-link">
                           {item.label}
                         </Link>
                       )}
@@ -108,6 +109,7 @@ export function SiteFooter({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}
           <div className="v-footer__utils">
             <Link
               href={asRoute(localizePath("/search", locale))}
+              prefetch={false}
               className="v-footer__icon-btn"
               aria-label={t.siteSearch}
               title={t.siteSearch}

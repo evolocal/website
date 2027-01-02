@@ -8,7 +8,6 @@ import { FeedbackAttachmentGallery } from "@/components/site/feedback-attachment
 import { Button } from "@/components/ui/button";
 import { InlineConfirmButton } from "@/components/ui/inline-confirm-button";
 import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ShowMoreFooter } from "@/components/ui/show-more-footer";
 import { Tag, TagList, type TagTone } from "@/components/ui/tag";
@@ -188,11 +187,11 @@ function FeedbackTicketRow({
           <summary className="cursor-pointer font-mono text-xs text-ink-3 transition-colors hover:text-ink">
             {t.viewDiagnostics}
           </summary>
-          <ScrollArea axis="both" overscrollContain className="mt-rel-tight bg-surface-subtle" viewportClassName="max-h-72 p-inset-nested">
+          <div className="mt-rel-tight max-h-72 overflow-auto overscroll-contain bg-surface-subtle p-inset-nested">
             <pre className="w-max min-w-full font-mono text-xs leading-5 text-ink-2">
               {JSON.stringify(item.diagnostics, null, 2)}
             </pre>
-          </ScrollArea>
+          </div>
         </details>
       )}
 

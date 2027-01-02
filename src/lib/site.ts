@@ -8,6 +8,11 @@ export const INFERYARD_DOWNLOAD_URL = `${INFERYARD_REPO_URL}/releases/latest`;
 export const INFERYARD_RELEASE_MANIFEST_URL = "https://updates.evolocal.ai/latest.json";
 export const INFERYARD_GITHUB_RELEASE_API_URL =
   "https://api.github.com/repos/evolocal/inferyard/releases/latest";
+export const INFERYARD_INSTALL_COMMAND = "curl -fsSL https://updates.evolocal.ai/install.sh | sh";
+export const DEFAULT_CATALOG_BUNDLE_URL =
+  "https://updates.evolocal.ai/catalog/v1/catalog.bundle.json";
+export const DEFAULT_CATALOG_META_URL =
+  "https://updates.evolocal.ai/catalog/v1/catalog-meta.json";
 
 type SiteSocialChannel = "x" | "github" | "youtube";
 type SiteModelHub = "huggingface" | "modelscope";

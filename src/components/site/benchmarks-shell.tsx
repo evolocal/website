@@ -10,7 +10,6 @@ import { ToolLogo } from "@/components/site/tool-logo";
 import { resolveCommunityErrorMessage } from "@/components/site/use-benchmark-data";
 import { ButtonLink } from "@/components/ui/button";
 import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
 import {
@@ -161,10 +160,7 @@ export function BenchmarksShell({
         </div>
       </header>
 
-      <ScrollArea
-        axis="x"
-        className="mb-6 border-y border-rule-strong border-t-ink bg-paper"
-      >
+      <div className="mb-6 overflow-x-auto border-y border-rule-strong border-t-ink bg-paper">
         <nav
           aria-label={t.shell.navAria}
           data-benchmarks-track-nav="true"
@@ -234,7 +230,7 @@ export function BenchmarksShell({
             })}
           </div>
         </nav>
-      </ScrollArea>
+      </div>
 
       {renderShellOffline && <OfflineNotice locale={locale} className="mb-4" />}
 
@@ -278,15 +274,9 @@ export function BenchmarksShell({
               <span className="optical-trim">{t.shell.closeDrawer}</span>
             </button>
           </div>
-          <ScrollArea
-            axis="y"
-            overscrollContain
-            fill
-            className="min-h-0 flex-1"
-            viewportClassName="px-inset-surface py-inset-surface"
-          >
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-inset-surface py-inset-surface">
             <InferYardGuide locale={locale} embedded />
-          </ScrollArea>
+          </div>
         </BenchmarksModalPlate>
       )}
     </section>

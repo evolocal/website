@@ -477,7 +477,7 @@ describe("redesigned benchmark hub, track workspaces, and decision views SSR", (
       status: "ready", error: null,
     });
     const $ = load(renderToStaticMarkup(createElement(BenchmarksTrackWorkspace, { track: "core", officialBenchmarks: [tunedRow], locale: "zh" })));
-    expect($('.sb-viewport--x [data-benchmarks-track-nav="true"]').length).toBe(1);
+    expect($('.overflow-x-auto [data-benchmarks-track-nav="true"]').length).toBe(1);
     expect($('[data-benchmarks-track-nav="true"] [aria-current="page"] span.bottom-0').length).toBe(1);
     expect($('[data-benchmarks-track-nav="true"] [aria-current="page"] span.-bottom-px').length).toBe(0);
     const gainBadge = $('tr[data-track-row] [data-tuning-gain="exact"]');

@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommunityMessages } from "@/lib/i18n/messages/community";
 import { detectLocaleFromPathname, localizePath } from "@/lib/i18n/routing";
 import { createLogger, serializeError } from "@/lib/logger";
-import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { invalidateBenchmarkDataCache } from "@/modules/community/benchmark-cache-epoch";
 import type {
   MyBenchmarkSubmission,
   PublicBenchmarkSubmission,
@@ -30,8 +30,13 @@ export { AGGREGATE_PROJECTIONS, PUBLIC_SUBMISSION_PROJECTIONS };
 
 const logger = createLogger("community:client-api");
 
-function requireClient(locale: Locale = DEFAULT_LOCALE) {
-  const client = getSupabaseBrowserClient();
+async function loadSupabaseBrowserClient() {
+  const { getSupabaseBrowserClient } = await import("@/lib/supabase-browser");
+  return getSupabaseBrowserClient();
+}
+
+async function requireClient(locale: Locale = DEFAULT_LOCALE) {
+  const client = await loadSupabaseBrowserClient();
   if (!client) {
     throw new Error(getCommunityMessages(locale).clientApi.supabaseNotConfigured);
   }
@@ -40,7 +45,7 @@ function requireClient(locale: Locale = DEFAULT_LOCALE) {
 
 export async function signInWithGitHub(nextPath = "/me", locale?: Locale): Promise<void> {
   const effectiveLocale = locale ?? detectLocaleFromPathname(nextPath);
-  const client = requireClient(effectiveLocale);
+  const client = await requireClient(effectiveLocale);
   const fallbackNext = localizePath("/me", effectiveLocale);
   const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : fallbackNext;
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
@@ -54,7 +59,7 @@ export async function signInWithGitHub(nextPath = "/me", locale?: Locale): Promi
 }
 
 export async function signOutAccount(): Promise<void> {
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) return;
   const { error } = await client.auth.signOut();
   if (error) {
@@ -63,7 +68,7 @@ export async function signOutAccount(): Promise<void> {
 }
 
 export async function getBrowserSession(): Promise<Session | null> {
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) return null;
   const { data } = await client.auth.getSession();
   return data.session;
@@ -82,7 +87,7 @@ function isMissingRpcError(err: unknown, status?: number): boolean {
 export async function ensureAndFetchMyProfile(
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<UserProfileRecord | null> {
-  const client = requireClient(locale);
+  const client = await requireClient(locale);
   const rpcRes = await client.rpc("ensure_my_profile");
   if (!rpcRes.error) {
     if (rpcRes.data) return rpcRes.data;
@@ -103,7 +108,7 @@ export async function updateMyProfile(
   input: { display_name: string; bio: string },
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<UserProfileRecord> {
-  const client = requireClient(locale);
+  const client = await requireClient(locale);
   const { data: userData } = await client.auth.getUser();
   const uid = userData.user?.id;
   if (!uid) throw new Error(getCommunityMessages(locale).clientApi.signInRequired);
@@ -125,7 +130,7 @@ export async function updateMySubmission(
   patch: { visibility: SubmissionVisibility; note: string },
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<Partial<MyBenchmarkSubmission>> {
-  const client = requireClient(locale);
+  const client = await requireClient(locale);
   const { data, error } = await client
     .from("benchmark_submissions")
     .update({
@@ -136,6 +141,8 @@ export async function updateMySubmission(
     .select("id, visibility, note, note_updated_at, status")
     .single();
   if (error) throw new Error(error.message);
+  resetPublicBenchmarksCacheForTests();
+  invalidateBenchmarkDataCache();
   return data;
 }
 
@@ -143,24 +150,28 @@ export async function withdrawMySubmission(
   id: number,
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<void> {
-  const client = requireClient(locale);
+  const client = await requireClient(locale);
   const { error } = await client.rpc("withdraw_submission", { p_id: id });
   if (error) throw new Error(error.message);
+  resetPublicBenchmarksCacheForTests();
+  invalidateBenchmarkDataCache();
 }
 
 export async function deleteMyWithdrawnSubmission(
   id: number,
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<void> {
-  const client = requireClient(locale);
+  const client = await requireClient(locale);
   const t = getCommunityMessages(locale).clientApi;
   const { data, error } = await client.rpc("delete_withdrawn_submission", { p_id: id });
   if (error) throw new Error(t.deleteSubmissionFailed);
   if (data !== true) throw new Error(t.deleteSubmissionNotFound);
+  resetPublicBenchmarksCacheForTests();
+  invalidateBenchmarkDataCache();
 }
 
 export async function fetchPublicUserProfile(login: string): Promise<PublicUserProfile | null> {
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client || !login.trim()) return null;
   const { data, error } = await client
     .from("public_user_profiles")
@@ -351,7 +362,7 @@ export async function fetchPublicBenchmarks(options?: {
     edgeFailureReason = edgeOutcome.failureReason;
   }
 
-  const client = getSupabaseBrowserClient();
+  const client = await loadSupabaseBrowserClient();
   if (!client) {
     if (supabaseUrl) {
       throw new Error(

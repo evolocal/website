@@ -14,7 +14,6 @@ import {
   OfflineNotice,
 } from "@/components/ui/list-state-feedback";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tag } from "@/components/ui/tag";
 import { scrollToListTop } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
@@ -247,7 +246,7 @@ function ToolsListView() {
           className={cn("transition-opacity", refreshing && "pointer-events-none opacity-60")}
         >
           <div className="hidden sm:block">
-            <ScrollArea axis="x" stickyHorizontal>
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse border-t border-b border-ink text-start text-sm">
                 <thead>
                   <tr className="border-b border-rule-strong font-mono text-xs text-ink-3 uppercase">
@@ -307,7 +306,7 @@ function ToolsListView() {
                   ))}
                 </tbody>
               </table>
-            </ScrollArea>
+            </div>
           </div>
 
           <div className="divide-y divide-rule border-t border-b border-ink sm:hidden">

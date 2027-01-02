@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
-import { TextareaScrollWrapper } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 export type FormControlSize = "sm" | "md";
@@ -33,11 +32,11 @@ export function Input({
 
 export function Textarea({ className, invalid, ...props }: ComponentProps<"textarea"> & { invalid?: boolean }) {
   return (
-    <TextareaScrollWrapper
+    <textarea
       aria-invalid={invalid || undefined}
       className={cn(
         controlClass,
-        "block py-inset-control-y pe-4 text-[15px] leading-relaxed",
+        "block overscroll-contain py-inset-control-y pe-4 text-[15px] leading-relaxed",
         invalid && "border-red",
         className,
       )}

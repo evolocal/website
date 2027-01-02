@@ -3,9 +3,8 @@ import localFont from "next/font/local";
 import { Suspense } from "react";
 
 import { LocaleEntryRedirect } from "@/components/site/locale-entry-redirect";
-import { WebMcpRegistrar } from "@/components/site/webmcp-registrar";
+import { WebMcpRegistrarGate } from "@/components/site/webmcp-registrar-gate";
 import { ThemeProvider } from "@/components/theme-provider";
-import { PageScrollbar, PageScrollbarProvider } from "@/components/ui/scroll-area";
 import { LocaleProvider } from "@/lib/i18n/context";
 import { LOCALE_ENTRY_SCRIPT } from "@/lib/i18n/entry-script";
 import { getSiteMeta, SITE_X_HANDLE } from "@/lib/site";
@@ -93,11 +92,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={null}>
               <LocaleEntryRedirect />
             </Suspense>
-            <PageScrollbarProvider>
-              <WebMcpRegistrar />
-              {children}
-              <PageScrollbar />
-            </PageScrollbarProvider>
+            <WebMcpRegistrarGate />
+            {children}
           </LocaleProvider>
         </ThemeProvider>
       </body>

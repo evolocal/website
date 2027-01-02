@@ -1,4 +1,3 @@
-import type { Locale } from "@/lib/i18n/config";
 import {
   createLogger,
   resolveRequestId,
@@ -16,35 +15,15 @@ import {
 import { buildMcpServerCard } from "@/modules/agent-ready/discovery";
 import { handleMcpRequest } from "@/modules/agent-ready/mcp";
 import { handleAgentSearchRequest } from "@/modules/agent-ready/search";
-import type {
-  AgentBenchmarkRecord,
-  AgentDataProvider,
-  AgentToolDetailRecord,
-  StaticBenchmarksPayload,
-  StaticToolsFullPayload,
-} from "@/modules/agent-ready/types";
-import type {
-  StaticBlogPayload,
-  StaticBlogRecord,
-  StaticFeedPayload,
-  StaticFeedRecord,
-  StaticToolRecord,
-  StaticToolsPayload,
-} from "@/modules/static/types";
 import {
-  isAgentBenchmarkRecord,
-  isAgentToolDetailRecord,
-  isRecord,
-  isStaticBlogRecord,
-  isStaticFeedRecord,
-  isStaticToolRecord,
-} from "./asset-records";
+  createAssetsDataProvider,
+  WorkerAssetLoadError,
+  type AssetsFetcher,
+} from "./asset-cache";
 
 declare const __EVOLOCAL_STATIC_NOINDEX__: string | undefined;
 
-export interface AssetsFetcher {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
-}
+export type { AssetsFetcher };
 
 export interface WorkerEnv {
   ASSETS: AssetsFetcher;
@@ -60,23 +39,6 @@ export interface WorkerFetchOptions {
 const logger = createLogger("worker:edge");
 const SLOW_REQUEST_THRESHOLD_MS = 1000;
 
-class WorkerAssetLoadError extends Error {
-  readonly assetPath: string;
-  readonly upstreamStatus: number;
-
-  constructor(message: string, assetPath: string, upstreamStatus: number, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "WorkerAssetLoadError";
-    this.assetPath = assetPath;
-    this.upstreamStatus = upstreamStatus;
-  }
-}
-
-type ArrayPropertyKey<TPayload, TItem> = {
-  [K in keyof TPayload]: TPayload[K] extends readonly TItem[] ? K : never;
-}[keyof TPayload] &
-  string;
-
 function isMarkdownAssetContentType(contentType: string | null): boolean {
   if (!contentType) return false;
   const mediaType = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -85,153 +47,6 @@ function isMarkdownAssetContentType(contentType: string | null): boolean {
     mediaType === "text/x-markdown" ||
     mediaType === "text/plain"
   );
-}
-
-async function loadAssetJsonArray<TPayload extends object, TItem>(
-  assets: AssetsFetcher,
-  origin: string,
-  assetPath: string,
-  field: ArrayPropertyKey<TPayload, TItem>,
-  isItem: (value: unknown) => value is TItem,
-  log: Logger,
-): Promise<TItem[]> {
-  let response: Response;
-  try {
-    response = await assets.fetch(new Request(new URL(assetPath, origin), { method: "GET" }));
-  } catch (error) {
-    log.error("worker_asset_load_failed", {
-      asset_path: assetPath,
-      error: serializeError(error),
-    });
-    throw new WorkerAssetLoadError(`Failed to fetch static asset ${assetPath}`, assetPath, 502, {
-      cause: error,
-    });
-  }
-
-  if (!response.ok) {
-    void response.body?.cancel().catch(() => {});
-    log.error("worker_asset_load_failed", {
-      asset_path: assetPath,
-      status: response.status,
-    });
-    throw new WorkerAssetLoadError(
-      `Static asset ${assetPath} returned HTTP ${response.status}`,
-      assetPath,
-      response.status,
-    );
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = await response.json();
-  } catch (error) {
-    log.error("worker_asset_load_failed", {
-      asset_path: assetPath,
-      status: response.status,
-      reason: "invalid_json",
-      error: serializeError(error),
-    });
-    throw new WorkerAssetLoadError(`Corrupt JSON in static asset ${assetPath}`, assetPath, 502, {
-      cause: error,
-    });
-  }
-
-  const rawItems = isRecord(parsed) ? parsed[field] : undefined;
-  if (!Array.isArray(rawItems) || !rawItems.every(isItem)) {
-    log.error("worker_asset_load_failed", {
-      asset_path: assetPath,
-      status: response.status,
-      reason: "invalid_shape",
-      expected_field: field,
-    });
-    throw new WorkerAssetLoadError(
-      `Unexpected JSON shape in static asset ${assetPath}: expected array field "${field}"`,
-      assetPath,
-      502,
-    );
-  }
-
-  return rawItems;
-}
-
-function createAssetsDataProvider(
-  assets: AssetsFetcher,
-  origin: string,
-  log: Logger,
-): AgentDataProvider {
-  let toolsPromise: Promise<StaticToolRecord[]> | null = null;
-  let toolDetailsPromise: Promise<AgentToolDetailRecord[]> | null = null;
-  let feedPromise: Promise<StaticFeedRecord[]> | null = null;
-  let benchmarksPromise: Promise<AgentBenchmarkRecord[]> | null = null;
-  const blogPromises: Partial<Record<Locale, Promise<StaticBlogRecord[]>>> = {};
-
-  const getToolDetails = () => {
-    toolDetailsPromise ??= loadAssetJsonArray<StaticToolsFullPayload, AgentToolDetailRecord>(
-      assets,
-      origin,
-      "/data/tools-full.json",
-      "tools",
-      isAgentToolDetailRecord,
-      log,
-    );
-    return toolDetailsPromise;
-  };
-
-  return {
-    getTools: () => {
-      toolsPromise ??= loadAssetJsonArray<StaticToolsPayload, StaticToolRecord>(
-        assets,
-        origin,
-        "/data/tools.json",
-        "tools",
-        isStaticToolRecord,
-        log,
-      );
-      return toolsPromise;
-    },
-    getToolDetails,
-    getToolDetail: async (slug: string) => {
-      const details = await getToolDetails();
-      return details.find((tool) => tool.slug === slug) ?? null;
-    },
-    getBlogPosts: (locale: Locale) => {
-      const existing = blogPromises[locale];
-      if (existing) return existing;
-      const path = locale === "zh" ? "/data/blog.zh.json" : "/data/blog.json";
-      const created = loadAssetJsonArray<StaticBlogPayload, StaticBlogRecord>(
-        assets,
-        origin,
-        path,
-        "posts",
-        isStaticBlogRecord,
-        log,
-      );
-      blogPromises[locale] = created;
-      return created;
-    },
-    getFeed: () => {
-      feedPromise ??= loadAssetJsonArray<StaticFeedPayload, StaticFeedRecord>(
-        assets,
-        origin,
-        "/data/feed.json",
-        "items",
-        isStaticFeedRecord,
-        log,
-      );
-      return feedPromise;
-    },
-    getBenchmarks: () => {
-      benchmarksPromise ??= loadAssetJsonArray<StaticBenchmarksPayload, AgentBenchmarkRecord>(
-        assets,
-        origin,
-        "/data/benchmarks.json",
-        "benchmarks",
-        isAgentBenchmarkRecord,
-        log,
-      );
-      return benchmarksPromise;
-    },
-  };
 }
 
 function appendVaryAccept(existing: string | null): string {
@@ -416,9 +231,19 @@ export async function handleWorkerFetch(
     const tagged = withSecurityHeaders(withRequestId(response, requestId), noindex);
     const elapsedMs = Date.now() - startedAt;
     if (tagged.status >= 500) {
-      log.error("worker_http_5xx", { method: request.method, path: url.pathname, status: tagged.status, elapsed_ms: elapsedMs });
+      log.error("worker_http_5xx", {
+        method: request.method,
+        path: url.pathname,
+        status: tagged.status,
+        elapsed_ms: elapsedMs,
+      });
     } else if (elapsedMs >= slowThresholdMs) {
-      log.warn("worker_slow_request", { method: request.method, path: url.pathname, status: tagged.status, elapsed_ms: elapsedMs });
+      log.warn("worker_slow_request", {
+        method: request.method,
+        path: url.pathname,
+        status: tagged.status,
+        elapsed_ms: elapsedMs,
+      });
     }
     return tagged;
   } catch (error) {

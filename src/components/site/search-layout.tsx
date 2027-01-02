@@ -11,6 +11,7 @@ import { buildHref } from "@/modules/content/filters";
 
 export interface SearchHitCounts {
   tools: number;
+  benchmarks?: number;
   posts: number;
   items: number;
 }
@@ -26,7 +27,8 @@ export function SearchStage({
 }) {
   const t = getContentMessages(locale).search;
   const searchPath = localizePath("/search", locale);
-  const totalHits = counts ? counts.tools + counts.posts + counts.items : 0;
+  const benchmarkCount = counts?.benchmarks ?? 0;
+  const totalHits = counts ? counts.tools + benchmarkCount + counts.posts + counts.items : 0;
   const showSummary = counts !== undefined && counts !== null && totalHits > 0;
 
   return (
@@ -50,6 +52,15 @@ export function SearchStage({
               >
                 <span>{t.toolsSection}</span>
                 <span className="text-ink-3 tabular-nums">{counts.tools}</span>
+              </a>
+            )}
+            {benchmarkCount > 0 && (
+              <a
+                href="#search-benchmarks"
+                className="inline-flex min-h-11 items-center gap-rel-atomic border border-rule-strong px-inset-micro-x py-inset-micro-y font-mono text-xs leading-5 text-ink transition-colors hover:border-ink hover:bg-seal-tint hover:text-seal sm:min-h-7"
+              >
+                <span>{t.benchmarksSection}</span>
+                <span className="text-ink-3 tabular-nums">{benchmarkCount}</span>
               </a>
             )}
             {counts.posts > 0 && (
@@ -99,13 +110,15 @@ export function SearchScopeStrip({ locale }: { locale: Locale }) {
   const t = getContentMessages(locale).search;
 
   return (
-    <div className="mt-rel-section grid grid-cols-1 border-y border-rule-strong sm:grid-cols-3">
+    <div className="mt-rel-section grid grid-cols-1 border-y border-rule-strong sm:grid-cols-2 lg:grid-cols-4">
       {t.scopes.map((scope, index) => (
         <Link
           key={scope.href}
           href={asRoute(localizePath(scope.href, locale))}
-          className={`group flex flex-col justify-between gap-rel-cluster py-rel-block transition-colors sm:px-rel-block sm:first:pl-0 sm:last:pr-0 ${
-            index > 0 ? "border-t border-rule sm:border-t-0 sm:border-l" : ""
+          className={`group flex flex-col justify-between gap-rel-cluster py-rel-block transition-colors sm:px-rel-block lg:first:pl-0 lg:last:pr-0 ${
+            index > 0 ? "border-t border-rule lg:border-t-0 lg:border-l" : ""
+          } ${index === 1 ? "sm:border-t-0 sm:border-l" : ""} ${
+            index === 3 ? "sm:border-l" : ""
           }`}
         >
           <div>

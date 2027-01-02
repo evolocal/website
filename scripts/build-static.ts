@@ -1,7 +1,7 @@
 import "./load-env";
 
 import { spawn } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
@@ -74,29 +74,21 @@ async function patchChineseHtmlLang(dir: string): Promise<void> {
   );
 }
 
-function runCommand(cmd: string, args: string[], cwd: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: "inherit" });
-    child.on("error", reject);
-    child.on("exit", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`命令 ${cmd} ${args.join(" ")} 失败，退出码 ${code ?? "unknown"}`));
-    });
-  });
-}
-
-async function cloneNodeModules(stageDir: string): Promise<void> {
+async function linkNodeModules(stageDir: string): Promise<void> {
   const src = path.join(ROOT, "node_modules");
   const dest = path.join(stageDir, "node_modules");
-  if (process.platform === "darwin") {
-    await runCommand("cp", ["-Rc", src, dest], ROOT);
-    return;
+  const linkType = process.platform === "win32" ? "junction" : "dir";
+  try {
+    await symlink(src, dest, linkType);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (code === "EPERM" || code === "ENOTSUP") {
+      await cp(src, dest, { recursive: true });
+      return;
+    }
+    throw error;
   }
-  if (process.platform === "linux") {
-    await runCommand("cp", ["-al", src, dest], ROOT);
-    return;
-  }
-  await cp(src, dest, { recursive: true });
 }
 
 export function shouldEnforceOfficialCatalog(
@@ -121,6 +113,7 @@ function runNextBuild(
       env: {
         ...process.env,
         STATIC_EXPORT: "1",
+        TURBOPACK_ROOT: ROOT,
         ...(strictOfficialCatalog ? { STRICT_OFFICIAL_CATALOG: "1" } : {}),
         ...(hasEmptyDynamicRoutes ? { STATIC_EMPTY_DYNAMIC_ROUTES: "1" } : {}),
       },
@@ -161,7 +154,7 @@ async function prepareStageDir(): Promise<void> {
       await cp(srcPath, path.join(STAGE_DIR, file));
     }
   }
-  await cloneNodeModules(STAGE_DIR);
+  await linkNodeModules(STAGE_DIR);
 }
 
 async function main() {

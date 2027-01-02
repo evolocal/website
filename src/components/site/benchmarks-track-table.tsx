@@ -20,7 +20,6 @@ import {
 import { OsScoreCell } from "@/components/site/os-ops-scores";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { cn } from "@/lib/utils";
@@ -89,7 +88,7 @@ export function BenchmarksTrackTable({
 
   return (
     <div className="@container">
-      <ScrollArea axis="x" stickyHorizontal className="hidden @min-[60rem]:block">
+      <div className="hidden overflow-x-auto @min-[60rem]:block">
         <table className="w-full border-collapse border-y border-ink text-start text-sm">
           <thead>
             <tr className="border-b border-rule-strong font-mono text-[11px] tracking-[0.08em] text-ink-3">
@@ -291,7 +290,7 @@ export function BenchmarksTrackTable({
             })}
           </tbody>
         </table>
-      </ScrollArea>
+      </div>
 
       <TrackMobileCardList
         track={track}

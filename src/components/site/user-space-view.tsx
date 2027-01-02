@@ -12,7 +12,6 @@ import { FactGrid } from "@/components/ui/fact-grid";
 import { ListEmptyState, ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
 import { MetricBar } from "@/components/ui/metric-bar";
 import { Pagination } from "@/components/ui/pagination";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatFullDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { useLocale } from "@/lib/i18n/context";
@@ -26,7 +25,7 @@ import {
   scrollToListTop,
 } from "@/lib/list-return-state";
 import { asRoute } from "@/lib/routes";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase-browser";
+import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
 import { cn } from "@/lib/utils";
 import { AGENT_INTERACTION_SUITE } from "@/modules/community/agent-interaction";
 import { fetchPublicUserProfile } from "@/modules/community/client-api";
@@ -307,7 +306,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
             aria-busy={subsLoading || undefined}
             className={cn("transition-opacity", subsLoading && "pointer-events-none opacity-60")}
           >
-            <ScrollArea axis="x" stickyHorizontal className="hidden md:block">
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-start text-sm">
                 <thead>
                   <tr className="border-b border-rule-strong font-mono text-xs text-ink-3">
@@ -372,7 +371,7 @@ function UserSpaceInner({ locale }: { locale: Locale }) {
                   ))}
                 </tbody>
               </table>
-            </ScrollArea>
+            </div>
 
             <ul className="divide-y divide-rule border-b border-rule md:hidden">
               {submissions.map((row) => (
