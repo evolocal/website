@@ -46,7 +46,7 @@ describe("website performance, caching, and impatient-user UX invariants", () =>
   });
 
   it("keeps RootLayout, AuthNavControl, public benchmark views, and search free of heavy static imports and prefetch storms", () => {
-    const layoutSource = readFileSync(path.join(SRC_DIR, "app/layout.tsx"), "utf8");
+    const layoutSource = readFileSync(path.join(SRC_DIR, "app/root-document.tsx"), "utf8");
     expect(layoutSource).toContain("webmcp-registrar-gate");
     expect(layoutSource).not.toContain('from "@/components/site/webmcp-registrar"');
 
@@ -405,7 +405,7 @@ describe("website performance, caching, and impatient-user UX invariants", () =>
     expect(nativeScrollbarsCss).not.toMatch(/scrollbar-width\s*:\s*none/i);
     expect(nativeScrollbarsCss).toMatch(/scrollbar-width\s*:\s*thin/i);
 
-    const layoutSource = readFileSync(path.join(SRC_DIR, "app/layout.tsx"), "utf8");
+    const layoutSource = readFileSync(path.join(SRC_DIR, "app/root-document.tsx"), "utf8");
     expect(layoutSource).not.toContain("PageScrollbar");
 
     const plateSource = readFileSync(

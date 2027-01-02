@@ -5,8 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import HomePage from "@/app/(landing)/page";
-import AboutPage from "@/app/(site)/about/page";
+import HomePage from "@/app/(en)/(landing)/page";
+import AboutPage from "@/app/(en)/(site)/about/page";
 import ZhHomePage from "@/app/zh/(landing)/page";
 import ZhAboutPage from "@/app/zh/(site)/about/page";
 import { getPartnerCommunities, getPartnerCommunitiesCopy } from "@/lib/partners";

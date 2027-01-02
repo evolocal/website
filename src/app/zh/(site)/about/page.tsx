@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { AboutPageView } from "@/views/about-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { AboutPageView, buildAboutMetadata } from "@/views/about-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildAboutMetadata("zh");
-}
-
-export default function ZhAboutPage() {
-  return <AboutPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("about", "zh");
+export default bindPageProps(AboutPageView, { locale: "zh" });

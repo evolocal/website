@@ -1,13 +1,12 @@
 import "./load-env";
 
 import { spawn } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { closeDatabase, getDatabase } from "../src/db";
 import { createLogger, serializeError } from "../src/lib/logger";
 import { SITE_URL } from "../src/lib/site";
-import { exportStaticArtifacts } from "../src/modules/static/export-data";
+import { prepareStaticExport } from "../src/modules/static/export-data";
 
 import { buildCloudflareOutput } from "./build-cf-worker";
 import {
@@ -17,79 +16,8 @@ import {
 } from "./static-next-cache";
 
 const ROOT = process.cwd();
-const STAGE_DIR = path.join(ROOT, ".static-stage");
+const PUBLIC_DIR = path.join(ROOT, "public");
 const OUT_DIR = path.join(ROOT, "out");
-
-const ROOT_FILES_TO_COPY = ["package.json", "tsconfig.json", "next.config.ts"];
-
-async function exists(target: string): Promise<boolean> {
-  try {
-    await stat(target);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function configureDynamicDetailRoute(
-  stageDir: string,
-  routeDirRel: string,
-  slugs: string[],
-): Promise<boolean> {
-  if (slugs.length === 0) {
-    await rm(path.join(stageDir, routeDirRel), { recursive: true, force: true });
-    return true;
-  }
-  const filePath = path.join(stageDir, routeDirRel, "page.tsx");
-  const source = await readFile(filePath, "utf8");
-  const serialized = JSON.stringify(slugs.map((slug) => ({ slug })));
-  const injection = [
-    "",
-    "export const dynamicParams = false;",
-    `export async function generateStaticParams() { return ${serialized}; }`,
-    "",
-  ].join("\n");
-  await writeFile(filePath, `${source}${injection}`, "utf8");
-  return false;
-}
-
-async function patchChineseHtmlLang(dir: string): Promise<void> {
-  if (!(await exists(dir))) return;
-  const entries = await readdir(dir, { withFileTypes: true });
-  await Promise.all(
-    entries.map(async (entry) => {
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        await patchChineseHtmlLang(fullPath);
-        return;
-      }
-      if (entry.isFile() && entry.name.endsWith(".html")) {
-        const html = await readFile(fullPath, "utf8");
-        const updated = html.replace(/<html\s+lang="en"/i, '<html lang="zh-CN"');
-        if (updated !== html) {
-          await writeFile(fullPath, updated, "utf8");
-        }
-      }
-    }),
-  );
-}
-
-async function linkNodeModules(stageDir: string): Promise<void> {
-  const src = path.join(ROOT, "node_modules");
-  const dest = path.join(stageDir, "node_modules");
-  const linkType = process.platform === "win32" ? "junction" : "dir";
-  try {
-    await symlink(src, dest, linkType);
-  } catch (error) {
-    const code =
-      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
-    if (code === "EPERM" || code === "ENOTSUP") {
-      await cp(src, dest, { recursive: true });
-      return;
-    }
-    throw error;
-  }
-}
 
 export function shouldEnforceOfficialCatalog(
   env: Record<string, string | undefined> = process.env,
@@ -100,22 +28,16 @@ export function shouldEnforceOfficialCatalog(
   return true;
 }
 
-function runNextBuild(
-  stageDir: string,
-  hasEmptyDynamicRoutes: boolean,
-  strictOfficialCatalog: boolean,
-): Promise<void> {
-  const nextBin = path.join(stageDir, "node_modules/next/dist/bin/next");
+function runNextBuild(strictOfficialCatalog: boolean): Promise<void> {
+  const nextBin = path.join(ROOT, "node_modules/next/dist/bin/next");
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [nextBin, "build"], {
-      cwd: stageDir,
+      cwd: ROOT,
       stdio: "inherit",
       env: {
         ...process.env,
         STATIC_EXPORT: "1",
-        TURBOPACK_ROOT: ROOT,
         ...(strictOfficialCatalog ? { STRICT_OFFICIAL_CATALOG: "1" } : {}),
-        ...(hasEmptyDynamicRoutes ? { STATIC_EMPTY_DYNAMIC_ROUTES: "1" } : {}),
       },
     });
     child.on("error", reject);
@@ -124,37 +46,6 @@ function runNextBuild(
       else reject(new Error(`静态构建失败，退出码 ${code ?? "unknown"}`));
     });
   });
-}
-
-async function prepareStageDir(): Promise<void> {
-  await rm(STAGE_DIR, { recursive: true, force: true });
-  await mkdir(STAGE_DIR, { recursive: true });
-
-  await cp(path.join(ROOT, "src"), path.join(STAGE_DIR, "src"), { recursive: true });
-  const sharedContractsDir = path.join(ROOT, "supabase/functions/_shared/contracts");
-  if (await exists(sharedContractsDir)) {
-    await cp(
-      sharedContractsDir,
-      path.join(STAGE_DIR, "supabase/functions/_shared/contracts"),
-      { recursive: true },
-    );
-  }
-  if (await exists(path.join(ROOT, "content/blog"))) {
-    await cp(path.join(ROOT, "content/blog"), path.join(STAGE_DIR, "content/blog"), { recursive: true });
-  }
-  if (await exists(path.join(ROOT, "content/i18n"))) {
-    await cp(path.join(ROOT, "content/i18n"), path.join(STAGE_DIR, "content/i18n"), { recursive: true });
-  }
-  if (await exists(path.join(ROOT, "public"))) {
-    await cp(path.join(ROOT, "public"), path.join(STAGE_DIR, "public"), { recursive: true });
-  }
-  for (const file of ROOT_FILES_TO_COPY) {
-    const srcPath = path.join(ROOT, file);
-    if (await exists(srcPath)) {
-      await cp(srcPath, path.join(STAGE_DIR, file));
-    }
-  }
-  await linkNodeModules(STAGE_DIR);
 }
 
 async function main() {
@@ -167,86 +58,57 @@ async function main() {
 
   try {
     let stageStart = Date.now();
-    await prepareStageDir();
-    log.info("build_static_stage_completed", { stage: "prepare_stage", elapsed_ms: Date.now() - stageStart });
-
-    stageStart = Date.now();
-    const { meta, toolSlugs, blogSlugs } = await exportStaticArtifacts(
-      db,
-      path.join(STAGE_DIR, "public"),
-      SITE_URL,
-      { strictOfficialCatalog },
-    );
+    const prepared = await prepareStaticExport(db, SITE_URL, { strictOfficialCatalog });
+    await prepared.writeDataFiles(PUBLIC_DIR);
     await closeDatabase();
     log.info("build_static_stage_completed", {
       stage: "export_artifacts",
       elapsed_ms: Date.now() - stageStart,
-      tools: meta.counts.tools,
-      posts: meta.counts.posts,
-      feed_items: meta.counts.feedItems,
-      official_catalog_sha256: meta.officialCatalogSha256,
+      tools: prepared.meta.counts.tools,
+      posts: prepared.meta.counts.posts,
+      feed_items: prepared.meta.counts.feedItems,
+      official_catalog_sha256: prepared.meta.officialCatalogSha256,
     });
-
-    const [enToolsEmpty, zhToolsEmpty] = await Promise.all([
-      configureDynamicDetailRoute(STAGE_DIR, "src/app/(site)/tools/[slug]", toolSlugs),
-      configureDynamicDetailRoute(STAGE_DIR, "src/app/zh/(site)/tools/[slug]", toolSlugs),
-    ]);
-    const toolsEmpty = enToolsEmpty || zhToolsEmpty;
-
-    let blogEmpty = false;
-    if (blogSlugs.length === 0) {
-      await Promise.all([
-        rm(path.join(STAGE_DIR, "src/app/(site)/blog/[slug]"), { recursive: true, force: true }),
-        rm(path.join(STAGE_DIR, "src/app/zh/(site)/blog/[slug]"), { recursive: true, force: true }),
-      ]);
-      blogEmpty = true;
-    }
 
     const staticNextCacheDir = resolveStaticNextCacheDir();
     if (staticNextCacheDir) {
-      await restoreStaticNextCache(STAGE_DIR, staticNextCacheDir);
+      await restoreStaticNextCache(ROOT, staticNextCacheDir);
     }
 
     stageStart = Date.now();
-    await runNextBuild(STAGE_DIR, toolsEmpty || blogEmpty, strictOfficialCatalog);
-    log.info("build_static_stage_completed", { stage: "next_build", elapsed_ms: Date.now() - stageStart });
+    await runNextBuild(strictOfficialCatalog);
+    log.info("build_static_stage_completed", {
+      stage: "next_build",
+      elapsed_ms: Date.now() - stageStart,
+    });
 
     if (staticNextCacheDir) {
-      await persistStaticNextCache(STAGE_DIR, staticNextCacheDir);
+      await persistStaticNextCache(ROOT, staticNextCacheDir);
     }
 
     stageStart = Date.now();
-    const stageOut = path.join(STAGE_DIR, "out");
-    await patchChineseHtmlLang(path.join(stageOut, "zh"));
-    const zhRootHtml = path.join(stageOut, "zh.html");
-    if (await exists(zhRootHtml)) {
-      const html = await readFile(zhRootHtml, "utf8");
-      const updated = html.replace(/<html\s+lang="en"/i, '<html lang="zh-CN"');
-      if (updated !== html) {
-        await writeFile(zhRootHtml, updated, "utf8");
-      }
-    }
-
-    await rm(OUT_DIR, { recursive: true, force: true });
-    await cp(stageOut, OUT_DIR, { recursive: true });
+    await prepared.writeFullArtifacts(OUT_DIR);
     await buildCloudflareOutput({ root: ROOT, assetsDir: OUT_DIR });
-    log.info("build_static_stage_completed", { stage: "cloudflare_output", elapsed_ms: Date.now() - stageStart });
+    log.info("build_static_stage_completed", {
+      stage: "cloudflare_output",
+      elapsed_ms: Date.now() - stageStart,
+    });
 
     const elapsedMs = Date.now() - startedAt;
     const seconds = (elapsedMs / 1000).toFixed(1);
     log.info("build_static_completed", {
       elapsed_ms: elapsedMs,
-      content_hash: meta.contentHash,
-      official_catalog_sha256: meta.officialCatalogSha256,
-      tools: meta.counts.tools,
-      posts: meta.counts.posts,
-      feed_items: meta.counts.feedItems,
+      content_hash: prepared.meta.contentHash,
+      official_catalog_sha256: prepared.meta.officialCatalogSha256,
+      tools: prepared.meta.counts.tools,
+      posts: prepared.meta.counts.posts,
+      feed_items: prepared.meta.counts.feedItems,
     });
     console.log(
       [
         `静态导出与 Cloudflare Worker 构建完成，用时 ${seconds}s → out/ & .cloudflare/output/v1/`,
-        `公开内容：${meta.counts.tools} 个工具、${meta.counts.posts} 篇博客、${meta.counts.feedItems} 条动态`,
-        `公开指纹：${meta.contentHash}`,
+        `公开内容：${prepared.meta.counts.tools} 个工具、${prepared.meta.counts.posts} 篇博客、${prepared.meta.counts.feedItems} 条动态`,
+        `公开指纹：${prepared.meta.contentHash}`,
       ].join("\n"),
     );
   } catch (error) {
@@ -257,9 +119,6 @@ async function main() {
     throw error;
   } finally {
     await closeDatabase();
-    if (process.env.KEEP_STATIC_STAGE !== "1") {
-      await rm(STAGE_DIR, { recursive: true, force: true });
-    }
   }
 }
 

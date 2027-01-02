@@ -1,44 +1,15 @@
 import { Rss } from "lucide-react";
 import { Suspense } from "react";
-import type { Metadata } from "next";
 
 import { StaticFeedView } from "@/components/site/static-feed-view";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getContentMessages } from "@/lib/i18n/messages/content";
-import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
-import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
+import { localizePath } from "@/lib/i18n/routing";
 import { parseFeedFilters } from "@/modules/content/filters";
 import { getFeedFacets, listFeedItems } from "@/modules/content/queries";
 import type { StaticFeedRecord } from "@/modules/static/types";
-
-export function buildFeedMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
-  const t = getContentMessages(locale).feed;
-  const site = getSiteMeta(locale);
-  const path = localizePath("/feed", locale);
-
-  return {
-    metadataBase: new URL(SITE_URL),
-    title: t.metaTitle,
-    description: t.metaDescription(site.name),
-    alternates: {
-      ...buildLocaleAlternates("/feed", locale),
-      types: {
-        "application/rss+xml": `${SITE_URL}${localizePath("/feed.xml", locale)}`,
-      },
-    },
-    openGraph: {
-      images: shareCardImages(),
-      type: "website",
-      locale: ogLocale(locale),
-      siteName: site.name,
-      url: `${SITE_URL}${path}`,
-      title: `${t.metaTitle} · ${site.name}`,
-      description: t.metaDescription(site.name),
-    },
-  };
-}
 
 async function StaticFeedBody({ locale }: { locale: Locale }) {
   const defaultFilters = parseFeedFilters({});

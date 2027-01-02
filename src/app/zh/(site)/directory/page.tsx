@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { DirectoryPageView } from "@/views/directory-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildDirectoryMetadata, DirectoryPageView } from "@/views/directory-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildDirectoryMetadata("zh");
-}
-
-export default function ZhDirectoryPage() {
-  return <DirectoryPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("directory", "zh");
+export default bindPageProps(DirectoryPageView, { locale: "zh" });

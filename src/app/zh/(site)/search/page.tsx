@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { SearchPageView } from "@/views/search-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildSearchMetadata, SearchPageView } from "@/views/search-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildSearchMetadata("zh");
-}
-
-export default function ZhSearchPage() {
-  return <SearchPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("search", "zh");
+export default bindPageProps(SearchPageView, { locale: "zh" });

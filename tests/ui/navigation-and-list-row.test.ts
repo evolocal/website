@@ -16,7 +16,7 @@ const SRC_DIR = path.resolve(process.cwd(), "src");
 
 describe("首次访问导航与列表行体验修复", () => {
   it("RootLayout 在 <html> 上声明 data-scroll-behavior=\"smooth\"", () => {
-    const layoutSource = readFileSync(path.join(SRC_DIR, "app/layout.tsx"), "utf8");
+    const layoutSource = readFileSync(path.join(SRC_DIR, "app/root-document.tsx"), "utf8");
     expect(layoutSource).toMatch(/<html[\s\S]*?data-scroll-behavior="smooth"/);
   });
 

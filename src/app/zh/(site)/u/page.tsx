@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { UserSpacePageView } from "@/views/user-space-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildUserSpaceMetadata, UserSpacePageView } from "@/views/user-space-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildUserSpaceMetadata("zh");
-}
-
-export default function ZhPublicUserSpacePage() {
-  return <UserSpacePageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("u", "zh");
+export default bindPageProps(UserSpacePageView, { locale: "zh" });

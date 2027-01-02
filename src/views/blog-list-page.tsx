@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Rss } from "lucide-react";
-import type { Metadata } from "next";
 
 import "@/components/blog/blog-layout.css";
 import { BlogAuthorPopover } from "@/components/blog/blog-author-popover";
@@ -9,44 +8,14 @@ import { ListRow } from "@/components/ui/list-row";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { Tag, TagList } from "@/components/ui/tag";
 import { formatFullDate, formatShortDate } from "@/lib/format";
-import { DEFAULT_LOCALE, ogLocale, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getCommonMessages } from "@/lib/i18n/messages/common";
 import { getContentMessages } from "@/lib/i18n/messages/content";
-import { buildLocaleAlternates, localizePath } from "@/lib/i18n/routing";
+import { localizePath } from "@/lib/i18n/routing";
 import { asRoute } from "@/lib/routes";
-import { getSiteMeta, shareCardImages, SITE_URL } from "@/lib/site";
 import { getBlogAuthor } from "@/modules/blog/authors";
 import { formatIssueNumber } from "@/modules/blog/parse";
 import { listBlogPosts } from "@/modules/blog/posts";
-
-export function buildBlogListMetadata(locale: Locale = DEFAULT_LOCALE): Metadata {
-  const site = getSiteMeta(locale);
-  const t = getContentMessages(locale).blog;
-  const description = t.metaDescription(site.name);
-  const blogPath = localizePath("/blog", locale);
-  const rssPath = localizePath("/blog/feed.xml", locale);
-
-  return {
-    metadataBase: new URL(SITE_URL),
-    title: t.metaTitle,
-    description,
-    alternates: {
-      ...buildLocaleAlternates("/blog", locale),
-      types: {
-        "application/rss+xml": `${SITE_URL}${rssPath}`,
-      },
-    },
-    openGraph: {
-      images: shareCardImages(),
-      type: "website",
-      locale: ogLocale(locale),
-      siteName: site.name,
-      url: `${SITE_URL}${blogPath}`,
-      title: `${t.metaTitle} · ${site.name}`,
-      description,
-    },
-  };
-}
 
 export async function BlogIndexPageView({ locale = DEFAULT_LOCALE }: { locale?: Locale } = {}) {
   const t = getContentMessages(locale).blog;

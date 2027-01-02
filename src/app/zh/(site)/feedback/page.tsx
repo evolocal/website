@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { FeedbackPageView } from "@/views/feedback-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildFeedbackMetadata, FeedbackPageView } from "@/views/feedback-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildFeedbackMetadata("zh");
-}
-
-export default function ZhFeedbackPage() {
-  return <FeedbackPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("feedback", "zh");
+export default bindPageProps(FeedbackPageView, { locale: "zh" });

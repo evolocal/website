@@ -11,8 +11,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import AdminError from "@/app/admin/error";
-import AdminRootLayout from "@/app/admin/layout";
+import AdminError from "@/app/(en)/admin/error";
+import AdminRootLayout from "@/app/(en)/admin/layout";
 import { AdminLoginCard } from "@/components/admin/admin-login-card";
 import { hasVisibleToolMatch, ToolRow } from "@/components/site/tool-row";
 import {

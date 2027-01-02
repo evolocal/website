@@ -171,7 +171,7 @@ describe("deploy scope detection and CLI args", () => {
       functions: [],
       syncSeed: true,
     });
-    expect(detectSupabaseDeployScope(["src/app/(site)/benchmarks/page.tsx", "README.md"])).toEqual({
+    expect(detectSupabaseDeployScope(["src/app/(en)/(site)/benchmarks/page.tsx", "README.md"])).toEqual({
       runMigrations: false,
       functions: [],
       syncSeed: false,

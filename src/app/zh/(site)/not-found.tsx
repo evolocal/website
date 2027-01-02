@@ -1,9 +1,5 @@
-import { NotFoundContent } from "@/components/site/not-found-content";
+import { SiteNotFoundView } from "@/views/site-shell";
 
-export default function ZhNotFound() {
-  return (
-    <div className="page-container">
-      <NotFoundContent locale="zh" />
-    </div>
-  );
+export default function NotFound() {
+  return <SiteNotFoundView locale="zh" />;
 }

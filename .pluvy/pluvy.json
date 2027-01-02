@@ -9,7 +9,6 @@
   "exclude": [
     ".next/*",
     "out/*",
-    ".static-stage/*",
     "node_modules/*",
     "drizzle/*",
     "_inferyard/*"
@@ -61,7 +60,7 @@
           "paths": [
             "src/modules/landing/*",
             "src/components/landing/*",
-            "src/app/(landing)/*",
+            "src/app/(en)/(landing)/*",
             "src/app/zh/(landing)/*"
           ]
         },
@@ -71,7 +70,7 @@
         },
         {
           "name": "admin operations console",
-          "paths": ["src/modules/admin/*", "src/components/admin/*", "src/app/admin/*"]
+          "paths": ["src/modules/admin/*", "src/components/admin/*", "src/app/(en)/admin/*"]
         },
         {
           "name": "public site presentation",
@@ -86,14 +85,16 @@
         },
         {
           "name": "public site routes",
-          "paths": ["src/app/(site)/*", "src/app/zh/(site)/*"]
+          "paths": ["src/app/(en)/(site)/*", "src/app/zh/(site)/*"]
         },
         {
           "name": "site shell and routing",
           "paths": [
-            "src/app/layout.tsx",
-            "src/app/error.tsx",
-            "src/app/not-found.tsx",
+            "src/app/global-not-found.tsx",
+            "src/app/root-document.tsx",
+            "src/app/(en)/layout.tsx",
+            "src/app/(en)/error.tsx",
+            "src/app/(en)/not-found.tsx",
             "src/app/zh/layout.tsx"
           ]
         },

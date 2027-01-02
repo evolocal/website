@@ -3,17 +3,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import HomePage, { generateMetadata } from "@/app/(landing)/page";
-import ZhHomePage, { generateMetadata as generateZhMetadata } from "@/app/zh/(landing)/page";
+import HomePage, { metadata } from "@/app/(en)/(landing)/page";
+import ZhHomePage, { metadata as zhMetadata } from "@/app/zh/(landing)/page";
 import { INFERYARD_DOWNLOAD_URL, INFERYARD_REPO_URL } from "@/lib/site";
 
 describe("官网首页（默认英文 + /zh 中文）", () => {
   const $ = load(renderToStaticMarkup(createElement(HomePage)));
   const $zh = load(renderToStaticMarkup(createElement(ZhHomePage)));
 
-  it("默认英文首屏和分享摘要介绍本地 AI 社区，项目介绍留在独立区块", async () => {
+  it("默认英文首屏和分享摘要介绍本地 AI 社区，项目介绍留在独立区块", () => {
     const hero = $("section[aria-labelledby='hero-title']");
-    const metadata = await generateMetadata();
     for (const description of [hero.text(), metadata.description, metadata.openGraph?.description]) {
       expect(description).toContain("community for running AI locally");
       expect(description).not.toMatch(/InferYard|Magpie/);
@@ -23,10 +22,9 @@ describe("官网首页（默认英文 + /zh 中文）", () => {
     expect($('header a[href="/zh"]')).toHaveLength(2);
   });
 
-  it("中文首页 /zh 渲染完整中文内容和本地化链接", async () => {
+  it("中文首页 /zh 渲染完整中文内容和本地化链接", () => {
     const hero = $zh("section[aria-labelledby='hero-title']");
-    const metadata = await generateZhMetadata();
-    for (const description of [hero.text(), metadata.description, metadata.openGraph?.description]) {
+    for (const description of [hero.text(), zhMetadata.description, zhMetadata.openGraph?.description]) {
       expect(description).toContain("本地 AI 社区");
       expect(description).not.toMatch(/InferYard|Magpie|技术方案/);
     }

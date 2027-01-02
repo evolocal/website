@@ -67,12 +67,12 @@ function hasCallNamed(node: ts.Node, targetName: string): boolean {
 describe("architecture and security invariants", () => {
   it("guards all admin pages inside AdminGate console layout, forbids legacy server actions, and authenticates admin-api before dispatch", () => {
     const consoleLayout = readFileSync(
-      path.join(SRC_DIR, "app", "admin", "(console)", "layout.tsx"),
+      path.join(SRC_DIR, "app", "(en)", "admin", "(console)", "layout.tsx"),
       "utf8",
     );
     expect(consoleLayout).toContain("<AdminGate>");
 
-    const adminPages = walkFiles(path.join(SRC_DIR, "app", "admin"), new Set([".tsx"])).filter(
+    const adminPages = walkFiles(path.join(SRC_DIR, "app", "(en)", "admin"), new Set([".tsx"])).filter(
       (filePath) => path.basename(filePath) === "page.tsx",
     );
     expect(adminPages.length).toBeGreaterThan(0);
@@ -81,12 +81,12 @@ describe("architecture and security invariants", () => {
       .map((filePath) => path.relative(ROOT, filePath).replaceAll("\\", "/"))
       .filter(
         (rel) =>
-          rel !== "src/app/admin/login/page.tsx" && !rel.startsWith("src/app/admin/(console)/"),
+          rel !== "src/app/(en)/admin/login/page.tsx" && !rel.startsWith("src/app/(en)/admin/(console)/"),
       );
     expect(unguardedPages).toEqual([]);
 
     const adminTsFiles = walkFiles(
-      path.join(SRC_DIR, "app", "admin"),
+      path.join(SRC_DIR, "app", "(en)", "admin"),
       new Set([".ts", ".tsx"]),
     );
     const serverActionFiles = adminTsFiles
@@ -202,11 +202,11 @@ describe("architecture and security invariants", () => {
   });
 
   it("maintains 1:1 bilingual route parity between EN and ZH public pages", () => {
-    const enLanding = collectPages(path.join(SRC_DIR, "app", "(landing)"));
+    const enLanding = collectPages(path.join(SRC_DIR, "app", "(en)", "(landing)"));
     const zhLanding = collectPages(path.join(SRC_DIR, "app", "zh", "(landing)"));
     expect(zhLanding).toEqual(enLanding);
 
-    const enSite = collectPages(path.join(SRC_DIR, "app", "(site)")).filter(
+    const enSite = collectPages(path.join(SRC_DIR, "app", "(en)", "(site)")).filter(
       (rel) => !LOCALE_AGNOSTIC_SITE_PAGES.has(rel),
     );
     const zhSite = collectPages(path.join(SRC_DIR, "app", "zh", "(site)"));

@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { PelicanPageView } from "@/views/pelican-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { buildPelicanMetadata, PelicanPageView } from "@/views/pelican-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildPelicanMetadata("zh");
-}
-
-export default function ZhPelicanBenchmarksPage() {
-  return <PelicanPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("benchmarks-pelican", "zh");
+export default bindPageProps(PelicanPageView, { locale: "zh" });

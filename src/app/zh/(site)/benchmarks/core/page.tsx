@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { BenchmarksTrackPageView } from "@/views/benchmarks-hub-pages";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { BenchmarksTrackPageView, buildTrackMetadata } from "@/views/benchmarks-hub-pages";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildTrackMetadata("core", "zh");
-}
-
-export default function ZhCoreBenchmarksPage() {
-  return <BenchmarksTrackPageView track="core" locale="zh" />;
-}
+export const metadata = createSitePageMetadata("benchmarks-core", "zh");
+export default bindPageProps(BenchmarksTrackPageView, { track: "core", locale: "zh" });

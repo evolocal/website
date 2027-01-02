@@ -10,7 +10,6 @@ const EXCLUDED_DIRS = new Set([
   "node_modules",
   ".next",
   "out",
-  ".static-stage",
   ".cloudflare",
   "_inferyard",
   "drizzle",

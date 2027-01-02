@@ -16,7 +16,6 @@
 # next.js
 /.next/
 /out/
-/.static-stage/
 /public/data/
 
 # production

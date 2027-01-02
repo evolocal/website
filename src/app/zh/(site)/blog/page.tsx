@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { BlogIndexPageView } from "@/views/blog-list-page";
+import { createSitePageMetadata } from "@/views/page-metadata";
+import { bindPageProps } from "@/views/route-helpers";
 
-import { BlogIndexPageView, buildBlogListMetadata } from "@/views/blog-list-page";
-
-export async function generateMetadata(): Promise<Metadata> {
-  return buildBlogListMetadata("zh");
-}
-
-export default function ZhBlogIndexPage() {
-  return <BlogIndexPageView locale="zh" />;
-}
+export const metadata = createSitePageMetadata("blog", "zh");
+export default bindPageProps(BlogIndexPageView, { locale: "zh" });

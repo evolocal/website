@@ -16,21 +16,23 @@ export function resolveStaticNextCacheDir(
   return raw ? path.resolve(raw) : null;
 }
 
-export async function restoreStaticNextCache(stageDir: string, cacheDir: string): Promise<boolean> {
+export async function restoreStaticNextCache(projectDir: string, cacheDir: string): Promise<boolean> {
   if (!(await isDirectory(cacheDir))) return false;
-  const stageNextDir = path.join(stageDir, ".next");
-  const stageCacheDir = path.join(stageNextDir, "cache");
-  await mkdir(stageNextDir, { recursive: true });
-  await rm(stageCacheDir, { recursive: true, force: true });
-  await cp(cacheDir, stageCacheDir, { recursive: true });
+  const nextDir = path.join(projectDir, ".next");
+  const nextCacheDir = path.join(nextDir, "cache");
+  if (path.resolve(cacheDir) === path.resolve(nextCacheDir)) return true;
+  await mkdir(nextDir, { recursive: true });
+  await rm(nextCacheDir, { recursive: true, force: true });
+  await cp(cacheDir, nextCacheDir, { recursive: true });
   return true;
 }
 
-export async function persistStaticNextCache(stageDir: string, cacheDir: string): Promise<boolean> {
-  const stageCacheDir = path.join(stageDir, ".next", "cache");
-  if (!(await isDirectory(stageCacheDir))) return false;
+export async function persistStaticNextCache(projectDir: string, cacheDir: string): Promise<boolean> {
+  const nextCacheDir = path.join(projectDir, ".next", "cache");
+  if (!(await isDirectory(nextCacheDir))) return false;
+  if (path.resolve(cacheDir) === path.resolve(nextCacheDir)) return true;
   await mkdir(path.dirname(cacheDir), { recursive: true });
   await rm(cacheDir, { recursive: true, force: true });
-  await cp(stageCacheDir, cacheDir, { recursive: true });
+  await cp(nextCacheDir, cacheDir, { recursive: true });
   return true;
 }
