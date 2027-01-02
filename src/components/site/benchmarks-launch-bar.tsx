@@ -1,17 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download, Play, ShieldAlert, X } from "lucide-react";
+import { Check, Copy, Play, RotateCcw, ShieldAlert, X } from "lucide-react";
 
 import {
   BenchmarksLaunchHardwareHint,
   buildQuickLaunchTitle,
 } from "@/components/site/benchmarks-launch-hardware-hint";
+import {
+  BenchmarkLaunchCommandPreview,
+  BenchmarkLaunchFallbackBanner,
+  BenchmarkReproduceCliBlock,
+  LaunchParamChip,
+} from "@/components/site/benchmarks-reproduce-actions";
 import { BenchmarkTuningPanel } from "@/components/site/benchmarks-tuning-panel";
+import { InferYardDownloadLink } from "@/components/site/inferyard-download";
 import { ModelSecurityBanner } from "@/components/site/model-security-banner";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
-import { INFERYARD_DOWNLOAD_URL } from "@/lib/site";
+import {
+  buildInferYardBenchmarkDeepLink,
+  formatBenchmarkReproduceCommand,
+} from "@/modules/community/benchmark-reproduce";
 import { modelLabel, type BenchmarkRow, type BenchmarkTab } from "@/modules/community/benchmark-rows";
 import {
   buildInferYardDeepLink,
@@ -24,27 +34,6 @@ import {
   type ModelSecurityPolicy,
 } from "@/modules/community/model-security";
 import { useInferYardLaunch } from "@/modules/community/use-inferyard-launch";
-
-function ParamChip({ text, changed = false }: { text: string; changed?: boolean }) {
-  if (!changed) {
-    return (
-      <span className="inline-flex h-6 items-center border border-rule bg-surface-subtle px-2 py-0 font-mono text-[11px] leading-4 text-ink-2">
-        <span className="optical-trim">{text}</span>
-      </span>
-    );
-  }
-  return (
-    <span
-      data-tuning-changed="true"
-      className="inline-flex h-6 items-center gap-rel-atomic border border-seal bg-seal-tint px-2 py-0 font-mono text-[11px] leading-4 text-ink"
-    >
-      <span aria-hidden="true" className="optical-trim font-semibold text-seal">
-        Δ
-      </span>
-      <span className="optical-trim">{text}</span>
-    </span>
-  );
-}
 
 function sortEntriesChangedFirst<T>(
   record: Record<string, T> | undefined,
@@ -157,14 +146,9 @@ export function BenchmarkQuickLaunchActions({
           onClick={(event) => event.stopPropagation()}
           className="inline-flex items-center gap-2 border border-rule bg-surface px-2 py-1 font-mono text-[11px] text-ink-2"
         >
-          <a
-            href={INFERYARD_DOWNLOAD_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-seal underline"
-          >
+          <InferYardDownloadLink locale={locale} className="text-seal underline">
             {t.launchFallbackDownload}
-          </a>
+          </InferYardDownloadLink>
           <button
             type="button"
             onClick={dismissFallback}
@@ -201,6 +185,7 @@ export function BenchmarkLaunchBar({
   const cfg = row.launchConfig;
   const tuning = cfg?.tuning;
   const blockedAdvisory = matchBlockedRowAdvisory(row, securityPolicy);
+  const effectiveCtx = cfg?.context_size ?? row.contextSize;
   const cmdText = formatLaunchCommand(cfg, {
     engine: row.engine,
     contextSize: row.contextSize,
@@ -217,11 +202,39 @@ export function BenchmarkLaunchBar({
     securityAdvisory: blockedAdvisory,
     securityPolicy,
   });
+  const benchmarkDeepLink = buildInferYardBenchmarkDeepLink({
+    artifactId: row.artifactId,
+    modelTitle: row.meta?.title,
+    engine: row.engine,
+    suite: row.suite,
+    reasoningMode: row.reasoningMode,
+    contextSize: effectiveCtx,
+    launchConfig: cfg,
+    modelPublisher: row.meta?.model_publisher,
+    artifactPublisher: row.meta?.artifact_publisher,
+    sources: row.meta?.sources,
+    securityAdvisory: blockedAdvisory,
+    securityPolicy,
+  });
+  const reproduceCmd = formatBenchmarkReproduceCommand({
+    artifactId: row.artifactId,
+    modelTitle: row.meta?.title,
+    quantization: row.meta?.quantization,
+    suite: row.suite,
+    engine: row.engine,
+    contextSize: effectiveCtx,
+    modelPublisher: row.meta?.model_publisher,
+    artifactPublisher: row.meta?.artifact_publisher,
+    sources: row.meta?.sources,
+    securityAdvisory: blockedAdvisory,
+    securityPolicy,
+  });
 
-  if (!blockedAdvisory && !cmdText && !deepLink && !tuning) return null;
+  if (!blockedAdvisory && !cmdText && !deepLink && !benchmarkDeepLink && !reproduceCmd && !tuning) {
+    return null;
+  }
 
   const rawCoreChips: Array<{ text: string; changed: boolean }> = [];
-  const effectiveCtx = cfg?.context_size ?? row.contextSize;
   if (effectiveCtx && effectiveCtx > 0) {
     rawCoreChips.push({
       text:
@@ -299,7 +312,7 @@ export function BenchmarkLaunchBar({
             </span>
           )}
           {coreChips.map((chip) => (
-            <ParamChip key={chip.text} text={chip.text} changed={chip.changed} />
+            <LaunchParamChip key={chip.text} text={chip.text} changed={chip.changed} />
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -316,6 +329,20 @@ export function BenchmarkLaunchBar({
               )}
               <span className="optical-trim">{copied ? t.copiedCommand : t.copyCommand}</span>
             </button>
+          )}
+          {!blockedAdvisory && benchmarkDeepLink && (
+            <a
+              href={benchmarkDeepLink}
+              onClick={(event) => {
+                event.preventDefault();
+                triggerLaunch(benchmarkDeepLink);
+              }}
+              title={t.reproduceInInferYardHint}
+              className="inline-flex h-8 items-center gap-2 border border-ink bg-paper px-3 font-mono text-xs leading-4 text-ink no-underline transition-colors hover:bg-seal-tint hover:border-seal hover:text-seal"
+            >
+              <RotateCcw className="size-3.5 shrink-0" aria-hidden />
+              <span className="optical-trim">{t.reproduceInInferYard}</span>
+            </a>
           )}
           {blockedAdvisory ? (
             <button
@@ -361,41 +388,13 @@ export function BenchmarkLaunchBar({
       )}
 
       {fallbackOpen && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border border-rule bg-surface px-3 py-2 text-xs text-ink-2"
-        >
-          <span>{t.launchFallbackNotice}</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={INFERYARD_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-7 items-center gap-1 bg-ink px-2 font-mono text-xs text-paper no-underline hover:opacity-90"
-            >
-              <Download className="size-3.5" aria-hidden />
-              <span>{t.launchFallbackDownload}</span>
-            </a>
-            {cmdText && (
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 border border-rule bg-surface px-2 font-mono text-xs text-ink hover:border-ink"
-              >
-                <Copy className="size-3.5" aria-hidden />
-                <span>{copied ? t.copiedCommand : t.copyCommand}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={dismissFallback}
-              aria-label={t.launchFallbackDismiss}
-              className="inline-flex size-7 cursor-pointer items-center justify-center text-ink-3 hover:text-ink"
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
-          </div>
-        </div>
+        <BenchmarkLaunchFallbackBanner
+          locale={locale}
+          cmdText={cmdText}
+          copied={copied}
+          onCopy={handleCopy}
+          onDismiss={dismissFallback}
+        />
       )}
 
       {hasExtraParams && (
@@ -404,7 +403,7 @@ export function BenchmarkLaunchBar({
             <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono text-[11px] text-ink-3">{t.launchArgsLabel}</span>
               {argChips.visible.map((chip, idx) => (
-                <ParamChip key={`${chip.text}-${idx}`} text={chip.text} changed={chip.changed} />
+                <LaunchParamChip key={`${chip.text}-${idx}`} text={chip.text} changed={chip.changed} />
               ))}
               {!argsExpanded && argChips.hiddenCount > 0 && (
                 <button
@@ -433,7 +432,7 @@ export function BenchmarkLaunchBar({
             <div className="flex flex-wrap items-center gap-1">
               <span className="font-mono text-[11px] text-ink-3">{t.launchEnvLabel}</span>
               {envEntries.map(({ key, value, changed }) => (
-                <ParamChip key={key} text={`${key}=${value}`} changed={changed} />
+                <LaunchParamChip key={key} text={`${key}=${value}`} changed={changed} />
               ))}
             </div>
           )}
@@ -443,7 +442,7 @@ export function BenchmarkLaunchBar({
                 {t.launchRequestParamsLabel}
               </span>
               {reqParamEntries.map(({ key, value, changed }) => (
-                <ParamChip key={key} text={`${key}=${String(value)}`} changed={changed} />
+                <LaunchParamChip key={key} text={`${key}=${String(value)}`} changed={changed} />
               ))}
             </div>
           )}
@@ -451,17 +450,11 @@ export function BenchmarkLaunchBar({
       )}
 
       {!blockedAdvisory && cmdText && (
-        <div className="space-y-1">
-          <pre className="whitespace-pre-wrap break-words border border-rule bg-surface-subtle px-3 py-2 font-mono text-xs leading-relaxed text-ink">
-            <code>{cmdText}</code>
-          </pre>
-          {cmdText.includes("<model>") && (
-            <p className="font-mono text-[11px] text-ink-3">{t.modelPlaceholderHint}</p>
-          )}
-          {cmdText.includes("<config>") && (
-            <p className="font-mono text-[11px] text-ink-3">{t.configPlaceholderHint}</p>
-          )}
-        </div>
+        <BenchmarkLaunchCommandPreview cmdText={cmdText} locale={locale} />
+      )}
+
+      {!blockedAdvisory && reproduceCmd && (
+        <BenchmarkReproduceCliBlock command={reproduceCmd} locale={locale} />
       )}
     </div>
   );

@@ -78,6 +78,7 @@ async function assertRouteHtml(candidates: string[], expectedLang?: string): Pro
 async function verifyExportedArtifacts(): Promise<void> {
   await assertRouteHtml(["out/index.html"], "en");
   await assertRouteHtml(["out/zh/index.html", "out/zh.html"], "zh-CN");
+  await assertRouteHtml(["out/zh/404.html", "out/zh/404/index.html"], "zh-CN");
   await assertRouteHtml(["out/benchmarks/index.html", "out/benchmarks.html"], "en");
   await assertRouteHtml(["out/zh/benchmarks/index.html", "out/zh/benchmarks.html"], "zh-CN");
 

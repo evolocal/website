@@ -48,17 +48,20 @@ describe("官网首页（默认英文 + /zh 中文）", () => {
     expect(section.find('a[href="/benchmarks"]')).toHaveLength(1);
   });
 
-  it("介绍模型推荐、多种推理引擎和 Magpie 插件，不绑定特定题量", () => {
+  it("介绍模型推荐、多种推理引擎和本地 OpenAI API / MCP 接入，不绑定特定题量", () => {
     const intro = $("main section#inferyard").text();
     expect(intro).toMatch(/recommend models/i);
     expect(intro).toContain("llama.cpp");
     expect(intro).toContain("vLLM");
-    expect(intro).toContain("Magpie");
-    expect(intro).toMatch(/plugin/i);
+    expect(intro).toContain("OpenAI");
+    expect(intro).toContain("MCP");
+    expect(intro).not.toMatch(/Magpie/i);
 
     const zhIntro = $zh("main section#inferyard").text();
     expect(zhIntro).toMatch(/推荐模型/);
-    expect(zhIntro).toContain("插件");
+    expect(zhIntro).toContain("OpenAI");
+    expect(zhIntro).toContain("MCP");
+    expect(zhIntro).not.toMatch(/Magpie/i);
     expect(zhIntro).not.toMatch(/\d+\s*道中文题/);
   });
 

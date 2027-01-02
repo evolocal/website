@@ -1,9 +1,20 @@
 const CJK_RUN =
   /([\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+)|([\p{L}\p{N}]+)/gu;
 
+const CPP_TERM_RE = /(?<![a-z0-9])c\+\+(?!\+)/g;
+const CSHARP_TERM_RE = /(?<![a-z0-9])c#(?!#)/g;
+
 const STOP_SINGLE_CHARS = new Set("的了和与或及在是为对把被给从到这那也都就而等于");
 
 export const MAX_QUERY_TOKENS = 12;
+
+function preprocessForTokenize(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(CPP_TERM_RE, " cpp ")
+    .replace(CSHARP_TERM_RE, " csharp ");
+}
 
 function runTokens(run: string, cjk: boolean): string[] {
   if (!cjk) {
@@ -21,7 +32,7 @@ function runTokens(run: string, cjk: boolean): string[] {
 
 export function tokenize(text: string): string[] {
   const tokens: string[] = [];
-  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
+  for (const match of preprocessForTokenize(text).matchAll(CJK_RUN)) {
     tokens.push(...runTokens(match[0], match[1] !== undefined));
   }
   return tokens;
@@ -29,7 +40,7 @@ export function tokenize(text: string): string[] {
 
 export function tokenizeGroups(text: string): string[][] {
   const groups: string[][] = [];
-  for (const match of text.normalize("NFKC").toLowerCase().matchAll(CJK_RUN)) {
+  for (const match of preprocessForTokenize(text).matchAll(CJK_RUN)) {
     const tokens = [...new Set(runTokens(match[0], match[1] !== undefined))];
     if (tokens.length > 0) groups.push(tokens);
   }

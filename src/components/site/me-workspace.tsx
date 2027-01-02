@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CliInstallSnippet } from "@/components/site/cli-install-snippet";
 import { MyFeedbackSection } from "@/components/site/my-feedback-section";
 import { SubmissionCard } from "@/components/site/my-submission-card";
+import { useCatalogArtifactMeta } from "@/components/site/use-catalog-meta";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/forms";
 import { ListErrorStrip, OfflineNotice } from "@/components/ui/list-state-feedback";
@@ -29,6 +30,7 @@ import {
 import { fetchMySubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { MyBenchmarkSubmission, UserProfileRecord } from "@/modules/community/contracts";
 import { resolveMeSignInNextPath } from "@/modules/community/feedback-contracts";
+import type { CatalogArtifactMeta } from "@/modules/community/official-catalog";
 
 const SUBMISSIONS_PAGE_SIZE = 10;
 
@@ -41,11 +43,22 @@ function mergeUniqueSubmissions(
   return { merged: [...existing, ...added], added };
 }
 
-export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}) {
+interface MeWorkspaceProps {
+  artifactMeta?: Record<string, CatalogArtifactMeta>;
+  officialCatalogSha256?: string | null;
+  locale?: Locale;
+}
+
+export function MeWorkspace({
+  artifactMeta = {},
+  officialCatalogSha256 = null,
+  locale: explicitLocale,
+}: MeWorkspaceProps = {}) {
   const contextLocale = useLocale();
   const locale = explicitLocale ?? contextLocale;
   const t = getCommunityMessages(locale).me;
   const commonList = getCommonMessages(locale).listContinuation;
+  const effectiveMeta = useCatalogArtifactMeta(artifactMeta, officialCatalogSha256);
 
   const configured = isSupabaseBrowserConfigured();
   const [authLoading, setAuthLoading] = useState(configured);
@@ -434,6 +447,7 @@ export function MeWorkspace({ locale: explicitLocale }: { locale?: Locale } = {}
                 >
                   <SubmissionCard
                     item={item}
+                    meta={effectiveMeta[item.artifact_id]}
                     locale={locale}
                     onUpdated={(next) =>
                       setSubmissions((prev) => prev.map((row) => (row.id === next.id ? next : row)))

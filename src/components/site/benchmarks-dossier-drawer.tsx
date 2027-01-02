@@ -29,8 +29,8 @@ interface BenchmarksDossierTargetProps {
 
 interface BenchmarksDossierActionProps {
   onClose: () => void;
-  isCompared: boolean;
-  onToggleCompare: (key: string) => void;
+  isCompared?: boolean;
+  onToggleCompare?: (key: string) => void;
   onBeforeNavigate?: () => void;
 }
 
@@ -48,7 +48,7 @@ export function BenchmarksDossierDrawer({
   otherConfigs = [],
   onSelectOther,
   onClose,
-  isCompared,
+  isCompared = false,
   onToggleCompare,
   onBeforeNavigate,
   securityPolicy,
@@ -93,7 +93,13 @@ export function BenchmarksDossierDrawer({
   if (!row) return null;
 
   const title = modelLabel(row);
-  const kind = row.provenance === "official" ? "official" : "aggregates";
+  const kind =
+    row.provenance === "official"
+      ? "official"
+      : row.key.startsWith("submission:")
+        ? "submissions"
+        : "aggregates";
+  const canCompare = kind !== "submissions" && Boolean(onToggleCompare);
   const modelHref = `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`;
   const hardwareHref = `${localizePath("/benchmarks/hardware", locale)}?hw=${encodeURIComponent(row.hardwareKey)}`;
   const visibleOthers = otherConfigs.slice(0, shownConfigs);
@@ -144,20 +150,22 @@ export function BenchmarksDossierDrawer({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onToggleCompare(row.key)}
-            className={cn(
-              "inline-flex h-8 max-sm:min-h-11 cursor-pointer items-center justify-center border px-3 font-mono text-xs leading-4 transition-colors",
-              isCompared
-                ? "border-seal bg-surface-selected text-seal"
-                : "border-rule-strong text-ink hover:border-ink",
-            )}
-          >
-            <span className="optical-trim">
-              {isCompared ? t.comparedButton : t.compareButton}
-            </span>
-          </button>
+          {canCompare && onToggleCompare && (
+            <button
+              type="button"
+              onClick={() => onToggleCompare(row.key)}
+              className={cn(
+                "inline-flex h-8 max-sm:min-h-11 cursor-pointer items-center justify-center border px-3 font-mono text-xs leading-4 transition-colors",
+                isCompared
+                  ? "border-seal bg-surface-selected text-seal"
+                  : "border-rule-strong text-ink hover:border-ink",
+              )}
+            >
+              <span className="optical-trim">
+                {isCompared ? t.comparedButton : t.compareButton}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

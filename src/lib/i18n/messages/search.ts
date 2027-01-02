@@ -1,5 +1,13 @@
 import type { Locale } from "@/lib/i18n/config";
 
+export interface SearchScopeCard {
+  index: string;
+  href: string;
+  title: string;
+  description: string;
+  cta: string;
+}
+
 export interface SearchMessages {
   metaTitle: string;
   headingTitle: string;
@@ -11,6 +19,8 @@ export interface SearchMessages {
   initialPromptTitle: string;
   notFoundTitle: (q: string) => string;
   notFoundHint: string;
+  searchInBenchmarks: (q: string) => string;
+  browseDirectory: string;
   tryAnotherTitle: string;
   resultsSummary: (total: number) => string;
   toolsSection: string;
@@ -28,13 +38,7 @@ export interface SearchMessages {
   feedSection: string;
   feedCountNote: (n: number) => string;
   readingTime: (mins: number) => string;
-  scopes: readonly {
-    index: string;
-    href: string;
-    title: string;
-    description: string;
-    cta: string;
-  }[];
+  scopes: readonly SearchScopeCard[];
 }
 
 export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
@@ -49,6 +53,8 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
     initialPromptTitle: "Looking for something? Start with a term below",
     notFoundTitle: (q) => `No results for "${q}"`,
     notFoundHint: "Try a shorter query, tool name, model family, or format name.",
+    searchInBenchmarks: (q) => `Search "${q}" in Benchmarks`,
+    browseDirectory: "Browse full directory",
     tryAnotherTitle: "Try another term",
     resultsSummary: (total) => `${total} ${total === 1 ? "result" : "results"}`,
     toolsSection: "Tools",
@@ -76,24 +82,24 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
       },
       {
         index: "02",
-        href: "/benchmarks",
-        title: "Benchmarks",
-        description: "Find verified local model pass rates and token throughput across GPUs and Apple Silicon.",
-        cta: "View benchmarks",
-      },
-      {
-        index: "03",
         href: "/blog",
         title: "Blog",
         description: "Search VRAM math, quantization formats, runtime guides, and tuning benchmarks.",
         cta: "Read blog",
       },
       {
-        index: "04",
+        index: "03",
         href: "/feed",
         title: "Feed",
         description: "Find vetted releases, engineering write-ups, papers, and technical updates.",
         cta: "View feed",
+      },
+      {
+        index: "04",
+        href: "/benchmarks",
+        title: "Benchmarks",
+        description: "Compare verified local LLM pass rates, throughput, and memory fit by hardware.",
+        cta: "Open benchmarks",
       },
     ],
   },
@@ -108,6 +114,8 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
     initialPromptTitle: "想找什么？可以从这几个词开始",
     notFoundTitle: (q) => `没有找到和“${q}”相关的内容`,
     notFoundHint: "试试更短的关键词，或者用英文术语：工具名、模型名、格式名都可以。",
+    searchInBenchmarks: (q) => `在实测榜单搜索「${q}」`,
+    browseDirectory: "浏览全部工具目录",
     tryAnotherTitle: "换个词试试",
     resultsSummary: (total) => `共命中 ${total} 项`,
     toolsSection: "工具",
@@ -135,24 +143,24 @@ export const SEARCH_MESSAGES: Record<Locale, SearchMessages> = {
       },
       {
         index: "02",
-        href: "/benchmarks",
-        title: "实测榜单",
-        description: "按模型、量化规格、推理引擎与本地硬件检索通过率和吞吐实测。",
-        cta: "浏览实测榜单",
-      },
-      {
-        index: "03",
         href: "/blog",
         title: "原创博客",
         description: "检索显存计算、量化格式、推理引擎与调优实测长文。",
         cta: "浏览全部博客",
       },
       {
-        index: "04",
+        index: "03",
         href: "/feed",
         title: "最新动态",
         description: "检索官方版本发布、论文、博客与社区技术更新。",
         cta: "浏览最新动态",
+      },
+      {
+        index: "04",
+        href: "/benchmarks",
+        title: "实测榜单",
+        description: "按硬件与显存档位对比已核实的本地大模型通过率、速度与内存占用。",
+        cta: "查看实测榜单",
       },
     ],
   },

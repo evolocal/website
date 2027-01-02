@@ -285,6 +285,31 @@ export async function fetchPublicBenchmarkSvgsCursor(options: {
   });
 }
 
+export async function fetchPublicBenchmarkSvgById(
+  submissionId: number,
+  caseId: string,
+): Promise<PublicBenchmarkSvg | null> {
+  if (!Number.isSafeInteger(submissionId) || submissionId <= 0 || !caseId.trim()) {
+    return null;
+  }
+  const client = await loadSupabaseBrowserClient();
+  if (!client) {
+    return null;
+  }
+
+  return withColumnFallbacks("public_benchmark_svgs", SVG_GALLERY_PROJECTIONS, async (columns) => {
+    const { data, error } = await client
+      .from("public_benchmark_svgs")
+      .select(columns)
+      .eq("submission_id", submissionId)
+      .eq("case_id", caseId.trim())
+      .limit(1);
+    if (error) throw new Error(error.message);
+    const rows = isRowArray<PublicBenchmarkSvg>(data) ? data : [];
+    return rows[0] ?? null;
+  });
+}
+
 export async function fetchMySubmissionsPaged(options: {
   page?: number;
   pageSize?: number;

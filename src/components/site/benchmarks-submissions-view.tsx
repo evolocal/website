@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import {
   BenchmarksShell,
   type BenchmarksHubViewProps,
@@ -17,9 +18,11 @@ import {
 import {
   BenchmarksSubmissionsControls,
   BenchmarksSubmissionsList,
+  buildEffectiveSubmissionMeta,
   buildFallbackSubmissionRows,
   CANONICAL_SUBMISSION_SUITES,
   DEFAULT_SUBMISSIONS_STATE,
+  mapServerSubmissionRows,
   parseSubmissionsState,
   serializeSubmissionsState,
   type SubmissionsQueryState,
@@ -46,16 +49,11 @@ import {
   scrollToListTop,
 } from "@/lib/list-return-state";
 import { isSupabaseBrowserConfigured } from "@/lib/supabase-config";
-import {
-  buildHardwareIndex,
-  submissionToRow,
-  type BenchmarkRow,
-} from "@/modules/community/benchmark-rows";
+import type { BenchmarkRow } from "@/modules/community/benchmark-rows";
 import { SMOKE_SUITE } from "@/modules/community/benchmark-tracks";
+import { submissionRowToUnified } from "@/modules/community/benchmark-unified";
 import { fetchPublicSubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
-import { matchBlockedRowAdvisory } from "@/modules/community/model-security";
-import { isDisallowedAgentInteractionRecord } from "@/modules/community/suites";
 import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
 import { clampPage, totalPages } from "@/modules/content/filters";
 
@@ -175,7 +173,10 @@ export function BenchmarksSubmissionsView({
   });
 
   const activePolicy = catalogData.securityPolicy ?? initialSecurityPolicy ?? null;
-  const meta = catalogData.artifactMeta;
+  const meta = useMemo(
+    () => buildEffectiveSubmissionMeta(catalogData.artifactMeta, catalogData.official),
+    [catalogData.artifactMeta, catalogData.official],
+  );
 
   useEffect(() => {
     if (!configured || !hydrated) return;
@@ -295,32 +296,23 @@ export function BenchmarksSubmissionsView({
     deferredQuery,
   ]);
 
-  const serverRows = useMemo(() => {
-    if (paged.items.length === 0) return [];
-    const hwIndex = buildHardwareIndex(catalogData.official, paged.items, []);
-    const out: BenchmarkRow[] = [];
-    for (const entry of paged.items) {
-      if (
-        isDisallowedAgentInteractionRecord({
-          suite: entry.suite,
-          bundleVersion: entry.bundle_version,
-          scenarioId: entry.agent_metrics?.scenario_id,
-          completionStatus: entry.agent_metrics?.completion_status,
-          passed: entry.passed,
-          total: entry.total,
-          passRate: entry.pass_rate,
-        })
-      ) {
-        continue;
-      }
-      const row = submissionToRow(entry, meta[entry.artifact_id], hwIndex);
-      if (matchBlockedRowAdvisory(row, activePolicy)) continue;
-      out.push(row);
-    }
-    return out;
-  }, [catalogData.official, paged.items, meta, activePolicy]);
+  const serverRows = useMemo(
+    () =>
+      mapServerSubmissionRows({
+        official: catalogData.official,
+        items: paged.items,
+        meta,
+        activePolicy,
+      }),
+    [catalogData.official, paged.items, meta, activePolicy],
+  );
 
   const rows = useMockFallback ? fallbackRowsData.rows : serverRows;
+  const activeUnifiedRow = useMemo(() => {
+    if (!state.runKey) return null;
+    const matched = rows.find((item) => item.key === state.runKey);
+    return matched ? submissionRowToUnified(matched) : null;
+  }, [rows, state.runKey]);
   const total = useMockFallback ? fallbackRowsData.total : paged.total;
   const resolvedPage = useMockFallback ? clampPage(state.page, total, state.pageSize) : paged.page;
   const ready = useMockFallback ? catalogData.status === "ready" : paged.hasFetched;
@@ -444,6 +436,11 @@ export function BenchmarksSubmissionsView({
             <BenchmarksSubmissionsList
               rows={rows}
               dimmed={busy}
+              activeRowKey={state.runKey}
+              onSelectRow={(row) => {
+                saveScrollSnapshot(row.key);
+                updateState({ runKey: row.key }, "push");
+              }}
               onBeforeNavigate={saveScrollSnapshot}
               locale={locale}
             />
@@ -463,6 +460,14 @@ export function BenchmarksSubmissionsView({
           </>
         )}
       </div>
+
+      <BenchmarksDossierDrawer
+        row={activeUnifiedRow}
+        onClose={() => updateState({ runKey: null }, "replace")}
+        onBeforeNavigate={() => saveScrollSnapshot(state.runKey ?? undefined)}
+        securityPolicy={activePolicy}
+        locale={locale}
+      />
     </BenchmarksShell>
   );
 }

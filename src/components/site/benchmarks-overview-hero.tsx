@@ -32,7 +32,14 @@ import type { UnifiedBenchmarkRow } from "@/modules/community/benchmark-unified"
 import { formatBytes } from "@/modules/community/metric-format";
 import { resolveModelPublishingIdentity } from "@/modules/community/model-org-logos";
 
-const HERO_BUCKETS: readonly HardwareMemoryBucket[] = ["le8", "le16", "le24", "le48", "le64"];
+const HERO_BUCKETS: readonly HardwareMemoryBucket[] = [
+  "le8",
+  "le16",
+  "le24",
+  "le48",
+  "le64",
+  "gt64",
+];
 
 type HeroLens =
   | { kind: "all" }

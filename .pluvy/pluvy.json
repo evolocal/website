@@ -95,7 +95,9 @@
             "src/app/(en)/layout.tsx",
             "src/app/(en)/error.tsx",
             "src/app/(en)/not-found.tsx",
-            "src/app/zh/layout.tsx"
+            "src/app/zh/layout.tsx",
+            "src/app/zh/not-found.tsx",
+            "src/app/zh/404/page.tsx"
           ]
         },
         {

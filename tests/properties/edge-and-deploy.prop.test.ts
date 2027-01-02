@@ -76,7 +76,7 @@ describe("WEB-16-01: admin_api_helper_parity_and_main_branch_guard", () => {
       fc.oneof(
         fc.string({ maxLength: 40 }),
         fc
-          .array(fc.constantFrom("本地", "推理", "模型", "的", "和", "llama.cpp", "Qwen3", "カタカナ", "ひらがな", "한국어", " ", "ＡＢＣ"), { maxLength: 10 })
+          .array(fc.constantFrom("本地", "推理", "模型", "的", "和", "llama.cpp", "C++", "C#", "Qwen3", "カタカナ", "ひらがな", "한국어", " ", "ＡＢＣ"), { maxLength: 10 })
           .map((a) => a.join("")),
       ),
       { nil: undefined },

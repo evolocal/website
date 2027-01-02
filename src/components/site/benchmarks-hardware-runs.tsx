@@ -14,6 +14,10 @@ import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { cn } from "@/lib/utils";
 import type { HardwareProfileSummary } from "@/modules/community/benchmark-entities";
 import {
+  HARDWARE_SORT_KEYS,
+  type HardwareSortKey,
+} from "@/modules/community/benchmark-hardware-view-state";
+import {
   ASCENDING_FIRST,
   modelLabel,
   type BenchmarkSort,
@@ -25,8 +29,7 @@ import { formatBytes } from "@/modules/community/metric-format";
 import { ALLOWED_PAGE_SIZES } from "@/modules/content/contracts";
 import { clampPage, totalPages } from "@/modules/content/filters";
 
-export const HARDWARE_SORT_KEYS = ["pass_rate", "speed", "memory", "date"] as const;
-export type HardwareSortKey = (typeof HARDWARE_SORT_KEYS)[number];
+export { HARDWARE_SORT_KEYS, type HardwareSortKey };
 
 export function HardwareShowdownCard({
   profile,

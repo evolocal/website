@@ -251,6 +251,17 @@ export function submissionToRow(
   };
 }
 
+export function resolveSubmissionDisplayTitle(
+  row: SubmittedModelIdentity,
+  catalogMeta?: CatalogArtifactMeta,
+): { title: string; quantization: string | null; secondaryArtifactId: string | null } {
+  const meta = resolveSubmissionMeta(row, catalogMeta);
+  const title = meta?.title?.trim() || row.artifact_id;
+  const quantization = meta?.quantization?.trim() || null;
+  const secondaryArtifactId = title !== row.artifact_id ? row.artifact_id : null;
+  return { title, quantization, secondaryArtifactId };
+}
+
 export function modelLabel(row: BenchmarkRow): string {
   return row.meta?.title || row.artifactId;
 }

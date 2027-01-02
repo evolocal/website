@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
+import { handleInteractiveRowKeyDown } from "@/components/site/benchmarks-track-table-cells";
 import { Input } from "@/components/ui/forms";
 import type { Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
@@ -45,6 +46,7 @@ export interface SubmissionsQueryState {
   page: number;
   pageSize: number;
   before: string | null;
+  runKey: string | null;
 }
 
 export const DEFAULT_SUBMISSIONS_STATE: SubmissionsQueryState = {
@@ -54,6 +56,7 @@ export const DEFAULT_SUBMISSIONS_STATE: SubmissionsQueryState = {
   page: 1,
   pageSize: DEFAULT_LIST_PAGE_SIZE,
   before: null,
+  runKey: null,
 };
 
 export function parseSubmissionsState(qs: string): SubmissionsQueryState {
@@ -69,8 +72,9 @@ export function parseSubmissionsState(qs: string): SubmissionsQueryState {
       ? rawPageSize
       : DEFAULT_LIST_PAGE_SIZE;
   const before = params.get("before")?.trim() || null;
+  const runKey = params.get("run")?.trim() || null;
 
-  return { suite: rawSuite, query, includeSmoke, page, pageSize, before };
+  return { suite: rawSuite, query, includeSmoke, page, pageSize, before, runKey };
 }
 
 export function serializeSubmissionsState(state: SubmissionsQueryState): string {
@@ -80,8 +84,59 @@ export function serializeSubmissionsState(state: SubmissionsQueryState): string 
   if (state.query.trim()) params.set("q", state.query);
   if (state.pageSize !== DEFAULT_LIST_PAGE_SIZE) params.set("pageSize", String(state.pageSize));
   if (state.before) params.set("before", state.before);
+  if (state.runKey) params.set("run", state.runKey);
   if (state.page > 1) params.set("page", String(state.page));
   return params.toString();
+}
+
+export function buildEffectiveSubmissionMeta(
+  artifactMeta: Readonly<Record<string, CatalogArtifactMeta | undefined>>,
+  official: readonly OfficialBenchmarkEntry[],
+): Record<string, CatalogArtifactMeta | undefined> {
+  const merged: Record<string, CatalogArtifactMeta | undefined> = { ...artifactMeta };
+  for (const entry of official) {
+    if (merged[entry.artifact_id]) continue;
+    merged[entry.artifact_id] = {
+      title: entry.model_title,
+      quantization: entry.quantization,
+      model_publisher: entry.model_publisher,
+      artifact_publisher: entry.artifact_publisher,
+      ...(entry.base_model ? { base_model: entry.base_model } : {}),
+      sources: entry.sources ?? [],
+    };
+  }
+  return merged;
+}
+
+export function mapServerSubmissionRows(params: {
+  official: readonly OfficialBenchmarkEntry[];
+  items: readonly PublicBenchmarkSubmission[];
+  meta: Readonly<Record<string, CatalogArtifactMeta | undefined>>;
+  activePolicy: ModelSecurityPolicy | null;
+}): BenchmarkRow[] {
+  const { official, items, meta, activePolicy } = params;
+  if (items.length === 0) return [];
+  const hwIndex = buildHardwareIndex(official, items, []);
+  const out: BenchmarkRow[] = [];
+  for (const entry of items) {
+    if (
+      isDisallowedAgentInteractionRecord({
+        suite: entry.suite,
+        bundleVersion: entry.bundle_version,
+        scenarioId: entry.agent_metrics?.scenario_id,
+        completionStatus: entry.agent_metrics?.completion_status,
+        passed: entry.passed,
+        total: entry.total,
+        passRate: entry.pass_rate,
+      })
+    ) {
+      continue;
+    }
+    const row = submissionToRow(entry, meta[entry.artifact_id], hwIndex);
+    if (matchBlockedRowAdvisory(row, activePolicy)) continue;
+    out.push(row);
+  }
+  return out;
 }
 
 export function buildFallbackSubmissionRows(params: {
@@ -218,17 +273,22 @@ export function BenchmarksSubmissionsControls({
 export function BenchmarksSubmissionsList({
   rows,
   dimmed,
+  activeRowKey = null,
+  onSelectRow,
   onBeforeNavigate,
   locale,
 }: {
   rows: readonly BenchmarkRow[];
   dimmed: boolean;
+  activeRowKey?: string | null;
+  onSelectRow?: (row: BenchmarkRow) => void;
   onBeforeNavigate: (rowKey: string) => void;
   locale: Locale;
 }) {
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.submissionsPage;
   const cellsT = getBenchmarksMessages(locale).cells;
+  const interactive = Boolean(onSelectRow);
 
   return (
     <div className={cn(dimmed && "pointer-events-none opacity-60 transition-opacity")}>
@@ -245,128 +305,160 @@ export function BenchmarksSubmissionsList({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.key}
-                data-submission-row={row.key}
-                className="border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover"
-              >
-                <td className="py-3 ps-1 pe-3 align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink-3">
-                  {row.date.slice(0, 10)}
-                </td>
-                <td className="py-3 pe-3 align-middle font-mono text-xs">
-                  <span className="inline-flex h-5 items-center border border-rule bg-surface-subtle px-2 py-0 leading-4 text-ink-2">
-                    <span className="optical-trim">{row.suite}</span>
-                  </span>
-                </td>
-                <td className="py-3 pe-4 align-middle">
-                  <Link
-                    href={asRoute(
-                      `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`,
-                    )}
-                    onClick={() => onBeforeNavigate(row.key)}
-                    className="text-sm text-ink no-underline hover:text-seal"
-                  >
-                    {modelLabel(row)}
-                  </Link>
-                  {row.meta?.quantization && (
-                    <span className="ms-2 font-mono text-[11px] text-ink-3">
-                      {row.meta.quantization}
-                    </span>
+            {rows.map((row) => {
+              const title = modelLabel(row);
+              const isSelected = activeRowKey === row.key;
+              return (
+                <tr
+                  key={row.key}
+                  data-submission-row={row.key}
+                  data-selected={isSelected ? "true" : undefined}
+                  tabIndex={interactive ? 0 : undefined}
+                  onClick={onSelectRow ? () => onSelectRow(row) : undefined}
+                  onKeyDown={
+                    onSelectRow
+                      ? (event) => handleInteractiveRowKeyDown(event, row, onSelectRow)
+                      : undefined
+                  }
+                  className={cn(
+                    "border-b border-rule transition-colors last:border-b-0 hover:bg-surface-hover",
+                    interactive &&
+                      "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink",
+                    isSelected && "bg-surface-selected",
                   )}
-                </td>
-                <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      <span>{formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}</span>
-                      <span aria-hidden="true" className="text-ink-3">·</span>
-                      <EngineInline engine={row.engine} />
+                >
+                  <td className="py-3 ps-1 pe-3 align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink-3">
+                    {row.date.slice(0, 10)}
+                  </td>
+                  <td className="py-3 pe-3 align-middle font-mono text-xs">
+                    <span className="inline-flex h-5 items-center border border-rule bg-surface-subtle px-2 py-0 leading-4 text-ink-2">
+                      <span className="optical-trim">{row.suite}</span>
                     </span>
-                    <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                  </td>
+                  <td className="py-3 pe-4 align-middle" title={row.artifactId}>
+                    <span className="text-sm text-ink">{title}</span>
+                    {row.meta?.quantization && (
+                      <span className="ms-2 font-mono text-[11px] text-ink-3">
+                        {row.meta.quantization}
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-3 pe-4 align-middle font-mono text-xs text-ink-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span>{formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}</span>
+                        <span aria-hidden="true" className="text-ink-3">·</span>
+                        <EngineInline engine={row.engine} />
+                      </span>
+                      <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                    </div>
+                  </td>
+                  <td className="py-3 pe-4 text-end align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink">
+                    <span>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</span>
+                    <span className="mx-1 text-ink-3">·</span>
+                    <span>{row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}</span>
+                  </td>
+                  <td
+                    className="py-3 pe-1 text-end align-middle font-mono text-xs"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {row.submitter ? (
+                      <Link
+                        href={asRoute(
+                          localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale),
+                        )}
+                        onClick={() => onBeforeNavigate(row.key)}
+                        className="text-seal no-underline hover:underline"
+                      >
+                        @{row.submitter}
+                      </Link>
+                    ) : (
+                      <span className="text-ink-3">{cellsT.anonymousContributor}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <ul className="divide-y divide-rule border-y border-ink md:hidden">
+        {rows.map((row) => {
+          const title = modelLabel(row);
+          const isSelected = activeRowKey === row.key;
+          return (
+            <li
+              key={row.key}
+              data-submission-row={row.key}
+              data-selected={isSelected ? "true" : undefined}
+              tabIndex={interactive ? 0 : undefined}
+              onClick={onSelectRow ? () => onSelectRow(row) : undefined}
+              onKeyDown={
+                onSelectRow
+                  ? (event) => handleInteractiveRowKeyDown(event, row, onSelectRow)
+                  : undefined
+              }
+              className={cn(
+                "space-y-2 py-3",
+                interactive &&
+                  "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink",
+                isSelected && "bg-surface-selected",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div
+                    className="inline-flex min-h-11 items-center text-sm text-ink"
+                    title={row.artifactId}
+                  >
+                    <span className="truncate">{title}</span>
                   </div>
-                </td>
-                <td className="py-3 pe-4 text-end align-middle font-mono text-xs whitespace-nowrap tabular-nums text-ink">
-                  <span>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</span>
-                  <span className="mx-1 text-ink-3">·</span>
-                  <span>{row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}</span>
-                </td>
-                <td className="py-3 pe-1 text-end align-middle font-mono text-xs">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
+                    <span className="border border-rule bg-surface-subtle px-2 py-0 text-ink-2">
+                      {row.suite}
+                    </span>
+                    {row.meta?.quantization && <span>{row.meta.quantization}</span>}
+                    <span className="tabular-nums">{row.date.slice(0, 10)}</span>
+                  </div>
+                </div>
+                <div className="shrink-0 text-end font-mono text-xs tabular-nums text-ink">
+                  <div>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</div>
+                  <div className="mt-1 text-ink-2">
+                    {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
+                    <span className="truncate">
+                      {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
+                    </span>
+                    <span aria-hidden="true" className="text-ink-3">·</span>
+                    <EngineInline engine={row.engine} />
+                  </span>
+                  <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
+                </div>
+                <span onClick={(event) => event.stopPropagation()}>
                   {row.submitter ? (
                     <Link
                       href={asRoute(
                         localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale),
                       )}
                       onClick={() => onBeforeNavigate(row.key)}
-                      className="text-seal no-underline hover:underline"
+                      className="inline-flex min-h-11 items-center text-seal no-underline hover:underline"
                     >
                       @{row.submitter}
                     </Link>
                   ) : (
                     <span className="text-ink-3">{cellsT.anonymousContributor}</span>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="divide-y divide-rule border-y border-ink md:hidden">
-        {rows.map((row) => (
-          <li key={row.key} data-submission-row={row.key} className="space-y-2 py-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <Link
-                  href={asRoute(
-                    `${localizePath("/benchmarks/models", locale)}?id=${encodeURIComponent(row.artifactId)}`,
-                  )}
-                  onClick={() => onBeforeNavigate(row.key)}
-                  className="inline-flex min-h-11 items-center text-sm text-ink no-underline hover:text-seal"
-                >
-                  <span className="truncate">{modelLabel(row)}</span>
-                </Link>
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-3">
-                  <span className="border border-rule bg-surface-subtle px-2 py-0 text-ink-2">
-                    {row.suite}
-                  </span>
-                  {row.meta?.quantization && <span>{row.meta.quantization}</span>}
-                  <span className="tabular-nums">{row.date.slice(0, 10)}</span>
-                </div>
-              </div>
-              <div className="shrink-0 text-end font-mono text-xs tabular-nums text-ink">
-                <div>{row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}</div>
-                <div className="mt-1 text-ink-2">
-                  {row.speed !== null ? `${row.speed.toFixed(1)} tok/s` : "—"}
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
-                  <span className="truncate">
-                    {formatHardwareDisplay(row.hardwareKey, row.hardwareLabel, locale)}
-                  </span>
-                  <span aria-hidden="true" className="text-ink-3">·</span>
-                  <EngineInline engine={row.engine} />
                 </span>
-                <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
               </div>
-              {row.submitter ? (
-                <Link
-                  href={asRoute(
-                    localizePath(`/u?login=${encodeURIComponent(row.submitter)}`, locale),
-                  )}
-                  onClick={() => onBeforeNavigate(row.key)}
-                  className="inline-flex min-h-11 items-center text-seal no-underline hover:underline"
-                >
-                  @{row.submitter}
-                </Link>
-              ) : (
-                <span className="text-ink-3">{cellsT.anonymousContributor}</span>
-              )}
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

@@ -100,7 +100,9 @@ export interface CommonMessages {
   };
   aboutSeal: {
     ariaLabel: string;
+    ringText: string;
     centerText: string;
+    establishedText: string;
   };
   markdown: {
     opensInNewTab: string;
@@ -234,8 +236,10 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       ariaUnlabeled: "Verified: date not listed",
     },
     aboutSeal: {
-      ariaLabel: "EvoLocal Lab Colophon Seal",
-      centerText: "COLOPHON",
+      ariaLabel: "EvoLocal Lab Verification Seal",
+      ringText: "EVOLOCAL LAB · RUN LOCALLY · SOURCES CHECKED · ",
+      centerText: "LOCAL AI",
+      establishedText: "EST. 2026",
     },
     markdown: {
       opensInNewTab: " (opens in a new tab)",
@@ -369,8 +373,10 @@ const COMMON_MESSAGES: Record<Locale, CommonMessages> = {
       ariaUnlabeled: "核实：日期未标注",
     },
     aboutSeal: {
-      ariaLabel: "EvoLocal Lab 编纂志印记",
-      centerText: "编纂志",
+      ariaLabel: "EvoLocal Lab 本地实测印记",
+      ringText: "EVOLOCAL LAB · 本地运行 · 来源核实 · ",
+      centerText: "本地 AI",
+      establishedText: "始于 2026",
     },
     markdown: {
       opensInNewTab: "（在新标签页打开）",

@@ -79,6 +79,9 @@ export function toPelicanLightboxItem(
     caption,
     externalHref: sources.length === 1 ? primary?.url : undefined,
     links: links.length > 0 ? links : undefined,
+    copyText: row.svg,
+    copyLabel: messages.pelicanGallery.copySvg,
+    copiedLabel: messages.pelicanGallery.copiedSvg,
   };
 }
 

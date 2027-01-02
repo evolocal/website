@@ -78,6 +78,7 @@ function matchStaticTools(
   scopedTools: readonly StaticToolRecord[],
   raw: string,
   groups: readonly string[][],
+  sort: ToolFilters["sort"] = "recommended",
 ): StaticToolRecord[] {
   const exactOnly = narrowsToExactName(scopedTools, raw);
   const matched: Array<{ record: StaticToolRecord; exact: boolean; score: number }> = [];
@@ -90,13 +91,32 @@ function matchStaticTools(
     const score = scoreStaticRecord(record, groups);
     if (score > 0) matched.push({ record, exact: false, score });
   }
-  matched.sort(
-    (a, b) =>
-      Number(b.exact) - Number(a.exact) ||
-      b.score - a.score ||
-      compareNullableNumberDesc(a.record.stars, b.record.stars) ||
-      a.record.slug.localeCompare(b.record.slug),
-  );
+  matched.sort((a, b) => {
+    switch (sort) {
+      case "popular":
+        return (
+          compareNullableNumberDesc(a.record.stars, b.record.stars) ||
+          Number(b.exact) - Number(a.exact) ||
+          b.score - a.score ||
+          a.record.slug.localeCompare(b.record.slug)
+        );
+      case "newest":
+        return (
+          compareIsoDateDesc(a.record.verifiedAt, b.record.verifiedAt) ||
+          Number(b.exact) - Number(a.exact) ||
+          b.score - a.score ||
+          compareNullableNumberDesc(a.record.stars, b.record.stars) ||
+          a.record.slug.localeCompare(b.record.slug)
+        );
+      default:
+        return (
+          Number(b.exact) - Number(a.exact) ||
+          b.score - a.score ||
+          compareNullableNumberDesc(a.record.stars, b.record.stars) ||
+          a.record.slug.localeCompare(b.record.slug)
+        );
+    }
+  });
   return matched.map(({ record }) => record);
 }
 
@@ -123,7 +143,7 @@ export function queryStaticTools(
 
   const ordered =
     groups.length > 0
-      ? matchStaticTools(scopedTools, raw, groups)
+      ? matchStaticTools(scopedTools, raw, groups, filters.sort)
       : scopedTools.sort((a, b) => {
           switch (filters.sort) {
             case "popular":

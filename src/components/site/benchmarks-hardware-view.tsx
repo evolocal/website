@@ -1,16 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { BenchmarksCompareTray } from "@/components/site/benchmarks-compare-tray";
 import { BenchmarksDossierDrawer } from "@/components/site/benchmarks-dossier-drawer";
 import {
   BenchmarksHardwareRuns,
   defaultDirForHardwareSort,
-  HARDWARE_SORT_KEYS,
   HardwareProfileKpiGrid,
   HardwareShowdownCard,
-  type HardwareSortKey,
 } from "@/components/site/benchmarks-hardware-runs";
 import {
   BenchmarksShell,
@@ -19,6 +18,7 @@ import {
 import { useBenchmarkCompare } from "@/components/site/use-benchmark-compare";
 import { useBenchmarkData } from "@/components/site/use-benchmark-data";
 import { FoldableSection } from "@/components/ui/foldable-section";
+import { ListEmptyState } from "@/components/ui/list-state-feedback";
 import { SearchParamsSync } from "@/components/ui/search-params-sync";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
@@ -28,90 +28,25 @@ import { cn } from "@/lib/utils";
 import { buildHardwareProfiles } from "@/modules/community/benchmark-entities";
 import {
   HARDWARE_VENDORS,
-  type HardwareVendor,
+  MEMORY_BUCKETS,
 } from "@/modules/community/benchmark-hardware-taxonomy";
-import { sortRows, type SortDir } from "@/modules/community/benchmark-rows";
 import {
-  SCORED_TRACK_SLUGS,
-  type ScoredTrackSlug,
-} from "@/modules/community/benchmark-tracks";
+  DEFAULT_HW_STATE,
+  filterHardwareProfiles,
+  hasActiveHardwareFilters,
+  parseHardwareViewState,
+  serializeHardwareViewState,
+  type HardwareSortKey,
+  type HardwareViewState,
+} from "@/modules/community/benchmark-hardware-view-state";
+import { sortRows } from "@/modules/community/benchmark-rows";
+import { SCORED_TRACK_SLUGS } from "@/modules/community/benchmark-tracks";
 import {
   buildUnifiedDataset,
   lookupRowByKey,
 } from "@/modules/community/benchmark-unified";
-import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
-import { parseStrictPositiveInt } from "@/modules/content/filters";
-
-interface HardwareViewState {
-  vendor: HardwareVendor | "all";
-  hw: string | null;
-  track: ScoredTrackSlug | "all";
-  sort: HardwareSortKey;
-  dir: SortDir;
-  page: number;
-  pageSize: number;
-  runKey: string | null;
-}
 
 type HistoryMode = "skip" | "replace" | "push";
-
-const DEFAULT_HW_STATE: HardwareViewState = {
-  vendor: "all",
-  hw: null,
-  track: "all",
-  sort: "pass_rate",
-  dir: "desc",
-  page: 1,
-  pageSize: DEFAULT_LIST_PAGE_SIZE,
-  runKey: null,
-};
-
-function parseHardwareViewState(queryString: string): HardwareViewState {
-  const params = new URLSearchParams(queryString);
-  const rawVendor = params.get("vendor")?.trim().toLowerCase() ?? "";
-  const vendor: HardwareVendor | "all" =
-    HARDWARE_VENDORS.find((v) => v === rawVendor) ?? "all";
-  const rawHw = params.get("hw")?.trim().toLowerCase() ?? "";
-  const rawTrack = params.get("track")?.trim().toLowerCase() ?? "";
-  const track: ScoredTrackSlug | "all" =
-    SCORED_TRACK_SLUGS.find((s) => s === rawTrack) ?? "all";
-  const rawSort = params.get("sort")?.trim().toLowerCase() ?? "";
-  const sort: HardwareSortKey =
-    HARDWARE_SORT_KEYS.find((k) => k === rawSort) ?? "pass_rate";
-  const rawDir = params.get("dir")?.trim().toLowerCase();
-  const dir: SortDir = rawDir === "asc" || rawDir === "desc" ? rawDir : "desc";
-  const page = parseStrictPositiveInt(params.get("page")) ?? 1;
-  const rawPageSize = parseStrictPositiveInt(params.get("pageSize"), 100);
-  const pageSize =
-    rawPageSize !== undefined && ALLOWED_PAGE_SIZES.some((s) => s === rawPageSize)
-      ? rawPageSize
-      : DEFAULT_LIST_PAGE_SIZE;
-  const rawRun = params.get("run")?.trim() ?? "";
-
-  return {
-    vendor,
-    hw: rawHw || null,
-    track,
-    sort,
-    dir,
-    page,
-    pageSize,
-    runKey: rawRun || null,
-  };
-}
-
-function serializeHardwareViewState(state: HardwareViewState): string {
-  const params = new URLSearchParams();
-  if (state.vendor !== "all") params.set("vendor", state.vendor);
-  if (state.hw) params.set("hw", state.hw);
-  if (state.track !== "all") params.set("track", state.track);
-  if (state.sort !== "pass_rate") params.set("sort", state.sort);
-  if (state.dir !== "desc") params.set("dir", state.dir);
-  if (state.pageSize !== DEFAULT_LIST_PAGE_SIZE) params.set("pageSize", String(state.pageSize));
-  if (state.page > 1) params.set("page", String(state.page));
-  if (state.runKey) params.set("run", state.runKey);
-  return params.toString();
-}
 
 export function BenchmarksHardwareView({
   officialBenchmarks = [],
@@ -119,10 +54,13 @@ export function BenchmarksHardwareView({
   officialCatalogSha256 = null,
   securityPolicy: initialSecurityPolicy = null,
   locale = DEFAULT_LOCALE,
-}: BenchmarksHubViewProps) {
+  initialQueryString,
+}: BenchmarksHubViewProps & { initialQueryString?: string }) {
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.hardwarePage;
-  const [state, setState] = useState<HardwareViewState>(DEFAULT_HW_STATE);
+  const [state, setState] = useState<HardwareViewState>(() =>
+    initialQueryString ? parseHardwareViewState(initialQueryString) : DEFAULT_HW_STATE,
+  );
   const [hydrated, setHydrated] = useState(false);
   const historyModeRef = useRef<HistoryMode>("skip");
   const lastSerializedRef = useRef<string | null>(null);
@@ -180,6 +118,10 @@ export function BenchmarksHardwareView({
     [],
   );
 
+  const resetFilters = useCallback(() => {
+    updateState({ vendor: "all", mem: "all", query: "", hw: null, page: 1 }, "replace");
+  }, [updateState]);
+
   const {
     official,
     artifactMeta: meta,
@@ -208,12 +150,15 @@ export function BenchmarksHardwareView({
   );
 
   const allProfiles = useMemo(() => buildHardwareProfiles(dataset, "unified"), [dataset]);
+  const deferredQuery = useDeferredValue(state.query);
   const visibleProfiles = useMemo(
     () =>
-      state.vendor === "all"
-        ? allProfiles
-        : allProfiles.filter((p) => p.classified.vendor === state.vendor),
-    [allProfiles, state.vendor],
+      filterHardwareProfiles(allProfiles, {
+        vendor: state.vendor,
+        mem: state.mem,
+        query: deferredQuery,
+      }),
+    [allProfiles, state.vendor, state.mem, deferredQuery],
   );
 
   const activeProfile = useMemo(() => {
@@ -247,6 +192,8 @@ export function BenchmarksHardwareView({
     }
   };
 
+  const filtersActive = hasActiveHardwareFilters(state);
+
   return (
     <BenchmarksShell
       active="hardware"
@@ -268,6 +215,46 @@ export function BenchmarksHardwareView({
         </div>
 
         <div className="space-y-3 border border-rule-strong bg-surface-subtle p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+              <Search
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3"
+              />
+              <input
+                type="search"
+                value={state.query}
+                onChange={(event) =>
+                  updateState({ query: event.target.value, hw: null, page: 1 }, "replace")
+                }
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchAria}
+                className="h-8 max-sm:min-h-11 w-full rounded-none border border-rule-strong bg-paper pr-8 pl-8 font-mono text-xs text-ink placeholder:text-ink-3 focus:border-ink focus:outline-none"
+              />
+              {state.query && (
+                <button
+                  type="button"
+                  onClick={() => updateState({ query: "", hw: null, page: 1 }, "replace")}
+                  aria-label={t.clearSearch}
+                  className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center text-ink-3 hover:text-ink"
+                >
+                  <X size={13} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-8 max-sm:min-h-11 shrink-0 cursor-pointer items-center border border-rule-strong bg-paper px-3 py-0 font-mono text-xs leading-4 text-ink-2 transition-colors hover:border-ink hover:text-ink"
+              >
+                <span className="optical-trim">{t.resetFilters}</span>
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden font-mono text-xs sm:flex-wrap sm:overflow-visible">
             <button
               type="button"
@@ -308,43 +295,79 @@ export function BenchmarksHardwareView({
             })}
           </div>
 
-          <FoldableSection
-            collapsedHeight={96}
-            fadeHeight={40}
-            minHiddenHeight={56}
-            openLabel={t.showAllDevices(visibleProfiles.length)}
-            closeLabel={t.collapseDevices}
-            locale={locale}
+          <div
+            role="group"
+            aria-label={t.memoryFilterAria}
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto overflow-y-hidden font-mono text-xs sm:flex-wrap sm:overflow-visible"
           >
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {visibleProfiles.map((profile) => {
-                const active = activeProfile?.key === profile.key;
-                return (
-                  <button
-                    key={profile.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => updateState({ hw: profile.key, page: 1 }, "push")}
-                    className={cn(
-                      "inline-flex h-9 max-sm:min-h-11 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
-                      active
-                        ? "border-seal bg-surface-selected text-seal"
-                        : "border-rule bg-paper text-ink hover:border-ink",
-                    )}
-                  >
-                    <span className="optical-trim">
-                      {formatHardwareDisplay(profile.key, profile.label, locale)}
-                    </span>
-                    <span className="optical-trim tabular-nums text-ink-3">{profile.totalRows}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </FoldableSection>
+            {MEMORY_BUCKETS.map((bucket) => {
+              const active = state.mem === bucket;
+              return (
+                <button
+                  key={bucket}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateState({ mem: bucket, hw: null, page: 1 }, "replace")}
+                  className={cn(
+                    "inline-flex h-7 max-sm:min-h-11 shrink-0 whitespace-nowrap cursor-pointer items-center border px-2 py-0 leading-4 transition-colors",
+                    active
+                      ? "border-seal bg-surface-selected text-seal"
+                      : "border-rule bg-paper text-ink-2 hover:border-ink hover:text-ink",
+                  )}
+                >
+                  <span className="optical-trim">{hub.controls.memoryBuckets[bucket]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {visibleProfiles.length > 0 && (
+            <FoldableSection
+              collapsedHeight={96}
+              fadeHeight={40}
+              minHiddenHeight={56}
+              openLabel={t.showAllDevices(visibleProfiles.length)}
+              closeLabel={t.collapseDevices}
+              locale={locale}
+            >
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {visibleProfiles.map((profile) => {
+                  const active = activeProfile?.key === profile.key;
+                  return (
+                    <button
+                      key={profile.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateState({ hw: profile.key, page: 1 }, "push")}
+                      className={cn(
+                        "inline-flex h-9 max-sm:min-h-11 cursor-pointer items-center gap-2 border px-3 py-0 font-mono text-xs leading-4 transition-colors",
+                        active
+                          ? "border-seal bg-surface-selected text-seal"
+                          : "border-rule bg-paper text-ink hover:border-ink",
+                      )}
+                    >
+                      <span className="optical-trim">
+                        {formatHardwareDisplay(profile.key, profile.label, locale)}
+                      </span>
+                      <span className="optical-trim tabular-nums text-ink-3">
+                        {profile.totalRows}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </FoldableSection>
+          )}
         </div>
 
         {!activeProfile ? (
-          <div className="border-y border-rule py-8 text-sm text-ink-2">{t.noHardware}</div>
+          <ListEmptyState
+            kind={filtersActive ? "no-match" : "empty"}
+            message={filtersActive ? t.noHardwareFiltered : t.noHardware}
+            onReset={filtersActive ? resetFilters : undefined}
+            resetLabel={t.resetFilters}
+            locale={locale}
+          />
         ) : (
           <div className="space-y-5">
             <HardwareProfileKpiGrid profile={activeProfile} locale={locale} />
