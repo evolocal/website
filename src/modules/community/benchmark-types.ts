@@ -29,6 +29,7 @@ export interface BenchmarkFilters {
   suite: string;
   agent: string;
   contextTier: string;
+  scenario: string;
 }
 
 export interface BenchmarkSort {

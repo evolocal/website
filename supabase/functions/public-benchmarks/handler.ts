@@ -42,7 +42,7 @@ const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 const logger = createLogger("edge:public-benchmarks");
 
 const AGGREGATE_ORDER =
-  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc";
+  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scenario_id.asc,scorer_version.asc";
 const SUBMISSION_ORDER = "verified_at.desc,id.desc";
 
 export interface PublicBenchmarksQueryDeps {

@@ -350,7 +350,11 @@ export function BenchmarkRowDetail({
       </div>
 
       {row.agentMetrics && (
-        <AgentRowDetailSection metrics={row.agentMetrics} locale={locale} />
+        <AgentRowDetailSection
+          metrics={row.agentMetrics}
+          taskOutcome={{ passed: row.passed, total: row.total, passRate: row.passRate }}
+          locale={locale}
+        />
       )}
 
       {categories.length > 0 && (

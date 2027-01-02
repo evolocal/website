@@ -55,6 +55,7 @@ import { SMOKE_SUITE } from "@/modules/community/benchmark-tracks";
 import { fetchPublicSubmissionsPaged } from "@/modules/community/client-paging-api";
 import type { PublicBenchmarkSubmission } from "@/modules/community/contracts";
 import { matchBlockedRowAdvisory } from "@/modules/community/model-security";
+import { isDisallowedAgentInteractionRecord } from "@/modules/community/suites";
 import { ALLOWED_PAGE_SIZES, DEFAULT_LIST_PAGE_SIZE } from "@/modules/content/contracts";
 import { clampPage, totalPages } from "@/modules/content/filters";
 
@@ -299,6 +300,19 @@ export function BenchmarksSubmissionsView({
     const hwIndex = buildHardwareIndex(catalogData.official, paged.items, []);
     const out: BenchmarkRow[] = [];
     for (const entry of paged.items) {
+      if (
+        isDisallowedAgentInteractionRecord({
+          suite: entry.suite,
+          bundleVersion: entry.bundle_version,
+          scenarioId: entry.agent_metrics?.scenario_id,
+          completionStatus: entry.agent_metrics?.completion_status,
+          passed: entry.passed,
+          total: entry.total,
+          passRate: entry.pass_rate,
+        })
+      ) {
+        continue;
+      }
       const row = submissionToRow(entry, meta[entry.artifact_id], hwIndex);
       if (matchBlockedRowAdvisory(row, activePolicy)) continue;
       out.push(row);

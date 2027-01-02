@@ -38,6 +38,9 @@ import {
   ENGINE_RE,
   HARDWARE_CLASS_RE,
   isConsistentSpeed,
+  isEligibleAgentInteractionOutcome,
+  isRetiredAgentScenarioId,
+  isSupportedSuiteBundleVersion,
   MAX_CATEGORY_SCORES,
   MAX_CATEGORY_TOTAL,
   MAX_SVG_OUTPUTS,
@@ -45,7 +48,6 @@ import {
   PASS_RATE_TOLERANCE,
   SHA256_RE,
   SUPPORTED_SCORER_VERSION_SET,
-  SUPPORTED_SUITE_MAJORS,
   SVG_CASE_ID_RE,
   SVG_SUITE,
 } from "../_shared/contracts/submission-rules.ts";
@@ -312,8 +314,7 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
   const hardwareLabel = reqString(obj, "hardware_label", 160);
   const hardwareClass = normalizeHardwareClass(obj);
 
-  const wantMajor = SUPPORTED_SUITE_MAJORS[suite];
-  if (!wantMajor || bundleVersion.split(".")[0] !== wantMajor) {
+  if (!isSupportedSuiteBundleVersion(suite, bundleVersion)) {
     throw new Error("unsupported_suite_or_bundle_version");
   }
   if (!SUPPORTED_SCORER_VERSION_SET.has(scorerVersion)) {
@@ -383,6 +384,19 @@ export function parseCommunitySubmission(raw: unknown): ValidSubmission {
     }
     if (agentMetrics.agent_id !== agentId) {
       throw new Error("inconsistent_agent_id");
+    }
+    if (isRetiredAgentScenarioId(agentMetrics.scenario_id)) {
+      throw new Error("unsupported_suite_or_bundle_version");
+    }
+    if (
+      !isEligibleAgentInteractionOutcome({
+        completionStatus: agentMetrics.completion_status,
+        passed,
+        total,
+        passRate,
+      })
+    ) {
+      throw new Error("ineligible_agent_outcome");
     }
   } else if (
     (obj.agent_id !== undefined && obj.agent_id !== null) ||

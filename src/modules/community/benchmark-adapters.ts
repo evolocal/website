@@ -108,7 +108,10 @@ export function aggregateToRow(
   const validatedContextSize = validPositiveContextSize(launchConfig?.context_size);
   const contextTier =
     agentMetrics?.context_tier ??
-    (row.suite === AGENT_INTERACTION_SUITE ? validatedContextSize : null);
+    (validPositiveContextSize(row.context_tier) ??
+      (row.suite === AGENT_INTERACTION_SUITE ? validatedContextSize : null));
+  const scenarioId =
+    row.scenario_id?.trim() || agentMetrics?.scenario_id?.trim() || null;
   const speedRange =
     Number.isFinite(row.sample_count) &&
     row.sample_count > 1 &&
@@ -130,6 +133,7 @@ export function aggregateToRow(
       row.speed_metric,
       ...(agentId ? [agentId] : []),
       ...(contextTier != null ? [String(contextTier)] : []),
+      ...(scenarioId ? [scenarioId] : []),
     ].join("|"),
     artifactId: row.artifact_id,
     meta,

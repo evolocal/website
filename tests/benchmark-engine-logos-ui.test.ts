@@ -141,10 +141,12 @@ const SAMPLE_OFFICIAL = [
   }),
   makeRun("off-os-strata", "mistral-ops-24b", "Mistral-Ops-24B", "zh-os-ops", "strata", 0.89, 39.5, { category_scores: OS_SCORES }),
   makeRun("off-agent-poly", "qwen3-32b", "Qwen3-32B", AGENT_INTERACTION_SUITE, "strata-poly", 0.91, 41.2, {
+    bundle_version: "2.0.0",
     agent_id: "dima",
     agent_metrics: makeAgentMetrics("dima", 41.2),
   }),
   makeRun("off-agent-ninfer", "coder-agent-32b", "Coder-Agent-32B", AGENT_INTERACTION_SUITE, "ninfer", 0.87, 35.5, {
+    bundle_version: "2.0.0",
     agent_id: "pi",
     agent_metrics: makeAgentMetrics("pi", 35.5),
   }),
@@ -154,7 +156,7 @@ const SAMPLE_SUBMISSIONS = [
   submission({ id: 101, suite: "zh-core", artifact_id: "qwen3-32b", engine: "vllm", backend: "cuda", hardware_label: HW, submitter_login: "alice", verified_at: "2026-11-10T00:00:00Z" }),
   submission({ id: 102, suite: "zh-vision", artifact_id: "qwen25-vl-32b", engine: "omlx", backend: "metal", hardware_label: HW, submitter_login: "bob", verified_at: "2026-11-09T00:00:00Z" }),
   submission({ id: 103, suite: "zh-os-ops", artifact_id: "mistral-ops-24b", engine: "strata", backend: "metal", hardware_label: HW, submitter_login: "carol", verified_at: "2026-11-08T00:00:00Z" }),
-  submission({ id: 104, suite: AGENT_INTERACTION_SUITE, artifact_id: "coder-agent-32b", engine: "ninfer", backend: "metal", hardware_label: HW, submitter_login: "dave", verified_at: "2026-11-07T00:00:00Z" }),
+  submission({ id: 104, suite: AGENT_INTERACTION_SUITE, bundle_version: "2.0.0", artifact_id: "coder-agent-32b", engine: "ninfer", backend: "metal", hardware_label: HW, submitter_login: "dave", verified_at: "2026-11-07T00:00:00Z", agent_id: "pi", agent_metrics: makeAgentMetrics("pi", 35.5) }),
   submission({ id: 105, suite: "zh-smoke", artifact_id: "smoke-only", engine: "llama-cpp", backend: "metal", hardware_label: HW, submitter_login: "bot", verified_at: "2026-11-06T00:00:00Z" }),
 ];
 

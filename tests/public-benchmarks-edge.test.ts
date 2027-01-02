@@ -180,7 +180,7 @@ describe("public-benchmarks Edge Function handler", () => {
 
     const aggReq = seenRequests.find((r) => r.url.pathname.endsWith("public_community_aggregates"));
     expect(aggReq?.url.searchParams.get("order")).toBe(
-      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc",
+      "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scenario_id.asc,scorer_version.asc",
     );
     const subReq = seenRequests.find((r) => r.url.pathname.endsWith("public_benchmark_submissions"));
     expect(subReq?.url.searchParams.get("order")).toBe("verified_at.desc,id.desc");
@@ -446,11 +446,10 @@ describe("public-benchmarks Edge Function handler", () => {
     expect(data.submissionTotal).toBe(1);
 
     const aggSelects = selectsByView.get("public_community_aggregates") ?? [];
-    expect(aggSelects).toHaveLength(5);
-    expect(aggSelects[0]).toContain("context_tier"); expect(aggSelects[1]).toContain("median_agent_metrics");
-    expect(aggSelects[2]).toContain("recommended_launch_config");
-    expect(aggSelects[3]).toContain("median_category_pass_rates");
-    expect(aggSelects[4]).not.toContain("median_category_pass_rates");
+    expect(aggSelects).toHaveLength(6);
+    expect(aggSelects[0]).toContain("scenario_id"); expect(aggSelects[1]).toContain("context_tier");
+    expect(aggSelects[2]).toContain("median_agent_metrics"); expect(aggSelects[3]).toContain("recommended_launch_config");
+    expect(aggSelects[4]).toContain("median_category_pass_rates"); expect(aggSelects[5]).not.toContain("median_category_pass_rates");
 
     const subSelects = selectsByView.get("public_benchmark_submissions") ?? [];
     expect(subSelects).toHaveLength(6);
@@ -678,16 +677,16 @@ describe("public-benchmarks Edge Function handler", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const agg128 = {
-        ...SAMPLE_AGGREGATE,
-        suite: "agent-interaction",
-        agent_id: "codex",
-        median_agent_metrics: { context_tier: 128000 },
+        ...SAMPLE_AGGREGATE, suite: "agent-interaction", bundle_version: "2.0.0", agent_id: "codex",
+        scenario_id: "agent-scheduler-v2", median_agent_metrics: { context_tier: 128000, scenario_id: "agent-scheduler-v2" },
       };
       const agg200 = {
-        ...SAMPLE_AGGREGATE,
-        suite: "agent-interaction",
-        agent_id: "codex",
-        median_agent_metrics: { context_tier: 200000 },
+        ...SAMPLE_AGGREGATE, suite: "agent-interaction", bundle_version: "2.0.0", agent_id: "codex",
+        scenario_id: "agent-radix-kv-v2", median_agent_metrics: { context_tier: 200000, scenario_id: "agent-radix-kv-v2" },
+      };
+      const agg200Alt = {
+        ...SAMPLE_AGGREGATE, suite: "agent-interaction", bundle_version: "2.0.0", agent_id: "codex",
+        scenario_id: "agent-scheduler-v2", median_agent_metrics: { context_tier: 200000, scenario_id: "agent-scheduler-v2" },
       };
       const dbSubs = [4, 3, 2, 1].map((id) => ({ ...SAMPLE_SUBMISSION, id }));
       let subCalls = 0;
@@ -697,7 +696,7 @@ describe("public-benchmarks Edge Function handler", () => {
         const offset = Number(u.searchParams.get("offset") ?? "0");
         const limit = Number(u.searchParams.get("limit") ?? "2");
         if (u.pathname.endsWith("public_community_aggregates")) {
-          const aggs = [agg128, agg200];
+          const aggs = [agg128, agg200, agg200Alt];
           return Response.json(aggs.slice(offset, offset + limit), { status: 200 });
         }
         subCalls += 1;
@@ -710,23 +709,18 @@ describe("public-benchmarks Edge Function handler", () => {
       const res = await handlePublicBenchmarksRequest(
         new Request("https://supabase.example.test/functions/v1/public-benchmarks"),
         {
-          supabaseUrl: SUPABASE_URL,
-          supabaseAnonKey: SUPABASE_ANON_KEY,
-          fetchImpl: noRangeDriftFetch,
-          pageSize: 2,
-          rowCap: 10,
+          supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY,
+          fetchImpl: noRangeDriftFetch, pageSize: 2, rowCap: 10,
         },
       );
 
       expect(res.status).toBe(200);
       const body = (await res.json()) as {
-        aggregates: unknown[];
-        submissions: Array<{ id: number }>;
-        aggregateTotal: number;
-        submissionTotal: number;
+        aggregates: unknown[]; submissions: Array<{ id: number }>;
+        aggregateTotal: number; submissionTotal: number;
       };
-      expect(body.aggregates).toHaveLength(2);
-      expect(body.aggregateTotal).toBe(2);
+      expect(body.aggregates).toHaveLength(3);
+      expect(body.aggregateTotal).toBe(3);
       expect(body.submissions.map((r) => r.id)).toEqual([5, 4, 3, 2, 1]);
       expect(body.submissionTotal).toBe(5);
     } finally {
@@ -992,7 +986,7 @@ describe("client fetchPublicBenchmarks() Edge cache & zero-downtime PostgREST fa
         throw new TypeError("Failed to fetch");
       }
       if (url.pathname.endsWith("/public_community_aggregates")) {
-        expect(url.searchParams.get("order")).toBe("sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc");
+        expect(url.searchParams.get("order")).toBe("sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scenario_id.asc,scorer_version.asc");
         return Response.json([SAMPLE_AGGREGATE], { headers: { "Content-Range": "0-0/1" } });
       }
       if (url.pathname.endsWith("/public_benchmark_submissions")) {

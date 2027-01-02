@@ -37,7 +37,7 @@ export type ProvenanceScope = (typeof PROVENANCE_SCOPES)[number];
 export const TRACK_VIEW_MODES = ["table", "pareto", "matrix"] as const;
 export type TrackViewMode = (typeof TRACK_VIEW_MODES)[number];
 
-export type TrackExtraFacet = "agent" | "contextTier" | "reasoning";
+export type TrackExtraFacet = "agent" | "contextTier" | "scenario" | "reasoning";
 
 export interface BenchmarkTrackSpec {
   readonly slug: TrackSlug;
@@ -113,7 +113,6 @@ export const BENCHMARK_TRACK_SPECS: Readonly<Record<TrackSlug, BenchmarkTrackSpe
     supportedViews: ["table", "pareto"],
     defaultSort: "pass_rate",
     sortKeys: [
-      "pass_rate",
       ...AGENT_SORT_KEYS,
       "speed",
       "tuning_gain",
@@ -121,8 +120,8 @@ export const BENCHMARK_TRACK_SPECS: Readonly<Record<TrackSlug, BenchmarkTrackSpe
       "date",
     ],
     subScoreKeys: [],
-    extraFacets: ["agent", "contextTier", "reasoning"],
-    bundleVersionHint: "v1",
+    extraFacets: ["agent", "contextTier", "scenario", "reasoning"],
+    bundleVersionHint: "v2",
   },
   pelican: {
     slug: "pelican",

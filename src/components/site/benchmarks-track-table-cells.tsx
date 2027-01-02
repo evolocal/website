@@ -2,7 +2,10 @@
 
 import type { KeyboardEvent } from "react";
 
-import { AgentIdentityBadges } from "@/components/site/agent-interaction-cells";
+import {
+  AgentIdentityBadges,
+  shouldShowFailureStatus,
+} from "@/components/site/agent-interaction-cells";
 import { EngineInline } from "@/components/site/benchmarks-engine-logo";
 import { MemoryOverrideBadge } from "@/components/site/benchmarks-memory-override-badge";
 import { ModelOrgLogo } from "@/components/site/benchmarks-model-cells";
@@ -12,8 +15,13 @@ import {
 } from "@/components/site/benchmarks-tuning-badge";
 import type { Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { cn } from "@/lib/utils";
+import {
+  formatScenarioName,
+  formatScenarioShortName,
+} from "@/modules/community/agent-interaction";
 import { modelLabel } from "@/modules/community/benchmark-rows";
 import {
   CORE_CATEGORY_KEYS,
@@ -114,6 +122,17 @@ export function CleanModelCell({
               : t.provenanceCommunity(row.sampleCount ?? 1)}
           </span>
           {showEngine && row.engine && <EngineInline engine={row.engine} />}
+          {showAgentBadge && row.agentMetrics?.scenario_id && (
+            <span
+              data-scenario-tag="true"
+              title={formatScenarioName(row.agentMetrics.scenario_id, locale)}
+              className="inline-flex h-5 max-w-[20ch] shrink-0 items-center border border-rule px-inset-micro-tight-x py-0 font-mono text-[11px] leading-5 text-ink-2"
+            >
+              <span className="truncate">
+                {formatScenarioShortName(row.agentMetrics.scenario_id, locale)}
+              </span>
+            </span>
+          )}
           {showMemoryOverrideBadge && (
             <MemoryOverrideBadge launchConfig={row.launchConfig} compact locale={locale} />
           )}
@@ -226,6 +245,7 @@ export function TrackMobileCardList({
   locale,
 }: TrackMobileCardListCoreProps & TrackMobileCardListActionProps) {
   const t = getBenchmarksHubMessages(locale).table;
+  const agentT = getBenchmarksAgentInteractionMessages(locale);
   return (
     <ul
       className={cn(
@@ -236,6 +256,7 @@ export function TrackMobileCardList({
       {entries.map((entry) => {
         const { row, rank } = entry;
         const isCompared = comparedKeys.includes(row.key);
+        const showAgentStatusFail = track === "agent" && shouldShowFailureStatus(row);
         return (
           <li
             key={row.key}
@@ -255,9 +276,21 @@ export function TrackMobileCardList({
                 </span>
                 <CleanModelCell row={row} showAgentBadge={track === "agent"} locale={locale} />
               </div>
-              <span className="shrink-0 font-mono text-sm tabular-nums text-ink">
-                {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
-              </span>
+              <div className="shrink-0 text-end font-mono tabular-nums">
+                <div className="text-sm leading-5 text-ink">
+                  {row.passRate !== null ? `${(row.passRate * 100).toFixed(1)}%` : "—"}
+                </div>
+                {track === "agent" && row.passed !== null && row.total !== null && row.total > 0 && (
+                  <div className="text-[11px] leading-4 text-ink-3">
+                    {row.passed}/{row.total}
+                  </div>
+                )}
+                {showAgentStatusFail && row.agentMetrics && (
+                  <div className="text-[11px] leading-4 text-red">
+                    {agentT.completionStatuses[row.agentMetrics.completion_status]}
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-2">
               <span className="inline-flex flex-wrap items-center gap-2">

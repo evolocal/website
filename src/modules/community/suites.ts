@@ -1,8 +1,17 @@
 export {
   AGENT_INTERACTION_SUITE,
+  ELIGIBLE_AGENT_COMPLETION_STATUSES,
+  isDisallowedAgentInteractionRecord,
+  isEligibleAgentInteractionOutcome,
+  isRetiredAgentInteractionRecord,
+  isRetiredAgentScenarioId,
+  isSupportedSuiteBundleVersion,
   OS_OPS_SUITE,
+  RETIRED_AGENT_SCENARIO_IDS,
   SMOKE_SUITE,
   SUPPORTED_SUITE_MAJORS,
   SVG_SUITE,
   VISION_SUITE,
+  type AgentInteractionOutcomeInput,
+  type AgentInteractionRecordCheck,
 } from "../../../supabase/functions/_shared/contracts/submission-rules.ts";

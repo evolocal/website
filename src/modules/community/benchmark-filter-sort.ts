@@ -1,4 +1,8 @@
-import { agentSortMetricValue, isAgentSortKey } from "@/modules/community/agent-interaction";
+import {
+  agentSortMetricValue,
+  formatScenarioName,
+  isAgentSortKey,
+} from "@/modules/community/agent-interaction";
 import { dimensionKey } from "@/modules/community/benchmark-dimensions";
 import {
   classifyHardware,
@@ -37,8 +41,13 @@ export function filterRows<T extends BenchmarkRow>(rows: readonly T[], filters: 
       const tier = row.agentMetrics?.context_tier ?? row.contextSize;
       if (String(tier ?? "") !== filters.contextTier) return false;
     }
+    if (filters.scenario !== "all") {
+      const scenarioId = (row.agentMetrics?.scenario_id ?? "").trim().toLowerCase();
+      if (scenarioId !== filters.scenario.trim().toLowerCase()) return false;
+    }
     if (!q) return true;
     if (matchesArtifactSearch(q, row.artifactId, row.meta)) return true;
+    const rawScenario = row.agentMetrics?.scenario_id ?? "";
     return [
       row.hardwareLabel,
       row.hardwareKey,
@@ -47,7 +56,9 @@ export function filterRows<T extends BenchmarkRow>(rows: readonly T[], filters: 
       row.suite,
       row.submitter ?? "",
       row.agentId ?? "",
-      row.agentMetrics?.scenario_id ?? "",
+      rawScenario,
+      rawScenario ? formatScenarioName(rawScenario, "en") : "",
+      rawScenario ? formatScenarioName(rawScenario, "zh") : "",
       row.agentMetrics?.protocol_mode ?? "",
     ].some((field) => field.toLowerCase().includes(q));
   });

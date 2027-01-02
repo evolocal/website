@@ -28,7 +28,7 @@ import type {
   BenchmarkModelMetadata, BenchmarkPassCounts, BenchmarkReviewState, BenchmarkSpeedScore,
   BenchmarkSubmissionAgentExtras, BenchmarkSubmissionRecords, BenchmarkSubmitterAttribution,
   CommunityAggregateAgentExtras, CommunityAggregateLatencyStats, CommunityAggregateMedianStats,
-  CommunityAggregateTpsDistribution, PublicBenchmarkSvgSubmission, ReportLatencyMetrics,
+  CommunityAggregateScenarioExtras, CommunityAggregateTpsDistribution, PublicBenchmarkSvgSubmission, ReportLatencyMetrics,
   ReportMemoryMetrics, ReportThroughputMetrics,
 } from "@/modules/community/submission-record-parts";
 import {
@@ -44,7 +44,14 @@ import {
   SUPPORTED_SCORER_VERSIONS,
   SVG_CASE_ID_RE,
 } from "../../../supabase/functions/_shared/contracts/submission-rules.ts";
-import { SUPPORTED_SUITE_MAJORS, SVG_SUITE, VISION_SUITE } from "@/modules/community/suites";
+import {
+  isEligibleAgentInteractionOutcome,
+  isRetiredAgentScenarioId,
+  isSupportedSuiteBundleVersion,
+  SUPPORTED_SUITE_MAJORS,
+  SVG_SUITE,
+  VISION_SUITE,
+} from "@/modules/community/suites";
 import { isAcceptableSvg, MAX_SVG_BYTES } from "@/modules/community/svg-validate";
 
 export {
@@ -235,8 +242,7 @@ const communitySubmissionObjectSchema = z
       }),
   })
   .superRefine((val, ctx) => {
-    const wantMajor = SUPPORTED_SUITE_MAJORS[val.suite];
-    if (!wantMajor || val.bundle_version.split(".")[0] !== wantMajor) {
+    if (!isSupportedSuiteBundleVersion(val.suite, val.bundle_version)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["bundle_version"],
@@ -294,6 +300,28 @@ const communitySubmissionObjectSchema = z
           code: "custom",
           path: ["agent_metrics", "agent_id"],
           message: "inconsistent_agent_id",
+        });
+      }
+      if (val.agent_metrics !== null && isRetiredAgentScenarioId(val.agent_metrics.scenario_id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["agent_metrics", "scenario_id"],
+          message: "unsupported_suite_or_bundle_version",
+        });
+      }
+      if (
+        val.agent_metrics !== null &&
+        !isEligibleAgentInteractionOutcome({
+          completionStatus: val.agent_metrics.completion_status,
+          passed: val.passed,
+          total: val.total,
+          passRate: val.pass_rate,
+        })
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["agent_metrics", "completion_status"],
+          message: "ineligible_agent_outcome",
         });
       }
     } else if (val.agent_id !== null || val.agent_metrics !== null) {
@@ -394,7 +422,8 @@ export interface PublicCommunityAggregate
   extends CommunityAggregateTpsDistribution,
     CommunityAggregateMedianStats,
     CommunityAggregateLatencyStats,
-    CommunityAggregateAgentExtras {
+    CommunityAggregateAgentExtras,
+    CommunityAggregateScenarioExtras {
   artifact_id: string;
   hardware_class: string;
   engine: string;

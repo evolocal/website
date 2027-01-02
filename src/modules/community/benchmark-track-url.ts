@@ -33,6 +33,7 @@ export interface TrackViewState {
   tuning: TuningFilter;
   agent: string;
   contextTier: string;
+  scenario: string;
   sort: SortKey;
   dir: SortDir;
   page: number;
@@ -58,6 +59,7 @@ const RESET_PAGE_KEYS: readonly (keyof TrackViewState)[] = [
   "tuning",
   "agent",
   "contextTier",
+  "scenario",
   "sort",
   "dir",
   "pageSize",
@@ -89,6 +91,7 @@ export function defaultTrackViewState(track: ScoredTrackSlug): TrackViewState {
     tuning: "all",
     agent: "all",
     contextTier: "all",
+    scenario: "all",
     sort: spec.defaultSort,
     dir: "desc",
     page: 1,
@@ -107,6 +110,8 @@ export function parseTrackViewState(track: ScoredTrackSlug, queryString: string)
   const sort = pick(rawSort, spec.sortKeys, d.sort);
   const rawCtx = params.get("ctx")?.trim() ?? "";
   const contextTier = /^[1-9]\d*$/.test(rawCtx) ? rawCtx : d.contextTier;
+  const rawScenario = params.get("scenario")?.trim().toLowerCase() ?? "";
+  const scenario = /^[a-z0-9][a-z0-9._-]{0,127}$/.test(rawScenario) ? rawScenario : d.scenario;
   const rawRun = params.get("run")?.trim() ?? "";
   const page = parseStrictPositiveInt(params.get("page")) ?? d.page;
   const pageSize = pickPageSize(params.get("pageSize"), d.pageSize);
@@ -123,6 +128,7 @@ export function parseTrackViewState(track: ScoredTrackSlug, queryString: string)
     tuning: pick(params.get("tuning"), TUNINGS, d.tuning),
     agent: params.get("agent")?.trim().toLowerCase() || d.agent,
     contextTier,
+    scenario,
     sort,
     dir: pick(params.get("dir"), DIRS, d.dir),
     page,
@@ -162,6 +168,7 @@ export function serializeTrackViewState(track: ScoredTrackSlug, state: TrackView
   if (state.tuning !== d.tuning) params.set("tuning", state.tuning);
   if (state.agent !== d.agent) params.set("agent", state.agent);
   if (state.contextTier !== d.contextTier) params.set("ctx", state.contextTier);
+  if (state.scenario !== d.scenario) params.set("scenario", state.scenario);
   if (state.sort !== d.sort) params.set("sort", state.sort);
   if (state.dir !== d.dir) params.set("dir", state.dir);
   if (state.pageSize !== d.pageSize && ALLOWED_PAGE_SIZES.some((s) => s === state.pageSize)) {
@@ -184,6 +191,7 @@ export function hasActiveTrackFilters(track: ScoredTrackSlug, state: TrackViewSt
     state.reasoning !== d.reasoning ||
     state.tuning !== d.tuning ||
     state.agent !== d.agent ||
-    state.contextTier !== d.contextTier
+    state.contextTier !== d.contextTier ||
+    state.scenario !== d.scenario
   );
 }

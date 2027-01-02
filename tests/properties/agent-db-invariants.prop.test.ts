@@ -20,6 +20,7 @@ import { allocateFreeLoopbackPort } from "../helpers/loopback-port";
 
 const USERS = ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222", "33333333-3333-3333-3333-333333333333"] as const;
 const TIERS = [65536, 131072, 204800, 262144] as const;
+const SCENARIOS = ["agent-radix-kv-v2", "agent-scheduler-v2", "repo-fix"] as const;
 const CURVE_POOL = Array.from({ length: 20 }, (_, i) => ({
   bucket: `b${String(i).padStart(2, "0")}`,
   min_tokens: i * 8192,
@@ -170,11 +171,12 @@ afterAll(async () => {
 }, 30_000);
 
 describe("WEB-82-01: agent_interaction_context_tier_aggregate_partitioning", () => {
-  it("partitions agent-interaction aggregates strictly by (agent_id, context_tier) while keeping non-agent suites at context_tier = 0", async () => {
+  it("partitions agent-interaction aggregates strictly by (agent_id, context_tier, scenario_id) while keeping non-agent suites at context_tier = 0 and scenario_id = ''", async () => {
     const arbAgentEntry = fc.record({
       user: fc.constantFrom(...USERS), agentId: fc.constantFrom("dima", "codex", "pi"),
-      contextTier: fc.constantFrom(...TIERS), speedTps: fc.integer({ min: 100, max: 1200 }).map((n) => n / 10),
-      passRate: fc.integer({ min: 0, max: 10 }).map((n) => n / 10),
+      contextTier: fc.constantFrom(...TIERS), scenarioId: fc.constantFrom(...SCENARIOS),
+      speedTps: fc.integer({ min: 100, max: 1200 }).map((n) => n / 10),
+      passRate: fc.integer({ min: 1, max: 10 }).map((n) => n / 10),
       coldPrefillTps: fc.integer({ min: 100, max: 1500 }), passNullCtxSize: fc.boolean(),
     });
     const arbNonAgentEntry = fc.record({
@@ -186,6 +188,7 @@ describe("WEB-82-01: agent_interaction_context_tier_aggregate_partitioning", () 
     const arbMutation = fc.oneof(
       fc.constant({ kind: "none" as const }),
       fc.record({ kind: fc.constant("re_tier" as const), idx: fc.integer({ min: 0, max: 20 }), newTier: fc.constantFrom(...TIERS) }),
+      fc.record({ kind: fc.constant("re_scenario" as const), idx: fc.integer({ min: 0, max: 20 }), newScenario: fc.constantFrom(...SCENARIOS) }),
       fc.record({ kind: fc.constant("delete" as const), idx: fc.integer({ min: 0, max: 20 }) }),
     );
 
@@ -193,27 +196,35 @@ describe("WEB-82-01: agent_interaction_context_tier_aggregate_partitioning", () 
       fc.asyncProperty(
         fc.constantFrom("dima", "codex", "pi"),
         fc.uniqueArray(fc.constantFrom(...TIERS), { minLength: 2, maxLength: 2 }),
-        fc.tuple(arbAgentEntry, arbAgentEntry),
+        fc.uniqueArray(fc.constantFrom(...SCENARIOS), { minLength: 2, maxLength: 2 }),
+        fc.tuple(arbAgentEntry, arbAgentEntry, arbAgentEntry),
         fc.array(arbAgentEntry, { minLength: 0, maxLength: 6 }),
         fc.constantFrom("zh-core", "zh-vision", "zh-os-ops"),
         fc.uniqueArray(fc.constantFrom(4096, 8192, 32768, 131072), { minLength: 2, maxLength: 2 }),
         fc.tuple(arbNonAgentEntry, arbNonAgentEntry),
         fc.array(arbNonAgentEntry, { minLength: 0, maxLength: 3 }),
         arbMutation,
-        async (sharedAgent, [tierA, tierB], [baseA, baseB], extraAgents, sharedSuite, [ctxA, ctxB], [nonA, nonB], extraNon, mutation) => {
+        async (sharedAgent, [tierA, tierB], [scenA, scenB], [baseA, baseB, baseC], extraAgents, sharedSuite, [ctxA, ctxB], [nonA, nonB], extraNon, mutation) => {
           await resetDbState();
           let shaSeq = 1;
-          const agentPlan = [{ ...baseA, agentId: sharedAgent, contextTier: tierA }, { ...baseB, agentId: sharedAgent, contextTier: tierB }, ...extraAgents];
-          const trackedAgents: Array<{ id: number; user: string; agentId: string; contextTier: number; speedTps: number; passRate: number; coldPrefillTps: number }> = [];
+          const agentPlan = [
+            { ...baseA, agentId: sharedAgent, contextTier: tierA, scenarioId: scenA },
+            { ...baseB, agentId: sharedAgent, contextTier: tierB, scenarioId: scenA },
+            { ...baseC, agentId: sharedAgent, contextTier: tierA, scenarioId: scenB },
+            ...extraAgents,
+          ];
+          const trackedAgents: Array<{ id: number; user: string; agentId: string; contextTier: number; scenarioId: string; speedTps: number; passRate: number; coldPrefillTps: number }> = [];
 
           for (const row of agentPlan) {
-            const metrics = makeBaseMetrics(row.agentId, row.contextTier, { cold_prefill_tps: row.coldPrefillTps, decode_tps_median: row.speedTps });
+            const metrics = makeBaseMetrics(row.agentId, row.contextTier, {
+              scenario_id: row.scenarioId, cold_prefill_tps: row.coldPrefillTps, decode_tps_median: row.speedTps,
+            });
             const id = await insertApprovedSubmission({
               shaSeq: shaSeq++, userId: row.user, artifactId: "tier-partition-model", suite: AGENT_INTERACTION_SUITE,
-              bundleVersion: "1.0.0", speedTps: row.speedTps, passRate: row.passRate,
+              bundleVersion: "2.0.0", speedTps: row.speedTps, passRate: row.passRate,
               contextSize: row.passNullCtxSize ? null : row.contextTier, agentId: row.agentId, agentMetrics: metrics,
             });
-            trackedAgents.push({ id, user: row.user, agentId: row.agentId, contextTier: row.contextTier, speedTps: row.speedTps, passRate: row.passRate, coldPrefillTps: row.coldPrefillTps });
+            trackedAgents.push({ id, user: row.user, agentId: row.agentId, contextTier: row.contextTier, scenarioId: row.scenarioId, speedTps: row.speedTps, passRate: row.passRate, coldPrefillTps: row.coldPrefillTps });
           }
 
           const nonAgentPlan = [{ ...nonA, suite: sharedSuite, contextSize: ctxA }, { ...nonB, suite: sharedSuite, contextSize: ctxB }, ...extraNon];
@@ -232,60 +243,69 @@ describe("WEB-82-01: agent_interaction_context_tier_aggregate_partitioning", () 
               [target.id, mutation.newTier],
             );
             target.contextTier = mutation.newTier;
+          } else if (mutation.kind === "re_scenario") {
+            const target = trackedAgents[mutation.idx % trackedAgents.length]!;
+            await admin.query(
+              "UPDATE public.benchmark_submissions SET agent_metrics = jsonb_set(agent_metrics, '{scenario_id}', to_jsonb($2::text)) WHERE id = $1",
+              [target.id, mutation.newScenario],
+            );
+            target.scenarioId = mutation.newScenario;
           } else if (mutation.kind === "delete") {
             const [removed] = trackedAgents.splice(mutation.idx % trackedAgents.length, 1);
             await admin.query("DELETE FROM public.benchmark_submissions WHERE id = $1", [removed!.id]);
           }
 
-          type BucketModel = { suite: string; agentId: string; contextTier: number; users: Set<string>; speeds: number[]; passRates: number[]; coldPrefills: number[] };
+          type BucketModel = { suite: string; agentId: string; contextTier: number; scenarioId: string; users: Set<string>; speeds: number[]; passRates: number[]; coldPrefills: number[] };
           const expectedMap = new Map<string, BucketModel>();
-          const pushRow = (suite: string, agentId: string, contextTier: number, user: string, speedTps: number, passRate: number, coldPrefill?: number) => {
-            const key = `${suite}|${agentId}|${contextTier}`;
-            const b = expectedMap.get(key) ?? { suite, agentId, contextTier, users: new Set<string>(), speeds: [], passRates: [], coldPrefills: [] };
+          const pushRow = (suite: string, agentId: string, contextTier: number, scenarioId: string, user: string, speedTps: number, passRate: number, coldPrefill?: number) => {
+            const key = `${suite}|${agentId}|${contextTier}|${scenarioId}`;
+            const b = expectedMap.get(key) ?? { suite, agentId, contextTier, scenarioId, users: new Set<string>(), speeds: [], passRates: [], coldPrefills: [] };
             b.users.add(user);
             b.speeds.push(speedTps);
             b.passRates.push(passRate);
             if (coldPrefill !== undefined) b.coldPrefills.push(coldPrefill);
             expectedMap.set(key, b);
           };
-          for (const r of trackedAgents) pushRow(AGENT_INTERACTION_SUITE, r.agentId, r.contextTier, r.user, r.speedTps, r.passRate, r.coldPrefillTps);
-          for (const r of nonAgentPlan) pushRow(r.suite, "", 0, r.user, r.speedTps, r.passRate);
+          for (const r of trackedAgents) pushRow(AGENT_INTERACTION_SUITE, r.agentId, r.contextTier, r.scenarioId, r.user, r.speedTps, r.passRate, r.coldPrefillTps);
+          for (const r of nonAgentPlan) pushRow(r.suite, "", 0, "", r.user, r.speedTps, r.passRate);
 
           const expected = [...expectedMap.values()].sort(
-            (a, b) => a.suite.localeCompare(b.suite) || a.agentId.localeCompare(b.agentId) || a.contextTier - b.contextTier,
+            (a, b) => a.suite.localeCompare(b.suite) || a.agentId.localeCompare(b.agentId) || a.contextTier - b.contextTier || a.scenarioId.localeCompare(b.scenarioId),
           );
-          const cacheSql = `SELECT suite, agent_id, context_tier, sample_count, contributor_count, median_tps, median_pass_rate, median_agent_metrics
-            FROM public.community_aggregates_cache ORDER BY suite ASC, agent_id ASC, context_tier ASC`;
+          const cacheSql = `SELECT suite, agent_id, context_tier, scenario_id, sample_count, contributor_count, median_tps, median_pass_rate, median_agent_metrics
+            FROM public.community_aggregates_cache ORDER BY suite ASC, agent_id ASC, context_tier ASC, scenario_id ASC`;
           const cached = await admin.query(cacheSql);
           expect(cached.rows).toHaveLength(expected.length);
 
           for (let i = 0; i < expected.length; i += 1) {
             const actual = cached.rows[i] as {
-              suite: string; agent_id: string; context_tier: number; sample_count: number; contributor_count: number;
+              suite: string; agent_id: string; context_tier: number; scenario_id: string; sample_count: number; contributor_count: number;
               median_tps: number; median_pass_rate: number | null; median_agent_metrics: AgentMetricsRecord | null;
             };
             const exp = expected[i]!;
-            expect([actual.suite, actual.agent_id, actual.context_tier, actual.sample_count, actual.contributor_count]).toEqual([
-              exp.suite, exp.agentId, exp.contextTier, exp.speeds.length, exp.users.size,
+            expect([actual.suite, actual.agent_id, actual.context_tier, actual.scenario_id, actual.sample_count, actual.contributor_count]).toEqual([
+              exp.suite, exp.agentId, exp.contextTier, exp.scenarioId, exp.speeds.length, exp.users.size,
             ]);
             expectClose(actual.median_tps, computeMedian(exp.speeds));
             expectClose(actual.median_pass_rate, computeMedian(exp.passRates));
             if (exp.suite === AGENT_INTERACTION_SUITE) {
               expect(actual.median_agent_metrics).not.toBeNull();
               expect(actual.median_agent_metrics!.context_tier).toBe(exp.contextTier);
+              expect(actual.median_agent_metrics!.scenario_id).toBe(exp.scenarioId);
               expectClose(actual.median_agent_metrics!.cold_prefill_tps, computeMedian(exp.coldPrefills));
               expectClose(actual.median_agent_metrics!.decode_tps_median, computeMedian(exp.speeds));
             } else {
               expect(actual.context_tier).toBe(0);
+              expect(actual.scenario_id).toBe("");
               expect(actual.median_agent_metrics).toBeNull();
             }
           }
 
           const viewRows = await runAs("anon", null, (c) =>
-            c.query("SELECT suite, agent_id, context_tier, sample_count, contributor_count, median_tps FROM public.public_community_aggregates ORDER BY suite ASC, agent_id ASC, context_tier ASC"),
+            c.query("SELECT suite, agent_id, context_tier, scenario_id, sample_count, contributor_count, median_tps FROM public.public_community_aggregates ORDER BY suite ASC, agent_id ASC, context_tier ASC, scenario_id ASC"),
           );
           expect(viewRows.rows).toEqual(
-            cached.rows.map((r) => ({ suite: r.suite, agent_id: r.agent_id, context_tier: r.context_tier, sample_count: r.sample_count, contributor_count: r.contributor_count, median_tps: r.median_tps })),
+            cached.rows.map((r) => ({ suite: r.suite, agent_id: r.agent_id, context_tier: r.context_tier, scenario_id: r.scenario_id, sample_count: r.sample_count, contributor_count: r.contributor_count, median_tps: r.median_tps })),
           );
           await runAs("service_role", null, (c) => c.query("SELECT public.refresh_community_aggregates()"));
           expect((await admin.query(cacheSql)).rows).toEqual(cached.rows);
@@ -306,7 +326,7 @@ describe("WEB-110-01: agent_median_cross_field_invariants", () => {
   const arbValidAgentRun = fc
     .record({
       user: fc.constantFrom(...USERS), speedTps: fc.integer({ min: 80, max: 900 }).map((n) => n / 10),
-      passRate: fc.integer({ min: 0, max: 10 }).map((n) => n / 10),
+      passRate: fc.integer({ min: 1, max: 10 }).map((n) => n / 10),
       protocolMode: fc.constantFrom(...AGENT_PROTOCOL_MODES),
       prefillSource: fc.option(fc.constantFrom(...AGENT_PREFILL_SOURCES), { nil: null }),
       sweetSpot: fc.boolean(),
@@ -318,8 +338,8 @@ describe("WEB-110-01: agent_median_cross_field_invariants", () => {
       ttftPair: arbBandPair(700, 1500, 4500), ttftMask: fc.tuple(fc.boolean(), fc.boolean()),
       timePair: arbBandPair(80, 150, 600), timeMask: fc.tuple(fc.boolean(), fc.boolean()),
       tooling: fc.oneof(
-        { weight: 2, arbitrary: fc.record({ total_tool_calls: fc.constant(0), valid_tool_call_rate: fc.constantFrom(null, 0), protocol_errors: fc.integer({ min: 0, max: 8 }), completion_status: fc.constantFrom("tool_protocol_error" as const, "task_failed" as const, "timeout" as const) }) },
-        { weight: 1, arbitrary: fc.record({ total_tool_calls: fc.integer({ min: 1, max: 40 }), valid_tool_call_rate: fc.option(fc.integer({ min: 1, max: 100 }).map((n) => n / 100), { nil: null }), protocol_errors: fc.integer({ min: 0, max: 3 }), completion_status: fc.constant("completed" as const) }) },
+        { weight: 2, arbitrary: fc.record({ total_tool_calls: fc.constant(0), valid_tool_call_rate: fc.constantFrom(null, 0), protocol_errors: fc.integer({ min: 0, max: 8 }), completion_status: fc.constant("task_failed" as const) }) },
+        { weight: 1, arbitrary: fc.record({ total_tool_calls: fc.integer({ min: 1, max: 40 }), valid_tool_call_rate: fc.option(fc.integer({ min: 1, max: 100 }).map((n) => n / 100), { nil: null }), protocol_errors: fc.integer({ min: 0, max: 3 }), completion_status: fc.constantFrom("completed" as const, "task_failed" as const) }) },
       ),
       curveIndices: fc.uniqueArray(fc.integer({ min: 0, max: CURVE_POOL.length - 1 }), { minLength: 3, maxLength: 10 }),
       curveSpeedBase: fc.integer({ min: 10, max: 120 }), curveTtftBase: fc.integer({ min: 100, max: 2500 }), curveTurnsBase: fc.integer({ min: 1, max: 12 }),
@@ -355,7 +375,7 @@ describe("WEB-110-01: agent_median_cross_field_invariants", () => {
           ids.push(
             await insertApprovedSubmission({
               shaSeq: i + 1, userId: run.user, artifactId: "median-invariant-model", suite: AGENT_INTERACTION_SUITE,
-              bundleVersion: "1.0.0", speedTps: run.speedTps, passRate: run.passRate,
+              bundleVersion: "2.0.0", speedTps: run.speedTps, passRate: run.passRate,
               contextSize: 204800, agentId: "dima", agentMetrics: run.metrics,
             }),
           );
@@ -403,8 +423,8 @@ describe("WEB-110-01: agent_median_cross_field_invariants", () => {
               : { actual_context_min_tokens: null, actual_context_median_tokens: highCtx + offset, actual_context_max_tokens: null };
 
           const adversarialRuns: AgentMetricsRecord[] = [
-            makeBaseMetrics("dima", 204800, { ...ctxHi(0), warm_ttft_p50_ms: highP50, warm_ttft_p95_ms: null, wall_time_s: shortWall, model_time_s: null, total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 2, completion_status: "tool_protocol_error", decode_curve: makeSlice(0, 7) }),
-            makeBaseMetrics("dima", 204800, { ...ctxHi(5000), warm_ttft_p50_ms: highP50 + 100, warm_ttft_p95_ms: null, wall_time_s: shortWall + 5, model_time_s: null, total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 3, completion_status: "tool_protocol_error", decode_curve: makeSlice(7, 7) }),
+            makeBaseMetrics("dima", 204800, { ...ctxHi(0), warm_ttft_p50_ms: highP50, warm_ttft_p95_ms: null, wall_time_s: shortWall, model_time_s: null, total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 2, completion_status: "task_failed", decode_curve: makeSlice(0, 7) }),
+            makeBaseMetrics("dima", 204800, { ...ctxHi(5000), warm_ttft_p50_ms: highP50 + 100, warm_ttft_p95_ms: null, wall_time_s: shortWall + 5, model_time_s: null, total_tool_calls: 0, valid_tool_call_rate: null, protocol_errors: 3, completion_status: "task_failed", decode_curve: makeSlice(7, 7) }),
             makeBaseMetrics("dima", 204800, { actual_context_min_tokens: lowCtx, actual_context_median_tokens: lowCtx + 10000, actual_context_max_tokens: lowCtx + 20000, warm_ttft_p50_ms: Math.floor(lowP95 / 2), warm_ttft_p95_ms: lowP95, wall_time_s: longModel + 40, model_time_s: longModel, total_tool_calls: 12, valid_tool_call_rate: activeValidRate, protocol_errors: 0, completion_status: "completed", decode_curve: makeSlice(14, 6) }),
           ];
 
@@ -412,7 +432,7 @@ describe("WEB-110-01: agent_median_cross_field_invariants", () => {
             expect(() => parseStrictAgentMetrics(adversarialRuns[i])).not.toThrow();
             await insertApprovedSubmission({
               shaSeq: i + 1, userId: USERS[i]!, artifactId: "adversarial-skew-model", suite: AGENT_INTERACTION_SUITE,
-              bundleVersion: "1.0.0", speedTps: 40 + i, passRate: i === 2 ? 1.0 : 0.0,
+              bundleVersion: "2.0.0", speedTps: 40 + i, passRate: i === 2 ? 1.0 : 0.5,
               contextSize: 204800, agentId: "dima", agentMetrics: adversarialRuns[i]!,
             });
           }

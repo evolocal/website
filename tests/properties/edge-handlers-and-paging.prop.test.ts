@@ -14,7 +14,7 @@ import { fetchSubmissionsPaged, resolveAggregateOrder } from "../../supabase/fun
 const SUPABASE_URL = "https://supabase.example.test";
 const SUPABASE_ANON_KEY = "sb_publishable_anon_test";
 const FULL_AGGREGATE_ORDER =
-  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scorer_version.asc";
+  "sample_count.desc,artifact_id.asc,hardware_class.asc,engine.asc,backend.asc,suite.asc,bundle_version.asc,reasoning_mode.asc,speed_metric.asc,agent_id.asc,context_tier.asc,scenario_id.asc,scorer_version.asc";
 const AUTH_OK_USER = { data: { user: { id: "user-abc-123", identities: [{ provider: "github" }] } }, error: null };
 
 afterEach(() => {
@@ -230,20 +230,22 @@ describe("WEB-92-07: public_benchmarks_torn_snapshot_detection_retry_and_503", (
 });
 
 describe("WEB-95-03: public_benchmarks_aggregate_order_and_legacy_fallback", () => {
-  it("preserves scorer_version and conditionally includes agent_id and context_tier in resolveAggregateOrder", async () => {
+  it("preserves scorer_version and conditionally includes agent_id, context_tier, and scenario_id in resolveAggregateOrder", async () => {
     await fc.assert(
-      fc.property(fc.boolean(), fc.boolean(), fc.boolean(), (hasAgentId, hasContextTier, hasLaunch) => {
+      fc.property(fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), (hasAgentId, hasContextTier, hasScenarioId, hasLaunch) => {
         const cols = [
           "artifact_id",
           "scorer_version",
           ...(hasLaunch ? ["recommended_launch_config"] : []),
           ...(hasAgentId ? ["agent_id"] : []),
           ...(hasContextTier ? ["context_tier"] : []),
+          ...(hasScenarioId ? ["scenario_id"] : []),
         ].join(", ");
         const parts = resolveAggregateOrder(cols, FULL_AGGREGATE_ORDER).split(",");
         expect(parts).toContain("scorer_version.asc");
         expect(parts.includes("agent_id.asc")).toBe(hasAgentId);
         expect(parts.includes("context_tier.asc")).toBe(hasContextTier);
+        expect(parts.includes("scenario_id.asc")).toBe(hasScenarioId);
         expect(parts.every((p) => p.length > 0)).toBe(true);
       }),
       { numRuns: 64 },
@@ -253,12 +255,13 @@ describe("WEB-95-03: public_benchmarks_aggregate_order_and_legacy_fallback", () 
   it("aligns aggregate ORDER BY across legacy column fallback in handlePublicBenchmarksRequest", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const arbSchema = fc.constantFrom(
-      { hasContextTier: true, hasAgentId: true },
-      { hasContextTier: false, hasAgentId: true },
-      { hasContextTier: false, hasAgentId: false },
+      { hasScenarioId: true, hasContextTier: true, hasAgentId: true },
+      { hasScenarioId: false, hasContextTier: true, hasAgentId: true },
+      { hasScenarioId: false, hasContextTier: false, hasAgentId: true },
+      { hasScenarioId: false, hasContextTier: false, hasAgentId: false },
     );
     await fc.assert(
-      fc.asyncProperty(arbSchema, async ({ hasContextTier, hasAgentId }) => {
+      fc.asyncProperty(arbSchema, async ({ hasScenarioId, hasContextTier, hasAgentId }) => {
         const seen: Array<{ select: string; order: string }> = [];
         const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
           const url = new URL(String(input));
@@ -266,6 +269,9 @@ describe("WEB-95-03: public_benchmarks_aggregate_order_and_legacy_fallback", () 
             const select = url.searchParams.get("select") ?? "";
             const order = url.searchParams.get("order") ?? "";
             seen.push({ select, order });
+            if (!hasScenarioId && (select.includes("scenario_id") || order.includes("scenario_id"))) {
+              return Response.json({ code: "42703", message: "column public_community_aggregates.scenario_id does not exist" }, { status: 400 });
+            }
             if (!hasContextTier && (select.includes("context_tier") || order.includes("context_tier"))) {
               return Response.json({ code: "42703", message: "column public_community_aggregates.context_tier does not exist" }, { status: 400 });
             }
@@ -287,6 +293,7 @@ describe("WEB-95-03: public_benchmarks_aggregate_order_and_legacy_fallback", () 
           expect(parts).toContain("scorer_version.asc");
           expect(parts.includes("agent_id.asc")).toBe(call.select.includes("agent_id"));
           expect(parts.includes("context_tier.asc")).toBe(call.select.includes("context_tier"));
+          expect(parts.includes("scenario_id.asc")).toBe(call.select.includes("scenario_id"));
         }
       }),
       { numRuns: 30 },

@@ -1,18 +1,21 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { Input } from "@/components/ui/forms";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 import { formatHardwareDisplay, getBenchmarksMessages } from "@/lib/i18n/messages/benchmarks";
+import { getBenchmarksAgentInteractionMessages } from "@/lib/i18n/messages/benchmarks-agent-interaction";
 import { getBenchmarksHubMessages } from "@/lib/i18n/messages/benchmarks-hub";
 import { cn } from "@/lib/utils";
 import {
   formatAgentName,
   formatContextTier,
+  isAgentSortKey,
   KNOWN_AGENTS,
   KNOWN_CONTEXT_TIERS,
+  scenarioFacetOptions,
 } from "@/modules/community/agent-interaction";
 import type { FacetOption } from "@/modules/community/benchmark-dimensions";
 import { MEMORY_BUCKETS } from "@/modules/community/benchmark-hardware-taxonomy";
@@ -44,6 +47,7 @@ export function BenchmarksTrackControls({
   hardwareOptions,
   engineOptions,
   quantOptions,
+  scenarioOptions,
   isCapabilityMode,
   locale = DEFAULT_LOCALE,
 }: {
@@ -54,6 +58,7 @@ export function BenchmarksTrackControls({
   hardwareOptions: readonly HardwareOption[];
   engineOptions: readonly FacetOption[];
   quantOptions: readonly FacetOption[];
+  scenarioOptions?: readonly FacetOption[];
   isCapabilityMode: boolean;
   locale?: Locale;
 }) {
@@ -61,9 +66,11 @@ export function BenchmarksTrackControls({
   const hub = getBenchmarksHubMessages(locale);
   const t = hub.controls;
   const legacyT = getBenchmarksMessages(locale).toolbar;
+  const agentT = getBenchmarksAgentInteractionMessages(locale);
   const spec = BENCHMARK_TRACK_SPECS[track];
   const hasFilters = hasActiveTrackFilters(track, state);
   const isAgent = track === "agent";
+  const resolvedScenarioOptions = scenarioOptions ?? scenarioFacetOptions([], locale, true);
 
   const selectedHwValue =
     state.memoryBucket !== "all"
@@ -270,7 +277,7 @@ export function BenchmarksTrackControls({
           >
             {spec.sortKeys.map((key) => (
               <option key={key} value={key}>
-                {legacyT.sortLabels[key]}
+                {isAgent && isAgentSortKey(key) ? agentT.sortLabels[key] : legacyT.sortLabels[key]}
               </option>
             ))}
           </select>
@@ -356,6 +363,37 @@ export function BenchmarksTrackControls({
               );
             })}
           </div>
+
+          <span className="relative inline-flex max-sm:w-full">
+            <select
+              aria-label={agentT.scenarioFilter.ariaLabel}
+              data-scenario-filter="true"
+              value={state.scenario}
+              onChange={(event) => onChange({ scenario: event.target.value })}
+              className={cn(
+                "h-8 max-sm:min-h-11 max-sm:w-full sm:max-w-[320px] appearance-none cursor-pointer border ps-3 pe-8 font-mono text-xs leading-4 transition-colors",
+                state.scenario !== "all"
+                  ? "border-seal bg-surface-selected text-seal"
+                  : "border-rule-strong bg-paper text-ink hover:border-ink",
+              )}
+            >
+              <option value="all">{agentT.scenarioFilter.allScenarios}</option>
+              {resolvedScenarioOptions.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.count > 0 ? `${opt.label} (${opt.count})` : opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              size={14}
+              strokeWidth={1.5}
+              className={cn(
+                "pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2",
+                state.scenario !== "all" ? "text-seal" : "text-ink-3",
+              )}
+            />
+          </span>
         </div>
       )}
 

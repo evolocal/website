@@ -49,7 +49,7 @@ export const BENCHMARKS_HUB_ZH_MESSAGES: BenchmarksHubMessages = {
     agent: {
       navLabel: "Agent 交互",
       title: "长上下文 Agent 交互",
-      code: "AGENT-INTERACTION · v1 · 128K–256K",
+      code: "AGENT-INTERACTION · v2 · 128K–256K",
       tagline: "真实编程 Agent 场景：冷预填充、热首字延迟、KV 缓存命中、工具合法率与长文解码衰减。",
       predictsWorkload: "预测真实工作负载：真实本地编码 Agent 在 128K–256K 长上下文仓库中执行多轮工具排障，并维持 KV 缓存命中与低热首字延迟。",
       footerHint: "Agent 与上下文窗口常驻筛选 · 解码衰减曲线",

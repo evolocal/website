@@ -87,7 +87,7 @@ describe("WEB-110-02: buildHardwareProfiles engineShowdown comparability and inv
             if (e.provenance === "official") {
               officialRows.push(makeOfficial({
                 id: `o-${idx}`, artifact_id: e.artifact_id, model_title: e.artifact_id,
-                engine: e.engine, suite: e.suite, context_size: ctx,
+                engine: e.engine, suite: e.suite, bundle_version: isAgent ? "2.0.0" : "3.1.0", context_size: ctx,
                 reasoning_mode: e.reasoning_mode, speed_metric: e.speed_metric, speed_tps: e.speed_tps,
                 decode_tps: e.speed_metric === "decode_tps" ? e.speed_tps : null,
                 output_tps: e.speed_metric === "output_tps" ? e.speed_tps : null,
@@ -98,7 +98,7 @@ describe("WEB-110-02: buildHardwareProfiles engineShowdown comparability and inv
               }));
             } else {
               aggregateRows.push(makeAggregate({
-                artifact_id: e.artifact_id, engine: e.engine, suite: e.suite,
+                artifact_id: e.artifact_id, engine: e.engine, suite: e.suite, bundle_version: isAgent ? "2.0.0" : "3.1.0",
                 reasoning_mode: e.reasoning_mode, speed_metric: e.speed_metric,
                 median_tps: e.speed_tps, median_pass_rate: e.pass_rate,
                 recommended_launch_config: ctx !== null ? { context_size: ctx } : null,

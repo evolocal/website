@@ -19,7 +19,8 @@ import {
   parseOfficialCatalogBundle,
   parseOfficialCatalogMeta,
 } from "@/modules/community/official-catalog";
-import { SVG_SUITE } from "@/modules/community/suites";
+import { AGENT_COMPLETION_STATUSES } from "@/modules/community/agent-interaction";
+import { isDisallowedAgentInteractionRecord, SVG_SUITE } from "@/modules/community/suites";
 
 import { handlePublicBenchmarksRequest } from "../../supabase/functions/public-benchmarks/handler";
 import { aggregate, submission } from "../benchmark-test-fixtures";
@@ -38,18 +39,31 @@ const arbSpeed = fc.integer({ min: 1, max: 50_000 }).map((n) => n / 100);
 const arbRawEvidenceEntry = fc.record({
   engine: fc.constantFrom("llama-cpp", "mlx-lm", "vllm", "ollama", "splash"),
   backends: fc.subarray(["metal", "cuda", "vulkan", "cpu"], { minLength: 0, maxLength: 2 }),
-  suite: fc.constantFrom(...ALL_SUITES),
-  bundle_version: fc.constantFrom("3.1.0", "1.0.0", "2026.1"),
-  scorer_version: fc.constantFrom("phase2.v3", "phase2.v2"),
-  reasoning_mode: fc.constantFrom("off", "on"),
-  speed_metric: fc.constantFrom("decode_tps", "output_tps"),
-  speed_tps: fc.option(arbSpeed, { nil: null }),
+  suite: fc.constantFrom(...ALL_SUITES), bundle_version: fc.constantFrom("3.1.0", "2.0.0", "1.0.0", "2026.1"),
+  scorer_version: fc.constantFrom("phase2.v3", "phase2.v2"), reasoning_mode: fc.constantFrom("off", "on"),
+  speed_metric: fc.constantFrom("decode_tps", "output_tps"), speed_tps: fc.option(arbSpeed, { nil: null }),
   passed: fc.option(fc.integer({ min: 0, max: 100 }), { nil: null }),
   total: fc.option(fc.integer({ min: 1, max: 100 }), { nil: null }),
   pass_rate: fc.option(arbRate, { nil: null }),
   hardware_label: fc.constantFrom("Apple M4 Max 64GB", "NVIDIA RTX 4090 24GB", "AMD RX 7900 XTX"),
   measured_at: fc.constant("2026-12-10T00:00:00Z"),
-});
+  agent_status: fc.option(fc.constantFrom(...AGENT_COMPLETION_STATUSES), { nil: null }),
+}).map(({ agent_status, ...entry }) =>
+  entry.suite === "agent-interaction" && agent_status !== null
+    ? {
+        ...entry, agent_id: "dima",
+        agent_metrics: {
+          agent_id: "dima", agent_version: "0.4.2", protocol_mode: "native_chat", scenario_id: "agent-radix-kv-v2",
+          context_tier: 204800, actual_context_min_tokens: 131072, actual_context_median_tokens: 163840,
+          actual_context_max_tokens: 196608, sweet_spot_reached: true, cold_prefill_tps: 400, cold_ttft_s: 30,
+          prefill_source: "engine", warm_ttft_p50_ms: 800, warm_ttft_p95_ms: 1400, incremental_prefill_tps: null,
+          cache_hit_rate: 0.85, agent_prefix_stability: 0.9, decode_tps_median: 40, decode_curve: [],
+          primary_turns: 10, total_tool_calls: 12, valid_tool_call_rate: 0.9, protocol_errors: 0,
+          compaction_count: 0, completion_status: agent_status, wall_time_s: 120, model_time_s: 100, agent_overhead_s: 20,
+        },
+      }
+    : entry,
+);
 
 const arbCleanRepoSegment = fc
   .stringMatching(/^[a-z0-9][a-z0-9._-]{1,12}$/)
@@ -122,21 +136,39 @@ describe("WEB-18-01: official_catalog_bundle_preserves_all_valid_artifacts", () 
         const expectedPerArtifact = new Map<string, number>();
         let expectedTotal = 0;
         for (const [id, rawList] of Object.entries(evidence)) {
-          const validCount = rawList.filter(
-            (item) =>
-              item !== null &&
-              typeof item === "object" &&
-              !Array.isArray(item) &&
-              typeof (item as { engine?: unknown }).engine === "string" &&
-              (item as { engine: string }).engine.trim().toLowerCase() !== "unknown" &&
-              (item as { engine: string }).engine.trim().length > 0,
-          ).length;
+          const validCount = rawList.filter((item) => {
+            if (item === null || typeof item !== "object" || Array.isArray(item)) return false;
+            const rec = item as {
+              engine?: unknown; suite?: unknown; bundle_version?: unknown;
+              passed?: unknown; total?: unknown; pass_rate?: unknown;
+              agent_metrics?: { scenario_id?: string; completion_status?: string };
+            };
+            if (typeof rec.engine !== "string" || rec.engine.trim().toLowerCase() === "unknown" || rec.engine.trim().length === 0) return false;
+            const suite = typeof rec.suite === "string" && rec.suite.trim() ? rec.suite.trim() : "zh-core";
+            const bver = typeof rec.bundle_version === "string" && rec.bundle_version.trim() ? rec.bundle_version.trim() : "3.1.0";
+            const rawPassed = typeof rec.passed === "number" && Number.isInteger(rec.passed) && rec.passed >= 0 ? rec.passed : null;
+            const rawTotal = typeof rec.total === "number" && Number.isInteger(rec.total) && rec.total >= 0 ? rec.total : null;
+            const invalidCounts = rawPassed !== null && rawTotal !== null && rawPassed > rawTotal;
+            const passed = invalidCounts ? null : rawPassed;
+            const total = invalidCounts ? null : rawTotal;
+            const passRate = typeof rec.pass_rate === "number" && Number.isFinite(rec.pass_rate) && rec.pass_rate >= 0 && rec.pass_rate <= 1
+              ? rec.pass_rate
+              : passed !== null && total !== null && total > 0 ? passed / total : null;
+            return !isDisallowedAgentInteractionRecord({
+              suite, bundleVersion: bver, scenarioId: rec.agent_metrics?.scenario_id ?? null,
+              completionStatus: rec.agent_metrics?.completion_status ?? null, passed, total, passRate,
+            });
+          }).length;
           expectedPerArtifact.set(id, validCount);
           expectedTotal += validCount;
         }
 
         expect(rows).toHaveLength(expectedTotal);
         for (const row of rows) {
+          expect(isDisallowedAgentInteractionRecord({
+            suite: row.suite, bundleVersion: row.bundle_version, scenarioId: row.agent_metrics?.scenario_id,
+            completionStatus: row.agent_metrics?.completion_status, passed: row.passed, total: row.total, passRate: row.pass_rate,
+          })).toBe(false);
           if (row.speed_tps !== null) expect(row.speed_tps).toBeGreaterThanOrEqual(0);
           if (row.decode_tps !== null) expect(row.decode_tps).toBeGreaterThanOrEqual(0);
           if (row.output_tps !== null) expect(row.output_tps).toBeGreaterThanOrEqual(0);
